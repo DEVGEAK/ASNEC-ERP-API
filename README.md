@@ -18,19 +18,3 @@ Créer une commande de création d'une commande qui permet de créer un module
 php artisan migrate:fresh --seed
 php artisan referentiel:seed
 php artisan passport:client --personal
-
-
-
-php artisan patients:generate --count=300 --batch=100
-php artisan receptions:generate --count=300 --batch=100
-php artisan consultations:generate --count=300 --batch=100
-php artisan rendezvous:generate --count=300 --batch=100
-//php artisan rendezvous:generate --count=30 --force
-
-php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose
-
-GET /api/v1/budgetaire/documents-strategiques/elements?document_type=ctgmof&element_type=objectif
-
-GET /api/v1/budgetaire/documents-strategiques/elements?document_type=pas&element_type=axe
-
-GET /api/v1/budgetaire/documents-strategiques?type=pas

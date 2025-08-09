@@ -1,16 +1,6 @@
 <?php
 
 namespace Database\Seeders;
-
-use Asnec\Budgetaire\database\seeders\ArticleSeeder;
-use Asnec\Budgetaire\database\seeders\CategorieLigneBudgetSeeder;
-use Asnec\Budgetaire\database\seeders\ChapitreSeeder;
-use Asnec\Budgetaire\database\seeders\ClasseLigneBudgetSeeder;
-use Asnec\Budgetaire\database\seeders\LigneBudgetaireSeeder;
-use Asnec\Budgetaire\database\seeders\LigneBudgetSeeder;
-use Asnec\Budgetaire\database\seeders\ParagrapheSeeder;
-use Asnec\Budgetaire\database\seeders\TitreSeeder;
-use Asnec\Depenses\database\seeders\TypeMandatSeeder;
 use Asnec\Referentiels\database\seeders\CategoriePrestationSeeder;
 use Asnec\Referentiels\database\seeders\CategorieRessourceSeeder;
 use Asnec\Referentiels\database\seeders\CategoryDepartmentSeeder;
@@ -36,7 +26,6 @@ use Asnec\Referentiels\database\seeders\SetpModuleSeeder;
 use Asnec\Referentiels\database\seeders\TarificationSeeder;
 use Asnec\Referentiels\database\seeders\TypeBesoinSeeder;
 use Asnec\Referentiels\database\seeders\TypeDepartmentSeeder;
-use Asnec\Referentiels\database\seeders\TypePrestationSeeder;
 use Asnec\Users\database\seeders\AgentDepartmentSeeder;
 use Asnec\Users\database\seeders\AgentSeeder;
 use Asnec\Users\database\seeders\FonctionAgentSeeder;
@@ -46,7 +35,6 @@ use Asnec\Users\database\seeders\UserGroupSeeder;
 use Asnec\Users\database\seeders\UserRoleSeeder;
 use Asnec\Users\database\seeders\UserSeeder;
 use Illuminate\Database\Seeder;
-use Asnec\Consultations\Database\Seeders\ConclusionPatientSeeder;
 class DatabaseSeeder extends Seeder
 {
     /**
@@ -97,19 +85,6 @@ class DatabaseSeeder extends Seeder
 
             DepartmentPrestationSeeder::class,
             PrestationTarificationSeeder::class,
-
-            //MODULE BUDGETAIRE
-            TitreSeeder::class,
-            ChapitreSeeder::class,
-            ArticleSeeder::class,
-            ParagrapheSeeder::class,
-            LigneBudgetaireSeeder::class,
-
-            //MODULE DEPENSES
-            //TypeMandatSeeder::class,
-
-            //MODULE CONSULTATIONS
-            ConclusionPatientSeeder::class,
         ]);
     }
 }
