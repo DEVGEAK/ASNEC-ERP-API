@@ -1,0 +1,22 @@
+{
+    "name": "asnec/users",
+    "description": "Module de gestion utilisateurs",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Asnec\\Users\\": "src/"
+        },
+        "classmap": [
+            "src/database/factories/"
+        ]
+    },
+    "authors": [
+        {
+            "name": "DevProsper",
+            "email": "prosperngouari38@gmail.com"
+        }
+    ],
+    "minimum-stability": "dev",
+    "require": {}
+}

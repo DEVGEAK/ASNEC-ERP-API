@@ -1,0 +1,18 @@
+{
+    "name": "asnec/communication",
+    "description": "Module communication pour l'envoie des sms et email",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Asnec\\Communication\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "DevProsper",
+            "email": "prosperngouari38@gmail.com"
+        }
+    ],
+    "require": {}
+}

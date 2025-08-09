@@ -1,0 +1,13 @@
+/api/v1/referentiels/departments/filter?service_urgence=1&visible_acceuil=1&status=1&type_slugs=service,assureur
+
+GET /api/v1/raa/rendez-vous/filter?etat=actif&statut=Prévu
+
+  GET /api/v1/raa/rendez-vous/filter?motif=consultation&aujourdhui=true
+
+  GET /api/v1/raa/rendez-vous/filter?mois=true&statut=Effectué
+
+  GET /api/v1/raa/rendez-vous/filter?date_rappel_aujourdhui=true
+
+  GET /api/v1/raa/rendez-vous/filter?date_programme_aujourdhui=true&etat=actif
+
+  GET /api/v1/raa/rendez-vous/filter?annee=true

@@ -1,0 +1,18 @@
+{
+    "name": "asnec/recettes",
+    "description": "Module de recette hospitalière",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Asnec\\Recettes\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "DevProsper",
+            "email": "prosperngouari38@gmail.com"
+        }
+    ],
+    "require": {}
+}

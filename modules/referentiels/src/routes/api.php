@@ -1,0 +1,226 @@
+<?php
+
+
+use Asnec\Referentiels\App\Http\Controllers\AnTypeController;
+use Asnec\Referentiels\App\Http\Controllers\CategoriePrestationController;
+use Asnec\Referentiels\App\Http\Controllers\CategoryDepartmentController;
+use Asnec\Referentiels\App\Http\Controllers\DepartmentController;
+use Asnec\Referentiels\App\Http\Controllers\GroupController;
+use Asnec\Referentiels\App\Http\Controllers\PathologieController;
+use Asnec\Referentiels\App\Http\Controllers\PermissionController;
+use Asnec\Referentiels\App\Http\Controllers\PlainteController;
+use Asnec\Referentiels\App\Http\Controllers\PrestationController;
+use Asnec\Referentiels\App\Http\Controllers\ProfessionController;
+use Asnec\Referentiels\App\Http\Controllers\RoleController;
+use Asnec\Referentiels\App\Http\Controllers\SymptomeController;
+use Asnec\Referentiels\App\Http\Controllers\TarificationController;
+use Asnec\Referentiels\App\Http\Controllers\TypePrestationController;
+use Illuminate\Support\Facades\Route;
+use Asnec\Referentiels\App\Http\Controllers\CategorieRessourceController;
+use Asnec\Referentiels\App\Http\Controllers\RessourceController;
+use Asnec\Referentiels\App\Http\Controllers\TypeBesoinController;
+use Asnec\Referentiels\App\Http\Controllers\MotifUrgenceController;
+use Asnec\Referentiels\App\Http\Controllers\MotifReferenceController;
+
+
+Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
+
+    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
+
+        //USERS
+        Route::prefix("ant-types")->group(function(){
+            Route::controller(AnTypeController::class)->group(function(){
+                Route::get("/", "getAllAntTypeAntecedents");
+                Route::get("show/{id}", "getAntTypeAntecedentById");
+                Route::post("create", "createCategoriePrestation");
+                Route::put("update/{id}", "updateCategoriePrestation");
+                Route::delete("delete/{id}", "deleteCategoriePrestation");
+            });
+        });
+
+        //USERS
+        Route::prefix("groups")->group(function(){
+            Route::controller(GroupController::class)->group(function(){
+                Route::get("/", "getAllGroups");
+                Route::get("/{id}", "getGroupById");
+                Route::post("/", "createGroup");
+                Route::put("/{id}", "updateGroup");
+                Route::delete("/{id}", "deleteGroup");
+            });
+        });
+        Route::prefix("permissions")->group(function(){
+            Route::controller(PermissionController::class)->group(function(){
+                Route::get("/", "getAllPermissions");
+                Route::get("/module/{slug}", "getPermissionsByModuleSlug");
+                Route::get("/{id}", "getPermission");
+            });
+        });
+        Route::prefix("roles")->group(function(){
+            Route::controller(RoleController::class)->group(function(){
+                Route::get("/", "getAllRoles");
+                Route::get("/{id}", "getRole");
+                Route::post("/", "createRole");
+                Route::put("/{id}", "updateRole");
+                Route::delete("/{id}", "deleteRole");
+            });
+        });
+
+        //UNITE D'ORGANISATIONS
+        Route::prefix("category-departments")->group(function(){
+            Route::controller(CategoryDepartmentController::class)->group(function(){
+                Route::get("/", "getAllCategoryDepartments");
+                Route::get("show/{id}", "getCategoryDepartmentWithDepartments");
+                Route::post("create", "createCategoryDepartment");
+                Route::put("update/{id}", "updateCategoryDepartment");
+                Route::delete("delete/{id}", "deleteCategoryDepartment");
+            });
+        });
+        Route::prefix("departments")->group(function(){
+            Route::controller(DepartmentController::class)->group(function(){
+                Route::get("/", "getAllDepartments");
+                Route::get("/filter", "filterDepartments");
+                Route::get("/visible-acceuil", "getDepartementModuleAcceuil");
+                Route::get("/assureurs", "getAllAssureurs");
+                Route::get("/services", "getAllServices");
+                Route::get("/step/{step}", "getDepartmentsByStep");
+                Route::get("/{id}", "getDepartmentById");
+                Route::post("", "createDepartment");
+                Route::put("/{id}", "updateDepartment");
+                Route::get("/fournisseurs", "getAllFournisseurs");
+                Route::get("/type/{type}", "getDepartmentsByType");
+            });
+        });
+
+        Route::prefix("professions")->group(function(){
+            Route::controller(ProfessionController::class)->group(function(){
+                Route::get("/", "getAllProfessions");
+            });
+        });
+
+        //FINANCES
+        Route::prefix("categorie-prestations")->group(function(){
+            Route::controller(CategoriePrestationController::class)->group(function(){
+                Route::get("/", "getAllCategoriePrestations");
+                Route::get("show/{id}", "getCategoriePrestationById");
+                Route::post("create", "createCategoriePrestation");
+                Route::put("update/{id}", "updateCategoriePrestation");
+                Route::delete("delete/{id}", "deleteCategoriePrestation");
+            });
+        });
+        Route::prefix("type-prestations")->group(function(){
+            Route::controller(TypePrestationController::class)->group(function(){
+                Route::get("/", "getAllTypePrestations");
+                Route::get("show/{id}", "getTypePrestationBydId");
+                Route::post("create", "createCategoriePrestation");
+                Route::put("update/{id}", "updateCategoriePrestation");
+                Route::delete("delete/{id}", "deleteCategoriePrestation");
+            });
+        });
+        Route::prefix("tarifications")->group(function(){
+            Route::controller(TarificationController::class)->group(function(){
+                Route::get("/", "getAllTarifications");
+                Route::get("show/{id}", "getTarificationById");
+                Route::post("create", "createTarification");
+                Route::put("update/{id}", "updateTarification");
+                Route::delete("delete/{id}", "deleteTarification");
+            });
+        });
+        Route::prefix("prestations")->group(function(){
+            Route::controller(PrestationController::class)->group(function(){
+                Route::get("/", "getAllPrestations");
+                Route::get("/soins", "getAllPrestationTypeSoin");
+                Route::get("/medicaments", "getAllPrestationTypeMedicament");
+                Route::get("show/{id}", "getPrestationById");
+                Route::get("by-type/{id}", "getPrestationByTypePresation");
+                Route::post("create", "createPrestation");
+                Route::put("update/{id}", "updatePrestation");
+                Route::delete("delete/{id}", "deletePrestation");
+            });
+        });
+
+        Route::prefix("pathologies")->group(function(){
+            Route::controller(PathologieController::class)->group(function(){
+                Route::get("/", "getAllPathologies");
+                Route::get("/services", "getAllPathologiesServices");
+                Route::get("show/{id}", "getPathologieById");
+                Route::post("create", "createPathologie");
+                Route::put("update/{id}", "updatePathologie");
+                Route::delete("delete/{id}", "deletePathologie");
+            });
+        });
+
+        Route::prefix("symptomes")->group(function(){
+            Route::controller(SymptomeController::class)->group(function(){
+                Route::get("/", "getAllSymptomes");
+                Route::get("/services", "getAllSymptomesServices");
+                Route::get("show/{id}", "getSymptomeById");
+                Route::post("create", "createSymptome");
+                Route::put("update/{id}", "updateSymptome");
+                Route::delete("delete/{id}", "deleteSymptome");
+            });
+        });
+
+        Route::prefix("plaintes")->group(function(){
+            Route::controller(PlainteController::class)->group(function(){
+                Route::get("/", "getAllPlaintes");
+                Route::get("/services", "getAllPlaintesServices");
+                Route::get("show/{id}", "getPlainteById");
+                Route::post("create", "createPlainte");
+                Route::put("update/{id}", "updatePlainte");
+                Route::delete("delete/{id}", "deletePlainte");
+            });
+        });
+
+        // Routes pour les catégories de ressources
+        Route::prefix('categories-ressources')->group(function () {
+            Route::get('/', [CategorieRessourceController::class, 'index']);
+            Route::get('/{id}', [CategorieRessourceController::class, 'show']);
+            Route::post('/', [CategorieRessourceController::class, 'store']);
+            Route::put('/{id}', [CategorieRessourceController::class, 'update']);
+            Route::delete('/{id}', [CategorieRessourceController::class, 'destroy']);
+        });
+
+        // Routes pour les ressources
+        Route::prefix('ressources')->group(function () {
+            Route::get('/', [RessourceController::class, 'index']);
+            Route::get('/{id}', [RessourceController::class, 'show']);
+            Route::post('/', [RessourceController::class, 'store']);
+            Route::put('/{id}', [RessourceController::class, 'update']);
+            Route::delete('/{id}', [RessourceController::class, 'destroy']);
+        });
+
+        // Routes pour le CRUD des types de besoins
+        Route::prefix('type-besoins')->group(function () {
+            Route::apiResource('', TypeBesoinController::class);
+        });
+
+        Route::prefix("type-departments")->group(function(){
+            Route::controller(\Asnec\Referentiels\App\Http\Controllers\TypeDepartmentController::class)->group(function(){
+                Route::get("/", "getAllTypeDepartments");
+                Route::get("/{id}", "getTypeDepartmentById");
+                Route::post("/", "createTypeDepartment");
+                Route::put("/{id}", "updateTypeDepartment");
+                Route::delete("/{id}", "deleteTypeDepartment");
+            });
+        });
+
+        // Routes pour les motifs d'urgence
+        Route::prefix('motif-urgences')->group(function () {
+            Route::get('/', [MotifUrgenceController::class, 'getAllMotifUrgences']);
+            Route::get('/{id}', [MotifUrgenceController::class, 'getMotifUrgence']);
+            Route::post('/', [MotifUrgenceController::class, 'createMotifUrgence']);
+            Route::put('/{id}', [MotifUrgenceController::class, 'updateMotifUrgence']);
+            Route::delete('/{id}', [MotifUrgenceController::class, 'deleteMotifUrgence']);
+        });
+
+        // Routes pour les motifs de référence
+        Route::prefix('motif-references')->group(function () {
+            Route::get('/', [MotifReferenceController::class, 'getAllMotifReferences']);
+            Route::get('/{id}', [MotifReferenceController::class, 'getMotifReference']);
+            Route::post('/', [MotifReferenceController::class, 'createMotifReference']);
+            Route::put('/{id}', [MotifReferenceController::class, 'updateMotifReference']);
+            Route::delete('/{id}', [MotifReferenceController::class, 'deleteMotifReference']);
+        });
+
+    });
+});

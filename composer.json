@@ -1,0 +1,103 @@
+{
+    "name": "laravel/laravel",
+    "type": "project",
+    "description": "The skeleton application for the Laravel framework.",
+    "keywords": ["laravel", "framework"],
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "laravel/framework": "12.1.1.0",
+        "laravel/passport": "^12.3.0",
+        "laravel/tinker": "^2.9.0"
+    },
+    "require-dev": {
+        "fakerphp/faker": "^1.23.1",
+        "laravel/pint": "^1.17.2",
+        "laravel/sail": "^1.31.1",
+        "mockery/mockery": "^1.6.12",
+        "nunomaduro/collision": "^8.4.0",
+        "phpunit/phpunit": "^11.3.1",
+        "ext-simplexml": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Asnec\\": "asnec/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/",
+
+            "Modules\\Users\\Database\\Seeders\\": "modules/users/src/database/seeders/",
+            "Modules\\Users\\Database\\factories\\": "modules/users/src/database/factories/",
+
+            "Asnec\\Referentiels\\Database\\Seeders\\": "modules/referentiels/src/database/seeders/",
+            "Modules\\Referentiels\\Database\\factories\\": "modules/referentiels/src/database/factories/",
+
+            "Asnec\\Raa\\Database\\Seeders\\": "modules/raa/src/database/seeders/",
+            "Modules\\Raa\\Database\\factories\\": "modules/raa/src/database/factories/",
+
+            "Asnec\\Consultations\\Database\\Seeders\\": "modules/consultations/src/database/seeders/",
+            "Asnec\\Consultations\\Database\\factories\\": "modules/consultations/src/database/factories/",
+
+            "Modules\\Budgetaire\\Database\\Seeders\\": "modules/budgetaire/src/database/seeders/",
+
+            "Modules\\Recettes\\Database\\Seeders\\": "modules/recettes/src/database/seeders/",
+
+            "Modules\\Communication\\Database\\Seeders\\": "modules/communication/src/database/seeders/"
+        },
+        "files": [
+            "app/Helpers/SmsHelpers.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/",
+            "Asnec\\Users\\": "modules/users/src",
+            "Asnec\\Referentiels\\": "modules/referentiels/src",
+            "Asnec\\Raa\\": "modules/raa/src",
+            "Asnec\\Consultations\\": "modules/consultations/src",
+            "Asnec\\Budgetaire\\": "modules/budgetaire/src",
+            "Asnec\\Recettes\\": "modules/recettes/src",
+            "Asnec\\Depenses\\": "modules/depenses/src",
+            "Asnec\\Communication\\": "modules/communication/src",
+            "Asnec\\Referentiels\\App\\Models\\": "modules/referentiels/src/App/Models/",
+            "Asnec\\Consultations\\App\\Models\\": "modules/consultations/src/App/Models/",
+            "Asnec\\Budgetaire\\App\\Models\\": "modules/budgetaire/src/App/Models/",
+            "Asnec\\Recettes\\App\\Models\\": "modules/recettes/src/App/Models/",
+            "Asnec\\Depenses\\App\\Models\\": "modules/depenses/src/App/Models/",
+            "Asnec\\Communication\\\\App\\Models\\": "modules/communication/src/App/Models/"
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "post-update-cmd": [
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
+        ],
+        "post-root-package-install": [
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+        ],
+        "post-create-project-cmd": [
+            "@php artisan key:generate --ansi",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
+            "@php artisan migrate --graceful --ansi"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

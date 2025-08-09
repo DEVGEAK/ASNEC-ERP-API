@@ -1,0 +1,11 @@
+<?php
+
+namespace Asnec\Referentiels\App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Intrant extends Model
+{
+    use HasFactory;
+}
