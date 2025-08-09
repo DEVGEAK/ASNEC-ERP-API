@@ -30,19 +30,8 @@
             "Modules\\Users\\Database\\factories\\": "modules/users/src/database/factories/",
 
             "Asnec\\Referentiels\\Database\\Seeders\\": "modules/referentiels/src/database/seeders/",
-            "Modules\\Referentiels\\Database\\factories\\": "modules/referentiels/src/database/factories/",
-
             "Asnec\\Raa\\Database\\Seeders\\": "modules/raa/src/database/seeders/",
-            "Modules\\Raa\\Database\\factories\\": "modules/raa/src/database/factories/",
-
-            "Asnec\\Consultations\\Database\\Seeders\\": "modules/consultations/src/database/seeders/",
-            "Asnec\\Consultations\\Database\\factories\\": "modules/consultations/src/database/factories/",
-
-            "Modules\\Budgetaire\\Database\\Seeders\\": "modules/budgetaire/src/database/seeders/",
-
-            "Modules\\Recettes\\Database\\Seeders\\": "modules/recettes/src/database/seeders/",
-
-            "Modules\\Communication\\Database\\Seeders\\": "modules/communication/src/database/seeders/"
+            "Modules\\Raa\\Database\\factories\\": "modules/raa/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -54,16 +43,8 @@
             "Asnec\\Users\\": "modules/users/src",
             "Asnec\\Referentiels\\": "modules/referentiels/src",
             "Asnec\\Raa\\": "modules/raa/src",
-            "Asnec\\Consultations\\": "modules/consultations/src",
-            "Asnec\\Budgetaire\\": "modules/budgetaire/src",
-            "Asnec\\Recettes\\": "modules/recettes/src",
-            "Asnec\\Depenses\\": "modules/depenses/src",
             "Asnec\\Communication\\": "modules/communication/src",
             "Asnec\\Referentiels\\App\\Models\\": "modules/referentiels/src/App/Models/",
-            "Asnec\\Consultations\\App\\Models\\": "modules/consultations/src/App/Models/",
-            "Asnec\\Budgetaire\\App\\Models\\": "modules/budgetaire/src/App/Models/",
-            "Asnec\\Recettes\\App\\Models\\": "modules/recettes/src/App/Models/",
-            "Asnec\\Depenses\\App\\Models\\": "modules/depenses/src/App/Models/",
             "Asnec\\Communication\\\\App\\Models\\": "modules/communication/src/App/Models/"
         }
     },
