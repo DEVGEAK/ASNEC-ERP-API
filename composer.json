@@ -45,7 +45,8 @@
             "Asnec\\Raa\\": "modules/raa/src",
             "Asnec\\Communication\\": "modules/communication/src",
             "Asnec\\Referentiels\\App\\Models\\": "modules/referentiels/src/App/Models/",
-            "Asnec\\Communication\\\\App\\Models\\": "modules/communication/src/App/Models/"
+            "Asnec\\Communication\\\\App\\Models\\": "modules/communication/src/App/Models/",
+            "Asnec\\Stocks\\": "modules/stocks/src"
         }
     },
     "scripts": {

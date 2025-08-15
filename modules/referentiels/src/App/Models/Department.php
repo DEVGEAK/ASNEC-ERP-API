@@ -16,6 +16,14 @@ class Department extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'status' => 'boolean',
+        'visible_acceuil' => 'boolean',
+        'service_urgence' => 'boolean',
+        'latitude' => 'decimal:8',
+        'longitude' => 'decimal:8',
+    ];
+
     public function agents(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(Agent::class, "agent_department",

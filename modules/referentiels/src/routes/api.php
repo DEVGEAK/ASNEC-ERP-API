@@ -21,6 +21,9 @@ use Asnec\Referentiels\App\Http\Controllers\RessourceController;
 use Asnec\Referentiels\App\Http\Controllers\TypeBesoinController;
 use Asnec\Referentiels\App\Http\Controllers\MotifUrgenceController;
 use Asnec\Referentiels\App\Http\Controllers\MotifReferenceController;
+use Asnec\Referentiels\App\Http\Controllers\CategoryArticleController;
+use Asnec\Referentiels\App\Http\Controllers\ArticleController;
+use Asnec\Referentiels\App\Http\Controllers\TiersController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -220,6 +223,39 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::post('/', [MotifReferenceController::class, 'createMotifReference']);
             Route::put('/{id}', [MotifReferenceController::class, 'updateMotifReference']);
             Route::delete('/{id}', [MotifReferenceController::class, 'deleteMotifReference']);
+        });
+
+        // Routes pour les catégories d'articles
+        Route::prefix('categorie-articles')->group(function () {
+            Route::get('/', [CategoryArticleController::class, 'index']);
+            Route::get('/{id}', [CategoryArticleController::class, 'show']);
+            Route::post('/', [CategoryArticleController::class, 'store']);
+            Route::put('/{id}', [CategoryArticleController::class, 'update']);
+            Route::delete('/{id}', [CategoryArticleController::class, 'destroy']);
+        });
+
+        // Routes pour les articles
+        Route::prefix('articles')->group(function () {
+            Route::get('/', [ArticleController::class, 'index']);
+            Route::get('/{id}', [ArticleController::class, 'show']);
+            Route::post('/', [ArticleController::class, 'store']);
+            Route::put('/{id}', [ArticleController::class, 'update']);
+            Route::delete('/{id}', [ArticleController::class, 'destroy']);
+            Route::get('/category/{categoryId}', [ArticleController::class, 'getByCategory']);
+            Route::get('/type-usage/{typeUsage}', [ArticleController::class, 'getByTypeUsage']);
+        });
+
+        // Routes pour les tiers
+        Route::prefix('tiers')->group(function () {
+            Route::get('/', [TiersController::class, 'index']);
+            Route::get('/{id}', [TiersController::class, 'show']);
+            Route::post('/', [TiersController::class, 'store']);
+            Route::put('/{id}', [TiersController::class, 'update']);
+            Route::delete('/{id}', [TiersController::class, 'destroy']);
+            Route::get('/clients', [TiersController::class, 'getClients']);
+            Route::get('/prospects', [TiersController::class, 'getProspects']);
+            Route::get('/fournisseurs', [TiersController::class, 'getFournisseurs']);
+            Route::put('/{id}/convert-to-client', [TiersController::class, 'convertProspectToClient']);
         });
 
     });

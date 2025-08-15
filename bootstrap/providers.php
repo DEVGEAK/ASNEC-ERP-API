@@ -9,4 +9,5 @@ return [
     Asnec\Referentiels\ReferentielServiceProvider::class,
     Asnec\Users\UserServiceProvider::class,
     \Asnec\Communication\CommunicationServiceProvider::class,
+    \Asnec\Stocks\StocksServiceProvider::class,
 ];

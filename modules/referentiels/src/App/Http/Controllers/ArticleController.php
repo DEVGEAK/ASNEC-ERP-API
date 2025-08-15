@@ -1,0 +1,107 @@
+<?php
+
+namespace Asnec\Referentiels\App\Http\Controllers;
+
+use App\Http\Controllers\ApiResponse;
+use Asnec\Referentiels\App\Http\Request\StoreArticleRequest;
+use Asnec\Referentiels\App\Http\Request\UpdateArticleRequest;
+use Asnec\Referentiels\App\Models\Article;
+use Asnec\Referentiels\App\Models\CategoryArticle;
+use Asnec\Referentiels\App\Services\ArticleService;
+use Exception;
+use Illuminate\Http\Request;
+
+class ArticleController extends ApiResponse
+{
+    protected ArticleService $articleService;
+
+    public function __construct(ArticleService $articleService)
+    {
+        $this->articleService = $articleService;
+    }
+    public function index(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only(['actif', 'type_usage', 'categorie_id', 'search']);
+            $articles = $this->articleService->filterArticles($filters);
+            return $this->sendSuccessResponse("Liste des articles", $articles);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function show($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $article = $this->articleService->getAllArticles($id);
+            return $this->sendSuccessResponse("Article trouvé", $article);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function store(StoreArticleRequest $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $article = $this->articleService->createArticle($request->validated());
+            return $this->sendSuccessResponse("Article créé", $article);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function update(UpdateArticleRequest $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $article = $this->articleService->updateArticle($request->validated(), $id);
+            return $this->sendSuccessResponse("Article modifié", $article);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function destroy($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $article = Article::findOrFail($id);
+            
+            $article->deleted_by = auth()->id();
+            $article->save();
+            $article->delete();
+            
+            return $this->sendSuccessResponse("Article supprimé", $article);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getByCategory($categoryId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $articles = $this->articleService->getArticlesByCategory($categoryId);
+            return $this->sendSuccessResponse("Articles par catégorie", $articles);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getByTypeUsage($typeUsage): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $articles = $this->articleService->getArticlesByType($typeUsage);
+            return $this->sendSuccessResponse("Articles par type", $articles);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getActiveArticles(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $articles = $this->articleService->getActiveArticles();
+            return $this->sendSuccessResponse("Articles actifs", $articles);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+}

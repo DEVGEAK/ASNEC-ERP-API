@@ -1,0 +1,107 @@
+<?php
+
+namespace Asnec\Stocks\App\Http\Request;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreEntreeRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            // Structure principale
+            "entree" => "required|array",
+            "entree.numero" => "nullable|string|max:50",
+            "entree.date_entree" => "required|date",
+            "entree.entrepot_id" => "required|exists:departments,id",
+            "entree.fournisseur_id" => "nullable|exists:tiers,id",
+            "entree.type_entree" => "required|in:ACHAT,RETOUR_CHANTIER,TRANSFERT,AJUSTEMENT,AUTRE",
+            "entree.bon_livraison" => "nullable|string|max:100",
+            "entree.statut" => "nullable|in:BROUILLON,VALIDEE,ANNULEE",
+            "entree.observations" => "nullable|string",
+            
+            // Articles
+            "articles" => "required|array|min:1",
+            "articles.*.article_id" => "required|exists:articles,id",
+            "articles.*.quantite" => "required|numeric|min:0.01",
+            "articles.*.prix_unitaire_ht" => "nullable|numeric|min:0",
+            "articles.*.prix_unitaire_ttc" => "nullable|numeric|min:0",
+            "articles.*.taux_tva" => "nullable|numeric|min:0|max:100",
+            "articles.*.date_peremption" => "nullable|date|after:today",
+            "articles.*.date_fabrication" => "nullable|date|before_or_equal:today",
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            // Messages pour l'entrée
+            "entree.required" => "Les informations de l'entrée sont obligatoires",
+            "entree.array" => "Les informations de l'entrée doivent être un objet",
+            "entree.numero.max" => "Le numéro d'entrée ne doit pas dépasser 50 caractères",
+            "entree.date_entree.required" => "La date d'entrée est obligatoire",
+            "entree.date_entree.date" => "La date d'entrée doit être une date valide",
+            "entree.entrepot_id.required" => "L'entrepôt est obligatoire",
+            "entree.entrepot_id.exists" => "L'entrepôt sélectionné n'existe pas",
+            "entree.fournisseur_id.exists" => "Le fournisseur sélectionné n'existe pas",
+            "entree.type_entree.required" => "Le type d'entrée est obligatoire",
+            "entree.type_entree.in" => "Le type d'entrée doit être ACHAT, RETOUR_CHANTIER, TRANSFERT, AJUSTEMENT ou AUTRE",
+            "entree.bon_livraison.max" => "Le bon de livraison ne doit pas dépasser 100 caractères",
+            "entree.statut.in" => "Le statut doit être BROUILLON, VALIDEE ou ANNULEE",
+            
+            // Messages pour les articles
+            "articles.required" => "Au moins un article est obligatoire",
+            "articles.array" => "Les articles doivent être un tableau",
+            "articles.min" => "Au moins un article est requis",
+            "articles.*.article_id.required" => "L'article est obligatoire",
+            "articles.*.article_id.exists" => "L'article sélectionné n'existe pas",
+            "articles.*.quantite.required" => "La quantité est obligatoire",
+            "articles.*.quantite.numeric" => "La quantité doit être numérique",
+            "articles.*.quantite.min" => "La quantité doit être supérieure à 0",
+            "articles.*.prix_unitaire_ht.numeric" => "Le prix unitaire HT doit être numérique",
+            "articles.*.prix_unitaire_ht.min" => "Le prix unitaire HT doit être positif",
+            "articles.*.prix_unitaire_ttc.numeric" => "Le prix unitaire TTC doit être numérique",
+            "articles.*.prix_unitaire_ttc.min" => "Le prix unitaire TTC doit être positif",
+            "articles.*.taux_tva.numeric" => "Le taux de TVA doit être numérique",
+            "articles.*.taux_tva.min" => "Le taux de TVA doit être positif",
+            "articles.*.taux_tva.max" => "Le taux de TVA ne peut pas dépasser 100%",
+            "articles.*.date_peremption.date" => "La date de péremption doit être une date valide",
+            "articles.*.date_peremption.after" => "La date de péremption doit être future",
+            "articles.*.date_fabrication.date" => "La date de fabrication doit être une date valide",
+            "articles.*.date_fabrication.before_or_equal" => "La date de fabrication ne peut pas être dans le futur",
+        ];
+    }
+
+    /**
+     * Préparer les données pour la validation et le traitement
+     */
+    public function validated($key = null, $default = null)
+    {
+        $validated = parent::validated($key, $default);
+        
+        // Fusionner entree et articles au même niveau pour compatibilité avec le service
+        $data = $validated['entree'];
+        $data['articles'] = $validated['articles'];
+        
+        // Ajouter le code_entree si fourni dans numero
+        if (isset($data['numero'])) {
+            $data['code_entree'] = $data['numero'];
+            unset($data['numero']);
+        }
+        
+        return $data;
+    }
+}

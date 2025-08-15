@@ -24,13 +24,18 @@ class UpdateDepartmentRequest extends FormRequest
     {
         return [
             "name" => "required|unique:departments,name," . $this->route("id"),
-            "description" => "required",
+            "description" => "nullable|string",
             "category_department_id" => "nullable|exists:category_departments,id",
             "type_department_id" => "required|exists:type_departments,id",
+            "type" => "required|in:ENTREPOT_CENTRAL,ENTREPOT_RELAIS,ENTREPOT_CHANTIER,DEPARTMENT",
             "adresse" => "nullable|string",
-            "telephone" => "nullable|numeric",
-            "visible_acceuil" => "nullable|numeric",
+            "telephone" => "nullable|string|max:20",
             "email" => "nullable|email",
+            "latitude" => "nullable|numeric",
+            "longitude" => "nullable|numeric",
+            "responsable_nom" => "nullable|string|max:100",
+            "responsable_telephone" => "nullable|string|max:20",
+            "visible_acceuil" => "nullable|boolean",
             "status" => "boolean",
             "service_urgence" => "boolean",
             "parent_id" => "nullable|exists:departments,id",
@@ -42,14 +47,20 @@ class UpdateDepartmentRequest extends FormRequest
         return [
             "name.required" => "Le nom du département est obligatoire",
             "name.unique" => "Le nom du département est déjà utilisé",
-            "description.required" => "La description du département est obligatoire",
-            "category_department_id.required" => "La catégorie du département est obligatoire",
             "category_department_id.exists" => "La catégorie sélectionnée n'existe pas",
             "type_department_id.required" => "Le type de département est obligatoire",
             "type_department_id.exists" => "Le type sélectionné n'existe pas",
-            "telephone.regex" => "Le numéro de téléphone doit être valide",
+            "type.required" => "Le type de département est obligatoire",
+            "type.in" => "Le type de département doit être ENTREPOT_CENTRAL, ENTREPOT_RELAIS, ENTREPOT_CHANTIER ou DEPARTMENT",
+            "telephone.max" => "Le numéro de téléphone ne doit pas dépasser 20 caractères",
             "email.email" => "L'adresse email doit être valide",
-            "status.boolean" => "Le statut doit être un booléen"
+            "latitude.numeric" => "La latitude doit être numérique",
+            "longitude.numeric" => "La longitude doit être numérique",
+            "responsable_nom.max" => "Le nom du responsable ne doit pas dépasser 100 caractères",
+            "responsable_telephone.max" => "Le téléphone du responsable ne doit pas dépasser 20 caractères",
+            "status.boolean" => "Le statut doit être un booléen",
+            "service_urgence.boolean" => "Service urgence doit être un booléen",
+            "visible_acceuil.boolean" => "Visible accueil doit être un booléen",
         ];
     }
 }

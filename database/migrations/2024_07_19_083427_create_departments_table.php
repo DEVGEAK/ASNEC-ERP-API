@@ -18,14 +18,21 @@ return new class extends Migration
             $table->unsignedBigInteger("category_department_id")->nullable();
             $table->unsignedBigInteger("type_department_id");
             $table->string("name")->unique();
-            $table->string("description")->nullable();
             $table->string("slug")->nullable();
             $table->string("adresse")->nullable();
             $table->string("telephone")->nullable();
+            $table->string("latitude")->nullable();
+            $table->string("longitude")->nullable();
             $table->string("email")->nullable();
             $table->boolean("status")->default(false);
-            $table->boolean("visible_acceuil")->default(false);
-            $table->boolean("service_urgence")->default(false);
+            $table->enum('type', 
+            ['ENTREPOT_CENTRAL', 
+            'ENTREPOT_RELAIS', 
+            'ENTREPOT_CHANTIER', 
+            'DEPARTMENT'])->default('DEPARTMENT');
+            $table->text('description')->nullable();
+            $table->string('responsable_nom', 100)->nullable();
+            $table->string('responsable_telephone', 20)->nullable();
             $table->unsignedBigInteger("parent_id")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();

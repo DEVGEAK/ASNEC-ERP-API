@@ -1,0 +1,18 @@
+{
+    "name": "asnec/stocks",
+    "description": "Module d'élaboration des PAS et budgetaire",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Asnec\\Stocks\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "DevProsper",
+            "email": "prosperngouari38@gmail.com"
+        }
+    ],
+    "require": {}
+}
