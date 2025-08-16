@@ -21,6 +21,9 @@ return new class extends Migration
             $table->decimal('stock_avant', 10, 2)->default(0);
             $table->decimal('stock_apres', 10, 2)->default(0);
             $table->datetime('date_mouvement');
+            $table->string('reference_mouvement')->nullable();
+            $table->string('reference_type')->nullable();
+            $table->unsignedBigInteger('reference_id')->nullable();
             $table->unsignedBigInteger('created_by');
 
             $table->foreign('article_id')

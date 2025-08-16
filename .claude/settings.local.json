@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(php artisan make:migration:*)"
+      "Bash(php artisan make:migration:*)",
+      "Bash(php artisan:*)",
+      "Bash(php:*)"
     ],
     "deny": [],
     "ask": [],

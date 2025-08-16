@@ -402,59 +402,112 @@ class EntreeService implements EntreeInterface
      */
     private function processValidationArticle(Entree $entree): void 
     {
+        Log::info("Début processValidationArticle pour entrée ID: " . $entree->id);
+        Log::info("Nombre d'articles dans l'entrée: " . $entree->articles()->count());
+        
         foreach ($entree->articles as $entreeArticle) {
+            Log::info("Traitement article ID: " . $entreeArticle->article_id . " - Quantité: " . $entreeArticle->quantite_recu);
             $articleId = $entreeArticle->article_id;
             $entrepotId = $entree->entrepot_id;
 
-            // 1. Recherche ou création du lot
+            // 1. Recherche ou création du lot (UN SEUL LOT PAR ARTICLE ET ENTREPÔT)
+            Log::info("Recherche/création lot pour article $articleId dans entrepôt $entrepotId");
             $lot = $this->findOrCreateLot($articleId, $entrepotId);
+            Log::info("Lot trouvé/créé ID: " . $lot->id);
 
-            // 2. Calcul du stock avant
+            // 2. Calcul du stock avant (pour le mouvement)
             $stockAvant = $lot->quantite_physique;
 
-            // 3. Ajout du stock au lot
-            $this->ajouterStockAuLot($lot, $entreeArticle);
+            // 3. Récupérer le prix d'achat de la commande liée (si disponible)
+            $prixAchat = 0;
+            if ($entree->commande_id) {
+                $commandeArticle = CommandeArticle::where('commande_id', $entree->commande_id)
+                    ->where('article_id', $articleId)
+                    ->first();
+                if ($commandeArticle && $commandeArticle->prix_unitaire) {
+                    $prixAchat = $commandeArticle->prix_unitaire;
+                }
+            }
 
-            // 4. Création du mouvement de stock
+            // 4. Ajout du stock au lot avec mise à jour des prix
+            Log::info("Ajout stock au lot - Stock avant: $stockAvant, Prix achat: $prixAchat");
+            $this->ajouterStockAuLot($lot, $entreeArticle, $prixAchat);
+
+            // 5. Calcul du stock après (pour le mouvement)
+            $lot->refresh(); // Recharger le lot depuis la base
+            $stockApres = $lot->quantite_physique;
+            Log::info("Stock après ajout: $stockApres");
+
+            // 6. Création du mouvement de stock
+            Log::info("Création mouvement de stock");
             $this->creerMouvementStock(
                 $articleId,
                 $entrepotId,
                 $entreeArticle->quantite_recu,
                 $stockAvant,
-                $lot->quantite_physique,
+                $stockApres,
                 $entree->id
             );
+            Log::info("Mouvement créé avec succès");
         }
     }
     
     /**
-     * Trouver ou créer un lot d'article
+     * Trouver ou créer un lot d'article (UN SEUL LOT PAR ARTICLE ET ENTREPÔT)
      */
     private function findOrCreateLot(int $articleId, int $entrepotId): LotArticle
     {
-        return LotArticle::firstOrCreate([
-            'article_id' => $articleId,
-            'entrepot_id' => $entrepotId,
-        ], [
-            'numero_lot' => 'LOT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT),
-            'quantite_physique' => 0,
-            'quantite_virtuelle' => 0,
-            'quantite_disponible' => 0,
-            'quantite_reservee' => 0,
-            'prix_achat' => 0,
-            'prix_vente' => 0,
-        ]);
+        // Chercher le lot existant pour cet article dans cet entrepôt
+        $lot = LotArticle::where('article_id', $articleId)
+            ->where('entrepot_id', $entrepotId)
+            ->first();
+            
+        // Si aucun lot n'existe, en créer un nouveau
+        if (!$lot) {
+            $lot = LotArticle::create([
+                'article_id' => $articleId,
+                'entrepot_id' => $entrepotId,
+                'numero_lot' => 'LOT-' . date('Y') . '-' . $articleId . '-' . $entrepotId,
+                'quantite_physique' => 0,
+                'quantite_virtuelle' => 0,
+                'quantite_disponible' => 0,
+                'quantite_reservee' => 0,
+                'date_peremption' => null,
+                'date_fabrication' => null,
+                'prix_achat' => 0,
+                'prix_vente' => 0,
+            ]);
+        }
+        
+        return $lot;
     }
     
     /**
-     * Ajouter du stock au lot
+     * Ajouter du stock au lot et mettre à jour les prix
      */
-    private function ajouterStockAuLot(LotArticle $lot, EntreeArticle $entreeArticle): void
+    private function ajouterStockAuLot(LotArticle $lot, EntreeArticle $entreeArticle, float $prixAchat = 0): void
     {
+        $nouvelleQuantitePhysique = $lot->quantite_physique + $entreeArticle->quantite_recu;
+        $nouvelleQuantiteVirtuelle = $lot->quantite_virtuelle + $entreeArticle->quantite_recu;
+        $nouvelleQuantiteDisponible = $lot->quantite_disponible + $entreeArticle->quantite_recu;
+        
+        // Calcul du prix d'achat moyen pondéré si un nouveau prix est fourni
+        $nouveauPrixAchat = $lot->prix_achat; // Garder l'ancien prix par défaut
+        
+        if ($prixAchat > 0 && $lot->quantite_physique > 0) {
+            // Prix moyen pondéré = (ancien_stock × ancien_prix + nouveau_stock × nouveau_prix) / stock_total
+            $nouveauPrixAchat = (($lot->quantite_physique * $lot->prix_achat) + ($entreeArticle->quantite_recu * $prixAchat)) / $nouvelleQuantitePhysique;
+        } elseif ($prixAchat > 0) {
+            // Si c'est le premier stock, utiliser directement le nouveau prix
+            $nouveauPrixAchat = $prixAchat;
+        }
+        
         $lot->update([
-            'quantite_physique' => $lot->quantite_physique + $entreeArticle->quantite_recu,
-            'quantite_virtuelle' => $lot->quantite_virtuelle + $entreeArticle->quantite_recu,
-            'quantite_disponible' => $lot->quantite_disponible + $entreeArticle->quantite_recu,
+            'quantite_physique' => $nouvelleQuantitePhysique,
+            'quantite_virtuelle' => $nouvelleQuantiteVirtuelle,
+            'quantite_disponible' => $nouvelleQuantiteDisponible,
+            'prix_achat' => $nouveauPrixAchat,
+            // Mettre à jour les dates seulement si elles sont fournies
             'date_peremption' => $entreeArticle->date_peremption ?? $lot->date_peremption,
             'date_fabrication' => $entreeArticle->date_fabrication ?? $lot->date_fabrication,
         ]);
@@ -471,17 +524,14 @@ class EntreeService implements EntreeInterface
         float $stockApres,
         int $entreeId
     ): void {
-        Mouvement::create([
-            'article_id' => $articleId,
-            'entrepot_id' => $entrepotId,
-            'type_mouvement' => 'ENTREE',
-            'quantite' => $quantite,
-            'numero_lot' => 'ENT-' . $entreeId,
-            'stock_avant' => $stockAvant,
-            'stock_apres' => $stockApres,
-            'date_mouvement' => now(),
-            'created_by' => $this->getAuthenticatedUserId(),
-        ]);
+        Mouvement::enregistrerEntree(
+            $articleId,
+            $entrepotId,
+            $quantite,
+            $stockAvant,
+            $this->getAuthenticatedUserId(),
+            $entreeId
+        );
     }
 
     /**
