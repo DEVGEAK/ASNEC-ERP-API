@@ -28,15 +28,17 @@ class StoreEntreeRequest extends FormRequest
             "entree.date_entree" => "required|date",
             "entree.entrepot_id" => "required|exists:departments,id",
             "entree.fournisseur_id" => "nullable|exists:tiers,id",
-            "entree.type_entree" => "required|in:ACHAT,RETOUR_CHANTIER,TRANSFERT,AJUSTEMENT,AUTRE",
+            "entree.type_entree" => "required|in:ACHAT,RETOUR_CHANTIER,TRANSFERT,AJUSTEMENT,RECEPTION_COMMANDE,AUTRE",
+            "entree.commande_id" => "nullable|exists:commandes,id",
+            "entree.numero_bon_livraison" => "nullable|string|max:100",
             "entree.bon_livraison" => "nullable|string|max:100",
             "entree.statut" => "nullable|in:BROUILLON,VALIDEE,ANNULEE",
             "entree.observations" => "nullable|string",
-            
+
             // Articles
             "articles" => "required|array|min:1",
             "articles.*.article_id" => "required|exists:articles,id",
-            "articles.*.quantite" => "required|numeric|min:0.01",
+            "articles.*.quantite_recu" => "required|numeric|min:0.01",
             "articles.*.prix_unitaire_ht" => "nullable|numeric|min:0",
             "articles.*.prix_unitaire_ttc" => "nullable|numeric|min:0",
             "articles.*.taux_tva" => "nullable|numeric|min:0|max:100",
@@ -58,10 +60,12 @@ class StoreEntreeRequest extends FormRequest
             "entree.entrepot_id.exists" => "L'entrepôt sélectionné n'existe pas",
             "entree.fournisseur_id.exists" => "Le fournisseur sélectionné n'existe pas",
             "entree.type_entree.required" => "Le type d'entrée est obligatoire",
-            "entree.type_entree.in" => "Le type d'entrée doit être ACHAT, RETOUR_CHANTIER, TRANSFERT, AJUSTEMENT ou AUTRE",
+            "entree.type_entree.in" => "Le type d'entrée doit être ACHAT, RETOUR_CHANTIER, TRANSFERT, AJUSTEMENT, RECEPTION_COMMANDE ou AUTRE",
+            "entree.commande_id.exists" => "La commande sélectionnée n'existe pas",
+            "entree.numero_bon_livraison.max" => "Le numéro de bon de livraison ne doit pas dépasser 100 caractères",
             "entree.bon_livraison.max" => "Le bon de livraison ne doit pas dépasser 100 caractères",
             "entree.statut.in" => "Le statut doit être BROUILLON, VALIDEE ou ANNULEE",
-            
+
             // Messages pour les articles
             "articles.required" => "Au moins un article est obligatoire",
             "articles.array" => "Les articles doivent être un tableau",
@@ -91,17 +95,17 @@ class StoreEntreeRequest extends FormRequest
     public function validated($key = null, $default = null)
     {
         $validated = parent::validated($key, $default);
-        
+
         // Fusionner entree et articles au même niveau pour compatibilité avec le service
         $data = $validated['entree'];
         $data['articles'] = $validated['articles'];
-        
+
         // Ajouter le code_entree si fourni dans numero
         if (isset($data['numero'])) {
             $data['code_entree'] = $data['numero'];
             unset($data['numero']);
         }
-        
+
         return $data;
     }
 }

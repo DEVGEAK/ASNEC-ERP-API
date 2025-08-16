@@ -21,7 +21,7 @@ return new class extends Migration
             $table->date('date_emission');
             $table->date('date_besoin'); // Date à laquelle les articles sont nécessaires
             $table->enum('priorite', ['URGENT', 'HAUTE', 'NORMALE', 'BASSE'])->default('NORMALE');
-            $table->enum('statut', ['BROUILLON', 'VALIDEE', 'APPROUVEE', 'REJETEE', 'SATISFAITE', 'PARTIELLEMENT_SATISFAITE'])->default('BROUILLON');
+            $table->enum('statut', ['BROUILLON', 'TRAITE', 'VALIDEE', 'APPROUVEE', 'REJETEE', 'SATISFAITE', 'PARTIELLEMENT_SATISFAITE'])->default('BROUILLON');
             $table->text('motif_rejet')->nullable();
             $table->timestamp('date_validation')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();

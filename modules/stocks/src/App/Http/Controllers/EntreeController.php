@@ -158,4 +158,14 @@ class EntreeController extends ApiResponse
             return $this->sendErrorResponse($e);
         }
     }
+
+    public function getByCommande($commandeId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $entrees = $this->entreeService->getEntreesByCommande($commandeId);
+            return $this->sendSuccessResponse("Entrées par commande", $entrees);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
 }

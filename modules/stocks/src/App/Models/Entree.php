@@ -35,8 +35,8 @@ class Entree extends Model
 
     protected $casts = [
         'date_entree' => 'date',
-        'montant_total_ht' => 'decimal:2',
-        'montant_total_ttc' => 'decimal:2',
+        'montant_total' => 'decimal:2',
+        'validated_at' => 'datetime',
     ];
 
     public function entrepot(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -54,9 +54,10 @@ class Entree extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function updated_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+
+    public function commande(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return $this->belongsTo(\Asnec\Stocks\App\Models\Commande::class, 'commande_id');
     }
 
     public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany

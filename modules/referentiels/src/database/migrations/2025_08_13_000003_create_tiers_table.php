@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('code_tiers', 20)->unique();
             $table->enum('type', ['CLIENT', 'PROSPECT', 'FOURNISSEUR']);
-            $table->enum('type_personne', ['PARTICULIER', 'PROFESSIONNEL', 'ENTREPRISE_BTP']);
+            $table->enum('type_personne', ['MORALE', 'PHYSIQUE']);
             $table->string('raison_sociale', 200);
             $table->string('nom', 100)->nullable();
             $table->string('prenom', 100)->nullable();

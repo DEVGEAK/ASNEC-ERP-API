@@ -1,6 +1,8 @@
 <?php
 use Illuminate\Support\Facades\Route;
 use Asnec\Stocks\App\Http\Controllers\ExpressionBesoinController;
+use Asnec\Stocks\App\Http\Controllers\CommandeController;
+use Asnec\Stocks\App\Http\Controllers\EntreeController;
 
 Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
@@ -30,6 +32,54 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::post('/{id}/validate', [ExpressionBesoinController::class, 'validate']);
             Route::post('/{id}/approve', [ExpressionBesoinController::class, 'approve']);
             Route::post('/{id}/reject', [ExpressionBesoinController::class, 'reject']);
+        });
+
+        // Routes pour les commandes
+        Route::prefix('commandes')->group(function () {
+            // CRUD de base
+            Route::get('/', [CommandeController::class, 'index']);
+            Route::post('/', [CommandeController::class, 'store']);
+            Route::get('/{id}', [CommandeController::class, 'show']);
+            Route::put('/{id}', [CommandeController::class, 'update']);
+            Route::delete('/{id}', [CommandeController::class, 'destroy']);
+            
+            // Routes par statut
+            Route::get('/statut/{statut}', [CommandeController::class, 'getByStatut']);
+            Route::get('/en-attente', [CommandeController::class, 'getEnAttente']);
+            Route::get('/confirmees', [CommandeController::class, 'getConfirmees']);
+            Route::get('/livrees', [CommandeController::class, 'getLivrees']);
+            
+            // Routes par fournisseur et expression de besoin
+            Route::get('/fournisseur/{fournisseurId}', [CommandeController::class, 'getByFournisseur']);
+            Route::get('/expression-besoin/{expressionBesoinId}', [CommandeController::class, 'getByExpressionBesoin']);
+            
+            // Actions de workflow
+            Route::post('/{id}/confirm', [CommandeController::class, 'confirm']);
+            Route::post('/{id}/livrer', [CommandeController::class, 'livrer']);
+            Route::post('/{id}/annuler', [CommandeController::class, 'annuler']);
+        });
+
+        // Routes pour les entrées
+        Route::prefix('entrees')->group(function () {
+            // CRUD de base
+            Route::get('/', [EntreeController::class, 'index']);
+            Route::post('/', [EntreeController::class, 'store']);
+            Route::get('/{id}', [EntreeController::class, 'show']);
+            Route::put('/{id}', [EntreeController::class, 'update']);
+            Route::delete('/{id}', [EntreeController::class, 'destroy']);
+            
+            // Routes par statut et type
+            Route::get('/statut/{statut}', [EntreeController::class, 'getByStatut']);
+            Route::get('/type/{type}', [EntreeController::class, 'getByType']);
+            Route::get('/entrepot/{entrepotId}', [EntreeController::class, 'getByEntrepot']);
+            Route::get('/fournisseur/{fournisseurId}', [EntreeController::class, 'getByFournisseur']);
+            Route::get('/commande/{commandeId}', [EntreeController::class, 'getByCommande']);
+            Route::get('/brouillons', [EntreeController::class, 'getBrouillons']);
+            Route::get('/validees', [EntreeController::class, 'getValidated']);
+            
+            // Actions de workflow
+            Route::post('/{id}/validate', [EntreeController::class, 'validate']);
+            Route::post('/{id}/cancel', [EntreeController::class, 'cancel']);
         });
 
     });

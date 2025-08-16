@@ -16,4 +16,5 @@ interface EntreeInterface
     public function filterEntrees(array $filters = []);
     public function validateEntree(int $id);
     public function cancelEntree(int $id);
+    public function getEntreesByCommande(int $commandeId);
 }

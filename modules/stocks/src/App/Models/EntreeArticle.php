@@ -12,15 +12,16 @@ class EntreeArticle extends Model
 
     protected $table = 'entree_articles';
     
-    protected $guarded = [];
+    protected $fillable = [
+        'entree_id',
+        'article_id',
+        'quantite_recu',
+        'quantite_restant',
+    ];
 
     protected $casts = [
-        'quantite' => 'decimal:2',
-        'prix_unitaire_ht' => 'decimal:2',
-        'prix_unitaire_ttc' => 'decimal:2',
-        'taux_tva' => 'decimal:2',
-        'date_peremption' => 'date',
-        'date_fabrication' => 'date',
+        'quantite_recu' => 'decimal:2',
+        'quantite_restant' => 'decimal:2',
     ];
 
     public function entree(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -30,35 +31,28 @@ class EntreeArticle extends Model
 
     public function article(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(Article::class, 'lot_article_id');
-    }
-
-    public function lotArticle(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(Article::class, 'lot_article_id');
+        return $this->belongsTo(Article::class, 'article_id');
     }
 
     /**
-     * Calculer le montant total HT de cette ligne
+     * Vérifier si la quantité a été complètement utilisée
      */
-    public function getMontantHtAttribute(): float
+    public function isCompletelyUsed(): bool
     {
-        return $this->quantite * $this->prix_unitaire_ht;
+        return $this->quantite_restant <= 0;
     }
 
     /**
-     * Calculer le montant total TTC de cette ligne
+     * Utiliser une partie de la quantité restante
      */
-    public function getMontantTtcAttribute(): float
+    public function useQuantity(float $quantiteUtilisee): void
     {
-        return $this->quantite * $this->prix_unitaire_ttc;
-    }
-
-    /**
-     * Calculer le montant de TVA de cette ligne
-     */
-    public function getMontantTvaAttribute(): float
-    {
-        return $this->montant_ttc - $this->montant_ht;
+        if ($quantiteUtilisee > $this->quantite_restant) {
+            throw new \Exception('Quantité à utiliser supérieure à la quantité restante');
+        }
+        
+        $this->update([
+            'quantite_restant' => $this->quantite_restant - $quantiteUtilisee
+        ]);
     }
 }

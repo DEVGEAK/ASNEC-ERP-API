@@ -1,0 +1,175 @@
+<?php
+
+namespace Asnec\Stocks\App\Http\Controllers;
+
+use App\Http\Controllers\ApiResponse;
+use Asnec\Stocks\App\Http\Request\StoreCommandeRequest;
+use Asnec\Stocks\App\Http\Request\UpdateCommandeRequest;
+use Asnec\Stocks\App\Models\Commande;
+use Asnec\Stocks\App\Services\CommandeService;
+use Exception;
+use Illuminate\Http\Request;
+
+class CommandeController extends ApiResponse
+{
+    protected CommandeService $commandeService;
+
+    public function __construct(CommandeService $commandeService)
+    {
+        $this->commandeService = $commandeService;
+    }
+
+    public function index(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'statut', 'fournisseur_id', 'expression_besoin_id',
+                'date_commande_debut', 'date_commande_fin', 'search'
+            ]);
+            $commandes = $this->commandeService->filterCommandes($filters);
+            return $this->sendSuccessResponse("Liste des commandes", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function show($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->getAllCommandes($id);
+            return $this->sendSuccessResponse("Commande trouvée", $commande);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function store(StoreCommandeRequest $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->createCommande($request->validated());
+            return $this->sendSuccessResponse("Commande créée", $commande);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function update(UpdateCommandeRequest $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->updateCommande($request->validated(), $id);
+            return $this->sendSuccessResponse("Commande modifiée", $commande);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function destroy($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $this->commandeService->deleteCommande($id);
+            return $this->sendSuccessResponse("Commande supprimée", null);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getByStatut($statut): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->getCommandesByStatut($statut);
+            return $this->sendSuccessResponse("Commandes par statut", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getByFournisseur($fournisseurId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->getCommandesByFournisseur($fournisseurId);
+            return $this->sendSuccessResponse("Commandes par fournisseur", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getByExpressionBesoin($expressionBesoinId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->getCommandesByExpressionBesoin($expressionBesoinId);
+            return $this->sendSuccessResponse("Commandes par expression de besoin", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getEnAttente(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->getCommandesEnAttente();
+            return $this->sendSuccessResponse("Commandes en attente", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getConfirmees(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->getCommandesConfirmees();
+            return $this->sendSuccessResponse("Commandes confirmées", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getLivrees(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->getCommandesLivrees();
+            return $this->sendSuccessResponse("Commandes livrées", $commandes);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function confirm($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->confirmCommande($id);
+            return $this->sendSuccessResponse("Commande confirmée", $commande);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function livrer(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $request->validate([
+                'livraisons' => 'required|array|min:1',
+                'livraisons.*.article_id' => 'required|integer',
+                'livraisons.*.quantite_livree' => 'required|numeric|min:0.01',
+            ]);
+
+            $commande = $this->commandeService->livrerCommande($id, $request->livraisons);
+            return $this->sendSuccessResponse("Commande livrée", $commande);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function annuler(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $request->validate([
+                'motif_annulation' => 'required|string|max:1000',
+            ]);
+
+            $commande = $this->commandeService->annulerCommande($id, $request->motif_annulation);
+            return $this->sendSuccessResponse("Commande annulée", $commande);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+}

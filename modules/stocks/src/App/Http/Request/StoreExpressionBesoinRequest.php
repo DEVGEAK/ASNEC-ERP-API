@@ -31,7 +31,7 @@ class StoreExpressionBesoinRequest extends FormRequest
             "expression_besoin.date_emission" => "required|date",
             "expression_besoin.date_besoin" => "required|date|after_or_equal:expression_besoin.date_emission",
             "expression_besoin.priorite" => "nullable|in:URGENT,HAUTE,NORMALE,BASSE",
-            "expression_besoin.statut" => "nullable|in:BROUILLON,VALIDEE",
+            "expression_besoin.statut" => "nullable|in:BROUILLON,VALIDEE,TRAITE",
 
             // Articles
             "articles" => "required|array|min:1",

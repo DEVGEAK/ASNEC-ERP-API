@@ -8,6 +8,8 @@ use Asnec\Stocks\App\Models\Entree;
 use Asnec\Stocks\App\Models\EntreeArticle;
 use Asnec\Stocks\App\Models\LotArticle;
 use Asnec\Stocks\App\Models\Mouvement;
+use Asnec\Stocks\App\Models\Commande;
+use Asnec\Stocks\App\Models\CommandeArticle;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,7 +18,7 @@ class EntreeService implements EntreeInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['entrepot', 'fournisseur', 'articles.article', 'created_by', 'updated_by'];
+    public $relations = ['entrepot', 'fournisseur', 'commande', 'articles.article', 'created_by'];
 
     /**
      * @param int|null $id
@@ -48,18 +50,12 @@ class EntreeService implements EntreeInterface
                 ]));
 
                 if (!empty($articles)) {
-                    foreach ($articles as $articleData) {
-                        EntreeArticle::create([
-                            'entree_id' => $entree->id,
-                            'lot_article_id' => $articleData['article_id'],
-                            'quantite' => $articleData['quantite'],
-                            'prix_unitaire_ht' => $articleData['prix_unitaire_ht'] ?? 0,
-                            'prix_unitaire_ttc' => $articleData['prix_unitaire_ttc'] ?? 0,
-                            'taux_tva' => $articleData['taux_tva'] ?? 0,
-                            'date_peremption' => $articleData['date_peremption'] ?? null,
-                            'date_fabrication' => $articleData['date_fabrication'] ?? null,
-                        ]);
-                    }
+                    $this->createEntreeArticles($entree, $articles);
+                }
+
+                // Si une commande est liée, synchroniser les quantités reçues
+                if (isset($data['commande_id']) && $data['commande_id']) {
+                    $this->synchronizeWithCommande($entree, $data['commande_id']);
                 }
 
                 $this->calculateTotals($entree);
@@ -283,8 +279,12 @@ class EntreeService implements EntreeInterface
 
                 $entree->update([
                     'statut' => 'VALIDEE',
-                    'updated_by' => $this->getAuthenticatedUserId(),
+                    'validated_by' => $this->getAuthenticatedUserId(),
+                    'validated_at' => now(),
                 ]);
+
+                // Traiter la validation des articles et mise à jour des lots
+                $this->processValidationArticle($entree);
 
                 return $entree->load($this->relations);
             });
@@ -325,47 +325,179 @@ class EntreeService implements EntreeInterface
      */
     private function calculateTotals(Entree $entree): void
     {
-        $montantTotal = $entree->articles()->get()->sum(function ($article) {
-            return $article->montant_ttc;
-        });
-
-        $entree->update(['montant_total' => $montantTotal]);
+        // Pour l'instant, on met le montant total à 0 car la nouvelle structure
+        // n'a pas de prix dans entree_articles
+        $entree->update(['montant_total' => 0]);
     }
 
     /**
-     * Traiter la validation d'un article d'entrée
+     * Créer les articles d'entrée
      */
-    private function processValidationArticle(
-        EntreeArticle $entreeArticle,
+    private function createEntreeArticles(Entree $entree, array $articles): void
+    {
+        foreach ($articles as $articleData) {
+            EntreeArticle::create([
+                'entree_id' => $entree->id,
+                'article_id' => $articleData['article_id'],
+                'quantite_recu' => $articleData['quantite_recu'],
+                'quantite_restant' => 0, // Sera calculé lors de la synchronisation avec la commande
+            ]);
+        }
+    }
+
+    /**
+     * Synchroniser avec la commande liée
+     */
+    private function synchronizeWithCommande(Entree $entree, int $commandeId): void
+    {
+        $commande = Commande::findOrFail($commandeId);
+        
+        foreach ($entree->articles as $entreeArticle) {
+            // Trouver l'article correspondant dans la commande
+            $commandeArticle = $commande->articles()
+                ->where('article_id', $entreeArticle->article_id)
+                ->first();
+                
+            if ($commandeArticle) {
+                // 1. Mettre à jour la quantité reçue dans la commande
+                $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $entreeArticle->quantite_recu;
+                
+                $commandeArticle->update([
+                    'quantite_recu' => $nouvelleQuantiteRecu,
+                ]);
+                
+                // 2. Calculer et mettre à jour la quantité restante dans l'entrée
+                $quantiteRestant = $commandeArticle->quantite_commandee - $entreeArticle->quantite_recu;
+                
+                $entreeArticle->update([
+                    'quantite_restant' => max(0, $quantiteRestant) // Ne peut pas être négatif
+                ]);
+                
+                $commandeArticle->updateLivraisonStatus();
+            }
+        }
+        
+        // Mettre à jour le statut global de la commande
+        $this->updateCommandeStatus($commande);
+    }
+    
+    /**
+     * Mettre à jour le statut de la commande selon les livraisons
+     */
+    private function updateCommandeStatus(Commande $commande): void
+    {
+        if ($commande->isCompletelyDelivered()) {
+            $statutCommande = 'LIVREE';
+        } elseif ($commande->isPartiallyDelivered()) {
+            $statutCommande = 'LIVREE_PARTIELLE';
+        } else {
+            $statutCommande = $commande->statut;
+        }
+        
+        $commande->update(['statut' => $statutCommande]);
+    }
+
+    /**
+     * Traiter la validation d'un article d'entrée et gestion des lots
+     */
+    private function processValidationArticle(Entree $entree): void 
+    {
+        foreach ($entree->articles as $entreeArticle) {
+            $articleId = $entreeArticle->article_id;
+            $entrepotId = $entree->entrepot_id;
+
+            // 1. Recherche ou création du lot
+            $lot = $this->findOrCreateLot($articleId, $entrepotId);
+
+            // 2. Calcul du stock avant
+            $stockAvant = $lot->quantite_physique;
+
+            // 3. Ajout du stock au lot
+            $this->ajouterStockAuLot($lot, $entreeArticle);
+
+            // 4. Création du mouvement de stock
+            $this->creerMouvementStock(
+                $articleId,
+                $entrepotId,
+                $entreeArticle->quantite_recu,
+                $stockAvant,
+                $lot->quantite_physique,
+                $entree->id
+            );
+        }
+    }
+    
+    /**
+     * Trouver ou créer un lot d'article
+     */
+    private function findOrCreateLot(int $articleId, int $entrepotId): LotArticle
+    {
+        return LotArticle::firstOrCreate([
+            'article_id' => $articleId,
+            'entrepot_id' => $entrepotId,
+        ], [
+            'numero_lot' => 'LOT-' . date('Y') . '-' . str_pad(mt_rand(1, 9999), 4, '0', STR_PAD_LEFT),
+            'quantite_physique' => 0,
+            'quantite_virtuelle' => 0,
+            'quantite_disponible' => 0,
+            'quantite_reservee' => 0,
+            'prix_achat' => 0,
+            'prix_vente' => 0,
+        ]);
+    }
+    
+    /**
+     * Ajouter du stock au lot
+     */
+    private function ajouterStockAuLot(LotArticle $lot, EntreeArticle $entreeArticle): void
+    {
+        $lot->update([
+            'quantite_physique' => $lot->quantite_physique + $entreeArticle->quantite_recu,
+            'quantite_virtuelle' => $lot->quantite_virtuelle + $entreeArticle->quantite_recu,
+            'quantite_disponible' => $lot->quantite_disponible + $entreeArticle->quantite_recu,
+            'date_peremption' => $entreeArticle->date_peremption ?? $lot->date_peremption,
+            'date_fabrication' => $entreeArticle->date_fabrication ?? $lot->date_fabrication,
+        ]);
+    }
+    
+    /**
+     * Créer un mouvement de stock
+     */
+    private function creerMouvementStock(
+        int $articleId,
         int $entrepotId,
-        int $entreeId,
-        int $userId
+        float $quantite,
+        float $stockAvant,
+        float $stockApres,
+        int $entreeId
     ): void {
-        $articleId = $entreeArticle->lot_article_id;
+        Mouvement::create([
+            'article_id' => $articleId,
+            'entrepot_id' => $entrepotId,
+            'type_mouvement' => 'ENTREE',
+            'quantite' => $quantite,
+            'numero_lot' => 'ENT-' . $entreeId,
+            'stock_avant' => $stockAvant,
+            'stock_apres' => $stockApres,
+            'date_mouvement' => now(),
+            'created_by' => $this->getAuthenticatedUserId(),
+        ]);
+    }
 
-        // 1. Recherche ou création du lot
-        $lot = LotArticle::findOrCreateLot($articleId, $entrepotId);
-
-        // 2. Calcul du stock avant
-        $stockAvant = $lot->quantite_physique;
-
-        // 3. Ajout du stock au lot
-        $lot->ajouterStock(
-            $entreeArticle->quantite,
-            $entreeArticle->prix_unitaire_ht,
-            $entreeArticle->prix_unitaire_ttc,
-            $entreeArticle->date_peremption,
-            $entreeArticle->date_fabrication
-        );
-
-        // 4. Création du mouvement de stock
-        Mouvement::enregistrerEntree(
-            $articleId,
-            $entrepotId,
-            $entreeArticle->quantite,
-            $stockAvant,
-            $userId,
-            $entreeId
-        );
+    /**
+     * @param int $commandeId
+     * @return Collection
+     */
+    public function getEntreesByCommande(int $commandeId): Collection
+    {
+        try {
+            return Entree::with($this->relations)
+                ->where('commande_id', $commandeId)
+                ->orderBy('date_entree', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
     }
 }

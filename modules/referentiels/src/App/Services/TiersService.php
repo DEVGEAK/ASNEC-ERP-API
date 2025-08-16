@@ -36,7 +36,7 @@ class TiersService implements TiersInterface
     {
         return Tiers::create(array_merge($data, [
             'created_by' => $this->getAuthenticatedUserId(),
-            'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : null,
+            //'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : null,
         ]));
     }
 

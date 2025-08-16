@@ -15,16 +15,17 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('entree_id');
             $table->unsignedBigInteger('article_id');
-            $table->decimal('quantite', 10, 2);
-            
+            $table->decimal('quantite_recu', 10, 2);
+            $table->decimal('quantite_restant', 10, 2);
+
             $table->foreign('entree_id')
                 ->references('id')->on('entrees')
                 ->onDelete('cascade');
-                
+
             $table->foreign('article_id')
                 ->references('id')->on('articles')
                 ->onDelete('cascade');
-            
+
             $table->timestamps();
         });
     }

@@ -17,23 +17,24 @@ return new class extends Migration
             $table->unsignedBigInteger('entrepot_id');
             $table->enum('type_mouvement', ['ENTREE', 'SORTIE', 'TRANSFERT', 'AJUSTEMENT']);
             $table->decimal('quantite', 10, 2)->default(0);
+            $table->string('numero_lot')->nullable();
             $table->decimal('stock_avant', 10, 2)->default(0);
             $table->decimal('stock_apres', 10, 2)->default(0);
             $table->datetime('date_mouvement');
             $table->unsignedBigInteger('created_by');
-            
+
             $table->foreign('article_id')
                 ->references('id')->on('articles')
                 ->onDelete('cascade');
-                
+
             $table->foreign('entrepot_id')
                 ->references('id')->on('departments')
                 ->onDelete('cascade');
-                
+
             $table->foreign('created_by')
                 ->references('id')->on('users')
                 ->onDelete('cascade');
-            
+
             $table->timestamps();
         });
     }
