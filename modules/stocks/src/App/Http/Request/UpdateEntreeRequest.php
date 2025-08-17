@@ -22,22 +22,58 @@ class UpdateEntreeRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            "code_entree" => "nullable|string|max:50|unique:entrees,code_entree," . $this->route("id"),
-            "date_entree" => "required|date",
-            "entrepot_id" => "required|exists:departments,id",
-            "fournisseur_id" => "nullable|exists:tiers,id",
-            "type_entree" => "required|in:ACHAT,RETOUR_CHANTIER,TRANSFERT,AJUSTEMENT,AUTRE",
-            "bon_livraison" => "nullable|string|max:100",
-            "statut" => "in:BROUILLON,VALIDEE,ANNULEE",
-            "observations" => "nullable|string",
-            "montant_total_ht" => "nullable|numeric|min:0",
-            "montant_total_ttc" => "nullable|numeric|min:0",
-            "articles" => "nullable|array",
-            "articles.*.article_id" => "required|exists:articles,id",
-            "articles.*.quantite" => "required|numeric|min:0.01",
-            "articles.*.date_peremption" => "nullable|date|after:today",
-        ];
+        // Debug: Log des données reçues
+        \Log::info('UpdateEntreeRequest - Données reçues:', [
+            'all' => $this->all(),
+            'input' => $this->input(),
+            'method' => $this->method(),
+            'content_type' => $this->header('Content-Type'),
+        ]);
+        // Accepter les deux structures: plate et avec wrapper "entree"
+        if ($this->has('entree')) {
+            // Structure avec wrapper comme StoreEntreeRequest
+            return [
+                "entree" => "required|array",
+                "entree.code_entree" => "nullable|string|max:50|unique:entrees,code_entree," . $this->route("id"),
+                "entree.date_entree" => "required|date",
+                "entree.entrepot_id" => "required|exists:departments,id",
+                "entree.fournisseur_id" => "nullable|exists:tiers,id",
+                "entree.type_entree" => "required|in:ACHAT,RETOUR_CHANTIER,TRANSFERT,AJUSTEMENT,AUTRE",
+                "entree.bon_livraison" => "nullable|string|max:100",
+                "entree.statut" => "in:BROUILLON,VALIDEE,ANNULEE",
+                "entree.observations" => "nullable|string",
+                "entree.montant_total_ht" => "nullable|numeric|min:0",
+                "entree.montant_total_ttc" => "nullable|numeric|min:0",
+                "articles" => "nullable|array",
+                "articles.*.article_id" => "required|exists:articles,id",
+                "articles.*.quantite_recu" => "required|numeric|min:0.01",
+                "articles.*.prix_achat" => "nullable|numeric|min:0",
+                "articles.*.prix_vente" => "nullable|numeric|min:0",
+                "articles.*.date_peremption" => "nullable|date|after:today",
+                "articles.*.date_fabrication" => "nullable|date|before_or_equal:today",
+            ];
+        } else {
+            // Structure plate
+            return [
+                "code_entree" => "nullable|string|max:50|unique:entrees,code_entree," . $this->route("id"),
+                "date_entree" => "required|date",
+                "entrepot_id" => "required|exists:departments,id",
+                "fournisseur_id" => "nullable|exists:tiers,id",
+                "type_entree" => "required|in:ACHAT,RETOUR_CHANTIER,TRANSFERT,AJUSTEMENT,AUTRE",
+                "bon_livraison" => "nullable|string|max:100",
+                "statut" => "in:BROUILLON,VALIDEE,ANNULEE",
+                "observations" => "nullable|string",
+                "montant_total_ht" => "nullable|numeric|min:0",
+                "montant_total_ttc" => "nullable|numeric|min:0",
+                "articles" => "nullable|array",
+                "articles.*.article_id" => "required|exists:articles,id",
+                "articles.*.quantite_recu" => "required|numeric|min:0.01",
+                "articles.*.prix_achat" => "nullable|numeric|min:0",
+                "articles.*.prix_vente" => "nullable|numeric|min:0",
+                "articles.*.date_peremption" => "nullable|date|after:today",
+                "articles.*.date_fabrication" => "nullable|date|before_or_equal:today",
+            ];
+        }
     }
 
     public function messages(): array
@@ -61,11 +97,42 @@ class UpdateEntreeRequest extends FormRequest
             "articles.array" => "Les articles doivent être un tableau",
             "articles.*.article_id.required" => "L'article est obligatoire",
             "articles.*.article_id.exists" => "L'article sélectionné n'existe pas",
-            "articles.*.quantite.required" => "La quantité est obligatoire",
-            "articles.*.quantite.numeric" => "La quantité doit être numérique",
-            "articles.*.quantite.min" => "La quantité doit être supérieure à 0",
+            "articles.*.quantite_recu.required" => "La quantité est obligatoire",
+            "articles.*.quantite_recu.numeric" => "La quantité doit être numérique",
+            "articles.*.quantite_recu.min" => "La quantité doit être supérieure à 0",
+            "articles.*.prix_achat.numeric" => "Le prix d'achat doit être numérique",
+            "articles.*.prix_achat.min" => "Le prix d'achat doit être positif",
+            "articles.*.prix_vente.numeric" => "Le prix de vente doit être numérique",
+            "articles.*.prix_vente.min" => "Le prix de vente doit être positif",
             "articles.*.date_peremption.date" => "La date de péremption doit être une date valide",
             "articles.*.date_peremption.after" => "La date de péremption doit être future",
+            "articles.*.date_fabrication.date" => "La date de fabrication doit être une date valide",
+            "articles.*.date_fabrication.before_or_equal" => "La date de fabrication ne peut pas être dans le futur",
         ];
+    }
+
+    /**
+     * Préparer les données pour la validation et le traitement
+     */
+    public function validated($key = null, $default = null)
+    {
+        $validated = parent::validated($key, $default);
+
+        // Si structure avec wrapper "entree", normaliser comme StoreEntreeRequest
+        if (isset($validated['entree'])) {
+            $data = $validated['entree'];
+            $data['articles'] = $validated['articles'] ?? [];
+            
+            // Ajouter le code_entree si fourni
+            if (isset($data['numero'])) {
+                $data['code_entree'] = $data['numero'];
+                unset($data['numero']);
+            }
+            
+            return $data;
+        }
+
+        // Sinon retourner tel quel (structure plate)
+        return $validated;
     }
 }

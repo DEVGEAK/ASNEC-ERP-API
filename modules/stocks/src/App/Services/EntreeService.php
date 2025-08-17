@@ -49,22 +49,152 @@ class EntreeService implements EntreeInterface
                     'statut' => $data['statut'] ?? 'BROUILLON',
                 ]));
 
+                // Créer les articles d'entrée et gérer les lots
+                $entreeArticles = [];
                 if (!empty($articles)) {
-                    $this->createEntreeArticles($entree, $articles);
+                    foreach ($articles as $articleData) {
+                        $entreeArticle = EntreeArticle::create([
+                            'entree_id' => $entree->id,
+                            'article_id' => $articleData['article_id'],
+                            'quantite_recu' => $articleData['quantite_recu'],
+                            'quantite_restant' => 0,
+                            'prix_achat' => $articleData['prix_achat'] ?? 0,
+                            'prix_vente' => $articleData['prix_vente'] ?? 0,
+                            'date_peremption' => $articleData['date_peremption'] ?? null,
+                            'date_fabrication' => $articleData['date_fabrication'] ?? null,
+                        ]);
+
+                        $entreeArticles[] = $entreeArticle;
+
+                        // Gestion des lots et mouvements seulement si l'entrée est validée
+                        if (($data['statut'] ?? 'BROUILLON') === 'VALIDEE') {
+                            $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
+                        }
+                    }
                 }
 
-                // Si une commande est liée, synchroniser les quantités reçues
-                if (isset($data['commande_id']) && $data['commande_id']) {
-                    $this->synchronizeWithCommande($entree, $data['commande_id']);
+                // Synchroniser avec la commande liée si présente
+                if (isset($data['commande_id']) && $data['commande_id'] && !empty($entreeArticles)) {
+                    $commande = Commande::findOrFail($data['commande_id']);
+
+                    foreach ($entreeArticles as $entreeArticle) {
+                        $commandeArticle = $commande->articles()
+                            ->where('article_id', $entreeArticle->article_id)
+                            ->first();
+
+                        if ($commandeArticle) {
+                            $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $entreeArticle->quantite_recu;
+
+                            $commandeArticle->update([
+                                'quantite_recu' => $nouvelleQuantiteRecu,
+                            ]);
+
+                            $quantiteRestant = $commandeArticle->quantite_commandee - $entreeArticle->quantite_recu;
+
+                            $entreeArticle->update([
+                                'quantite_restant' => max(0, $quantiteRestant)
+                            ]);
+
+                            $commandeArticle->updateLivraisonStatus();
+                        }
+                    }
+
+                    // Mettre à jour le statut de la commande
+                    if ($commande->isCompletelyDelivered()) {
+                        $statutCommande = 'LIVREE';
+                    } elseif ($commande->isPartiallyDelivered()) {
+                        $statutCommande = 'LIVREE_PARTIELLE';
+                    } else {
+                        $statutCommande = $commande->statut;
+                    }
+
+                    $commande->update(['statut' => $statutCommande]);
                 }
 
-                $this->calculateTotals($entree);
+                // Calculer les totaux
+                $entree->update(['montant_total' => 0]);
+
                 return $entree->load($this->relations);
             });
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
         }
+    }
+
+    /**
+     * Gérer les lots et mouvements pour un article d'entrée
+     */
+    private function gererLotEtMouvement(Entree $entree, EntreeArticle $entreeArticle, array $articleData): void
+    {
+        $articleId = $entreeArticle->article_id;
+        $entrepotId = $entree->entrepot_id;
+        $quantiteRecu = $entreeArticle->quantite_recu;
+
+        // 1. Recherche ou création du lot (UN SEUL LOT PAR ARTICLE ET ENTREPÔT)
+        $lot = LotArticle::findOrCreateLot($articleId, $entrepotId);
+
+        // 2. Calculer le stock avant pour le mouvement
+        $stockAvant = $lot->quantite_physique;
+
+        // 3. Récupérer les prix d'achat et de vente
+        $prixAchat = $entreeArticle->prix_achat ?? 0;
+        $prixVente = $entreeArticle->prix_vente ?? 0;
+        
+        // Si pas de prix dans entree_article, essayer de récupérer depuis la commande
+        if ($prixAchat == 0 && $entree->commande_id) {
+            $commandeArticle = CommandeArticle::where('commande_id', $entree->commande_id)
+                ->where('article_id', $articleId)
+                ->first();
+            if ($commandeArticle && $commandeArticle->prix_unitaire) {
+                $prixAchat = $commandeArticle->prix_unitaire;
+            }
+        }
+
+        // 4. Ajouter du stock au lot avec calcul du prix moyen pondéré
+        $nouvelleQuantitePhysique = $lot->quantite_physique + $quantiteRecu;
+        $nouvelleQuantiteVirtuelle = $lot->quantite_virtuelle + $quantiteRecu;
+        $nouvelleQuantiteDisponible = $lot->quantite_disponible + $quantiteRecu;
+
+        // Calcul du prix d'achat moyen pondéré si un nouveau prix est fourni
+        $nouveauPrixAchat = $lot->prix_achat;
+
+        if ($prixAchat > 0 && $lot->quantite_physique > 0) {
+            $nouveauPrixAchat = (($lot->quantite_physique * $lot->prix_achat) + ($quantiteRecu * $prixAchat)) / $nouvelleQuantitePhysique;
+        } elseif ($prixAchat > 0) {
+            $nouveauPrixAchat = $prixAchat;
+        }
+
+        // Calcul du prix de vente (dernière valeur ou moyenne pondérée)
+        $nouveauPrixVente = $lot->prix_vente;
+        
+        if ($prixVente > 0 && $lot->quantite_physique > 0) {
+            // Option 1: Prix de vente moyen pondéré (comme prix d'achat)
+            $nouveauPrixVente = (($lot->quantite_physique * $lot->prix_vente) + ($quantiteRecu * $prixVente)) / $nouvelleQuantitePhysique;
+        } elseif ($prixVente > 0) {
+            // Option 2: Utiliser le nouveau prix de vente (écrase l'ancien)
+            $nouveauPrixVente = $prixVente;
+        }
+
+        $lot->update([
+            'quantite_physique' => $nouvelleQuantitePhysique,
+            'quantite_virtuelle' => $nouvelleQuantiteVirtuelle,
+            'quantite_disponible' => $nouvelleQuantiteDisponible,
+            'prix_achat' => $nouveauPrixAchat,
+            'prix_vente' => $nouveauPrixVente,
+            'date_peremption' => $entreeArticle->date_peremption ?? $lot->date_peremption,
+            'date_fabrication' => $entreeArticle->date_fabrication ?? $lot->date_fabrication,
+        ]);
+
+        // 5. Créer le mouvement de stock
+        Mouvement::enregistrerEntree(
+            $articleId,
+            $entrepotId,
+            $quantiteRecu,
+            $stockAvant,
+            $this->getAuthenticatedUserId(),
+            $entree->id
+        );
     }
 
     /**
@@ -85,28 +215,78 @@ class EntreeService implements EntreeInterface
                 $articles = $data['articles'] ?? null;
                 unset($data['articles']);
 
-                $entree->update(array_merge($data, [
+                /*$entree->update(array_merge($data, [
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ]));
+                ]));*/
 
+                $entreeArticles = [];
                 if ($articles !== null) {
+                    // Supprimer les anciens articles
                     $entree->articles()->delete();
 
+                    // Créer les nouveaux articles
                     foreach ($articles as $articleData) {
-                        EntreeArticle::create([
+                        $entreeArticle = EntreeArticle::create([
                             'entree_id' => $entree->id,
-                            'lot_article_id' => $articleData['article_id'],
-                            'quantite' => $articleData['quantite'],
-                            'prix_unitaire_ht' => $articleData['prix_unitaire_ht'] ?? 0,
-                            'prix_unitaire_ttc' => $articleData['prix_unitaire_ttc'] ?? 0,
-                            'taux_tva' => $articleData['taux_tva'] ?? 0,
+                            'article_id' => $articleData['article_id'],
+                            'quantite_recu' => $articleData['quantite_recu'],
+                            'quantite_restant' => 0,
+                            'prix_achat' => $articleData['prix_achat'] ?? 0,
+                            'prix_vente' => $articleData['prix_vente'] ?? 0,
                             'date_peremption' => $articleData['date_peremption'] ?? null,
                             'date_fabrication' => $articleData['date_fabrication'] ?? null,
                         ]);
+
+                        $entreeArticles[] = $entreeArticle;
+
+                        // Gestion des lots et mouvements seulement si l'entrée est validée
+                        if (($data['statut'] ?? $entree->statut) === 'VALIDEE') {
+                            $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
+                        }
+                    }
+
+                    // Synchroniser avec la commande liée si présente
+                    if ($entree->commande_id && !empty($entreeArticles)) {
+                        $commande = Commande::findOrFail($entree->commande_id);
+
+                        foreach ($entreeArticles as $entreeArticle) {
+                            $commandeArticle = $commande->articles()
+                                ->where('article_id', $entreeArticle->article_id)
+                                ->first();
+
+                            if ($commandeArticle) {
+                                $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $entreeArticle->quantite_recu;
+
+                                $commandeArticle->update([
+                                    'quantite_recu' => $nouvelleQuantiteRecu,
+                                ]);
+
+                                $quantiteRestant = $commandeArticle->quantite_commandee - $entreeArticle->quantite_recu;
+
+                                $entreeArticle->update([
+                                    'quantite_restant' => max(0, $quantiteRestant)
+                                ]);
+
+                                $commandeArticle->updateLivraisonStatus();
+                            }
+                        }
+
+                        // Mettre à jour le statut de la commande
+                        if ($commande->isCompletelyDelivered()) {
+                            $statutCommande = 'LIVREE';
+                        } elseif ($commande->isPartiallyDelivered()) {
+                            $statutCommande = 'LIVREE_PARTIELLE';
+                        } else {
+                            $statutCommande = $commande->statut;
+                        }
+
+                        $commande->update(['statut' => $statutCommande]);
                     }
                 }
 
-                $this->calculateTotals($entree);
+                // Calculer les totaux
+                $entree->update(['montant_total' => 0]);
+
                 return $entree->load($this->relations);
             });
         } catch (\Exception $e) {
@@ -260,6 +440,7 @@ class EntreeService implements EntreeInterface
     }
 
     /**
+     * Valider une entrée et traiter les lots/mouvements
      * @param int $id
      * @return mixed
      */
@@ -269,6 +450,11 @@ class EntreeService implements EntreeInterface
             return DB::transaction(function () use ($id) {
                 $entree = Entree::findOrFail($id);
 
+                // Vérifications préliminaires
+                if ($entree->statut === 'VALIDEE') {
+                    throw new \Exception('Cette entrée est déjà validée');
+                }
+
                 if ($entree->statut !== 'BROUILLON') {
                     throw new \Exception('Seules les entrées en brouillon peuvent être validées');
                 }
@@ -277,14 +463,65 @@ class EntreeService implements EntreeInterface
                     throw new \Exception('Impossible de valider une entrée sans articles');
                 }
 
+                // Mettre à jour le statut de l'entrée
                 $entree->update([
                     'statut' => 'VALIDEE',
                     'validated_by' => $this->getAuthenticatedUserId(),
                     'validated_at' => now(),
                 ]);
 
-                // Traiter la validation des articles et mise à jour des lots
-                $this->processValidationArticle($entree);
+                // Traiter chaque article pour les lots et mouvements
+                foreach ($entree->articles as $entreeArticle) {
+                    // Récupérer les données de l'article depuis entree_articles
+                    $articleData = [
+                        'article_id' => $entreeArticle->article_id,
+                        'quantite_recu' => $entreeArticle->quantite_recu,
+                        'prix_achat' => $entreeArticle->prix_achat,
+                        'prix_vente' => $entreeArticle->prix_vente,
+                        'date_peremption' => $entreeArticle->date_peremption,
+                        'date_fabrication' => $entreeArticle->date_fabrication,
+                    ];
+
+                    $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
+                }
+
+                // Synchroniser avec la commande si liée
+                if ($entree->commande_id) {
+                    $commande = Commande::findOrFail($entree->commande_id);
+
+                    foreach ($entree->articles as $entreeArticle) {
+                        $commandeArticle = $commande->articles()
+                            ->where('article_id', $entreeArticle->article_id)
+                            ->first();
+
+                        if ($commandeArticle) {
+                            $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $entreeArticle->quantite_recu;
+
+                            $commandeArticle->update([
+                                'quantite_recu' => $nouvelleQuantiteRecu,
+                            ]);
+
+                            $quantiteRestant = $commandeArticle->quantite_commandee - $entreeArticle->quantite_recu;
+
+                            $entreeArticle->update([
+                                'quantite_restant' => max(0, $quantiteRestant)
+                            ]);
+
+                            $commandeArticle->updateLivraisonStatus();
+                        }
+                    }
+
+                    // Mettre à jour le statut de la commande
+                    if ($commande->isCompletelyDelivered()) {
+                        $statutCommande = 'LIVREE';
+                    } elseif ($commande->isPartiallyDelivered()) {
+                        $statutCommande = 'LIVREE_PARTIELLE';
+                    } else {
+                        $statutCommande = $commande->statut;
+                    }
+
+                    $commande->update(['statut' => $statutCommande]);
+                }
 
                 return $entree->load($this->relations);
             });
@@ -319,220 +556,7 @@ class EntreeService implements EntreeInterface
         }
     }
 
-    /**
-     * Calculer les totaux de l'entrée
-     * @param Entree $entree
-     */
-    private function calculateTotals(Entree $entree): void
-    {
-        // Pour l'instant, on met le montant total à 0 car la nouvelle structure
-        // n'a pas de prix dans entree_articles
-        $entree->update(['montant_total' => 0]);
-    }
 
-    /**
-     * Créer les articles d'entrée
-     */
-    private function createEntreeArticles(Entree $entree, array $articles): void
-    {
-        foreach ($articles as $articleData) {
-            EntreeArticle::create([
-                'entree_id' => $entree->id,
-                'article_id' => $articleData['article_id'],
-                'quantite_recu' => $articleData['quantite_recu'],
-                'quantite_restant' => 0, // Sera calculé lors de la synchronisation avec la commande
-            ]);
-        }
-    }
-
-    /**
-     * Synchroniser avec la commande liée
-     */
-    private function synchronizeWithCommande(Entree $entree, int $commandeId): void
-    {
-        $commande = Commande::findOrFail($commandeId);
-        
-        foreach ($entree->articles as $entreeArticle) {
-            // Trouver l'article correspondant dans la commande
-            $commandeArticle = $commande->articles()
-                ->where('article_id', $entreeArticle->article_id)
-                ->first();
-                
-            if ($commandeArticle) {
-                // 1. Mettre à jour la quantité reçue dans la commande
-                $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $entreeArticle->quantite_recu;
-                
-                $commandeArticle->update([
-                    'quantite_recu' => $nouvelleQuantiteRecu,
-                ]);
-                
-                // 2. Calculer et mettre à jour la quantité restante dans l'entrée
-                $quantiteRestant = $commandeArticle->quantite_commandee - $entreeArticle->quantite_recu;
-                
-                $entreeArticle->update([
-                    'quantite_restant' => max(0, $quantiteRestant) // Ne peut pas être négatif
-                ]);
-                
-                $commandeArticle->updateLivraisonStatus();
-            }
-        }
-        
-        // Mettre à jour le statut global de la commande
-        $this->updateCommandeStatus($commande);
-    }
-    
-    /**
-     * Mettre à jour le statut de la commande selon les livraisons
-     */
-    private function updateCommandeStatus(Commande $commande): void
-    {
-        if ($commande->isCompletelyDelivered()) {
-            $statutCommande = 'LIVREE';
-        } elseif ($commande->isPartiallyDelivered()) {
-            $statutCommande = 'LIVREE_PARTIELLE';
-        } else {
-            $statutCommande = $commande->statut;
-        }
-        
-        $commande->update(['statut' => $statutCommande]);
-    }
-
-    /**
-     * Traiter la validation d'un article d'entrée et gestion des lots
-     */
-    private function processValidationArticle(Entree $entree): void 
-    {
-        Log::info("Début processValidationArticle pour entrée ID: " . $entree->id);
-        Log::info("Nombre d'articles dans l'entrée: " . $entree->articles()->count());
-        
-        foreach ($entree->articles as $entreeArticle) {
-            Log::info("Traitement article ID: " . $entreeArticle->article_id . " - Quantité: " . $entreeArticle->quantite_recu);
-            $articleId = $entreeArticle->article_id;
-            $entrepotId = $entree->entrepot_id;
-
-            // 1. Recherche ou création du lot (UN SEUL LOT PAR ARTICLE ET ENTREPÔT)
-            Log::info("Recherche/création lot pour article $articleId dans entrepôt $entrepotId");
-            $lot = $this->findOrCreateLot($articleId, $entrepotId);
-            Log::info("Lot trouvé/créé ID: " . $lot->id);
-
-            // 2. Calcul du stock avant (pour le mouvement)
-            $stockAvant = $lot->quantite_physique;
-
-            // 3. Récupérer le prix d'achat de la commande liée (si disponible)
-            $prixAchat = 0;
-            if ($entree->commande_id) {
-                $commandeArticle = CommandeArticle::where('commande_id', $entree->commande_id)
-                    ->where('article_id', $articleId)
-                    ->first();
-                if ($commandeArticle && $commandeArticle->prix_unitaire) {
-                    $prixAchat = $commandeArticle->prix_unitaire;
-                }
-            }
-
-            // 4. Ajout du stock au lot avec mise à jour des prix
-            Log::info("Ajout stock au lot - Stock avant: $stockAvant, Prix achat: $prixAchat");
-            $this->ajouterStockAuLot($lot, $entreeArticle, $prixAchat);
-
-            // 5. Calcul du stock après (pour le mouvement)
-            $lot->refresh(); // Recharger le lot depuis la base
-            $stockApres = $lot->quantite_physique;
-            Log::info("Stock après ajout: $stockApres");
-
-            // 6. Création du mouvement de stock
-            Log::info("Création mouvement de stock");
-            $this->creerMouvementStock(
-                $articleId,
-                $entrepotId,
-                $entreeArticle->quantite_recu,
-                $stockAvant,
-                $stockApres,
-                $entree->id
-            );
-            Log::info("Mouvement créé avec succès");
-        }
-    }
-    
-    /**
-     * Trouver ou créer un lot d'article (UN SEUL LOT PAR ARTICLE ET ENTREPÔT)
-     */
-    private function findOrCreateLot(int $articleId, int $entrepotId): LotArticle
-    {
-        // Chercher le lot existant pour cet article dans cet entrepôt
-        $lot = LotArticle::where('article_id', $articleId)
-            ->where('entrepot_id', $entrepotId)
-            ->first();
-            
-        // Si aucun lot n'existe, en créer un nouveau
-        if (!$lot) {
-            $lot = LotArticle::create([
-                'article_id' => $articleId,
-                'entrepot_id' => $entrepotId,
-                'numero_lot' => 'LOT-' . date('Y') . '-' . $articleId . '-' . $entrepotId,
-                'quantite_physique' => 0,
-                'quantite_virtuelle' => 0,
-                'quantite_disponible' => 0,
-                'quantite_reservee' => 0,
-                'date_peremption' => null,
-                'date_fabrication' => null,
-                'prix_achat' => 0,
-                'prix_vente' => 0,
-            ]);
-        }
-        
-        return $lot;
-    }
-    
-    /**
-     * Ajouter du stock au lot et mettre à jour les prix
-     */
-    private function ajouterStockAuLot(LotArticle $lot, EntreeArticle $entreeArticle, float $prixAchat = 0): void
-    {
-        $nouvelleQuantitePhysique = $lot->quantite_physique + $entreeArticle->quantite_recu;
-        $nouvelleQuantiteVirtuelle = $lot->quantite_virtuelle + $entreeArticle->quantite_recu;
-        $nouvelleQuantiteDisponible = $lot->quantite_disponible + $entreeArticle->quantite_recu;
-        
-        // Calcul du prix d'achat moyen pondéré si un nouveau prix est fourni
-        $nouveauPrixAchat = $lot->prix_achat; // Garder l'ancien prix par défaut
-        
-        if ($prixAchat > 0 && $lot->quantite_physique > 0) {
-            // Prix moyen pondéré = (ancien_stock × ancien_prix + nouveau_stock × nouveau_prix) / stock_total
-            $nouveauPrixAchat = (($lot->quantite_physique * $lot->prix_achat) + ($entreeArticle->quantite_recu * $prixAchat)) / $nouvelleQuantitePhysique;
-        } elseif ($prixAchat > 0) {
-            // Si c'est le premier stock, utiliser directement le nouveau prix
-            $nouveauPrixAchat = $prixAchat;
-        }
-        
-        $lot->update([
-            'quantite_physique' => $nouvelleQuantitePhysique,
-            'quantite_virtuelle' => $nouvelleQuantiteVirtuelle,
-            'quantite_disponible' => $nouvelleQuantiteDisponible,
-            'prix_achat' => $nouveauPrixAchat,
-            // Mettre à jour les dates seulement si elles sont fournies
-            'date_peremption' => $entreeArticle->date_peremption ?? $lot->date_peremption,
-            'date_fabrication' => $entreeArticle->date_fabrication ?? $lot->date_fabrication,
-        ]);
-    }
-    
-    /**
-     * Créer un mouvement de stock
-     */
-    private function creerMouvementStock(
-        int $articleId,
-        int $entrepotId,
-        float $quantite,
-        float $stockAvant,
-        float $stockApres,
-        int $entreeId
-    ): void {
-        Mouvement::enregistrerEntree(
-            $articleId,
-            $entrepotId,
-            $quantite,
-            $stockAvant,
-            $this->getAuthenticatedUserId(),
-            $entreeId
-        );
-    }
 
     /**
      * @param int $commandeId
