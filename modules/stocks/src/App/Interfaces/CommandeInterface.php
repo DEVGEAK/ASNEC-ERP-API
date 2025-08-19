@@ -15,7 +15,6 @@ interface CommandeInterface
     public function getCommandesLivrees();
     public function filterCommandes(array $filters = []);
     public function confirmCommande(int $id);
-    public function livrerCommande(int $id, array $livraisons = []);
     public function annulerCommande(int $id, string $motifAnnulation);
     public function deleteCommande(int $id);
 }

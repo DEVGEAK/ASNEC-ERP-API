@@ -29,7 +29,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->filterCommandes($filters);
             return $this->sendSuccessResponse("Liste des commandes", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -39,7 +39,7 @@ class CommandeController extends ApiResponse
             $commande = $this->commandeService->getAllCommandes($id);
             return $this->sendSuccessResponse("Commande trouvée", $commande);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -49,7 +49,7 @@ class CommandeController extends ApiResponse
             $commande = $this->commandeService->createCommande($request->validated());
             return $this->sendSuccessResponse("Commande créée", $commande);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -58,8 +58,15 @@ class CommandeController extends ApiResponse
         try {
             $commande = $this->commandeService->updateCommande($request->validated(), $id);
             return $this->sendSuccessResponse("Commande modifiée", $commande);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -69,7 +76,7 @@ class CommandeController extends ApiResponse
             $this->commandeService->deleteCommande($id);
             return $this->sendSuccessResponse("Commande supprimée", null);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -79,7 +86,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->getCommandesByStatut($statut);
             return $this->sendSuccessResponse("Commandes par statut", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -89,7 +96,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->getCommandesByFournisseur($fournisseurId);
             return $this->sendSuccessResponse("Commandes par fournisseur", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -99,7 +106,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->getCommandesByExpressionBesoin($expressionBesoinId);
             return $this->sendSuccessResponse("Commandes par expression de besoin", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -109,7 +116,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->getCommandesEnAttente();
             return $this->sendSuccessResponse("Commandes en attente", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -119,7 +126,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->getCommandesConfirmees();
             return $this->sendSuccessResponse("Commandes confirmées", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -129,7 +136,7 @@ class CommandeController extends ApiResponse
             $commandes = $this->commandeService->getCommandesLivrees();
             return $this->sendSuccessResponse("Commandes livrées", $commandes);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -139,37 +146,51 @@ class CommandeController extends ApiResponse
             $commande = $this->commandeService->confirmCommande($id);
             return $this->sendSuccessResponse("Commande confirmée", $commande);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
     public function livrer(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $request->validate([
+            $validatedData = $request->validate([
                 'livraisons' => 'required|array|min:1',
                 'livraisons.*.article_id' => 'required|integer',
                 'livraisons.*.quantite_livree' => 'required|numeric|min:0.01',
             ]);
 
-            $commande = $this->commandeService->livrerCommande($id, $request->livraisons);
+            $commande = $this->commandeService->livrerCommande($id, $validatedData['livraisons']);
             return $this->sendSuccessResponse("Commande livrée", $commande);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
     public function annuler(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $request->validate([
+            $validatedData = $request->validate([
                 'motif_annulation' => 'required|string|max:1000',
             ]);
 
-            $commande = $this->commandeService->annulerCommande($id, $request->motif_annulation);
+            $commande = $this->commandeService->annulerCommande($id, $validatedData['motif_annulation']);
             return $this->sendSuccessResponse("Commande annulée", $commande);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 }

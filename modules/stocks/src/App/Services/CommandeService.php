@@ -328,60 +328,6 @@ class CommandeService implements CommandeInterface
 
     /**
      * @param int $id
-     * @param array $livraisons
-     * @return mixed
-     */
-    public function livrerCommande(int $id, array $livraisons = []): mixed
-    {
-        try {
-            return DB::transaction(function () use ($id, $livraisons) {
-                $commande = Commande::findOrFail($id);
-
-                if (!$commande->canBeDelivered()) {
-                    throw new \Exception('Cette commande ne peut pas être livrée');
-                }
-
-                // Traiter les livraisons d'articles
-                foreach ($livraisons as $livraison) {
-                    $commandeArticle = $commande->articles()->where('article_id', $livraison['article_id'])->firstOrFail();
-
-                    $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $livraison['quantite_livree'];
-
-                    if ($nouvelleQuantiteRecu > $commandeArticle->quantite_commandee) {
-                        throw new \Exception('La quantité livrée ne peut pas dépasser la quantité commandée');
-                    }
-
-                    $commandeArticle->update([
-                        'quantite_recu' => $nouvelleQuantiteRecu,
-                    ]);
-
-                    $commandeArticle->updateLivraisonStatus();
-                }
-
-                // Mettre à jour le statut global de la commande
-                if ($commande->isCompletelyDelivered()) {
-                    $statutCommande = 'LIVREE';
-                } elseif ($commande->isPartiallyDelivered()) {
-                    $statutCommande = 'LIVREE_PARTIELLE';
-                } else {
-                    $statutCommande = $commande->statut; // Garder le statut actuel
-                }
-
-                $commande->update([
-                    'statut' => $statutCommande,
-                    'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
-
-                return $commande->load($this->relations);
-            });
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @param int $id
      * @param string $motifAnnulation
      * @return mixed
      */
@@ -391,14 +337,9 @@ class CommandeService implements CommandeInterface
             return DB::transaction(function () use ($id, $motifAnnulation) {
                 $commande = Commande::findOrFail($id);
 
-                if (!$commande->canBeCancelled()) {
-                    throw new \Exception('Cette commande ne peut pas être annulée');
-                }
-
                 $commande->update([
                     'statut' => 'ANNULEE',
-                    'description' => ($commande->description ? $commande->description . "\n\n" : '') .
-                                   "Motif d'annulation: " . $motifAnnulation,
+                    'motif_annulation' => $motifAnnulation,
                     'updated_by' => $this->getAuthenticatedUserId(),
                 ]);
 
