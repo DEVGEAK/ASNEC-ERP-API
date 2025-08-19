@@ -105,7 +105,8 @@ class Mouvement extends Model
         $quantite, 
         $stockAvant, 
         $createdBy, 
-        $sortieId = null
+        $sortieId = null,
+        $typeSortie = 'SORTIE'
     ): self {
         $stockApres = $stockAvant - $quantite;
         
@@ -118,7 +119,34 @@ class Mouvement extends Model
             $stockApres,
             $createdBy,
             $sortieId ? "SORT-{$sortieId}" : null,
-            'SORTIE',
+            $typeSortie,
+            $sortieId
+        );
+    }
+
+    /**
+     * Enregistrer un mouvement d'entrée pour transfert
+     */
+    public static function enregistrerEntreeTransfert(
+        $articleId, 
+        $entrepotId, 
+        $quantite, 
+        $stockAvant, 
+        $createdBy, 
+        $sortieId = null
+    ): self {
+        $stockApres = $stockAvant + $quantite;
+        
+        return self::creerMouvement(
+            $articleId,
+            $entrepotId,
+            'ENTREE',
+            $quantite,
+            $stockAvant,
+            $stockApres,
+            $createdBy,
+            $sortieId ? "TRANS-{$sortieId}" : null,
+            'TRANSFERT_ENTREE',
             $sortieId
         );
     }

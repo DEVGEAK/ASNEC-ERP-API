@@ -318,59 +318,6 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 
     /**
      * @param int $id
-     * @param array $approvals
-     * @return mixed
-     */
-    public function approveExpressionBesoin(int $id, array $approvals = []): mixed
-    {
-        try {
-            return DB::transaction(function () use ($id, $approvals) {
-                $expressionBesoin = ExpressionBesoin::findOrFail($id);
-
-                if (!$expressionBesoin->canBeApproved()) {
-                    throw new \Exception('Cette expression de besoin ne peut pas être approuvée');
-                }
-
-                $approbateur = $this->getAuthenticatedUserId();
-
-                // Traiter les approbations d'articles
-                foreach ($approvals as $approval) {
-                    $article = $expressionBesoin->articles()->findOrFail($approval['article_id']);
-                    $article->update([
-                        'quantite_approuvee' => $approval['quantite_approuvee'],
-                        'statut' => $approval['quantite_approuvee'] > 0 ? 'APPROUVEE' : 'REJETEE',
-                        'commentaire_approbation' => $approval['commentaire_approbation'] ?? null,
-                        'approbateur_id' => $approbateur,
-                    ]);
-                }
-
-                // Mettre à jour le statut global
-                $hasApprovedArticles = $expressionBesoin->articles()->where('statut', 'APPROUVEE')->exists();
-                $allRejected = $expressionBesoin->articles()->where('statut', '!=', 'REJETEE')->count() === 0;
-
-                if ($allRejected) {
-                    $statut = 'REJETEE';
-                } elseif ($hasApprovedArticles) {
-                    $statut = 'APPROUVEE';
-                } else {
-                    $statut = 'REJETEE';
-                }
-
-                $expressionBesoin->update([
-                    'statut' => $statut,
-                    'updated_by' => $approbateur,
-                ]);
-
-                return $expressionBesoin->load($this->relations);
-            });
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @param int $id
      * @param string $motifRejet
      * @return mixed
      */
@@ -379,10 +326,6 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
         try {
             return DB::transaction(function () use ($id, $motifRejet) {
                 $expressionBesoin = ExpressionBesoin::findOrFail($id);
-
-                if (!$expressionBesoin->canBeRejected()) {
-                    throw new \Exception('Cette expression de besoin ne peut pas être rejetée');
-                }
 
                 $expressionBesoin->update([
                     'statut' => 'REJETEE',

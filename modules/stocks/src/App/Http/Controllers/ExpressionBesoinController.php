@@ -153,32 +153,22 @@ class ExpressionBesoinController extends ApiResponse
         }
     }
 
-    public function approve(Request $request, $id): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $request->validate([
-                'approvals' => 'required|array|min:1',
-                'approvals.*.article_id' => 'required|integer',
-                'approvals.*.quantite_approuvee' => 'required|numeric|min:0',
-                'approvals.*.commentaire_approbation' => 'nullable|string|max:1000',
-            ]);
-
-            $expressionBesoin = $this->expressionBesoinService->approveExpressionBesoin($id, $request->approvals);
-            return $this->sendSuccessResponse("Expression de besoin approuvée", $expressionBesoin);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
-        }
-    }
-
     public function reject(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $request->validate([
+            $validatedData = $request->validate([
                 'motif_rejet' => 'required|string|max:1000',
             ]);
 
-            $expressionBesoin = $this->expressionBesoinService->rejectExpressionBesoin($id, $request->motif_rejet);
+            $expressionBesoin = $this->expressionBesoinService->rejectExpressionBesoin($id, $validatedData['motif_rejet']);
             return $this->sendSuccessResponse("Expression de besoin rejetée", $expressionBesoin);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

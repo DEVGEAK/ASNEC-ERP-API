@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('categories_articles', function (Blueprint $table) {
             $table->id();
             $table->string('code_categorie_article', 20)->unique();
-            $table->string('libelle', 100);
+            $table->string('libelle', 100)->unique();
             $table->text('description')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();

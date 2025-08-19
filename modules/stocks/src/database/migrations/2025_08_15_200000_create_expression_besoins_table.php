@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('code_eb', 50)->unique(); // Ex: EB-2023-001
             $table->string('objet');
             $table->text('description')->nullable();
-            $table->unsignedBigInteger('demandeur_id'); // Personne qui exprime le besoin
+            $table->unsignedBigInteger('demandeur_id')->nullable();
             $table->unsignedBigInteger('departement_id'); // Département concerné
             $table->date('date_emission');
             $table->date('date_besoin'); // Date à laquelle les articles sont nécessaires

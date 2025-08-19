@@ -1,0 +1,103 @@
+📋 JSON pour tester les sorties
+
+  1. Sortie simple (VENTE)
+
+  {
+    "sortie": {
+      "type_sortie": "VENTE",
+      "id_entrepot_origine": 1,
+      "id_tiers_destination": 2,
+      "statut": "IMMEDIAT",
+      "date_sortie": "2025-08-18",
+      "heure_sortie": "14:30:00",
+      "etat": "BROUILLON",
+      "observations": "Vente client standard",
+      "mode_vente": "MOBILE MONEY"
+    },
+    "articles": [
+      {
+        "article_id": 5,
+        "quantite_sortie": 10,
+        "prix_unitaire": 1500.00,
+        "observations": "Article principal"
+      },
+      {
+        "article_id": 8,
+        "quantite_sortie": 5,
+        "prix_unitaire": 2000.00
+      }
+    ]
+  }
+
+  2. Sortie liée à une commande
+
+  {
+    "sortie": {
+      "type_sortie": "LIVRAISON_CHANTIER",
+      "id_entrepot_origine": 1,
+      "id_chantier_destination": 3,
+      "commande_id": 15,
+      "statut": "IMMEDIAT",
+      "date_sortie": "2025-08-18",
+      "date_livraison_prevue": "2025-08-19",
+      "etat": "VALIDEE",
+      "observations": "Livraison pour le chantier ABC"
+    },
+    "articles": [
+      {
+        "article_id": 10,
+        "quantite_sortie": 50,
+        "prix_unitaire": 800.00,
+        "observations": "Ciment Portland"
+      },
+      {
+        "article_id": 12,
+        "quantite_sortie": 20,
+        "prix_unitaire": 1200.00,
+        "observations": "Fer à béton 8mm"
+      }
+    ]
+  }
+
+  3. Transfert entre entrepôts
+
+  {
+    "sortie": {
+      "type_sortie": "TRANSFERT_DEPOT",
+      "id_entrepot_origine": 1,
+      "id_entrepot_destination": 2,
+      "statut": "IMMEDIAT",
+      "date_sortie": "2025-08-18",
+      "etat": "VALIDEE",
+      "observations": "Transfert stock vers entrepôt secondaire"
+    },
+    "articles": [
+      {
+        "article_id": 7,
+        "quantite_sortie": 100,
+        "prix_unitaire": 500.00
+      }
+    ]
+  }
+
+  4. Sortie programmée avec expression de besoin
+
+  {
+    "sortie": {
+      "type_sortie": "CONSOMMATION",
+      "id_entrepot_origine": 1,
+      "id_expression_besoin": 8,
+      "statut": "PROGRAMME",
+      "date_sortie": "2025-08-20",
+      "date_programme": "2025-08-20",
+      "etat": "BROUILLON",
+      "observations": "Consommation pour production"
+    },
+    "articles": [
+      {
+        "article_id": 15,
+        "quantite_sortie": 25,
+        "prix_unitaire": 300.00
+      }
+    ]
+  }

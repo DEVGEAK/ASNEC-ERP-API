@@ -3,6 +3,7 @@ use Illuminate\Support\Facades\Route;
 use Asnec\Stocks\App\Http\Controllers\ExpressionBesoinController;
 use Asnec\Stocks\App\Http\Controllers\CommandeController;
 use Asnec\Stocks\App\Http\Controllers\EntreeController;
+use Asnec\Stocks\App\Http\Controllers\SortieController;
 
 Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
@@ -30,7 +31,6 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
 
             // Actions de workflow
             Route::post('/{id}/validate', [ExpressionBesoinController::class, 'validate']);
-            Route::post('/{id}/approve', [ExpressionBesoinController::class, 'approve']);
             Route::post('/{id}/reject', [ExpressionBesoinController::class, 'reject']);
         });
 
@@ -42,17 +42,17 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::get('/{id}', [CommandeController::class, 'show']);
             Route::put('/{id}', [CommandeController::class, 'update']);
             Route::delete('/{id}', [CommandeController::class, 'destroy']);
-            
+
             // Routes par statut
             Route::get('/statut/{statut}', [CommandeController::class, 'getByStatut']);
             Route::get('/en-attente', [CommandeController::class, 'getEnAttente']);
             Route::get('/confirmees', [CommandeController::class, 'getConfirmees']);
             Route::get('/livrees', [CommandeController::class, 'getLivrees']);
-            
+
             // Routes par fournisseur et expression de besoin
             Route::get('/fournisseur/{fournisseurId}', [CommandeController::class, 'getByFournisseur']);
             Route::get('/expression-besoin/{expressionBesoinId}', [CommandeController::class, 'getByExpressionBesoin']);
-            
+
             // Actions de workflow
             Route::post('/{id}/confirm', [CommandeController::class, 'confirm']);
             Route::post('/{id}/livrer', [CommandeController::class, 'livrer']);
@@ -67,7 +67,7 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::get('/{id}', [EntreeController::class, 'show']);
             Route::put('/{id}', [EntreeController::class, 'update']);
             Route::delete('/{id}', [EntreeController::class, 'destroy']);
-            
+
             // Routes par statut et type
             Route::get('/statut/{statut}', [EntreeController::class, 'getByStatut']);
             Route::get('/type/{type}', [EntreeController::class, 'getByType']);
@@ -76,10 +76,41 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::get('/commande/{commandeId}', [EntreeController::class, 'getByCommande']);
             Route::get('/brouillons', [EntreeController::class, 'getBrouillons']);
             Route::get('/validees', [EntreeController::class, 'getValidated']);
-            
+
             // Actions de workflow
             Route::post('/{id}/validate', [EntreeController::class, 'validate']);
             Route::post('/{id}/cancel', [EntreeController::class, 'cancel']);
+        });
+
+        // Routes pour les sorties
+        Route::prefix('sorties')->group(function () {
+            // CRUD de base
+            Route::get('/', [SortieController::class, 'index']);
+            Route::post('/', [SortieController::class, 'store']);
+            Route::get('/{id}', [SortieController::class, 'show']);
+            Route::put('/{id}', [SortieController::class, 'update']);
+            Route::delete('/{id}', [SortieController::class, 'destroy']);
+
+            // Routes par statut, type et état
+            Route::get('/statut/{statut}', [SortieController::class, 'getByStatut']);
+            Route::get('/etat/{etat}', [SortieController::class, 'getByEtat']);
+            Route::get('/type/{type}', [SortieController::class, 'getByType']);
+            Route::get('/entrepot-origine/{entrepotId}', [SortieController::class, 'getByEntrepotOrigine']);
+            Route::get('/entrepot-destination/{entrepotId}', [SortieController::class, 'getByEntrepotDestination']);
+            Route::get('/tiers-destination/{tiersId}', [SortieController::class, 'getByTiersDestination']);
+            Route::get('/chantier/{chantierId}', [SortieController::class, 'getByChantier']);
+            Route::get('/expression-besoin/{expressionBesoinId}', [SortieController::class, 'getByExpressionBesoin']);
+            Route::get('/commande/{commandeId}', [SortieController::class, 'getByCommande']);
+
+            // Routes par état et statut
+            Route::get('/brouillons', [SortieController::class, 'getBrouillons']);
+            Route::get('/validees', [SortieController::class, 'getValidated']);
+            Route::get('/immediat', [SortieController::class, 'getImmediat']);
+            Route::get('/programme', [SortieController::class, 'getProgramme']);
+
+            // Actions de workflow
+            Route::post('/{id}/validate', [SortieController::class, 'validate']);
+            Route::get('/{id}/check-stock', [SortieController::class, 'checkStock']);
         });
 
     });

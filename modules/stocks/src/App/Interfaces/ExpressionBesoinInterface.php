@@ -16,7 +16,6 @@ interface ExpressionBesoinInterface
     public function getApprovedExpressionBesoins();
     public function filterExpressionBesoins(array $filters = []);
     public function validateExpressionBesoin(int $id);
-    public function approveExpressionBesoin(int $id, array $approvals = []);
     public function rejectExpressionBesoin(int $id, string $motifRejet);
     public function deleteExpressionBesoin(int $id);
 }
