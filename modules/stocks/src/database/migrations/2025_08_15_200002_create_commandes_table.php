@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('commandes', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('expression_besoin_id');
+            $table->unsignedBigInteger('expression_besoin_id')->nullable();
             $table->string('ref_commande', 50)->unique(); // Ex: CMD-2023-001
             $table->unsignedBigInteger('fournisseur_id')->nullable(); // références à la table tiers
             $table->date('date_commande');

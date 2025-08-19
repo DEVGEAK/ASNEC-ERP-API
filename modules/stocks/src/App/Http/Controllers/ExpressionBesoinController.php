@@ -29,7 +29,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->filterExpressionBesoins($filters);
             return $this->sendSuccessResponse("Liste des expressions de besoin", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -39,7 +39,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoin = $this->expressionBesoinService->getAllExpressionBesoins($id);
             return $this->sendSuccessResponse("Expression de besoin trouvée", $expressionBesoin);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -49,7 +49,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoin = $this->expressionBesoinService->createExpressionBesoin($request->validated());
             return $this->sendSuccessResponse("Expression de besoin créée", $expressionBesoin);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -58,8 +58,15 @@ class ExpressionBesoinController extends ApiResponse
         try {
             $expressionBesoin = $this->expressionBesoinService->updateExpressionBesoin($request->validated(), $id);
             return $this->sendSuccessResponse("Expression de besoin modifiée", $expressionBesoin);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -69,7 +76,7 @@ class ExpressionBesoinController extends ApiResponse
             $this->expressionBesoinService->deleteExpressionBesoin($id);
             return $this->sendSuccessResponse("Expression de besoin supprimée", null);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -79,7 +86,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByStatut($statut);
             return $this->sendSuccessResponse("Expressions de besoin par statut", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -89,7 +96,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByPriorite($priorite);
             return $this->sendSuccessResponse("Expressions de besoin par priorité", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -99,7 +106,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByDemandeur($demandeurId);
             return $this->sendSuccessResponse("Expressions de besoin par demandeur", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -109,7 +116,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByDepartement($departementId);
             return $this->sendSuccessResponse("Expressions de besoin par département", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -119,7 +126,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getBrouillonExpressionBesoins();
             return $this->sendSuccessResponse("Expressions de besoin en brouillon", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -129,7 +136,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getValidatedExpressionBesoins();
             return $this->sendSuccessResponse("Expressions de besoin validées", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -139,7 +146,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoins = $this->expressionBesoinService->getApprovedExpressionBesoins();
             return $this->sendSuccessResponse("Expressions de besoin approuvées", $expressionBesoins);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -149,7 +156,7 @@ class ExpressionBesoinController extends ApiResponse
             $expressionBesoin = $this->expressionBesoinService->validateExpressionBesoin($id);
             return $this->sendSuccessResponse("Expression de besoin validée", $expressionBesoin);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -170,7 +177,7 @@ class ExpressionBesoinController extends ApiResponse
                 'data' => []
             ], 422);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 }

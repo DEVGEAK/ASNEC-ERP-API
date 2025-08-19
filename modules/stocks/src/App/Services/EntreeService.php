@@ -46,7 +46,7 @@ class EntreeService implements EntreeInterface
 
                 $entree = Entree::create(array_merge($data, [
                     'created_by' => $this->getAuthenticatedUserId(),
-                    'statut' => $data['statut'] ?? 'BROUILLON',
+                    'statut' => 'BROUILLON', // Toujours créer en brouillon
                 ]));
 
                 // Créer les articles d'entrée et gérer les lots
@@ -66,50 +66,13 @@ class EntreeService implements EntreeInterface
 
                         $entreeArticles[] = $entreeArticle;
 
-                        // Gestion des lots et mouvements seulement si l'entrée est validée
-                        if (($data['statut'] ?? 'BROUILLON') === 'VALIDEE') {
-                            $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
-                        }
+                        // Les lots et mouvements ne sont plus gérés à la création
+                        // Ils seront gérés uniquement lors de la validation
                     }
                 }
 
-                // Synchroniser avec la commande liée si présente
-                if (isset($data['commande_id']) && $data['commande_id'] && !empty($entreeArticles)) {
-                    $commande = Commande::findOrFail($data['commande_id']);
-
-                    foreach ($entreeArticles as $entreeArticle) {
-                        $commandeArticle = $commande->articles()
-                            ->where('article_id', $entreeArticle->article_id)
-                            ->first();
-
-                        if ($commandeArticle) {
-                            $nouvelleQuantiteRecu = $commandeArticle->quantite_recu + $entreeArticle->quantite_recu;
-
-                            $commandeArticle->update([
-                                'quantite_recu' => $nouvelleQuantiteRecu,
-                            ]);
-
-                            $quantiteRestant = $commandeArticle->quantite_commandee - $entreeArticle->quantite_recu;
-
-                            $entreeArticle->update([
-                                'quantite_restant' => max(0, $quantiteRestant)
-                            ]);
-
-                            $commandeArticle->updateLivraisonStatus();
-                        }
-                    }
-
-                    // Mettre à jour le statut de la commande
-                    if ($commande->isCompletelyDelivered()) {
-                        $statutCommande = 'LIVREE';
-                    } elseif ($commande->isPartiallyDelivered()) {
-                        $statutCommande = 'LIVREE_PARTIELLE';
-                    } else {
-                        $statutCommande = $commande->statut;
-                    }
-
-                    $commande->update(['statut' => $statutCommande]);
-                }
+                // La synchronisation avec la commande ne se fait plus à la création
+                // Elle sera effectuée uniquement lors de la validation
 
                 // Calculer les totaux
                 $entree->update(['montant_total' => 0]);
@@ -271,16 +234,15 @@ class EntreeService implements EntreeInterface
                             }
                         }
 
-                        // Mettre à jour le statut de la commande
-                        if ($commande->isCompletelyDelivered()) {
-                            $statutCommande = 'LIVREE';
-                        } elseif ($commande->isPartiallyDelivered()) {
-                            $statutCommande = 'LIVREE_PARTIELLE';
-                        } else {
-                            $statutCommande = $commande->statut;
+                        // Recharger la relation articles pour avoir les quantités à jour
+                        $commande->load('articles');
+                        
+                        // Déterminer le nouveau statut de la commande
+                        $nouveauStatut = $this->determinerStatutCommande($commande);
+                        
+                        if ($nouveauStatut !== $commande->statut) {
+                            $commande->update(['statut' => $nouveauStatut]);
                         }
-
-                        $commande->update(['statut' => $statutCommande]);
                     }
                 }
 
@@ -573,5 +535,42 @@ class EntreeService implements EntreeInterface
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
         }
+    }
+
+    /**
+     * Détermine le statut approprié d'une commande en fonction des quantités reçues
+     */
+    private function determinerStatutCommande(Commande $commande): string
+    {
+        $articlesCommande = $commande->articles;
+        
+        if ($articlesCommande->isEmpty()) {
+            return $commande->statut; // Garder le statut actuel si pas d'articles
+        }
+        
+        $totalArticles = $articlesCommande->count();
+        $articlesCompletsRecus = 0;
+        $articlesPartiellementsRecus = 0;
+        
+        foreach ($articlesCommande as $article) {
+            if ($article->quantite_recu >= $article->quantite_commandee) {
+                $articlesCompletsRecus++;
+            } elseif ($article->quantite_recu > 0) {
+                $articlesPartiellementsRecus++;
+            }
+        }
+        
+        // Si tous les articles sont complètement reçus
+        if ($articlesCompletsRecus === $totalArticles) {
+            return 'LIVREE';
+        }
+        
+        // Si au moins un article est partiellement ou complètement reçu
+        if ($articlesCompletsRecus > 0 || $articlesPartiellementsRecus > 0) {
+            return 'LIVREE_PARTIELLE';
+        }
+        
+        // Sinon, garder le statut actuel (probablement CONFIRMEE)
+        return $commande->statut;
     }
 }

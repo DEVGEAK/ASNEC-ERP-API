@@ -15,13 +15,13 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('commande_id');
             $table->unsignedBigInteger('article_id');
-            $table->decimal('quantite_commandee', 10, 2);
-            $table->decimal('quantite_recu', 10, 2)->default(0);
+            $table->integer('quantite_commandee')->default(0);
+            $table->integer('quantite_recu')->default(0);
             $table->decimal('prix_unitaire', 10, 2)->nullable(); // Prix négocié
             $table->string('unite_mesure', 20);
             $table->boolean('livraison_partielle')->default(false);
             $table->timestamps();
-            
+
             $table->foreign('commande_id')->references('id')->on('commandes')->onDelete('cascade');
             $table->foreign('article_id')->references('id')->on('articles');
         });

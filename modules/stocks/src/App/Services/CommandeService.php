@@ -47,13 +47,18 @@ class CommandeService implements CommandeInterface
                     throw new \Exception('Au moins un article est requis pour créer une commande');
                 }
 
-                // 2. Récupérer et valider l'expression de besoin
-                $expressionBesoin = ExpressionBesoin::findOrFail($data['expression_besoin_id']);
-                $expressionBesoinArticles = $expressionBesoin->articles()->get()->keyBy('article_id');
+                // 2. Récupérer et valider l'expression de besoin si elle existe
+                $expressionBesoin = null;
+                $expressionBesoinArticles = collect();
+                
+                if (isset($data['expression_besoin_id']) && $data['expression_besoin_id']) {
+                    $expressionBesoin = ExpressionBesoin::findOrFail($data['expression_besoin_id']);
+                    $expressionBesoinArticles = $expressionBesoin->articles()->get()->keyBy('article_id');
+                }
 
                 // 3. Créer la commande avec tous les champs explicites
                 $commande = Commande::create([
-                    'expression_besoin_id' => $data['expression_besoin_id'],
+                    'expression_besoin_id' => $data['expression_besoin_id'] ?? null,
                     'fournisseur_id' => $data['fournisseur_id'] ?? null,
                     'date_commande' => $data['date_commande'],
                     'statut' => $data['statut'] ?? 'EN_ATTENTE',
@@ -71,12 +76,10 @@ class CommandeService implements CommandeInterface
                     $prixUnitaire = $articleData['prix_unitaire'] ?? 0;
                     $uniteMesure = $articleData['unite_mesure'];
 
-                    // Vérifier que l'article existe dans l'expression de besoin
-                    if (!$expressionBesoinArticles->has($articleId)) {
+                    // Vérifier que l'article existe dans l'expression de besoin (seulement si expression de besoin liée)
+                    if ($expressionBesoin && !$expressionBesoinArticles->has($articleId)) {
                         throw new \Exception("L'article ID {$articleId} n'existe pas dans l'expression de besoin associée");
                     }
-
-                    $expressionBesoinArticle = $expressionBesoinArticles->get($articleId);
 
                     // Créer l'article de commande avec champs explicites
                     CommandeArticle::create([
@@ -89,11 +92,7 @@ class CommandeService implements CommandeInterface
                         'livraison_partielle' => false, // Initialement false
                     ]);
 
-                    // Mettre à jour l'expression de besoin avec la quantité approuvée
-                    $expressionBesoinArticle->update([
-                        'quantite_approuvee' => $quantiteCommandee,
-                        'statut' => 'APPROUVEE',
-                    ]);
+                    // L'impact sur l'expression de besoin se fera uniquement lors de la confirmation
 
                     // Calculer le montant pour cet article
                     $montantTotalCalcule += ($quantiteCommandee * $prixUnitaire);
@@ -104,11 +103,10 @@ class CommandeService implements CommandeInterface
                     'montant_total' => $montantTotalCalcule
                 ]);
 
-                // 6. Mettre à jour le statut de l'expression de besoin
-                $expressionBesoin->update([
-                    'statut' => 'APPROUVEE',
-                    'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
+                // Si la commande est créée directement avec le statut CONFIRMEE, impacter l'expression de besoin
+                if ($commande->statut === 'CONFIRMEE' && $commande->expression_besoin_id) {
+                    $this->updateExpressionBesoinFromCommande($commande);
+                }
 
                 // 7. Recharger la commande avec toutes les relations
                 return $commande->load($this->relations);
@@ -318,6 +316,11 @@ class CommandeService implements CommandeInterface
                     'updated_by' => $this->getAuthenticatedUserId(),
                 ]);
 
+                // Impacter l'expression de besoin si elle existe
+                if ($commande->expression_besoin_id) {
+                    $this->updateExpressionBesoinFromCommande($commande);
+                }
+
                 return $commande->load($this->relations);
             });
         } catch (\Exception $e) {
@@ -424,6 +427,37 @@ class CommandeService implements CommandeInterface
                 ]);
 
                 $expressionBesoinArticle->updateDeliveryStatus();
+            }
+        }
+
+        // Mettre à jour le statut global de l'expression de besoin
+        $expressionBesoin->update([
+            'statut' => 'APPROUVEE',
+            'updated_by' => $this->getAuthenticatedUserId(),
+        ]);
+    }
+
+    /**
+     * Met à jour l'expression de besoin lors de la confirmation d'une commande
+     */
+    private function updateExpressionBesoinFromCommande(Commande $commande): void
+    {
+        $expressionBesoin = ExpressionBesoin::findOrFail($commande->expression_besoin_id);
+        $expressionBesoinArticles = $expressionBesoin->articles()->get()->keyBy('article_id');
+
+        foreach ($commande->articles as $commandeArticle) {
+            $articleId = $commandeArticle->article_id;
+            $quantiteCommandee = $commandeArticle->quantite_commandee;
+
+            // Vérifier que l'article existe dans l'expression de besoin
+            if ($expressionBesoinArticles->has($articleId)) {
+                $expressionBesoinArticle = $expressionBesoinArticles->get($articleId);
+
+                // Mettre à jour l'expression de besoin avec la quantité approuvée
+                $expressionBesoinArticle->update([
+                    'quantite_approuvee' => $quantiteCommandee,
+                    'statut' => 'APPROUVEE',
+                ]);
             }
         }
 

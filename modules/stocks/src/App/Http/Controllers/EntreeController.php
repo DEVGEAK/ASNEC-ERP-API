@@ -29,7 +29,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->filterEntrees($filters);
             return $this->sendSuccessResponse("Liste des entrées", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -39,7 +39,7 @@ class EntreeController extends ApiResponse
             $entree = $this->entreeService->getAllEntrees($id);
             return $this->sendSuccessResponse("Entrée trouvée", $entree);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -49,7 +49,7 @@ class EntreeController extends ApiResponse
             $entree = $this->entreeService->createEntree($request->validated());
             return $this->sendSuccessResponse("Entrée créée", $entree);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -59,7 +59,7 @@ class EntreeController extends ApiResponse
             $entree = $this->entreeService->updateEntree($request->validated(), $id);
             return $this->sendSuccessResponse("Entrée modifiée", $entree);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -75,7 +75,7 @@ class EntreeController extends ApiResponse
             $entree->delete();
             return $this->sendSuccessResponse("Entrée supprimée", $entree);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -85,7 +85,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getEntreesByType($type);
             return $this->sendSuccessResponse("Entrées par type", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -95,7 +95,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getEntreesByStatut($statut);
             return $this->sendSuccessResponse("Entrées par statut", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -105,7 +105,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getEntreesByEntrepot($entrepotId);
             return $this->sendSuccessResponse("Entrées par entrepôt", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -115,7 +115,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getEntreesByFournisseur($fournisseurId);
             return $this->sendSuccessResponse("Entrées par fournisseur", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -125,7 +125,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getValidatedEntrees();
             return $this->sendSuccessResponse("Entrées validées", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -135,7 +135,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getBrouillonEntrees();
             return $this->sendSuccessResponse("Entrées en brouillon", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -145,7 +145,7 @@ class EntreeController extends ApiResponse
             $entree = $this->entreeService->validateEntree($id);
             return $this->sendSuccessResponse("Entrée validée", $entree);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -155,7 +155,7 @@ class EntreeController extends ApiResponse
             $entree = $this->entreeService->cancelEntree($id);
             return $this->sendSuccessResponse("Entrée annulée", $entree);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -165,7 +165,7 @@ class EntreeController extends ApiResponse
             $entrees = $this->entreeService->getEntreesByCommande($commandeId);
             return $this->sendSuccessResponse("Entrées par commande", $entrees);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 }
