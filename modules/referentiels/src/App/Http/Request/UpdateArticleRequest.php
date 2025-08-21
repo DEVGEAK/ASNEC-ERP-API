@@ -23,11 +23,11 @@ class UpdateArticleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "nom" => "required|string|max:255",
+            "designation" => "required|string|max:255",
             "description" => "nullable|string",
             "code_article" => "nullable|string|max:50|unique:articles,code_article," . $this->route("id"),
             "categorie_id" => "required|exists:categories_articles,id",
-            "type_usage" => "required|in:CONSOMMABLE,IMMOBILISATION,SERVICE",
+            "destine_vente" => "nullable|boolean",
             "unite_mesure" => "required|string|max:10",
             "prix_vente_ht" => "nullable|numeric|min:0",
             "prix_vente_ttc" => "nullable|numeric|min:0",

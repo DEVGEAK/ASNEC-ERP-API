@@ -50,7 +50,7 @@ class TiersService implements TiersInterface
         $tiers = Tiers::findOrFail($id);
         $tiers->update(array_merge($data, [
             'updated_by' => $this->getAuthenticatedUserId(),
-            'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : $tiers->slug,
+            //'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : $tiers->slug,
         ]));
         return $tiers;
     }

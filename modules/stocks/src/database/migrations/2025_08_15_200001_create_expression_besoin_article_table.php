@@ -18,6 +18,7 @@ return new class extends Migration
             $table->decimal('quantite_demandee', 10, 2);
             $table->decimal('quantite_approuvee', 10, 2)->nullable();
             $table->decimal('quantite_livree', 10, 2)->default(0);
+            $table->decimal('quantite_restante', 10, 2)->default(0);
             $table->string('unite_mesure', 20)->nullable();
             $table->text('justification')->nullable();
             $table->enum('statut', ['EN_ATTENTE', 'APPROUVEE', 'REJETEE', 'SATISFAITE', 'PARTIELLEMENT_SATISFAITE'])->default('EN_ATTENTE');

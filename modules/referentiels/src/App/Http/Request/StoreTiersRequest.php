@@ -37,11 +37,11 @@ class StoreTiersRequest extends FormRequest
             "email_contact" => "nullable|email|max:255",
             "numero_siret" => "nullable|string|max:20",
             "numero_tva" => "nullable|string|max:20",
-            "statut" => "required|in:NOUVEAU,CONTACTE,INTERESSE",// 'NOUVEAU','CONTACTE','INTERESSE','NEGOCIE','PERDU','CONVERTI'
+            "statut" => "required|in:NOUVEAU,CONTACTE,INTERESSE,NEGOCIE,PERDU,CONVERTI",// 'NOUVEAU','CONTACTE','INTERESSE','NEGOCIE','PERDU','CONVERTI'
             "date_premier_contact" => "nullable|date",
             "date_derniere_action" => "nullable|date",
             "notes" => "nullable|string",
-            "actif" => "boolean",
+            "actif" => "boolean", //
         ];
     }
 

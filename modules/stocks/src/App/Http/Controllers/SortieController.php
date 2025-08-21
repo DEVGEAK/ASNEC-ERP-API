@@ -29,7 +29,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->filterSorties($filters);
             return $this->sendSuccessResponse("Liste des sorties", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -39,7 +39,7 @@ class SortieController extends ApiResponse
             $sortie = $this->sortieService->getAllSorties($id);
             return $this->sendSuccessResponse("Sortie trouvée", $sortie);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -49,7 +49,7 @@ class SortieController extends ApiResponse
             $sortie = $this->sortieService->createSortie($request->validated());
             return $this->sendSuccessResponse("Sortie créée", $sortie);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -59,7 +59,7 @@ class SortieController extends ApiResponse
             $sortie = $this->sortieService->updateSortie($request->validated(), $id);
             return $this->sendSuccessResponse("Sortie modifiée", $sortie);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -69,7 +69,7 @@ class SortieController extends ApiResponse
             $result = $this->sortieService->cancelSortie($id);
             return $this->sendSuccessResponse("Sortie supprimée", $result);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -79,7 +79,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByType($type);
             return $this->sendSuccessResponse("Sorties par type", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -89,7 +89,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByStatut($statut);
             return $this->sendSuccessResponse("Sorties par statut", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -99,7 +99,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByEtat($etat);
             return $this->sendSuccessResponse("Sorties par état", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -109,7 +109,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByEntrepotOrigine($entrepotId);
             return $this->sendSuccessResponse("Sorties par entrepôt d'origine", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -119,7 +119,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByTiersDestination($tiersId);
             return $this->sendSuccessResponse("Sorties par tiers de destination", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -129,7 +129,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByChantier($chantierId);
             return $this->sendSuccessResponse("Sorties par chantier", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -139,7 +139,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByEntrepotDestination($entrepotId);
             return $this->sendSuccessResponse("Sorties par entrepôt de destination", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -149,7 +149,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByExpressionBesoin($expressionBesoinId);
             return $this->sendSuccessResponse("Sorties par expression de besoin", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -159,7 +159,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getValidatedSorties();
             return $this->sendSuccessResponse("Sorties validées", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -169,7 +169,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getBrouillonSorties();
             return $this->sendSuccessResponse("Sorties en brouillon", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -179,7 +179,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getImmediatSorties();
             return $this->sendSuccessResponse("Sorties immédiates", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -189,7 +189,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getProgrammeSorties();
             return $this->sendSuccessResponse("Sorties programmées", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -199,7 +199,7 @@ class SortieController extends ApiResponse
             $sortie = $this->sortieService->validateSortie($id);
             return $this->sendSuccessResponse("Sortie validée", $sortie);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -209,7 +209,7 @@ class SortieController extends ApiResponse
             $stockDisponible = $this->sortieService->checkStockDisponible($id);
             return $this->sendSuccessResponse("Vérification du stock", ['stock_disponible' => $stockDisponible]);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -219,7 +219,7 @@ class SortieController extends ApiResponse
             $sorties = $this->sortieService->getSortiesByCommande($commandeId);
             return $this->sendSuccessResponse("Sorties par commande", $sorties);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 }

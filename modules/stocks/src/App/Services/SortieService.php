@@ -54,43 +54,46 @@ class SortieService implements SortieInterface
                 $articles = $data['articles'] ?? [];
                 unset($data['articles']);
 
+                // Déterminer l'état initial selon le type de sortie
+                $etatInitial = $this->determinerEtatInitial($data['type_sortie']);
+                
                 $sortie = Sortie::create(array_merge($data, [
                     'created_by' => $this->getAuthenticatedUserId(),
-                    'etat' => $data['etat'] ?? 'BROUILLON',
+                    'etat' => $etatInitial,
                 ]));
 
-                // Créer les articles de sortie
+                // Créer les articles de sortie et gérer la logique spécifique
                 $sortieArticles = [];
-                if (!empty($articles)) {
-                    foreach ($articles as $articleData) {
-                        $sortieArticle = SortieArticle::create([
-                            'sortie_id' => $sortie->id,
-                            'article_id' => $articleData['article_id'],
-                            'quantite_sortie' => $articleData['quantite_sortie'],
-                            'prix_unitaire' => $articleData['prix_unitaire'] ?? 0,
-                            'observations' => $articleData['observations'] ?? null,
-                        ]);
+                $montantTotal = 0;
+                
+                foreach ($articles as $articleData) {
+                    // Valider l'article selon le type de sortie
+                    $this->validerArticleSelonTypeSortie($sortie, $articleData);
+                    
+                    $sortieArticle = SortieArticle::create([
+                        'sortie_id' => $sortie->id,
+                        'article_id' => $articleData['article_id'],
+                        'quantite_sortie' => $articleData['quantite_sortie'],
+                        'prix_unitaire' => $articleData['prix_unitaire'] ?? 0,
+                        'observations' => $articleData['observations'] ?? null,
+                    ]);
 
-                        $sortieArticles[] = $sortieArticle;
+                    $sortieArticles[] = $sortieArticle;
+                    
+                    // Calculer le montant (pour les ventes principalement)
+                    $montantTotal += $sortieArticle->quantite_sortie * $sortieArticle->prix_unitaire;
 
-                        // Gestion des lots et mouvements seulement si la sortie est validée
-                        if (($data['etat'] ?? 'BROUILLON') === 'VALIDEE') {
-                            $this->gererLotEtMouvementSortie($sortie, $sortieArticle);
-                        }
+                    // Gestion immédiate pour les ventes et impact immédiat
+                    if ($this->doitImpacterImmediatement($sortie->type_sortie)) {
+                        $this->gererLotEtMouvementSortie($sortie, $sortieArticle);
                     }
                 }
 
-                // Synchroniser avec la commande liée si présente
-                if (isset($data['commande_id']) && $data['commande_id'] && !empty($sortieArticles)) {
-                    $this->synchroniserAvecCommande($sortie, $sortieArticles);
-                }
-
-                // Calculer le montant total
-                $montantTotal = 0;
-                foreach ($sortieArticles as $sortieArticle) {
-                    $montantTotal += $sortieArticle->prix_total;
-                }
+                // Mettre à jour le montant total
                 $sortie->update(['montant_total' => $montantTotal]);
+
+                // Gestion spécifique selon le type et les références
+                $this->gererLogiqueSpecifiqueApresCreation($sortie, $sortieArticles);
 
                 return $sortie->load($this->relations);
             });
@@ -659,6 +662,169 @@ class SortieService implements SortieInterface
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
+        }
+    }
+
+    /**
+     * Détermine l'état initial selon le type de sortie
+     */
+    private function determinerEtatInitial(string $typeSortie): string
+    {
+        // Les ventes impactent immédiatement
+        if ($typeSortie === 'VENTE') {
+            return 'VALIDEE';
+        }
+        
+        // Les autres types nécessitent une validation
+        return 'BROUILLON';
+    }
+
+    /**
+     * Valide l'article selon le type de sortie
+     */
+    private function validerArticleSelonTypeSortie(Sortie $sortie, array $articleData): void
+    {
+        $article = \Asnec\Referentiels\App\Models\Article::findOrFail($articleData['article_id']);
+        
+        // Cas 1: Pour les ventes, vérifier que l'article est destiné à la vente
+        if ($sortie->type_sortie === 'VENTE' && !$article->destine_vente) {
+            throw new \Exception("L'article '{$article->designation}' n'est pas destiné à la vente");
+        }
+    }
+
+    /**
+     * Détermine si le type de sortie doit impacter immédiatement le stock
+     */
+    private function doitImpacterImmediatement(string $typeSortie): bool
+    {
+        return in_array($typeSortie, ['VENTE']);
+    }
+
+    /**
+     * Gère la logique spécifique après création selon le type et références
+     */
+    private function gererLogiqueSpecifiqueApresCreation(Sortie $sortie, array $sortieArticles): void
+    {
+        // Cas 3: Gestion des expressions de besoin
+        if ($sortie->id_expression_besoin) {
+            $this->gererExpressionBesoin($sortie, $sortieArticles);
+        }
+        
+        // Synchronisation avec commandes
+        if ($sortie->commande_id) {
+            $this->synchroniserAvecCommande($sortie, $sortieArticles);
+        }
+    }
+
+    /**
+     * Cas 3: Gère les sorties liées à une expression de besoin
+     */
+    private function gererExpressionBesoin(Sortie $sortie, array $sortieArticles): void
+    {
+        if (!$sortie->isValidee()) {
+            return; // Ne traiter que les sorties validées
+        }
+
+        $expressionBesoin = $sortie->expressionBesoin;
+        if (!$expressionBesoin) {
+            return;
+        }
+
+        $expressionBesoinArticles = $expressionBesoin->articles()->get()->keyBy('article_id');
+        $tousSatisfaits = true;
+
+        foreach ($sortieArticles as $sortieArticle) {
+            $articleId = $sortieArticle->article_id;
+            
+            if ($expressionBesoinArticles->has($articleId)) {
+                $expressionArticle = $expressionBesoinArticles->get($articleId);
+                
+                // Mettre à jour les quantités
+                $nouvelleQuantiteLivree = $expressionArticle->quantite_livree + $sortieArticle->quantite_sortie;
+                $nouvelleQuantiteRestante = max(0, $expressionArticle->quantite_demandee - $nouvelleQuantiteLivree);
+                
+                $expressionArticle->update([
+                    'quantite_livree' => $nouvelleQuantiteLivree,
+                    'quantite_restante' => $nouvelleQuantiteRestante,
+                ]);
+                
+                // Déterminer le statut de l'article
+                if ($nouvelleQuantiteLivree >= $expressionArticle->quantite_demandee) {
+                    $expressionArticle->update(['statut' => 'SATISFAITE']);
+                } elseif ($nouvelleQuantiteLivree > 0) {
+                    $expressionArticle->update(['statut' => 'PARTIELLEMENT_SATISFAITE']);
+                    $tousSatisfaits = false;
+                } else {
+                    $tousSatisfaits = false;
+                }
+            }
+        }
+        
+        // Mettre à jour le statut global de l'expression de besoin
+        if ($tousSatisfaits) {
+            $expressionBesoin->update(['statut' => 'SATISFAITE']);
+        } else {
+            $expressionBesoin->update(['statut' => 'PARTIELLEMENT_SATISFAITE']);
+        }
+    }
+
+    /**
+     * Valide une sortie en attente (pour les cas autres que vente)
+     */
+    public function validateSortie(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $sortie = Sortie::findOrFail($id);
+                
+                if ($sortie->etat === 'VALIDEE') {
+                    throw new \Exception('Cette sortie est déjà validée');
+                }
+                
+                if ($sortie->etat !== 'BROUILLON') {
+                    throw new \Exception('Seules les sorties en brouillon peuvent être validées');
+                }
+                
+                if ($sortie->articles()->count() === 0) {
+                    throw new \Exception('Impossible de valider une sortie sans articles');
+                }
+                
+                // Mettre à jour le statut
+                $sortie->update([
+                    'etat' => 'VALIDEE',
+                    'validated_by' => $this->getAuthenticatedUserId(),
+                    'validated_at' => now(),
+                ]);
+                
+                // Traiter chaque article pour les lots et mouvements
+                foreach ($sortie->articles as $sortieArticle) {
+                    $this->gererLotEtMouvementSortie($sortie, $sortieArticle);
+                }
+                
+                // Gestion post-validation selon le type
+                $this->gererLogiqueSpecifiqueApresValidation($sortie);
+                
+                return $sortie->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Gère la logique spécifique après validation
+     */
+    private function gererLogiqueSpecifiqueApresValidation(Sortie $sortie): void
+    {
+        // Cas 3: Expression de besoin
+        if ($sortie->id_expression_besoin) {
+            $this->gererExpressionBesoin($sortie, $sortie->articles->toArray());
+        }
+        
+        // Synchronisation avec commandes
+        if ($sortie->commande_id) {
+            $this->synchroniserAvecCommande($sortie, $sortie->articles->toArray());
         }
     }
 }

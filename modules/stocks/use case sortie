@@ -1,103 +1,143 @@
-📋 JSON pour tester les sorties
-
-  1. Sortie simple (VENTE)
+🔥 Cas 1: VENTE (Impact immédiat)
 
   {
-    "sortie": {
-      "type_sortie": "VENTE",
-      "id_entrepot_origine": 1,
-      "id_tiers_destination": 2,
-      "statut": "IMMEDIAT",
-      "date_sortie": "2025-08-18",
-      "heure_sortie": "14:30:00",
-      "etat": "BROUILLON",
-      "observations": "Vente client standard",
-      "mode_vente": "MOBILE MONEY"
-    },
-    "articles": [
-      {
-        "article_id": 5,
-        "quantite_sortie": 10,
-        "prix_unitaire": 1500.00,
-        "observations": "Article principal"
+      "sortie": {
+          "type_sortie": "VENTE",
+          "id_entrepot_origine": 1,
+          "id_tiers_destination": 5,
+          "date_sortie": "2025-01-15",
+          "statut": "IMMEDIAT",
+          "mode_vente": "CASH",
+          "observations": "Vente au comptant"
       },
-      {
-        "article_id": 8,
-        "quantite_sortie": 5,
-        "prix_unitaire": 2000.00
-      }
-    ]
+      "articles": [
+          {
+              "article_id": 1,
+              "quantite_sortie": 10,
+              "prix_unitaire": 25.50,
+              "observations": "Article en promotion"
+          },
+          {
+              "article_id": 3,
+              "quantite_sortie": 5,
+              "prix_unitaire": 15.00
+          }
+      ]
   }
 
-  2. Sortie liée à une commande
+  ⏳ Cas 2: CONSOMMATION (Validation requise)
 
   {
-    "sortie": {
-      "type_sortie": "LIVRAISON_CHANTIER",
-      "id_entrepot_origine": 1,
-      "id_chantier_destination": 3,
-      "commande_id": 15,
-      "statut": "IMMEDIAT",
-      "date_sortie": "2025-08-18",
-      "date_livraison_prevue": "2025-08-19",
-      "etat": "VALIDEE",
-      "observations": "Livraison pour le chantier ABC"
-    },
-    "articles": [
-      {
-        "article_id": 10,
-        "quantite_sortie": 50,
-        "prix_unitaire": 800.00,
-        "observations": "Ciment Portland"
+      "sortie": {
+          "type_sortie": "CONSOMMATION",
+          "id_entrepot_origine": 1,
+          "date_sortie": "2025-01-15",
+          "date_debut": "2025-01-01",
+          "date_fin": "2025-01-31",
+          "statut": "IMMEDIAT",
+          "observations": "Consommation mensuelle bureau"
       },
-      {
-        "article_id": 12,
-        "quantite_sortie": 20,
-        "prix_unitaire": 1200.00,
-        "observations": "Fer à béton 8mm"
-      }
-    ]
+      "articles": [
+          {
+              "article_id": 2,
+              "quantite_sortie": 20,
+              "prix_unitaire": 0,
+              "observations": "Fournitures de bureau"
+          },
+          {
+              "article_id": 4,
+              "quantite_sortie": 3,
+              "prix_unitaire": 0
+          }
+      ]
   }
 
-  3. Transfert entre entrepôts
+  📋 Cas 3: Expression de besoin
 
   {
-    "sortie": {
-      "type_sortie": "TRANSFERT_DEPOT",
-      "id_entrepot_origine": 1,
-      "id_entrepot_destination": 2,
-      "statut": "IMMEDIAT",
-      "date_sortie": "2025-08-18",
-      "etat": "VALIDEE",
-      "observations": "Transfert stock vers entrepôt secondaire"
-    },
-    "articles": [
-      {
-        "article_id": 7,
-        "quantite_sortie": 100,
-        "prix_unitaire": 500.00
-      }
-    ]
+      "sortie": {
+          "type_sortie": "CONSOMMATION",
+          "id_entrepot_origine": 1,
+          "id_expression_besoin": 1,
+          "date_sortie": "2025-01-15",
+          "statut": "IMMEDIAT",
+          "observations": "Livraison pour expression de besoin"
+      },
+      "articles": [
+          {
+              "article_id": 1,
+              "quantite_sortie": 50,
+              "prix_unitaire": 0,
+              "observations": "Partiel - reste 50 à livrer"
+          },
+          {
+              "article_id": 2,
+              "quantite_sortie": 100,
+              "prix_unitaire": 0,
+              "observations": "Livraison complète"
+          }
+      ]
   }
 
-  4. Sortie programmée avec expression de besoin
+  🏗️ Cas 4: LIVRAISON_CHANTIER
 
   {
-    "sortie": {
-      "type_sortie": "CONSOMMATION",
-      "id_entrepot_origine": 1,
-      "id_expression_besoin": 8,
-      "statut": "PROGRAMME",
-      "date_sortie": "2025-08-20",
-      "date_programme": "2025-08-20",
-      "etat": "BROUILLON",
-      "observations": "Consommation pour production"
-    },
-    "articles": [
-      {
-        "article_id": 15,
-        "quantite_sortie": 25,
-        "prix_unitaire": 300.00
-      }
-    ]
+      "sortie": {
+          "type_sortie": "LIVRAISON_CHANTIER",
+          "id_entrepot_origine": 1,
+          "id_chantier_destination": 3,
+          "date_sortie": "2025-01-15",
+          "date_livraison_prevue": "2025-01-16",
+          "statut": "PROGRAMME",
+          "observations": "Livraison chantier nord"
+      },
+      "articles": [
+          {
+              "article_id": 1,
+              "quantite_sortie": 100,
+              "prix_unitaire": 0,
+              "observations": "Matériel chantier"
+          }
+      ]
+  }
+
+  🔄 Cas 5: TRANSFERT_DEPOT
+
+  {
+      "sortie": {
+          "type_sortie": "TRANSFERT_DEPOT",
+          "id_entrepot_origine": 1,
+          "id_entrepot_destination": 2,
+          "date_sortie": "2025-01-15",
+          "statut": "IMMEDIAT",
+          "observations": "Transfert vers entrepôt principal"
+      },
+      "articles": [
+          {
+              "article_id": 2,
+              "quantite_sortie": 30,
+              "prix_unitaire": 0,
+              "observations": "Réequilibrage stock"
+          }
+      ]
+  }
+
+  📋 Cas avec Commande liée
+
+  {
+      "sortie": {
+          "type_sortie": "CONSOMMATION",
+          "id_entrepot_origine": 1,
+          "commande_id": 1,
+          "date_sortie": "2025-01-15",
+          "statut": "IMMEDIAT",
+          "observations": "Sortie liée à commande"
+      },
+      "articles": [
+          {
+              "article_id": 1,
+              "quantite_sortie": 25,
+              "prix_unitaire": 0
+          }
+      ]
   }

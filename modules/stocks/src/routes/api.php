@@ -4,6 +4,7 @@ use Asnec\Stocks\App\Http\Controllers\ExpressionBesoinController;
 use Asnec\Stocks\App\Http\Controllers\CommandeController;
 use Asnec\Stocks\App\Http\Controllers\EntreeController;
 use Asnec\Stocks\App\Http\Controllers\SortieController;
+use Asnec\Stocks\App\Http\Controllers\InventaireController;
 
 Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
@@ -111,6 +112,40 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             // Actions de workflow
             Route::post('/{id}/validate', [SortieController::class, 'validate']);
             Route::get('/{id}/check-stock', [SortieController::class, 'checkStock']);
+        });
+
+        // Routes pour les inventaires
+        Route::prefix('inventaires')->group(function () {
+            // CRUD de base
+            Route::get('/', [InventaireController::class, 'index']);
+            Route::post('/', [InventaireController::class, 'store']);
+            Route::get('/{id}', [InventaireController::class, 'show']);
+            Route::put('/{id}', [InventaireController::class, 'update']);
+            Route::delete('/{id}', [InventaireController::class, 'destroy']);
+
+            // Routes par critères
+            Route::get('/entrepot/{entrepotId}', [InventaireController::class, 'getByEntrepot']);
+            Route::get('/statut/{statut}', [InventaireController::class, 'getByStatut']);
+            Route::get('/type/{type}', [InventaireController::class, 'getByType']);
+
+            // Actions de workflow
+            Route::post('/{id}/start', [InventaireController::class, 'start']);
+            Route::post('/{id}/finish', [InventaireController::class, 'finish']);
+            Route::post('/{id}/validate', [InventaireController::class, 'validate']);
+            Route::post('/{id}/cancel', [InventaireController::class, 'cancel']);
+
+            // Gestion du comptage
+            Route::post('/{id}/count-article', [InventaireController::class, 'countArticle']);
+            Route::put('/{id}/articles/{articleId}/not-counted', [InventaireController::class, 'markAsNotCounted']);
+            Route::post('/{id}/generate-articles', [InventaireController::class, 'generateArticles']);
+
+            // Récupération de données
+            Route::get('/{id}/articles', [InventaireController::class, 'getArticles']);
+            Route::get('/{id}/ecarts', [InventaireController::class, 'getEcarts']);
+            Route::get('/{id}/mouvements', [InventaireController::class, 'getMouvements']);
+
+            // Vérification de disponibilité
+            Route::post('/check-availability', [InventaireController::class, 'checkAvailability']);
         });
 
     });

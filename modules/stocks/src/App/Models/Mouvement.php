@@ -225,6 +225,37 @@ class Mouvement extends Model
     }
 
     /**
+     * Enregistrer un mouvement d'ajustement d'inventaire
+     */
+    public static function enregistrerAjustementInventaire(
+        $articleId, 
+        $entrepotId, 
+        $quantite, 
+        $stockAvant, 
+        $createdBy, 
+        $inventaireId = null,
+        $typeMouvement = 'ENTREE',
+        $motif = null
+    ): self {
+        $quantiteSignee = $typeMouvement === 'ENTREE' ? $quantite : -$quantite;
+        $stockApres = $stockAvant + $quantiteSignee;
+        $referenceMouvement = $inventaireId ? "INV-{$inventaireId}" : null;
+        
+        return self::creerMouvement(
+            $articleId,
+            $entrepotId,
+            $typeMouvement,
+            $quantiteSignee,
+            $stockAvant,
+            $stockApres,
+            $createdBy,
+            $referenceMouvement,
+            'AJUSTEMENT_INVENTAIRE',
+            $inventaireId
+        );
+    }
+
+    /**
      * Scopes
      */
     public function scopeByArticle($query, $articleId)
