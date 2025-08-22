@@ -34,12 +34,15 @@ return new class extends Migration
             $table->string('responsable_nom', 100)->nullable();
             $table->string('responsable_telephone', 20)->nullable();
             $table->unsignedBigInteger("parent_id")->nullable();
+            $table->unsignedBigInteger("tiers_id")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             $table->unsignedBigInteger("delete_by")->nullable();
 
             $table->foreign("parent_id")
                 ->references("id")->on("departments")->onDelete("cascade");
+            $table->foreign("tiers_id")
+                ->references("id")->on("tiers")->onDelete("set null");
             $table->foreign("type_department_id")
                 ->references("id")->on("type_departments")->onDelete("cascade");
             $table->foreign("category_department_id")

@@ -79,4 +79,9 @@ class Department extends Model
     {
         return $this->belongsTo(Department::class, "parent_id");
     }
+
+    public function tiers(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Referentiels\App\Models\Tiers::class, "tiers_id");
+    }
 }

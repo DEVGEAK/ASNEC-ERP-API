@@ -13,8 +13,8 @@ class DepartmentService implements DepartmentInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['agents.personne', 'category', 'type','created_by', 'updated_by', 'parent', 'enfants'];
-    public $relations2 = ['agents.personne','enfants'];
+    public $relations = ['agents.personne', 'type','created_by', 'updated_by', 'parent', 'enfants', 'tiers'];
+    public $relations2 = ['agents.personne','enfants', 'tiers'];
 
     /**
      * @param int|null $id

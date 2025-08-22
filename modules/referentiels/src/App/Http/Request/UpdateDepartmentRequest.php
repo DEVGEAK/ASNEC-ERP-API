@@ -39,6 +39,7 @@ class UpdateDepartmentRequest extends FormRequest
             "status" => "boolean",
             "service_urgence" => "boolean",
             "parent_id" => "nullable|exists:departments,id",
+            "tiers_id" => "nullable|exists:tiers,id",
         ];
     }
 
@@ -61,6 +62,8 @@ class UpdateDepartmentRequest extends FormRequest
             "status.boolean" => "Le statut doit être un booléen",
             "service_urgence.boolean" => "Service urgence doit être un booléen",
             "visible_acceuil.boolean" => "Visible accueil doit être un booléen",
+            "parent_id.exists" => "Le département parent sélectionné n'existe pas",
+            "tiers_id.exists" => "Le tiers sélectionné n'existe pas",
         ];
     }
 }
