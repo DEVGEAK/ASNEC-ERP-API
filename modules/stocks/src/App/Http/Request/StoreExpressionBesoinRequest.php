@@ -26,7 +26,7 @@ class StoreExpressionBesoinRequest extends FormRequest
             "expression_besoin" => "required|array",
             "expression_besoin.objet" => "required|string|max:255",
             "expression_besoin.description" => "nullable|string",
-            "expression_besoin.demandeur_id" => "required|exists:users,id",
+            "expression_besoin.demandeur_id" => "nullable|exists:users,id",
             "expression_besoin.departement_id" => "required|exists:departments,id",
             "expression_besoin.date_emission" => "required|date",
             "expression_besoin.date_besoin" => "required|date|after_or_equal:expression_besoin.date_emission",

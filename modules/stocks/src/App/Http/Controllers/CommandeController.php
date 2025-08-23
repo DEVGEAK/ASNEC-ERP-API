@@ -36,7 +36,7 @@ class CommandeController extends ApiResponse
     public function show($id): \Illuminate\Http\JsonResponse
     {
         try {
-            $commande = $this->commandeService->getAllCommandes($id);
+            $commande = $this->commandeService->getOne($id);
             return $this->sendSuccessResponse("Commande trouvée", $commande);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);

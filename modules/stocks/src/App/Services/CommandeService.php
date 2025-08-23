@@ -16,7 +16,12 @@ class CommandeService implements CommandeInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['expressionBesoin', 'fournisseur', 'articles.article', 'created_by'];
+    public $relations = ['expressionBesoin', 'created_by'];
+
+    public $relations2 = ['expressionBesoin.articles.article', 'fournisseur', 
+    'articles.article', 'created_by'];
+
+
 
     /**
      * @param int|null $id
@@ -29,6 +34,11 @@ class CommandeService implements CommandeInterface
             return $commande->findOrFail($id);
         }
         return $commande->orderBy('date_commande', 'desc')->get();
+    }
+
+    public function getOne($id){
+        $commande = Commande::with($this->relations2)->findOrFail($id);
+        return $commande;
     }
 
     /**
