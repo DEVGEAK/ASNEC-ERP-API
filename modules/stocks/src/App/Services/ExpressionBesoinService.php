@@ -183,6 +183,23 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
     }
 
     /**
+     * @param string $type
+     * @return Collection
+     */
+    public function getExpressionBesoinsByType(string $type): Collection
+    {
+        try {
+            return ExpressionBesoin::with($this->relations)
+                ->where('type_expression', $type)
+                ->orderBy('date_emission', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
      * @return Collection
      */
     public function getBrouillonExpressionBesoins(): Collection
@@ -254,6 +271,10 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 
             if (isset($filters['departement_id']) && !empty($filters['departement_id'])) {
                 $query->byDepartement($filters['departement_id']);
+            }
+
+            if (isset($filters['type_expression']) && !empty($filters['type_expression'])) {
+                $query->where('type_expression', $filters['type_expression']);
             }
 
             if (isset($filters['date_emission_debut']) && !empty($filters['date_emission_debut'])) {

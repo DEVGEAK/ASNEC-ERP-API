@@ -26,9 +26,7 @@ return new class extends Migration
             $table->string("email")->nullable();
             $table->boolean("status")->default(false);
             $table->enum('type', 
-            ['ENTREPOT_CENTRAL', 
-            'ENTREPOT_RELAIS', 
-            'ENTREPOT_CHANTIER', 
+            ['ENTREPOT', 
             'DEPARTMENT'])->default('DEPARTMENT');
             $table->text('description')->nullable();
             $table->string('responsable_nom', 100)->nullable();

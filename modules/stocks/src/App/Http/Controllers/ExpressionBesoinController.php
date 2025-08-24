@@ -23,7 +23,7 @@ class ExpressionBesoinController extends ApiResponse
     {
         try {
             $filters = $request->only([
-                'statut', 'priorite', 'demandeur_id', 'departement_id',
+                'statut', 'priorite', 'demandeur_id', 'departement_id', 'type_expression',
                 'date_emission_debut', 'date_emission_fin', 'date_besoin_debut', 'date_besoin_fin', 'search'
             ]);
             $expressionBesoins = $this->expressionBesoinService->filterExpressionBesoins($filters);
@@ -115,6 +115,16 @@ class ExpressionBesoinController extends ApiResponse
         try {
             $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByDepartement($departementId);
             return $this->sendSuccessResponse("Expressions de besoin par département", $expressionBesoins);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getByType($type): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByType($type);
+            return $this->sendSuccessResponse("Expressions de besoin par type", $expressionBesoins);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }

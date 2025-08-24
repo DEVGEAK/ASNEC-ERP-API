@@ -27,7 +27,7 @@ class UpdateDepartmentRequest extends FormRequest
             "description" => "nullable|string",
             "category_department_id" => "nullable|exists:category_departments,id",
             "type_department_id" => "required|exists:type_departments,id",
-            "type" => "required|in:ENTREPOT_CENTRAL,ENTREPOT_RELAIS,ENTREPOT_CHANTIER,DEPARTMENT",
+            "type" => "required|in:ENTREPOT,DEPARTMENT",
             "adresse" => "nullable|string",
             "telephone" => "nullable|string|max:20",
             "email" => "nullable|email",
