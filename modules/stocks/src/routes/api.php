@@ -1,10 +1,13 @@
 <?php
-use Illuminate\Support\Facades\Route;
-use Asnec\Stocks\App\Http\Controllers\ExpressionBesoinController;
 use Asnec\Stocks\App\Http\Controllers\CommandeController;
 use Asnec\Stocks\App\Http\Controllers\EntreeController;
-use Asnec\Stocks\App\Http\Controllers\SortieController;
+use Asnec\Stocks\App\Http\Controllers\ExpressionBesoinController;
 use Asnec\Stocks\App\Http\Controllers\InventaireController;
+use Asnec\Stocks\App\Http\Controllers\LotController;
+use Asnec\Stocks\App\Http\Controllers\SortieController;
+use Illuminate\Support\Facades\Route;
+
+
 
 Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
@@ -26,9 +29,10 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             // Routes par priorité
             Route::get('/priorite/{priorite}', [ExpressionBesoinController::class, 'getByPriorite']);
 
-            // Routes par demandeur et département
+            // Routes par demandeur, département et type
             Route::get('/demandeur/{demandeurId}', [ExpressionBesoinController::class, 'getByDemandeur']);
             Route::get('/departement/{departementId}', [ExpressionBesoinController::class, 'getByDepartement']);
+            Route::get('/type/{type}', [ExpressionBesoinController::class, 'getByType']);
 
             // Actions de workflow
             Route::post('/{id}/validate', [ExpressionBesoinController::class, 'validate']);
@@ -146,6 +150,15 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
 
             // Vérification de disponibilité
             Route::post('/check-availability', [InventaireController::class, 'checkAvailability']);
+        });
+
+        // Routes pour les lots
+        Route::prefix('lots')->group(function () {
+            Route::get('/', [LotController::class, 'index']);                    // GET /api/stocks/lots
+            Route::get('/entrepot/{entrepotId}', [LotController::class, 'getLotsByEntrepot']); // GET /api/stocks/lots/entrepot/{id}
+            Route::get('/search', [LotController::class, 'search']);            // GET /api/stocks/lots/search
+            Route::get('/statistics', [LotController::class, 'statistics']);    // GET /api/stocks/lots/statistics
+            Route::get('/{lotId}', [LotController::class, 'show']);            // GET /api/stocks/lots/{id}
         });
 
     });

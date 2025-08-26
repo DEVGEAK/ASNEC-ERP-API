@@ -18,7 +18,10 @@ class EntreeService implements EntreeInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['entrepot', 'fournisseur', 'commande', 'articles.article', 'created_by'];
+    public $relations = ['entrepot', 'fournisseur', 'commande'=>[
+        'articles.article',
+        'fournisseur'
+    ], 'articles.article', 'created_by'];
 
     /**
      * @param int|null $id

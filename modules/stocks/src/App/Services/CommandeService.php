@@ -16,7 +16,7 @@ class CommandeService implements CommandeInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['expressionBesoin', 'created_by'];
+    public $relations = ['expressionBesoin', 'created_by', 'fournisseur', 'articles.article'];
 
     public $relations2 = ['expressionBesoin.articles.article', 'fournisseur', 
     'articles.article', 'created_by'];

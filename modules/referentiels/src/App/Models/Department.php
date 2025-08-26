@@ -5,6 +5,7 @@ namespace Asnec\Referentiels\App\Models;
 use App\Models\Agent;
 use Asnec\Consultations\App\Models\Consultation;
 use Asnec\Raa\App\Models\Assurance;
+use Asnec\Stocks\App\Models\LotArticle;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -83,5 +84,10 @@ class Department extends Model
     public function tiers(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(\Asnec\Referentiels\App\Models\Tiers::class, "tiers_id");
+    }
+
+    public function lots(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LotArticle::class, 'entrepot_id');
     }
 }

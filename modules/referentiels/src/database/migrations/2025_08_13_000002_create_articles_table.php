@@ -22,9 +22,9 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->unsignedBigInteger('categorie_id');
             $table->boolean('destine_vente')->default(false);
-            $table->integer('prix_achat', 10, 2)->nullable();
-            $table->integer('prix_vente_ht', 10, 2)->nullable();
-            $table->integer('prix_vente_ttc', 10, 2)->nullable();
+            $table->decimal('prix_achat', 10, 2)->nullable();
+            $table->decimal('prix_vente_ht', 10, 2)->nullable();
+            $table->decimal('prix_vente_ttc', 10, 2)->nullable();
             $table->integer('stock_minimum')->default(0);
             $table->string('unite_mesure', 10)->default('PCS');
             $table->boolean('actif')->default(true);

@@ -39,8 +39,7 @@ return new class extends Migration
 
             $table->foreign("parent_id")
                 ->references("id")->on("departments")->onDelete("cascade");
-            $table->foreign("tiers_id")
-                ->references("id")->on("tiers")->onDelete("set null");
+            //$table->foreign("tiers_id")->references("id")->on("tiers")->onDelete("set null");
             $table->foreign("type_department_id")
                 ->references("id")->on("type_departments")->onDelete("cascade");
             $table->foreign("category_department_id")
