@@ -27,7 +27,7 @@ class SortieService implements SortieInterface
         'commande', 
         'articles.article', 
         'created_by',
-        'validated_by'
+        //'validated_by'
     ];
 
     /**
@@ -104,54 +104,68 @@ class SortieService implements SortieInterface
     }
 
     /**
-     * Gérer les lots et mouvements pour une sortie d'article
+     * Gérer les lots et mouvements pour une sortie d'article (gestion multi-lots FIFO)
      */
     private function gererLotEtMouvementSortie(Sortie $sortie, SortieArticle $sortieArticle): void
     {
         $articleId = $sortieArticle->article_id;
         $entrepotId = $sortie->id_entrepot_origine;
-        $quantiteSortie = $sortieArticle->quantite_sortie;
+        $quantiteRestante = $sortieArticle->quantite_sortie;
 
-        // 1. Vérifier le stock disponible
-        $lot = LotArticle::where('article_id', $articleId)
-            ->where('entrepot_id', $entrepotId)
-            ->first();
+        // 1. Récupérer tous les lots disponibles triés par priorité FIFO (date de péremption)
+        $lots = LotArticle::getLotsDisponiblesFIFO($articleId, $entrepotId);
 
-        if (!$lot) {
+        if ($lots->isEmpty()) {
             throw new \Exception("Aucun stock disponible pour l'article dans cet entrepôt");
         }
 
-        if ($lot->quantite_disponible < $quantiteSortie) {
-            throw new \Exception("Stock insuffisant. Disponible: {$lot->quantite_disponible}, Demandé: {$quantiteSortie}");
+        // 2. Vérifier le stock total disponible
+        $stockTotalDisponible = $lots->sum('quantite_disponible');
+        if ($stockTotalDisponible < $quantiteRestante) {
+            throw new \Exception("Stock total insuffisant. Disponible: {$stockTotalDisponible}, Demandé: {$quantiteRestante}");
         }
 
-        // 2. Calculer le stock avant pour le mouvement
-        $stockAvant = $lot->quantite_disponible;
+        // 3. Consommer les lots un par un (FIFO par date de péremption)
+        $quantiteTransferee = 0; // Pour les transferts
+        foreach ($lots as $lot) {
+            if ($quantiteRestante <= 0) break;
 
-        // 3. Mettre à jour les quantités du lot
-        $nouvelleQuantitePhysique = $lot->quantite_physique - $quantiteSortie;
-        $nouvelleQuantiteVirtuelle = $lot->quantite_virtuelle - $quantiteSortie;
-        $nouvelleQuantiteDisponible = $lot->quantite_disponible - $quantiteSortie;
+            $quantiteAConsommer = min($quantiteRestante, $lot->quantite_disponible);
+            $stockAvant = $lot->quantite_disponible;
 
-        $lot->update([
-            'quantite_physique' => max(0, $nouvelleQuantitePhysique),
-            'quantite_virtuelle' => max(0, $nouvelleQuantiteVirtuelle),
-            'quantite_disponible' => max(0, $nouvelleQuantiteDisponible),
-        ]);
+            // Log pour traçabilité (optionnel en développement)
+            Log::channel('asnec-health')->info("Consommation FIFO", [
+                'lot' => $lot->numero_lot,
+                'date_peremption' => $lot->date_peremption,
+                'quantite_consommee' => $quantiteAConsommer,
+                'stock_restant_apres' => $lot->quantite_disponible - $quantiteAConsommer
+            ]);
 
-        // 4. Créer le mouvement de stock (sortie)
-        Mouvement::enregistrerSortie(
-            $articleId,
-            $entrepotId,
-            $quantiteSortie,
-            $stockAvant,
-            $this->getAuthenticatedUserId(),
-            $sortie->id,
-            $sortie->type_sortie
-        );
+            // Mettre à jour le lot
+            $lot->update([
+                'quantite_physique' => $lot->quantite_physique - $quantiteAConsommer,
+                'quantite_virtuelle' => $lot->quantite_virtuelle - $quantiteAConsommer,
+                'quantite_disponible' => $lot->quantite_disponible - $quantiteAConsommer,
+            ]);
 
-        // 5. Gestion spécifique selon le type de sortie
-        $this->gererTransfertSiNecessaire($sortie, $sortieArticle, $quantiteSortie);
+            // Créer le mouvement pour ce lot avec traçabilité
+            Mouvement::enregistrerSortie(
+                $articleId,
+                $entrepotId,
+                $quantiteAConsommer,
+                $stockAvant,
+                $this->getAuthenticatedUserId(),
+                $sortie->id,
+                $sortie->type_sortie,
+                $lot->numero_lot
+            );
+
+            $quantiteRestante -= $quantiteAConsommer;
+            $quantiteTransferee += $quantiteAConsommer;
+        }
+
+        // 4. Gestion spécifique selon le type de sortie (utiliser la quantité totale transférée)
+        $this->gererTransfertSiNecessaire($sortie, $sortieArticle, $quantiteTransferee);
     }
 
     /**
@@ -768,49 +782,6 @@ class SortieService implements SortieInterface
         }
     }
 
-    /**
-     * Valide une sortie en attente (pour les cas autres que vente)
-     */
-    public function validateSortie(int $id): mixed
-    {
-        try {
-            return DB::transaction(function () use ($id) {
-                $sortie = Sortie::findOrFail($id);
-                
-                if ($sortie->etat === 'VALIDEE') {
-                    throw new \Exception('Cette sortie est déjà validée');
-                }
-                
-                if ($sortie->etat !== 'BROUILLON') {
-                    throw new \Exception('Seules les sorties en brouillon peuvent être validées');
-                }
-                
-                if ($sortie->articles()->count() === 0) {
-                    throw new \Exception('Impossible de valider une sortie sans articles');
-                }
-                
-                // Mettre à jour le statut
-                $sortie->update([
-                    'etat' => 'VALIDEE',
-                    'validated_by' => $this->getAuthenticatedUserId(),
-                    'validated_at' => now(),
-                ]);
-                
-                // Traiter chaque article pour les lots et mouvements
-                foreach ($sortie->articles as $sortieArticle) {
-                    $this->gererLotEtMouvementSortie($sortie, $sortieArticle);
-                }
-                
-                // Gestion post-validation selon le type
-                $this->gererLogiqueSpecifiqueApresValidation($sortie);
-                
-                return $sortie->load($this->relations);
-            });
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
 
     /**
      * Gère la logique spécifique après validation

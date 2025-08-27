@@ -117,6 +117,11 @@ class ArticleService implements ArticleInterface
                 $query->where('actif', (bool)$filters['actif']);
             }
 
+            // Filtrer par statut périssable
+            if (isset($filters['perissable']) && $filters['perissable'] !== null) {
+                $query->where('perissable', (bool)$filters['perissable']);
+            }
+
             // Filtrer par type d'usage
             if (isset($filters['type_usage']) && !empty($filters['type_usage'])) {
                 $query->where('type_usage', $filters['type_usage']);

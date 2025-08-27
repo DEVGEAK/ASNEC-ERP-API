@@ -22,6 +22,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->unsignedBigInteger('categorie_id');
             $table->boolean('destine_vente')->default(false);
+            $table->boolean('perissable')->default(false);
             $table->decimal('prix_achat', 10, 2)->nullable();
             $table->decimal('prix_vente_ht', 10, 2)->nullable();
             $table->decimal('prix_vente_ttc', 10, 2)->nullable();

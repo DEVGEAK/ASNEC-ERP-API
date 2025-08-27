@@ -55,27 +55,27 @@ class SortieArticle extends Model
     }
 
     /**
-     * Vérifier si la quantité demandée est disponible en stock
+     * Vérifier si la quantité demandée est disponible en stock (gestion multi-lots)
      */
     public function checkStockDisponible(): bool
     {
-        $lot = LotArticle::where('article_id', $this->article_id)
+        $stockTotalDisponible = LotArticle::where('article_id', $this->article_id)
             ->where('entrepot_id', $this->sortie->id_entrepot_origine)
-            ->first();
+            ->where('quantite_disponible', '>', 0)
+            ->sum('quantite_disponible');
             
-        return $lot && $lot->quantite_disponible >= $this->quantite_sortie;
+        return $stockTotalDisponible >= $this->quantite_sortie;
     }
 
     /**
-     * Obtenir le stock disponible pour cet article dans l'entrepôt d'origine
+     * Obtenir le stock total disponible pour cet article dans l'entrepôt d'origine (tous lots confondus)
      */
     public function getStockDisponible(): float
     {
-        $lot = LotArticle::where('article_id', $this->article_id)
+        return LotArticle::where('article_id', $this->article_id)
             ->where('entrepot_id', $this->sortie->id_entrepot_origine)
-            ->first();
-            
-        return $lot ? $lot->quantite_disponible : 0;
+            ->where('quantite_disponible', '>', 0)
+            ->sum('quantite_disponible');
     }
 
     /**

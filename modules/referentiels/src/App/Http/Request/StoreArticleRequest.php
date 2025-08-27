@@ -26,6 +26,7 @@ class StoreArticleRequest extends FormRequest
             "description" => "nullable|string",
             "conditionnement" => "nullable|integer",
             "destine_vente" => "nullable|boolean",
+            "perissable" => "nullable|boolean",
             "code_article" => "nullable|string|max:50|unique:articles",
             "categorie_id" => "required|exists:categories_articles,id",
             "unite_mesure" => "required|string|max:10",
@@ -52,6 +53,7 @@ class StoreArticleRequest extends FormRequest
             "conditionnement.integer" => "Le conditionnement doit être un nombre entier.",
 
             "destine_vente.boolean" => "Le champ 'destiné à la vente' doit être vrai ou faux.",
+            "perissable.boolean" => "Le champ 'périssable' doit être vrai ou faux.",
 
             "code_article.string" => "Le code article doit être une chaîne de caractères.",
             "code_article.max" => "Le code article ne peut pas dépasser 50 caractères.",

@@ -52,7 +52,8 @@ class Mouvement extends Model
         $createdBy,
         $referenceMouvement = null,
         $referenceType = null,
-        $referenceId = null
+        $referenceId = null,
+        $numeroLot = null
     ): self {
         return self::create([
             'article_id' => $articleId,
@@ -66,6 +67,7 @@ class Mouvement extends Model
             'reference_mouvement' => $referenceMouvement,
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
+            'numero_lot' => $numeroLot,
         ]);
     }
 
@@ -106,7 +108,8 @@ class Mouvement extends Model
         $stockAvant, 
         $createdBy, 
         $sortieId = null,
-        $typeSortie = 'SORTIE'
+        $typeSortie = 'SORTIE',
+        $numeroLot = null
     ): self {
         $stockApres = $stockAvant - $quantite;
         
@@ -120,7 +123,8 @@ class Mouvement extends Model
             $createdBy,
             $sortieId ? "SORT-{$sortieId}" : null,
             $typeSortie,
-            $sortieId
+            $sortieId,
+            $numeroLot
         );
     }
 

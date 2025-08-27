@@ -33,6 +33,7 @@ class Article extends Model
 
     protected $casts = [
         'actif' => 'boolean',
+        'perissable' => 'boolean',
         'prix_vente_ht' => 'decimal:2',
         'prix_vente_ttc' => 'decimal:2',
         'stock_minimum' => 'integer'

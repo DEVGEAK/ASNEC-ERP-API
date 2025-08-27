@@ -16,6 +16,7 @@ return new class extends Migration
             $table->unsignedBigInteger('article_id');
             $table->unsignedBigInteger('entrepot_id');
             $table->string('numero_lot', 100);
+            $table->boolean("disponible")->default(false);
             $table->decimal('quantite_physique', 10, 2);
             $table->decimal('quantite_virtuelle', 10, 2);
             $table->decimal('quantite_disponible', 10, 2);

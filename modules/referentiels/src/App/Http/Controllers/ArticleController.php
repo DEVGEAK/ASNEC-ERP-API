@@ -22,7 +22,7 @@ class ArticleController extends ApiResponse
     public function index(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $filters = $request->only(['actif', 'type_usage', 'categorie_id', 'search']);
+            $filters = $request->only(['actif', 'perissable', 'type_usage', 'categorie_id', 'search']);
             $articles = $this->articleService->filterArticles($filters);
             return $this->sendSuccessResponse("Liste des articles", $articles);
         } catch (Exception $e) {

@@ -194,4 +194,61 @@ class LotArticle extends Model
         return $query->where('date_peremption', '<=', Carbon::now()->addDays($jours))
                     ->where('date_peremption', '>', Carbon::now());
     }
+
+    /**
+     * Obtenir les lots disponibles triés par priorité de sortie (FIFO par date de péremption)
+     */
+    public static function getLotsDisponiblesFIFO($articleId, $entrepotId)
+    {
+        return self::where('article_id', $articleId)
+            ->where('entrepot_id', $entrepotId)
+            ->where('quantite_disponible', '>', 0)
+            ->orderByRaw('
+                CASE 
+                    WHEN date_peremption IS NULL THEN 1 
+                    ELSE 0 
+                END ASC,
+                date_peremption ASC,
+                created_at ASC
+            ')
+            ->get();
+    }
+
+    /**
+     * Vérifier si le lot est périmé
+     */
+    public function isPerime(): bool
+    {
+        return $this->date_peremption && $this->date_peremption < Carbon::now();
+    }
+
+    /**
+     * Vérifier si le lot est proche de la péremption (30 jours par défaut)
+     */
+    public function isProchePeremp($jours = 30): bool
+    {
+        return $this->date_peremption && 
+               $this->date_peremption <= Carbon::now()->addDays($jours) &&
+               $this->date_peremption > Carbon::now();
+    }
+
+    /**
+     * Obtenir le statut de péremption du lot
+     */
+    public function getStatutPeremption(): string
+    {
+        if (!$this->date_peremption) {
+            return 'SANS_DATE';
+        }
+        
+        if ($this->isPerime()) {
+            return 'PERIME';
+        }
+        
+        if ($this->isProchePeremp()) {
+            return 'PROCHE_PEREMPTION';
+        }
+        
+        return 'VALIDE';
+    }
 }
