@@ -49,6 +49,11 @@ class Commande extends Model
         'validated_at' => 'datetime',
         'rejected_at' => 'datetime',
         'archived_at' => 'datetime',
+        'date_validation' => 'datetime',
+        'date_rejet' => 'datetime',
+        'date_traite' => 'datetime',
+        'date_annulation' => 'datetime',
+        'date_archive' => 'datetime',
     ];
 
     public function expressionBesoin(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -84,6 +89,31 @@ class Commande extends Model
     public function archived_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'archived_by');
+    }
+
+    public function validation_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validation_by');
+    }
+
+    public function rejet_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejet_by');
+    }
+
+    public function traite_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'traite_by');
+    }
+
+    public function annulation_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'annulation_by');
+    }
+
+    public function archive_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archive_by');
     }
 
     public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
@@ -151,6 +181,35 @@ class Commande extends Model
     public function scopeAnnulees($query)
     {
         return $query->where('etat', 'ANNULEE');
+    }
+
+    // 📁 SCOPES STATUT ARCHIVAGE
+    public function scopeArchiveesStatut($query)
+    {
+        return $query->where('statut_archive', 'ARCHIVEE');
+    }
+
+    public function scopeNonArchivees($query)
+    {
+        return $query->where('statut_archive', 'NON_ARCHIVEE');
+    }
+
+    // 🎯 SCOPES PRIORITÉ
+    public function scopeByPriorite($query, $priorite)
+    {
+        return $query->where('priorite', $priorite);
+    }
+
+    // 📦 SCOPES MODULE
+    public function scopeByModule($query, $module)
+    {
+        return $query->where('module', $module);
+    }
+
+    // 📦 SCOPES ÉTAT ADAPTÉ
+    public function scopeTraitees($query)
+    {
+        return $query->where('etat', 'TRAITE');
     }
 
     // 🔐 PERMISSIONS SELON STATUT (Validation)

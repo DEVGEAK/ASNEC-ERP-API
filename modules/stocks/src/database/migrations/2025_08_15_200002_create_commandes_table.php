@@ -17,13 +17,34 @@ return new class extends Migration
             $table->string('ref_commande', 50)->unique(); // Ex: CMD-2023-001
             $table->unsignedBigInteger('fournisseur_id')->nullable(); // références à la table tiers
             $table->date('date_commande');
-            $table->enum('statut', ['EN_ATTENTE', 'CONFIRMEE', 'LIVREE_PARTIELLE', 'LIVREE', 'ANNULEE'])->default('EN_ATTENTE');
+            $table->enum('statut_livraison', ['EN_ATTENTE', 'CONFIRMEE', 'LIVREE_PARTIELLE', 'LIVREE', 'ANNULEE'])->default('EN_ATTENTE');
             $table->decimal('montant_total', 12, 2)->nullable(); // sera calculé automatiquement
             $table->text('description')->nullable();
-            //$table->enum('statut', ['EN_ATTENTE', 'CONFIRMEE', 'LIVREE_PARTIELLE', 'LIVREE', 'ANNULEE'])->default('EN_ATTENTE');
             $table->string('motif_annulation')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
+            $table->enum('priorite', ['URGENT', 'HAUTE', 'NORMALE', 'BASSE'])->default('NORMALE');
+            $table->enum('statut', ['BROUILLON', 'REJETEE','VALIDEE'])->default('BROUILLON');
+            $table->enum('etat', ['EN_ATTENTE', 'TRAITE', 'ANNULEE'])->default('EN_ATTENTE');
+            $table->enum('statut_archive', ['ARCHIVEE', 'NON_ARCHIVEE'])->default('NON_ARCHIVEE');
+            
+            $table->enum('module', ['stock', 
+            'depense'])->default('stock');
+
+            //User
+            $table->unsignedBigInteger('validation_by')->nullable();
+            $table->unsignedBigInteger('rejet_by')->nullable();
+            $table->unsignedBigInteger('annulation_by')->nullable();
+            $table->unsignedBigInteger('traite_by')->nullable();
+            $table->unsignedBigInteger('archive_by')->nullable();
+
+            //Date
+            $table->timestamp('date_validation')->nullable();
+            $table->timestamp('date_rejet')->nullable();
+            $table->timestamp('date_traite')->nullable();
+            $table->timestamp('date_annulation')->nullable();
+            $table->timestamp('date_archive')->nullable();
+
             $table->timestamps();
             $table->softDeletes();
 
@@ -31,6 +52,12 @@ return new class extends Migration
             $table->foreign('fournisseur_id')->references('id')->on('tiers');
             $table->foreign('created_by')->references('id')->on('users');
             $table->foreign('updated_by')->references('id')->on('users');
+
+            $table->foreign('validation_by')->references('id')->on('users');
+            $table->foreign('rejet_by')->references('id')->on('users');
+            $table->foreign('annulation_by')->references('id')->on('users');
+            $table->foreign('traite_by')->references('id')->on('users');
+            $table->foreign('archive_by')->references('id')->on('users');
         });
     }
 

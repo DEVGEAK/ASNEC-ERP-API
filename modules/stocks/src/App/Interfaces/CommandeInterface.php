@@ -4,17 +4,27 @@ namespace Asnec\Stocks\App\Interfaces;
 
 interface CommandeInterface
 {
-    public function getAllCommandes(int $id = null);
+    // CRUD de base
+    public function getAllCommandes();
+    public function getCommandeById(int $id);
     public function createCommande(array $data);
     public function updateCommande(array $data, int $id);
-    public function getCommandesByStatut(string $statut);
-    public function getCommandesByFournisseur(int $fournisseurId);
-    public function getCommandesByExpressionBesoin(int $expressionBesoinId);
-    public function getCommandesEnAttente();
-    public function getCommandesConfirmees();
-    public function getCommandesLivrees();
-    public function filterCommandes(array $filters = []);
-    public function confirmCommande(int $id);
-    public function annulerCommande(int $id, string $motifAnnulation);
     public function deleteCommande(int $id);
+
+    // Actions sur les commandes
+    public function validerCommande(int $id);
+    public function rejeterCommande(int $id, array $data);
+    public function traiterCommande(int $id);
+    public function annulerCommande(int $id);
+    public function archiverCommande(int $id);
+
+    // Filtres spécifiques
+    public function filterByStatut(string $statut);
+    public function filterByEtat(string $etat);
+    public function filterByStatutArchivage(string $statutArchivage);
+    public function filterByPriorite(string $priorite);
+    public function filterByModule(string $module);
+
+    // Filtrage général
+    public function filterCommandes(array $filters = []);
 }

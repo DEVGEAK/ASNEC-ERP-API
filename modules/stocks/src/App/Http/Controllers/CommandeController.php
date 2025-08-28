@@ -23,12 +23,16 @@ class CommandeController extends ApiResponse
     {
         try {
             $filters = $request->only([
-                'statut', 'fournisseur_id', 'expression_besoin_id',
+                'statut', 'etat', 'statut_archive', 'priorite', 'module',
+                'fournisseur_id', 'expression_besoin_id',
                 'date_commande_debut', 'date_commande_fin', 'search'
             ]);
             
-            // Test simple pour diagnostiquer
-            $commandes = Commande::limit(5)->get();
+            if (empty($filters)) {
+                $commandes = $this->commandeService->getAllCommandes();
+            } else {
+                $commandes = $this->commandeService->filterCommandes($filters);
+            }
             
             return $this->sendSuccessResponse("Liste des commandes", $commandes);
         } catch (Exception $e) {
@@ -40,7 +44,7 @@ class CommandeController extends ApiResponse
     public function show($id): \Illuminate\Http\JsonResponse
     {
         try {
-            $commande = $this->commandeService->getOne($id);
+            $commande = $this->commandeService->getCommandeById($id);
             return $this->sendSuccessResponse("Commande trouvée", $commande);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
@@ -177,15 +181,27 @@ class CommandeController extends ApiResponse
         }
     }
 
-    public function annuler(Request $request, $id): \Illuminate\Http\JsonResponse
+    // ================= NOUVELLES MÉTHODES D'ACTIONS =================
+    
+    public function valider($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->validerCommande($id);
+            return $this->sendSuccessResponse("Commande validée", $commande);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function rejeter(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
             $validatedData = $request->validate([
-                'motif_annulation' => 'required|string|max:1000',
+                'motif_rejet' => 'required|string|max:1000',
             ]);
 
-            $commande = $this->commandeService->annulerCommande($id, $validatedData['motif_annulation']);
-            return $this->sendSuccessResponse("Commande annulée", $commande);
+            $commande = $this->commandeService->rejeterCommande($id, $validatedData);
+            return $this->sendSuccessResponse("Commande rejetée", $commande);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'status' => false,
@@ -193,6 +209,88 @@ class CommandeController extends ApiResponse
                 'errors' => $e->errors(),
                 'data' => []
             ], 422);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function traiter($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->traiterCommande($id);
+            return $this->sendSuccessResponse("Commande traitée", $commande);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function annuler($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->annulerCommande($id);
+            return $this->sendSuccessResponse("Commande annulée", $commande);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function archiver($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commande = $this->commandeService->archiverCommande($id);
+            return $this->sendSuccessResponse("Commande archivée", $commande);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    // ================= FILTRES SPÉCIFIQUES =================
+    
+    public function filterByStatut($statut): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->filterByStatut($statut);
+            return $this->sendSuccessResponse("Commandes filtrées par statut", $commandes);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function filterByEtat($etat): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->filterByEtat($etat);
+            return $this->sendSuccessResponse("Commandes filtrées par état", $commandes);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function filterByStatutArchivage($statutArchivage): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->filterByStatutArchivage($statutArchivage);
+            return $this->sendSuccessResponse("Commandes filtrées par statut d'archivage", $commandes);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function filterByPriorite($priorite): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->filterByPriorite($priorite);
+            return $this->sendSuccessResponse("Commandes filtrées par priorité", $commandes);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function filterByModule($module): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $commandes = $this->commandeService->filterByModule($module);
+            return $this->sendSuccessResponse("Commandes filtrées par module", $commandes);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }

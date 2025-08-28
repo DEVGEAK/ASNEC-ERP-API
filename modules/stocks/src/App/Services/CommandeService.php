@@ -24,16 +24,24 @@ class CommandeService implements CommandeInterface
 
 
     /**
-     * @param int|null $id
+     * Récupérer toutes les commandes
      * @return mixed
      */
-    public function getAllCommandes(int $id = null): mixed
+    public function getAllCommandes(): mixed
     {
-        $commande = Commande::with($this->relations);
-        if ($id) {
-            return $commande->findOrFail($id);
-        }
-        return $commande->orderBy('date_commande', 'desc')->get();
+        return Commande::with($this->relations)
+            ->orderBy('created_at', 'desc')
+            ->get();
+    }
+
+    /**
+     * Récupérer une commande par ID
+     * @param int $id
+     * @return mixed
+     */
+    public function getCommandeById(int $id): mixed
+    {
+        return Commande::with($this->relations2)->findOrFail($id);
     }
 
     public function getOne($id){
@@ -71,7 +79,8 @@ class CommandeService implements CommandeInterface
                     'expression_besoin_id' => $data['expression_besoin_id'] ?? null,
                     'fournisseur_id' => $data['fournisseur_id'] ?? null,
                     'date_commande' => $data['date_commande'],
-                    'statut' => $data['statut'] ?? 'EN_ATTENTE',
+                    'priorite' => $data['priorite'] ?? 'NORMALE',
+                    'module' => $data['module'] ?? 'stock',
                     'montant_total' => 0, // Sera calculé après ajout des articles
                     'description' => $data['description'] ?? null,
                     'created_by' => $this->getAuthenticatedUserId(),
@@ -339,30 +348,6 @@ class CommandeService implements CommandeInterface
         }
     }
 
-    /**
-     * @param int $id
-     * @param string $motifAnnulation
-     * @return mixed
-     */
-    public function annulerCommande(int $id, string $motifAnnulation): mixed
-    {
-        try {
-            return DB::transaction(function () use ($id, $motifAnnulation) {
-                $commande = Commande::findOrFail($id);
-
-                $commande->update([
-                    'statut' => 'ANNULEE',
-                    'motif_annulation' => $motifAnnulation,
-                    'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
-
-                return $commande->load($this->relations);
-            });
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
 
     /**
      * @param int $id
@@ -476,5 +461,252 @@ class CommandeService implements CommandeInterface
             'statut' => 'APPROUVEE',
             'updated_by' => $this->getAuthenticatedUserId(),
         ]);
+    }
+
+    // ================= NOUVELLES MÉTHODES D'ACTIONS =================
+
+    /**
+     * Valider une commande
+     * @param int $id
+     * @return mixed
+     */
+    public function validerCommande(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $commande = Commande::findOrFail($id);
+
+                if (!$commande->canBeValidated()) {
+                    throw new \Exception('Cette commande ne peut pas être validée');
+                }
+
+                $commande->update([
+                    'statut' => 'VALIDEE',
+                    'validation_by' => $this->getAuthenticatedUserId(),
+                    'date_validation' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $commande->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Rejeter une commande
+     * @param int $id
+     * @param array $data
+     * @return mixed
+     */
+    public function rejeterCommande(int $id, array $data): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id, $data) {
+                $commande = Commande::findOrFail($id);
+
+                if (!$commande->canBeRejected()) {
+                    throw new \Exception('Cette commande ne peut pas être rejetée');
+                }
+
+                $commande->update([
+                    'statut' => 'REJETEE',
+                    'motif_rejet' => $data['motif_rejet'] ?? '',
+                    'rejet_by' => $this->getAuthenticatedUserId(),
+                    'date_rejet' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $commande->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Traiter une commande
+     * @param int $id
+     * @return mixed
+     */
+    public function traiterCommande(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $commande = Commande::findOrFail($id);
+
+                if ($commande->statut !== 'VALIDEE') {
+                    throw new \Exception('Seules les commandes validées peuvent être traitées');
+                }
+
+                $commande->update([
+                    'etat' => 'TRAITE',
+                    'traite_by' => $this->getAuthenticatedUserId(),
+                    'date_traite' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $commande->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Annuler une commande (nouvelle méthode adaptée)
+     * @param int $id
+     * @return mixed
+     */
+    public function annulerCommande(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $commande = Commande::findOrFail($id);
+
+                if (!$commande->canBeCancelled()) {
+                    throw new \Exception('Cette commande ne peut pas être annulée');
+                }
+
+                $commande->update([
+                    'etat' => 'ANNULEE',
+                    'annulation_by' => $this->getAuthenticatedUserId(),
+                    'date_annulation' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $commande->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Archiver une commande
+     * @param int $id
+     * @return mixed
+     */
+    public function archiverCommande(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $commande = Commande::findOrFail($id);
+
+                if (!$commande->canBeArchived()) {
+                    throw new \Exception('Cette commande ne peut pas être archivée');
+                }
+
+                $commande->update([
+                    'statut_archive' => 'ARCHIVEE',
+                    'archive_by' => $this->getAuthenticatedUserId(),
+                    'date_archive' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $commande->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    // ================= FILTRES SPÉCIFIQUES =================
+
+    /**
+     * Filtrer par statut
+     * @param string $statut
+     * @return mixed
+     */
+    public function filterByStatut(string $statut): mixed
+    {
+        try {
+            return Commande::with($this->relations)
+                ->byStatut($statut)
+                ->orderBy('created_at', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Filtrer par état
+     * @param string $etat
+     * @return mixed
+     */
+    public function filterByEtat(string $etat): mixed
+    {
+        try {
+            return Commande::with($this->relations)
+                ->byEtat($etat)
+                ->orderBy('created_at', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Filtrer par statut d'archivage
+     * @param string $statutArchivage
+     * @return mixed
+     */
+    public function filterByStatutArchivage(string $statutArchivage): mixed
+    {
+        try {
+            $scope = $statutArchivage === 'ARCHIVEE' ? 'archiveesStatut' : 'nonArchivees';
+            return Commande::with($this->relations)
+                ->{$scope}()
+                ->orderBy('created_at', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Filtrer par priorité
+     * @param string $priorite
+     * @return mixed
+     */
+    public function filterByPriorite(string $priorite): mixed
+    {
+        try {
+            return Commande::with($this->relations)
+                ->byPriorite($priorite)
+                ->orderBy('created_at', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Filtrer par module
+     * @param string $module
+     * @return mixed
+     */
+    public function filterByModule(string $module): mixed
+    {
+        try {
+            return Commande::with($this->relations)
+                ->byModule($module)
+                ->orderBy('created_at', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
     }
 }

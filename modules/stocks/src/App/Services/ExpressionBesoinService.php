@@ -14,7 +14,9 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['demandeur', 'departement', 'articles.article', 'articles.approbateur', 'created_by', 'updated_by', 'validation_by', 'rejet_by', 'annulation_by', 'traite_by', 'archive_by'];
+    public $relations = ['demandeur', 'departement', 'articles.article', 
+    'articles.approbateur', 'created_by', 'updated_by', 'validation_by', 
+    'rejet_by', 'annulation_by', 'traite_by', 'archive_by'];
 
     /**
      * @param int|null $id
@@ -26,7 +28,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
         if ($id) {
             return $expressionBesoin->findOrFail($id);
         }
-        return $expressionBesoin->orderBy('date_emission', 'desc')->get();
+        return $expressionBesoin->orderBy('created_at', 'desc')->get();
     }
 
     /**
@@ -69,7 +71,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
                     }
                 }
 
-                return $expressionBesoin->load($this->relations);
+                return $expressionBesoin;
             });
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
@@ -123,7 +125,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
                     }
                 }
 
-                return $expressionBesoin->load($this->relations);
+                return $expressionBesoin;
             });
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());

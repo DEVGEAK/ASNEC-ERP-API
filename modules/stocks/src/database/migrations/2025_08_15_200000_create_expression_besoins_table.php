@@ -23,15 +23,16 @@ return new class extends Migration
             $table->enum('module', ['stock', 
             'depense'])->default('stock');
             $table->date('date_besoin'); // Date à laquelle les articles sont nécessaires
-            $table->enum('priorite', ['URGENT', 'HAUTE', 'NORMALE', 'BASSE'])->default('NORMALE');
-            $table->enum('statut', ['BROUILLON', 'REJETEE','VALIDEE'])->default('BROUILLON');
-            $table->enum('etat', ['EN_ATTENTE', 'TRAITE', 'ANNULEE'])->default('EN_ATTENTE');
-            $table->enum('statut_archive', ['ARCHIVEE', 'NON_ARCHIVEE'])->default('NON_ARCHIVEE');
             $table->enum('type_expression', ['COMMANDE_FOURNISSEUR', 
             'REAPPRO_ENTREPOT'])->default('COMMANDE_FOURNISSEUR');
             $table->text('motif_rejet')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
+
+            $table->enum('priorite', ['URGENT', 'HAUTE', 'NORMALE', 'BASSE'])->default('NORMALE');
+            $table->enum('statut', ['BROUILLON', 'REJETEE','VALIDEE'])->default('BROUILLON');
+            $table->enum('etat', ['EN_ATTENTE', 'TRAITE', 'ANNULEE'])->default('EN_ATTENTE');
+            $table->enum('statut_archive', ['ARCHIVEE', 'NON_ARCHIVEE'])->default('NON_ARCHIVEE');
 
             //User
             $table->unsignedBigInteger('validation_by')->nullable();

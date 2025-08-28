@@ -44,7 +44,14 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::put('/{id}', [CommandeController::class, 'update']);
             Route::delete('/{id}', [CommandeController::class, 'destroy']);
 
-            // Routes par statut
+            // Routes de filtrage
+            Route::get('/filter/statut/{statut}', [CommandeController::class, 'filterByStatut']);
+            Route::get('/filter/etat/{etat}', [CommandeController::class, 'filterByEtat']);
+            Route::get('/filter/statut-archivage/{statutArchivage}', [CommandeController::class, 'filterByStatutArchivage']);
+            Route::get('/filter/priorite/{priorite}', [CommandeController::class, 'filterByPriorite']);
+            Route::get('/filter/module/{module}', [CommandeController::class, 'filterByModule']);
+
+            // Routes par statut (legacy - à conserver pour compatibilité)
             Route::get('/statut/{statut}', [CommandeController::class, 'getByStatut']);
             Route::get('/en-attente', [CommandeController::class, 'getEnAttente']);
             Route::get('/confirmees', [CommandeController::class, 'getConfirmees']);
@@ -55,9 +62,15 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::get('/expression-besoin/{expressionBesoinId}', [CommandeController::class, 'getByExpressionBesoin']);
 
             // Actions de workflow
+            Route::post('/{id}/valider', [CommandeController::class, 'valider']);
+            Route::post('/{id}/rejeter', [CommandeController::class, 'rejeter']);
+            Route::post('/{id}/traiter', [CommandeController::class, 'traiter']);
+            Route::post('/{id}/annuler', [CommandeController::class, 'annuler']);
+            Route::post('/{id}/archiver', [CommandeController::class, 'archiver']);
+
+            // Actions legacy (à conserver pour compatibilité)
             Route::post('/{id}/confirm', [CommandeController::class, 'confirm']);
             Route::post('/{id}/livrer', [CommandeController::class, 'livrer']);
-            Route::post('/{id}/annuler', [CommandeController::class, 'annuler']);
         });
 
         // Routes pour les entrées

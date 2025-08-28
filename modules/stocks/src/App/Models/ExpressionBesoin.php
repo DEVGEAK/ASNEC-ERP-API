@@ -79,6 +79,7 @@ class ExpressionBesoin extends Model
         'date_traite' => 'datetime',
         'date_annulation' => 'datetime',
         'date_archive' => 'datetime',
+        'created_at' => 'datetime',
     ];
 
     public function demandeur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
