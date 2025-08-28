@@ -26,9 +26,13 @@ class CommandeController extends ApiResponse
                 'statut', 'fournisseur_id', 'expression_besoin_id',
                 'date_commande_debut', 'date_commande_fin', 'search'
             ]);
-            $commandes = $this->commandeService->filterCommandes($filters);
+            
+            // Test simple pour diagnostiquer
+            $commandes = Commande::limit(5)->get();
+            
             return $this->sendSuccessResponse("Liste des commandes", $commandes);
         } catch (Exception $e) {
+            \Log::error('Erreur dans CommandeController@index: ' . $e->getMessage());
             return $this->sendExceptionResponse($e);
         }
     }

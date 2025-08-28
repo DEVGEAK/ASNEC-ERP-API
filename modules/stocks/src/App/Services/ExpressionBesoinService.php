@@ -14,7 +14,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['demandeur', 'departement', 'articles.article', 'articles.approbateur', 'created_by'];
+    public $relations = ['demandeur', 'departement', 'articles.article', 'articles.approbateur', 'created_by', 'updated_by', 'validation_by', 'rejet_by', 'annulation_by', 'traite_by', 'archive_by'];
 
     /**
      * @param int|null $id
@@ -40,10 +40,21 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
                 $articles = $data['articles'] ?? [];
                 unset($data['articles']);
 
-                $expressionBesoin = ExpressionBesoin::create(array_merge($data, [
+                $expressionBesoin = ExpressionBesoin::create([
+                    'objet' => $data['objet'],
+                    'description' => $data['description'] ?? null,
+                    'demandeur_id' => $data['demandeur_id'] ?? $this->getAuthenticatedUserId(),
+                    'departement_id' => $data['departement_id'],
+                    'date_emission' => $data['date_emission'] ?? now()->format('Y-m-d'),
+                    'module' => 'stock',
+                    'date_besoin' => $data['date_besoin'],
+                    'priorite' => 'NORMALE',
+                    'statut' => 'BROUILLON',
+                    'etat' => 'EN_ATTENTE',
+                    'statut_archive' => 'NON_ARCHIVEE',
+                    'type_expression' => 'COMMANDE_FOURNISSEUR',
                     'created_by' => $this->getAuthenticatedUserId(),
-                    'statut' => $data['statut'] ?? 'BROUILLON',
-                ]));
+                ]);
 
                 if (!empty($articles)) {
                     foreach ($articles as $articleData) {
@@ -84,9 +95,15 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
                 $articles = $data['articles'] ?? null;
                 unset($data['articles']);
 
-                $expressionBesoin->update(array_merge($data, [
+                $updateData = [
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ]));
+                ];
+                
+                if (isset($data['objet'])) $updateData['objet'] = $data['objet'];
+                if (isset($data['description'])) $updateData['description'] = $data['description'];
+                if (isset($data['date_besoin'])) $updateData['date_besoin'] = $data['date_besoin'];
+                
+                $expressionBesoin->update($updateData);
 
                 if ($articles !== null) {
                     $expressionBesoin->articles()->delete();
@@ -118,7 +135,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
      * @param string $statut
      * @return Collection
      */
-    public function getExpressionBesoinsByStatut(string $statut): Collection
+    public function filterByStatut(string $statut): Collection
     {
         try {
             return ExpressionBesoin::with($this->relations)
@@ -132,10 +149,44 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
     }
 
     /**
+     * @param string $etat
+     * @return Collection
+     */
+    public function filterByEtat(string $etat): Collection
+    {
+        try {
+            return ExpressionBesoin::with($this->relations)
+                ->byEtat($etat)
+                ->orderBy('date_emission', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * @param string $statutArchivage
+     * @return Collection
+     */
+    public function filterByStatutArchivage(string $statutArchivage): Collection
+    {
+        try {
+            return ExpressionBesoin::with($this->relations)
+                ->byStatutArchivage($statutArchivage)
+                ->orderBy('date_emission', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
      * @param string $priorite
      * @return Collection
      */
-    public function getExpressionBesoinsByPriorite(string $priorite): Collection
+    public function filterByPriorite(string $priorite): Collection
     {
         try {
             return ExpressionBesoin::with($this->relations)
@@ -149,96 +200,14 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
     }
 
     /**
-     * @param int $demandeurId
+     * @param string $module
      * @return Collection
      */
-    public function getExpressionBesoinsByDemandeur(int $demandeurId): Collection
+    public function filterByModule(string $module): Collection
     {
         try {
             return ExpressionBesoin::with($this->relations)
-                ->byDemandeur($demandeurId)
-                ->orderBy('date_emission', 'desc')
-                ->get();
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @param int $departementId
-     * @return Collection
-     */
-    public function getExpressionBesoinsByDepartement(int $departementId): Collection
-    {
-        try {
-            return ExpressionBesoin::with($this->relations)
-                ->byDepartement($departementId)
-                ->orderBy('date_emission', 'desc')
-                ->get();
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @param string $type
-     * @return Collection
-     */
-    public function getExpressionBesoinsByType(string $type): Collection
-    {
-        try {
-            return ExpressionBesoin::with($this->relations)
-                ->where('type_expression', $type)
-                ->orderBy('date_emission', 'desc')
-                ->get();
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @return Collection
-     */
-    public function getBrouillonExpressionBesoins(): Collection
-    {
-        try {
-            return ExpressionBesoin::with($this->relations)
-                ->brouillons()
-                ->orderBy('date_emission', 'desc')
-                ->get();
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @return Collection
-     */
-    public function getValidatedExpressionBesoins(): Collection
-    {
-        try {
-            return ExpressionBesoin::with($this->relations)
-                ->validees()
-                ->orderBy('date_emission', 'desc')
-                ->get();
-        } catch (\Exception $e) {
-            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
-            throw $e;
-        }
-    }
-
-    /**
-     * @return Collection
-     */
-    public function getApprovedExpressionBesoins(): Collection
-    {
-        try {
-            return ExpressionBesoin::with($this->relations)
-                ->approuvees()
+                ->byModule($module)
                 ->orderBy('date_emission', 'desc')
                 ->get();
         } catch (\Exception $e) {
@@ -261,20 +230,24 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
                 $query->byStatut($filters['statut']);
             }
 
+            if (isset($filters['etat']) && !empty($filters['etat'])) {
+                $query->byEtat($filters['etat']);
+            }
+
+            if (isset($filters['statut_archivage']) && !empty($filters['statut_archivage'])) {
+                $query->byStatutArchivage($filters['statut_archivage']);
+            }
+
             if (isset($filters['priorite']) && !empty($filters['priorite'])) {
                 $query->byPriorite($filters['priorite']);
             }
 
-            if (isset($filters['demandeur_id']) && !empty($filters['demandeur_id'])) {
-                $query->byDemandeur($filters['demandeur_id']);
+            if (isset($filters['module']) && !empty($filters['module'])) {
+                $query->byModule($filters['module']);
             }
 
             if (isset($filters['departement_id']) && !empty($filters['departement_id'])) {
                 $query->byDepartement($filters['departement_id']);
-            }
-
-            if (isset($filters['type_expression']) && !empty($filters['type_expression'])) {
-                $query->where('type_expression', $filters['type_expression']);
             }
 
             if (isset($filters['date_emission_debut']) && !empty($filters['date_emission_debut'])) {
@@ -313,7 +286,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
      * @param int $id
      * @return mixed
      */
-    public function validateExpressionBesoin(int $id): mixed
+    public function validerExpressionBesoin(int $id): mixed
     {
         try {
             return DB::transaction(function () use ($id) {
@@ -325,6 +298,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 
                 $expressionBesoin->update([
                     'statut' => 'VALIDEE',
+                    'validation_by' => $this->getAuthenticatedUserId(),
                     'date_validation' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
                 ]);
@@ -342,23 +316,109 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
      * @param string $motifRejet
      * @return mixed
      */
-    public function rejectExpressionBesoin(int $id, string $motifRejet): mixed
+    public function rejeterExpressionBesoin(int $id, string $motifRejet): mixed
     {
         try {
             return DB::transaction(function () use ($id, $motifRejet) {
                 $expressionBesoin = ExpressionBesoin::findOrFail($id);
 
+                if (!$expressionBesoin->canBeRejected()) {
+                    throw new \Exception('Cette expression de besoin ne peut pas être rejetée');
+                }
+
                 $expressionBesoin->update([
                     'statut' => 'REJETEE',
                     'motif_rejet' => $motifRejet,
+                    'rejet_by' => $this->getAuthenticatedUserId(),
+                    'date_rejet' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
                 ]);
 
-                // Rejeter tous les articles associés
-                $expressionBesoin->articles()->update([
-                    'statut' => 'REJETEE',
-                    'commentaire_approbation' => 'Expression de besoin rejetée: ' . $motifRejet,
-                    'approbateur_id' => $this->getAuthenticatedUserId(),
+                return $expressionBesoin->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * @param int $id
+     * @return mixed
+     */
+    public function traiterExpressionBesoin(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $expressionBesoin = ExpressionBesoin::findOrFail($id);
+
+                if (!$expressionBesoin->canBeTreated()) {
+                    throw new \Exception('Cette expression de besoin ne peut pas être traitée');
+                }
+
+                $expressionBesoin->update([
+                    'etat' => 'TRAITE',
+                    'traite_by' => $this->getAuthenticatedUserId(),
+                    'date_traite' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $expressionBesoin->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * @param int $id
+     * @return mixed
+     */
+    public function annulerExpressionBesoin(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $expressionBesoin = ExpressionBesoin::findOrFail($id);
+
+                if (!$expressionBesoin->canBeCancelled()) {
+                    throw new \Exception('Cette expression de besoin ne peut pas être annulée');
+                }
+
+                $expressionBesoin->update([
+                    'etat' => 'ANNULEE',
+                    'annulation_by' => $this->getAuthenticatedUserId(),
+                    'date_annulation' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                return $expressionBesoin->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * @param int $id
+     * @return mixed
+     */
+    public function archiverExpressionBesoin(int $id): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $expressionBesoin = ExpressionBesoin::findOrFail($id);
+
+                if (!$expressionBesoin->canBeArchived()) {
+                    throw new \Exception('Cette expression de besoin ne peut pas être archivée');
+                }
+
+                $expressionBesoin->update([
+                    'statut_archive' => 'ARCHIVEE',
+                    'archive_by' => $this->getAuthenticatedUserId(),
+                    'date_archive' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
                 ]);
 
                 return $expressionBesoin->load($this->relations);

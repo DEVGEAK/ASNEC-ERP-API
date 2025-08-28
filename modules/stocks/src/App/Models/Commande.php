@@ -46,6 +46,9 @@ class Commande extends Model
     protected $casts = [
         'date_commande' => 'date',
         'montant_total' => 'decimal:2',
+        'validated_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'archived_at' => 'datetime',
     ];
 
     public function expressionBesoin(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -68,6 +71,21 @@ class Commande extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function validated_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validated_by');
+    }
+
+    public function rejected_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
+    }
+
+    public function archived_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archived_by');
+    }
+
     public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(CommandeArticle::class, 'commande_id');
@@ -76,6 +94,11 @@ class Commande extends Model
     public function scopeByStatut($query, $statut)
     {
         return $query->where('statut', $statut);
+    }
+
+    public function scopeByEtat($query, $etat)
+    {
+        return $query->where('etat', $etat);
     }
 
     public function scopeByFournisseur($query, $fournisseurId)
@@ -88,46 +111,81 @@ class Commande extends Model
         return $query->where('expression_besoin_id', $expressionBesoinId);
     }
 
-    public function scopeEnAttente($query)
+    // 📋 SCOPES STATUT (Validation)
+    public function scopeBrouillons($query)
     {
-        return $query->where('statut', 'EN_ATTENTE');
+        return $query->where('statut', 'BROUILLON');
     }
 
-    public function scopeConfirmees($query)
+    public function scopeValidees($query)
     {
-        return $query->where('statut', 'CONFIRMEE');
+        return $query->where('statut', 'VALIDEE');
+    }
+
+    public function scopeRejetees($query)
+    {
+        return $query->where('statut', 'REJETEE');
+    }
+
+    public function scopeArchivees($query)
+    {
+        return $query->where('statut', 'ARCHIVEE');
+    }
+
+    // 📦 SCOPES ÉTAT (Livraison)
+    public function scopeEnAttente($query)
+    {
+        return $query->where('etat', 'EN_ATTENTE');
+    }
+
+    public function scopePartiellementLivrees($query)
+    {
+        return $query->where('etat', 'PARTIELLEMENT_LIVREE');
     }
 
     public function scopeLivrees($query)
     {
-        return $query->whereIn('statut', ['LIVREE_PARTIELLE', 'LIVREE']);
+        return $query->where('etat', 'LIVREE');
     }
 
     public function scopeAnnulees($query)
     {
-        return $query->where('statut', 'ANNULEE');
+        return $query->where('etat', 'ANNULEE');
     }
 
+    // 🔐 PERMISSIONS SELON STATUT (Validation)
     public function isModifiable(): bool
     {
-        return in_array($this->statut, ['EN_ATTENTE']);
+        return $this->statut === 'BROUILLON';
     }
 
-    public function canBeConfirmed(): bool
+    public function canBeValidated(): bool
     {
-        return $this->statut === 'EN_ATTENTE' && $this->articles()->count() > 0;
+        return $this->statut === 'BROUILLON' && $this->articles()->count() > 0;
     }
 
+    public function canBeRejected(): bool
+    {
+        return $this->statut === 'BROUILLON';
+    }
+
+    public function canBeArchived(): bool
+    {
+        return in_array($this->statut, ['VALIDEE', 'REJETEE']);
+    }
+
+    // 📦 PERMISSIONS SELON ÉTAT (Livraison)
     public function canBeDelivered(): bool
     {
-        return in_array($this->statut, ['CONFIRMEE', 'LIVREE_PARTIELLE']);
+        return $this->statut === 'VALIDEE' && in_array($this->etat, ['EN_ATTENTE', 'PARTIELLEMENT_LIVREE']);
     }
 
     public function canBeCancelled(): bool
     {
-        return in_array($this->statut, ['EN_ATTENTE', 'CONFIRMEE']);
+        return $this->statut === 'VALIDEE' && $this->etat === 'EN_ATTENTE';
     }
 
+    // 📊 ÉTATS DE LIVRAISON
     public function isCompletelyDelivered(): bool
     {
         return $this->articles()->where('quantite_recu', '<', \Illuminate\Support\Facades\DB::raw('quantite_commandee'))->count() === 0;
@@ -136,6 +194,20 @@ class Commande extends Model
     public function isPartiallyDelivered(): bool
     {
         return $this->articles()->where('quantite_recu', '>', 0)->count() > 0 && !$this->isCompletelyDelivered();
+    }
+
+    // 📋 CALCUL AUTOMATIQUE DE L'ÉTAT SELON LIVRAISONS
+    public function calculateEtat(): string
+    {
+        if ($this->isCompletelyDelivered()) {
+            return 'LIVREE';
+        }
+        
+        if ($this->isPartiallyDelivered()) {
+            return 'PARTIELLEMENT_LIVREE';
+        }
+        
+        return 'EN_ATTENTE';
     }
 
     public function calculateMontantTotal(): void

@@ -37,6 +37,11 @@ class LotArticle extends Model
         return $this->belongsTo(Department::class, 'entrepot_id');
     }
 
+    public function entreeArticle(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(EntreeArticle::class, 'entree_article_id');
+    }
+
     public function mouvements(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Mouvement::class, 'article_id', 'article_id')

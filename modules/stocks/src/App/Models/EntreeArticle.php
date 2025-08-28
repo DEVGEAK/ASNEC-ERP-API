@@ -17,19 +17,11 @@ class EntreeArticle extends Model
         'article_id',
         'quantite_recu',
         'quantite_restant',
-        'prix_achat',
-        'prix_vente',
-        'date_peremption',
-        'date_fabrication',
     ];
 
     protected $casts = [
         'quantite_recu' => 'decimal:2',
         'quantite_restant' => 'decimal:2',
-        'prix_achat' => 'decimal:2',
-        'prix_vente' => 'decimal:2',
-        'date_peremption' => 'date',
-        'date_fabrication' => 'date',
     ];
 
     public function entree(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -40,6 +32,11 @@ class EntreeArticle extends Model
     public function article(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Article::class, 'article_id');
+    }
+
+    public function lots(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LotArticle::class, 'entree_article_id');
     }
 
     /**

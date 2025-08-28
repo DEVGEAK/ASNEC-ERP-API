@@ -20,7 +20,7 @@ return new class extends Migration
             $table->enum('statut', ['EN_ATTENTE', 'CONFIRMEE', 'LIVREE_PARTIELLE', 'LIVREE', 'ANNULEE'])->default('EN_ATTENTE');
             $table->decimal('montant_total', 12, 2)->nullable(); // sera calculé automatiquement
             $table->text('description')->nullable();
-            $table->enum('statut', ['EN_ATTENTE', 'CONFIRMEE', 'LIVREE_PARTIELLE', 'LIVREE', 'ANNULEE'])->default('EN_ATTENTE');
+            //$table->enum('statut', ['EN_ATTENTE', 'CONFIRMEE', 'LIVREE_PARTIELLE', 'LIVREE', 'ANNULEE'])->default('EN_ATTENTE');
             $table->string('motif_annulation')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();

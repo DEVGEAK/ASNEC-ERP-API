@@ -22,13 +22,26 @@ class ExpressionBesoin extends Model
         'demandeur_id',
         'departement_id',
         'date_emission',
+        'module',
         'date_besoin',
         'priorite',
         'statut',
+        'etat',
+        'statut_archive',
+        'type_expression',
         'motif_rejet',
-        'date_validation',
         'created_by',
-        'updated_by'
+        'updated_by',
+        'validation_by',
+        'rejet_by',
+        'annulation_by',
+        'traite_by',
+        'archive_by',
+        'date_validation',
+        'date_rejet',
+        'date_traite',
+        'date_annulation',
+        'date_archive'
     ];
 
     protected static function boot()
@@ -62,6 +75,10 @@ class ExpressionBesoin extends Model
         'date_emission' => 'date',
         'date_besoin' => 'date',
         'date_validation' => 'datetime',
+        'date_rejet' => 'datetime',
+        'date_traite' => 'datetime',
+        'date_annulation' => 'datetime',
+        'date_archive' => 'datetime',
     ];
 
     public function demandeur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -82,6 +99,31 @@ class ExpressionBesoin extends Model
     public function updated_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function validation_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validation_by');
+    }
+
+    public function rejet_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejet_by');
+    }
+
+    public function annulation_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'annulation_by');
+    }
+
+    public function traite_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'traite_by');
+    }
+
+    public function archive_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archive_by');
     }
 
     public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
@@ -109,6 +151,21 @@ class ExpressionBesoin extends Model
         return $query->where('departement_id', $departementId);
     }
 
+    public function scopeByEtat($query, $etat)
+    {
+        return $query->where('etat', $etat);
+    }
+
+    public function scopeByStatutArchivage($query, $statutArchivage)
+    {
+        return $query->where('statut_archive', $statutArchivage);
+    }
+
+    public function scopeByModule($query, $module)
+    {
+        return $query->where('module', $module);
+    }
+
     public function scopeBrouillons($query)
     {
         return $query->where('statut', 'BROUILLON');
@@ -134,9 +191,29 @@ class ExpressionBesoin extends Model
         return $query->where('statut', 'SATISFAITE');
     }
 
-    public function scopePartiellementSatisfaites($query)
+    public function scopeEnAttente($query)
     {
-        return $query->where('statut', 'PARTIELLEMENT_SATISFAITE');
+        return $query->where('etat', 'EN_ATTENTE');
+    }
+
+    public function scopeTraitees($query)
+    {
+        return $query->where('etat', 'TRAITE');
+    }
+
+    public function scopeAnnulees($query)
+    {
+        return $query->where('etat', 'ANNULEE');
+    }
+
+    public function scopeArchivees($query)
+    {
+        return $query->where('statut_archive', 'ARCHIVEE');
+    }
+
+    public function scopeNonArchivees($query)
+    {
+        return $query->where('statut_archive', 'NON_ARCHIVEE');
     }
 
     public function scopeUrgent($query)
@@ -166,6 +243,21 @@ class ExpressionBesoin extends Model
 
     public function canBeRejected(): bool
     {
-        return in_array($this->statut, ['VALIDEE', 'APPROUVEE']);
+        return in_array($this->statut, ['BROUILLON', 'VALIDEE']) && $this->etat === 'EN_ATTENTE';
+    }
+
+    public function canBeTreated(): bool
+    {
+        return $this->statut === 'VALIDEE' && $this->etat === 'EN_ATTENTE';
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return in_array($this->etat, ['EN_ATTENTE', 'TRAITE']);
+    }
+
+    public function canBeArchived(): bool
+    {
+        return $this->statut_archive === 'NON_ARCHIVEE';
     }
 }

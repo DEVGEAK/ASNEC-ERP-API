@@ -20,23 +20,19 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::put('/{id}', [ExpressionBesoinController::class, 'update']);
             Route::delete('/{id}', [ExpressionBesoinController::class, 'destroy']);
 
-            // Routes par statut
-            Route::get('/statut/{statut}', [ExpressionBesoinController::class, 'getByStatut']);
-            Route::get('/brouillons', [ExpressionBesoinController::class, 'getBrouillons']);
-            Route::get('/validees', [ExpressionBesoinController::class, 'getValidated']);
-            Route::get('/approuvees', [ExpressionBesoinController::class, 'getApproved']);
-
-            // Routes par priorité
-            Route::get('/priorite/{priorite}', [ExpressionBesoinController::class, 'getByPriorite']);
-
-            // Routes par demandeur, département et type
-            Route::get('/demandeur/{demandeurId}', [ExpressionBesoinController::class, 'getByDemandeur']);
-            Route::get('/departement/{departementId}', [ExpressionBesoinController::class, 'getByDepartement']);
-            Route::get('/type/{type}', [ExpressionBesoinController::class, 'getByType']);
+            // Routes de filtrage
+            Route::get('/filter/statut/{statut}', [ExpressionBesoinController::class, 'filterByStatut']);
+            Route::get('/filter/etat/{etat}', [ExpressionBesoinController::class, 'filterByEtat']);
+            Route::get('/filter/statut-archivage/{statutArchivage}', [ExpressionBesoinController::class, 'filterByStatutArchivage']);
+            Route::get('/filter/priorite/{priorite}', [ExpressionBesoinController::class, 'filterByPriorite']);
+            Route::get('/filter/module/{module}', [ExpressionBesoinController::class, 'filterByModule']);
 
             // Actions de workflow
-            Route::post('/{id}/validate', [ExpressionBesoinController::class, 'validate']);
-            Route::post('/{id}/reject', [ExpressionBesoinController::class, 'reject']);
+            Route::post('/{id}/valider', [ExpressionBesoinController::class, 'valider']);
+            Route::post('/{id}/rejeter', [ExpressionBesoinController::class, 'rejeter']);
+            Route::post('/{id}/traiter', [ExpressionBesoinController::class, 'traiter']);
+            Route::post('/{id}/annuler', [ExpressionBesoinController::class, 'annuler']);
+            Route::post('/{id}/archiver', [ExpressionBesoinController::class, 'archiver']);
         });
 
         // Routes pour les commandes
@@ -81,6 +77,9 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::get('/commande/{commandeId}', [EntreeController::class, 'getByCommande']);
             Route::get('/brouillons', [EntreeController::class, 'getBrouillons']);
             Route::get('/validees', [EntreeController::class, 'getValidated']);
+
+            // Route pour récupérer les commandes disponibles pour entrée
+            Route::get('/commandes-disponibles', [EntreeController::class, 'getCommandesForEntree']);
 
             // Actions de workflow
             Route::post('/{id}/validate', [EntreeController::class, 'validate']);

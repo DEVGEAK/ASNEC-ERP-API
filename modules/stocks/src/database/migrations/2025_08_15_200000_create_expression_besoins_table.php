@@ -19,14 +19,35 @@ return new class extends Migration
             $table->unsignedBigInteger('demandeur_id')->nullable();
             $table->unsignedBigInteger('departement_id'); // Département concerné
             $table->date('date_emission');
+            //type
+            $table->enum('module', ['stock', 
+            'depense'])->default('stock');
             $table->date('date_besoin'); // Date à laquelle les articles sont nécessaires
             $table->enum('priorite', ['URGENT', 'HAUTE', 'NORMALE', 'BASSE'])->default('NORMALE');
-            $table->enum('statut', ['BROUILLON', 'TRAITE', 'VALIDEE', 'APPROUVEE', 'REJETEE', 'SATISFAITE', 'PARTIELLEMENT_SATISFAITE'])->default('BROUILLON');
-            $table->enum('type_expression', ['COMMANDE_FOURNISSEUR', 'REAPPRO_ENTREPOT'])->default('COMMANDE_FOURNISSEUR');
+            $table->enum('statut', ['BROUILLON', 'REJETEE','VALIDEE'])->default('BROUILLON');
+            $table->enum('etat', ['EN_ATTENTE', 'TRAITE', 'ANNULEE'])->default('EN_ATTENTE');
+            $table->enum('statut_archive', ['ARCHIVEE', 'NON_ARCHIVEE'])->default('NON_ARCHIVEE');
+            $table->enum('type_expression', ['COMMANDE_FOURNISSEUR', 
+            'REAPPRO_ENTREPOT'])->default('COMMANDE_FOURNISSEUR');
             $table->text('motif_rejet')->nullable();
-            $table->timestamp('date_validation')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
+
+            //User
+            $table->unsignedBigInteger('validation_by')->nullable();
+            $table->unsignedBigInteger('rejet_by')->nullable();
+            $table->unsignedBigInteger('annulation_by')->nullable();
+            $table->unsignedBigInteger('traite_by')->nullable();
+            $table->unsignedBigInteger('archive_by')->nullable();
+
+            //Date
+            $table->timestamp('date_validation')->nullable();
+            $table->timestamp('date_rejet')->nullable();
+            $table->timestamp('date_traite')->nullable();
+            $table->timestamp('date_annulation')->nullable();
+            $table->timestamp('date_archive')->nullable();
+
+
             $table->timestamps();
             $table->softDeletes();
 
@@ -34,6 +55,11 @@ return new class extends Migration
             $table->foreign('departement_id')->references('id')->on('departments');
             $table->foreign('created_by')->references('id')->on('users');
             $table->foreign('updated_by')->references('id')->on('users');
+            $table->foreign('validation_by')->references('id')->on('users');
+            $table->foreign('rejet_by')->references('id')->on('users');
+            $table->foreign('annulation_by')->references('id')->on('users');
+            $table->foreign('traite_by')->references('id')->on('users');
+            $table->foreign('archive_by')->references('id')->on('users');
         });
     }
 

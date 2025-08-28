@@ -10,6 +10,7 @@ use Asnec\Stocks\App\Models\LotArticle;
 use Asnec\Stocks\App\Models\Mouvement;
 use Asnec\Stocks\App\Models\Commande;
 use Asnec\Stocks\App\Models\CommandeArticle;
+use Asnec\Referentiels\App\Models\Article;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -52,25 +53,61 @@ class EntreeService implements EntreeInterface
                     'statut' => 'BROUILLON', // Toujours créer en brouillon
                 ]));
 
-                // Créer les articles d'entrée et gérer les lots
+                // Créer les articles d'entrée et stocker les informations de lots
                 $entreeArticles = [];
                 if (!empty($articles)) {
                     foreach ($articles as $articleData) {
+                        // Récupérer les infos de l'article pour validation
+                        $article = Article::find($articleData['article_id']);
+                        if (!$article) {
+                            throw new \Exception("Article introuvable: {$articleData['article_id']}");
+                        }
+
+                        // 📋 VALIDATION : Articles périssables DOIVENT avoir des lots
+                        if ($article->perissable && (!isset($articleData['lots']) || empty($articleData['lots']))) {
+                            throw new \Exception("L'article '{$article->designation}' est périssable et nécessite la saisie obligatoire des lots.");
+                        }
+
+                        // 📊 CALCUL AUTO : quantite_recu pour articles périssables
+                        if ($article->perissable && isset($articleData['lots'])) {
+                            $quantiteRecu = array_sum(array_column($articleData['lots'], 'quantite'));
+                        } else {
+                            $quantiteRecu = $articleData['quantite_recu'] ?? 0;
+                        }
+
+                        // 🔢 VALIDATION : Quantité vs commande (si commande liée)
+                        if ($entree->commande_id) {
+                            $commandeArticle = CommandeArticle::where('commande_id', $entree->commande_id)
+                                ->where('article_id', $articleData['article_id'])
+                                ->first();
+                            
+                            if ($commandeArticle) {
+                                $quantiteRestanteALivrer = $commandeArticle->quantite_commandee - $commandeArticle->quantite_recu;
+                                
+                                if ($quantiteRecu > $quantiteRestanteALivrer) {
+                                    throw new \Exception("Quantité reçue ({$quantiteRecu}) supérieure à la quantité restante à livrer ({$quantiteRestanteALivrer}) pour l'article {$article->designation}");
+                                }
+                            }
+                        }
+
+                        // Créer l'EntreeArticle
                         $entreeArticle = EntreeArticle::create([
                             'entree_id' => $entree->id,
                             'article_id' => $articleData['article_id'],
-                            'quantite_recu' => $articleData['quantite_recu'],
+                            'quantite_recu' => $quantiteRecu,
                             'quantite_restant' => 0,
-                            'prix_achat' => $articleData['prix_achat'] ?? 0,
-                            'prix_vente' => $articleData['prix_vente'] ?? 0,
-                            'date_peremption' => $articleData['date_peremption'] ?? null,
-                            'date_fabrication' => $articleData['date_fabrication'] ?? null,
                         ]);
 
                         $entreeArticles[] = $entreeArticle;
 
-                        // Les lots et mouvements ne sont plus gérés à la création
-                        // Ils seront gérés uniquement lors de la validation
+                        // 🔄 GESTION DES LOTS (avec récupération prix commande)
+                        if ($article->perissable && isset($articleData['lots'])) {
+                            // Articles périssables : Créer/MAJ chaque lot individuellement
+                            $this->gererLotsPerissables($entreeArticle, $articleData['lots'], $entree->entrepot_id, $entree->commande_id);
+                        } else {
+                            // Articles non périssables : Créer/MAJ le lot unique
+                            $this->gererLotNonPerissable($entreeArticle, $articleData, $entree->entrepot_id, $entree->commande_id);
+                        }
                     }
                 }
 
@@ -78,7 +115,9 @@ class EntreeService implements EntreeInterface
                 // Elle sera effectuée uniquement lors de la validation
 
                 // Calculer les totaux
-                $entree->update(['montant_total' => 0]);
+                // Utiliser save() au lieu de update() pour éviter les problèmes de timestamps
+                $entree->montant_total = 0;
+                $entree->save();
 
                 return $entree->load($this->relations);
             });
@@ -92,6 +131,160 @@ class EntreeService implements EntreeInterface
      * Gérer les lots et mouvements pour un article d'entrée
      */
     private function gererLotEtMouvement(Entree $entree, EntreeArticle $entreeArticle, array $articleData): void
+    {
+        $articleId = $entreeArticle->article_id;
+        $entrepotId = $entree->entrepot_id;
+        $article = Article::find($articleId);
+
+        // Récupérer les lots déjà créés pour cet entree_article
+        $lots = $entreeArticle->lots;
+
+        // Si l'article est périssable et a des lots définis, les lots sont déjà créés
+        if ($article && $article->perissable && $lots->isNotEmpty()) {
+            // Les lots périssables sont déjà créés, il faut juste créer les mouvements
+            $this->creerMouvementsDepuisLots($entree, $entreeArticle, $lots);
+        } else {
+            // Traitement standard pour articles non périssables
+            $this->traiterLotStandard($entree, $entreeArticle, $articleData);
+        }
+    }
+
+    /**
+     * Gérer les lots pour articles périssables
+     */
+    private function gererLotsPerissables(EntreeArticle $entreeArticle, array $lotsData, int $entrepotId, ?int $commandeId = null): void
+    {
+        foreach ($lotsData as $lotData) {
+            $numeroLot = $lotData['numero_lot'];
+            
+            // 💰 Récupérer prix depuis commande si pas fournis
+            $prixAchat = $lotData['prix_achat'] ?? 0;
+            $prixVente = $lotData['prix_vente'] ?? 0;
+            
+            if (($prixAchat == 0 || $prixVente == 0) && $commandeId) {
+                $commandeArticle = CommandeArticle::where('commande_id', $commandeId)
+                    ->where('article_id', $entreeArticle->article_id)
+                    ->first();
+                
+                if ($commandeArticle) {
+                    $prixAchat = $prixAchat ?: ($commandeArticle->prix_unitaire ?? 0);
+                    // Prix vente peut être calculé avec une marge ou laissé à 0
+                    $prixVente = $prixVente ?: 0;
+                }
+            }
+            
+            // Chercher un lot existant avec le même numéro
+            $lotExistant = LotArticle::where('numero_lot', $numeroLot)
+                ->where('article_id', $entreeArticle->article_id)
+                ->where('entrepot_id', $entrepotId)
+                ->first();
+
+            if ($lotExistant) {
+                // 🔄 MAJ lot existant : Additionner quantité + écraser autres champs
+                $lotExistant->update([
+                    'quantite_physique' => $lotExistant->quantite_physique + ($lotData['quantite'] ?? 0),
+                    'quantite_virtuelle' => $lotExistant->quantite_virtuelle + ($lotData['quantite'] ?? 0),
+                    'quantite_disponible' => $lotExistant->quantite_disponible + ($lotData['quantite'] ?? 0),
+                    'prix_achat' => $prixAchat ?: $lotExistant->prix_achat,
+                    'prix_vente' => $prixVente ?: $lotExistant->prix_vente,
+                    'date_peremption' => $lotData['date_peremption'] ?? $lotExistant->date_peremption,
+                    'date_fabrication' => $lotData['date_fabrication'] ?? $lotExistant->date_fabrication,
+                ]);
+            } else {
+                // ✨ Créer nouveau lot
+                LotArticle::create([
+                    'article_id' => $entreeArticle->article_id,
+                    'entrepot_id' => $entrepotId,
+                    'entree_article_id' => $entreeArticle->id,
+                    'numero_lot' => $numeroLot,
+                    'quantite_physique' => $lotData['quantite'] ?? 0,
+                    'quantite_virtuelle' => $lotData['quantite'] ?? 0,
+                    'quantite_disponible' => $lotData['quantite'] ?? 0,
+                    'quantite_reservee' => 0,
+                    'prix_achat' => $prixAchat,
+                    'prix_vente' => $prixVente,
+                    'date_peremption' => $lotData['date_peremption'] ?? null,
+                    'date_fabrication' => $lotData['date_fabrication'] ?? null,
+                    'disponible' => true,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Gérer le lot unique pour articles non périssables
+     */
+    private function gererLotNonPerissable(EntreeArticle $entreeArticle, array $articleData, int $entrepotId, ?int $commandeId = null): void
+    {
+        // 🔄 Trouver ou créer LE lot unique pour cet article/entrepôt
+        $lot = LotArticle::where('article_id', $entreeArticle->article_id)
+            ->where('entrepot_id', $entrepotId)
+            ->whereNull('entree_article_id') // Lot générique (pas lié à une entrée spécifique)
+            ->first();
+
+        $quantite = $entreeArticle->quantite_recu;
+        $prixAchat = $articleData['prix_achat'] ?? 0;
+        $prixVente = $articleData['prix_vente'] ?? 0;
+
+        // 💰 Récupérer prix depuis commande si pas fournis
+        if (($prixAchat == 0 || $prixVente == 0) && $commandeId) {
+            $commandeArticle = CommandeArticle::where('commande_id', $commandeId)
+                ->where('article_id', $entreeArticle->article_id)
+                ->first();
+            
+            if ($commandeArticle) {
+                $prixAchat = $prixAchat ?: ($commandeArticle->prix_unitaire ?? 0);
+                $prixVente = $prixVente ?: 0; // Prix vente peut être calculé avec une marge
+            }
+        }
+
+        if ($lot) {
+            // 📊 MAJ lot existant avec moyenne pondérée des prix
+            $nouvelleQuantite = $lot->quantite_physique + $quantite;
+            
+            // Calcul prix d'achat moyen pondéré
+            $nouveauPrixAchat = $lot->prix_achat;
+            if ($prixAchat > 0 && $lot->quantite_physique > 0) {
+                $nouveauPrixAchat = (($lot->quantite_physique * $lot->prix_achat) + ($quantite * $prixAchat)) / $nouvelleQuantite;
+            } elseif ($prixAchat > 0) {
+                $nouveauPrixAchat = $prixAchat;
+            }
+
+            // Calcul prix de vente (dernière valeur ou moyenne pondérée)
+            $nouveauPrixVente = $prixVente > 0 ? $prixVente : $lot->prix_vente;
+
+            $lot->update([
+                'quantite_physique' => $nouvelleQuantite,
+                'quantite_virtuelle' => $lot->quantite_virtuelle + $quantite,
+                'quantite_disponible' => $lot->quantite_disponible + $quantite,
+                'prix_achat' => $nouveauPrixAchat,
+                'prix_vente' => $nouveauPrixVente,
+            ]);
+        } else {
+            // ✨ Créer le premier lot pour cet article/entrepôt
+            $article = Article::find($entreeArticle->article_id);
+            $numeroLot = 'LOT-' . ($article->code_article ?? 'ART') . '-' . $entrepotId . '-' . date('Y-m');
+            
+            LotArticle::create([
+                'article_id' => $entreeArticle->article_id,
+                'entrepot_id' => $entrepotId,
+                'entree_article_id' => null, // Lot générique
+                'numero_lot' => $numeroLot,
+                'quantite_physique' => $quantite,
+                'quantite_virtuelle' => $quantite,
+                'quantite_disponible' => $quantite,
+                'quantite_reservee' => 0,
+                'prix_achat' => $prixAchat,
+                'prix_vente' => $prixVente,
+                'disponible' => true,
+            ]);
+        }
+    }
+
+    /**
+     * Traitement standard pour articles non périssables
+     */
+    private function traiterLotStandard(Entree $entree, EntreeArticle $entreeArticle, array $articleData): void
     {
         $articleId = $entreeArticle->article_id;
         $entrepotId = $entree->entrepot_id;
@@ -250,7 +443,9 @@ class EntreeService implements EntreeInterface
                 }
 
                 // Calculer les totaux
-                $entree->update(['montant_total' => 0]);
+                // Utiliser save() au lieu de update() pour éviter les problèmes de timestamps  
+                $entree->montant_total = 0;
+                $entree->save();
 
                 return $entree->load($this->relations);
             });
@@ -476,16 +671,9 @@ class EntreeService implements EntreeInterface
                         }
                     }
 
-                    // Mettre à jour le statut de la commande
-                    if ($commande->isCompletelyDelivered()) {
-                        $statutCommande = 'LIVREE';
-                    } elseif ($commande->isPartiallyDelivered()) {
-                        $statutCommande = 'LIVREE_PARTIELLE';
-                    } else {
-                        $statutCommande = $commande->statut;
-                    }
-
-                    $commande->update(['statut' => $statutCommande]);
+                    // 🆕 NOUVEAU : Mettre à jour seulement l'ÉTAT de livraison (pas le statut)
+                    $nouvelEtat = $commande->calculateEtat();
+                    $commande->update(['etat' => $nouvelEtat]);
                 }
 
                 return $entree->load($this->relations);
@@ -533,6 +721,25 @@ class EntreeService implements EntreeInterface
             return Entree::with($this->relations)
                 ->where('commande_id', $commandeId)
                 ->orderBy('date_entree', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Récupérer les commandes disponibles pour création d'entrées
+     * (Statut VALIDEE + État EN_ATTENTE ou PARTIELLEMENT_LIVREE)
+     * @return Collection
+     */
+    public function getCommandesForEntree(): Collection
+    {
+        try {
+            return Commande::with(['fournisseur', 'articles.article'])
+                ->where('statut', 'VALIDEE')
+                ->whereIn('etat', ['EN_ATTENTE', 'PARTIELLEMENT_LIVREE'])
+                ->orderBy('date_commande', 'desc')
                 ->get();
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());

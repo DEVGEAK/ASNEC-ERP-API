@@ -14,6 +14,9 @@ class Entree extends Model
     use HasFactory, SoftDeletes;
 
     protected $guarded = [];
+    
+    // Assurer que les timestamps sont activés
+    public $timestamps = true;
 
     protected static function boot()
     {

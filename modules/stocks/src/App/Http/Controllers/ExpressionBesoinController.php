@@ -23,7 +23,7 @@ class ExpressionBesoinController extends ApiResponse
     {
         try {
             $filters = $request->only([
-                'statut', 'priorite', 'demandeur_id', 'departement_id', 'type_expression',
+                'statut', 'etat', 'statut_archivage', 'priorite', 'module', 'departement_id',
                 'date_emission_debut', 'date_emission_fin', 'date_besoin_debut', 'date_besoin_fin', 'search'
             ]);
             $expressionBesoins = $this->expressionBesoinService->filterExpressionBesoins($filters);
@@ -80,104 +80,74 @@ class ExpressionBesoinController extends ApiResponse
         }
     }
 
-    public function getByStatut($statut): \Illuminate\Http\JsonResponse
+    public function filterByStatut($statut): \Illuminate\Http\JsonResponse
     {
         try {
-            $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByStatut($statut);
+            $expressionBesoins = $this->expressionBesoinService->filterByStatut($statut);
             return $this->sendSuccessResponse("Expressions de besoin par statut", $expressionBesoins);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }
     }
 
-    public function getByPriorite($priorite): \Illuminate\Http\JsonResponse
+    public function filterByEtat($etat): \Illuminate\Http\JsonResponse
     {
         try {
-            $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByPriorite($priorite);
+            $expressionBesoins = $this->expressionBesoinService->filterByEtat($etat);
+            return $this->sendSuccessResponse("Expressions de besoin par état", $expressionBesoins);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function filterByStatutArchivage($statutArchivage): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $expressionBesoins = $this->expressionBesoinService->filterByStatutArchivage($statutArchivage);
+            return $this->sendSuccessResponse("Expressions de besoin par statut archivage", $expressionBesoins);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function filterByPriorite($priorite): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $expressionBesoins = $this->expressionBesoinService->filterByPriorite($priorite);
             return $this->sendSuccessResponse("Expressions de besoin par priorité", $expressionBesoins);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }
     }
 
-    public function getByDemandeur($demandeurId): \Illuminate\Http\JsonResponse
+    public function filterByModule($module): \Illuminate\Http\JsonResponse
     {
         try {
-            $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByDemandeur($demandeurId);
-            return $this->sendSuccessResponse("Expressions de besoin par demandeur", $expressionBesoins);
+            $expressionBesoins = $this->expressionBesoinService->filterByModule($module);
+            return $this->sendSuccessResponse("Expressions de besoin par module", $expressionBesoins);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }
     }
 
-    public function getByDepartement($departementId): \Illuminate\Http\JsonResponse
+    public function valider($id): \Illuminate\Http\JsonResponse
     {
         try {
-            $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByDepartement($departementId);
-            return $this->sendSuccessResponse("Expressions de besoin par département", $expressionBesoins);
-        } catch (Exception $e) {
-            return $this->sendExceptionResponse($e);
-        }
-    }
-
-    public function getByType($type): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $expressionBesoins = $this->expressionBesoinService->getExpressionBesoinsByType($type);
-            return $this->sendSuccessResponse("Expressions de besoin par type", $expressionBesoins);
-        } catch (Exception $e) {
-            return $this->sendExceptionResponse($e);
-        }
-    }
-
-    public function getBrouillons(): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $expressionBesoins = $this->expressionBesoinService->getBrouillonExpressionBesoins();
-            return $this->sendSuccessResponse("Expressions de besoin en brouillon", $expressionBesoins);
-        } catch (Exception $e) {
-            return $this->sendExceptionResponse($e);
-        }
-    }
-
-    public function getValidated(): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $expressionBesoins = $this->expressionBesoinService->getValidatedExpressionBesoins();
-            return $this->sendSuccessResponse("Expressions de besoin validées", $expressionBesoins);
-        } catch (Exception $e) {
-            return $this->sendExceptionResponse($e);
-        }
-    }
-
-    public function getApproved(): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $expressionBesoins = $this->expressionBesoinService->getApprovedExpressionBesoins();
-            return $this->sendSuccessResponse("Expressions de besoin approuvées", $expressionBesoins);
-        } catch (Exception $e) {
-            return $this->sendExceptionResponse($e);
-        }
-    }
-
-    public function validate($id): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $expressionBesoin = $this->expressionBesoinService->validateExpressionBesoin($id);
+            $expressionBesoin = $this->expressionBesoinService->validerExpressionBesoin($id);
             return $this->sendSuccessResponse("Expression de besoin validée", $expressionBesoin);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }
     }
 
-    public function reject(Request $request, $id): \Illuminate\Http\JsonResponse
+    public function rejeter(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
             $validatedData = $request->validate([
                 'motif_rejet' => 'required|string|max:1000',
             ]);
 
-            $expressionBesoin = $this->expressionBesoinService->rejectExpressionBesoin($id, $validatedData['motif_rejet']);
+            $expressionBesoin = $this->expressionBesoinService->rejeterExpressionBesoin($id, $validatedData['motif_rejet']);
             return $this->sendSuccessResponse("Expression de besoin rejetée", $expressionBesoin);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -186,6 +156,36 @@ class ExpressionBesoinController extends ApiResponse
                 'errors' => $e->errors(),
                 'data' => []
             ], 422);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function traiter($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $expressionBesoin = $this->expressionBesoinService->traiterExpressionBesoin($id);
+            return $this->sendSuccessResponse("Expression de besoin traitée", $expressionBesoin);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function annuler($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $expressionBesoin = $this->expressionBesoinService->annulerExpressionBesoin($id);
+            return $this->sendSuccessResponse("Expression de besoin annulée", $expressionBesoin);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function archiver($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $expressionBesoin = $this->expressionBesoinService->archiverExpressionBesoin($id);
+            return $this->sendSuccessResponse("Expression de besoin archivée", $expressionBesoin);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }

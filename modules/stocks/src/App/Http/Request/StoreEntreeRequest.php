@@ -3,6 +3,9 @@
 namespace Asnec\Stocks\App\Http\Request;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Validation\ValidationException;
+use Asnec\Referentiels\App\Models\Article;
 
 class StoreEntreeRequest extends FormRequest
 {
@@ -46,6 +49,15 @@ class StoreEntreeRequest extends FormRequest
             "articles.*.taux_tva" => "nullable|numeric|min:0|max:100",
             "articles.*.date_peremption" => "nullable|date|after:today",
             "articles.*.date_fabrication" => "nullable|date|before_or_equal:today",
+            
+            // Lots pour articles périssables
+            "articles.*.lots" => "nullable|array",
+            "articles.*.lots.*.numero_lot" => "required_with:articles.*.lots|string|max:100",
+            "articles.*.lots.*.quantite" => "required_with:articles.*.lots|numeric|min:0.01",
+            "articles.*.lots.*.date_peremption" => "nullable|date|after:today",
+            "articles.*.lots.*.date_fabrication" => "nullable|date|before_or_equal:today",
+            "articles.*.lots.*.prix_achat" => "nullable|numeric|min:0",
+            "articles.*.lots.*.prix_vente" => "nullable|numeric|min:0",
         ];
     }
 
@@ -93,6 +105,111 @@ class StoreEntreeRequest extends FormRequest
             "articles.*.date_fabrication.date" => "La date de fabrication doit être une date valide",
             "articles.*.date_fabrication.before_or_equal" => "La date de fabrication ne peut pas être dans le futur",
         ];
+    }
+
+    /**
+     * Validation personnalisée après les règles de base
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            if (!$validator->errors()->isEmpty()) {
+                return;
+            }
+
+            $articles = $this->input('articles', []);
+            
+            foreach ($articles as $index => $articleData) {
+                $articleId = $articleData['article_id'] ?? null;
+                
+                if (!$articleId) {
+                    continue;
+                }
+
+                $article = Article::find($articleId);
+                
+                if (!$article) {
+                    continue;
+                }
+
+                // Validation pour articles périssables
+                if ($article->perissable) {
+                    if (empty($articleData['lots'])) {
+                        $validator->errors()->add(
+                            "articles.{$index}.lots", 
+                            "Les informations de lots sont obligatoires pour les articles périssables."
+                        );
+                    } else {
+                        $this->validateLots($validator, $articleData['lots'], $index, $article);
+                    }
+                }
+
+                // Validation pour articles destinés à la vente
+                if ($article->destine_vente) {
+                    if (empty($articleData['prix_achat']) && empty($articleData['prix_unitaire_ht'])) {
+                        $validator->errors()->add(
+                            "articles.{$index}.prix_achat", 
+                            "Le prix d'achat est obligatoire pour les articles destinés à la vente."
+                        );
+                    }
+
+                    if (empty($articleData['prix_vente']) && empty($articleData['prix_unitaire_ttc'])) {
+                        $validator->errors()->add(
+                            "articles.{$index}.prix_vente", 
+                            "Le prix de vente est obligatoire pour les articles destinés à la vente."
+                        );
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Valider les informations des lots
+     */
+    private function validateLots(Validator $validator, array $lots, int $articleIndex, Article $article): void
+    {
+        $totalQuantiteLots = 0;
+        
+        foreach ($lots as $lotIndex => $lot) {
+            $totalQuantiteLots += $lot['quantite'] ?? 0;
+
+            // Pour articles périssables, vérifier les dates de péremption
+            if ($article->perissable) {
+                if (empty($lot['date_peremption']) && empty($lot['date_fabrication'])) {
+                    $validator->errors()->add(
+                        "articles.{$articleIndex}.lots.{$lotIndex}.date_peremption",
+                        "La date de péremption ou de fabrication est obligatoire pour les articles périssables."
+                    );
+                }
+            }
+
+            // Pour articles destinés à la vente, vérifier les prix dans les lots
+            if ($article->destine_vente) {
+                if (empty($lot['prix_achat'])) {
+                    $validator->errors()->add(
+                        "articles.{$articleIndex}.lots.{$lotIndex}.prix_achat",
+                        "Le prix d'achat du lot est obligatoire pour les articles destinés à la vente."
+                    );
+                }
+
+                if (empty($lot['prix_vente'])) {
+                    $validator->errors()->add(
+                        "articles.{$articleIndex}.lots.{$lotIndex}.prix_vente",
+                        "Le prix de vente du lot est obligatoire pour les articles destinés à la vente."
+                    );
+                }
+            }
+        }
+
+        // Vérifier que la somme des quantités des lots correspond à la quantité totale de l'article
+        $quantiteArticle = $this->input("articles.{$articleIndex}.quantite_recu", 0);
+        if (abs($totalQuantiteLots - $quantiteArticle) > 0.001) {
+            $validator->errors()->add(
+                "articles.{$articleIndex}.lots",
+                "La somme des quantités des lots ({$totalQuantiteLots}) doit être égale à la quantité de l'article ({$quantiteArticle})."
+            );
+        }
     }
 
     /**
