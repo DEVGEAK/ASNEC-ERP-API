@@ -72,7 +72,16 @@ class EntreeService implements EntreeInterface
                         if ($article->perissable && isset($articleData['lots'])) {
                             $quantiteRecu = array_sum(array_column($articleData['lots'], 'quantite'));
                         } else {
-                            $quantiteRecu = $articleData['quantite_recu'] ?? 0;
+                            $quantiteRecu = floatval($articleData['quantite_recu'] ?? 0);
+                        }
+
+                        // Validation de la quantité pour éviter les valeurs aberrantes
+                        if ($quantiteRecu > 999999) {
+                            throw new \Exception("La quantité reçue ({$quantiteRecu}) semble aberrante. Vérifiez la saisie.");
+                        }
+
+                        if ($quantiteRecu <= 0) {
+                            throw new \Exception("La quantité reçue doit être supérieure à 0.");
                         }
 
                         // 🔢 VALIDATION : Quantité vs commande (si commande liée)
@@ -90,12 +99,47 @@ class EntreeService implements EntreeInterface
                             }
                         }
 
-                        // Créer l'EntreeArticle
+                        // Récupérer les prix pour l'EntreeArticle
+                        $prixAchat = floatval($articleData['prix_achat'] ?? 0);
+                        $prixVente = floatval($articleData['prix_vente'] ?? 0);
+                        
+                        // Si pas de prix et commande liée, récupérer depuis la commande
+                        if (($prixAchat == 0 || $prixVente == 0) && $entree->commande_id) {
+                            $commandeArticle = CommandeArticle::where('commande_id', $entree->commande_id)
+                                ->where('article_id', $articleData['article_id'])
+                                ->first();
+                            
+                            if ($commandeArticle) {
+                                $prixAchat = $prixAchat ?: floatval($commandeArticle->prix_unitaire ?? 0);
+                                // Prix vente peut être calculé avec une marge ou laissé à 0
+                                $prixVente = $prixVente ?: 0;
+                            }
+                        }
+
+                        // Validation des prix pour éviter les valeurs aberrantes
+                        if ($prixAchat > 999999) {
+                            Log::warning("Prix d'achat très élevé détecté", [
+                                'article_id' => $articleData['article_id'],
+                                'prix_achat' => $prixAchat,
+                                'entree_id' => $entree->id
+                            ]);
+                            throw new \Exception("Le prix d'achat ({$prixAchat}) semble aberrant. Vérifiez la saisie (unité : euros, pas centimes).");
+                        }
+
+                        if ($prixVente > 999999) {
+                            throw new \Exception("Le prix de vente ({$prixVente}) semble aberrant. Vérifiez la saisie (unité : euros, pas centimes).");
+                        }
+
+                        // Créer l'EntreeArticle avec les prix
                         $entreeArticle = EntreeArticle::create([
                             'entree_id' => $entree->id,
                             'article_id' => $articleData['article_id'],
                             'quantite_recu' => $quantiteRecu,
                             'quantite_restant' => 0,
+                            'prix_achat' => $prixAchat,
+                            'prix_vente' => $prixVente,
+                            'date_peremption' => $articleData['date_peremption'] ?? null,
+                            'date_fabrication' => $articleData['date_fabrication'] ?? null,
                         ]);
 
                         $entreeArticles[] = $entreeArticle;
@@ -104,6 +148,9 @@ class EntreeService implements EntreeInterface
                         if ($article->perissable && isset($articleData['lots'])) {
                             // Articles périssables : Créer/MAJ chaque lot individuellement
                             $this->gererLotsPerissables($entreeArticle, $articleData['lots'], $entree->entrepot_id, $entree->commande_id);
+                            
+                            // Pour les articles périssables, mettre à jour les prix dans entree_articles avec les prix moyens des lots
+                            $this->updateEntreeArticlePrixFromLots($entreeArticle, $articleData['lots']);
                         } else {
                             // Articles non périssables : Créer/MAJ le lot unique
                             $this->gererLotNonPerissable($entreeArticle, $articleData, $entree->entrepot_id, $entree->commande_id);
@@ -114,9 +161,37 @@ class EntreeService implements EntreeInterface
                 // La synchronisation avec la commande ne se fait plus à la création
                 // Elle sera effectuée uniquement lors de la validation
 
-                // Calculer les totaux
+                // Calculer le montant total basé sur les EntreeArticles avec validation
+                $montantTotal = 0;
+                foreach ($entreeArticles as $entreeArticle) {
+                    // Convertir en float pour éviter les problèmes de type et ajouter des vérifications
+                    $quantite = floatval($entreeArticle->quantite_recu);
+                    $prix = floatval($entreeArticle->prix_achat);
+                    $sousTotal = $quantite * $prix;
+                    
+                    // Log pour debug
+                    Log::info("Calcul montant article", [
+                        'article_id' => $entreeArticle->article_id,
+                        'quantite' => $quantite,
+                        'prix_achat' => $prix,
+                        'sous_total' => $sousTotal
+                    ]);
+                    
+                    $montantTotal += $sousTotal;
+                }
+                
+                // Vérifier si le montant total est dans les limites acceptables (< 10 milliards)
+                if ($montantTotal > 9999999999.99) {
+                    Log::error("Montant total hors limites", [
+                        'montant_calcule' => $montantTotal,
+                        'limite_max' => 9999999999.99,
+                        'entree_id' => $entree->id
+                    ]);
+                    throw new \Exception("Le montant total calculé ({$montantTotal}) dépasse la limite autorisée. Vérifiez les prix et quantités.");
+                }
+                
                 // Utiliser save() au lieu de update() pour éviter les problèmes de timestamps
-                $entree->montant_total = 0;
+                $entree->montant_total = round($montantTotal, 2);
                 $entree->save();
 
                 return $entree->load($this->relations);
@@ -385,13 +460,29 @@ class EntreeService implements EntreeInterface
 
                     // Créer les nouveaux articles
                     foreach ($articles as $articleData) {
+                        // Récupérer les prix
+                        $prixAchat = $articleData['prix_achat'] ?? 0;
+                        $prixVente = $articleData['prix_vente'] ?? 0;
+                        
+                        // Si pas de prix et commande liée, récupérer depuis la commande
+                        if (($prixAchat == 0 || $prixVente == 0) && $entree->commande_id) {
+                            $commandeArticle = CommandeArticle::where('commande_id', $entree->commande_id)
+                                ->where('article_id', $articleData['article_id'])
+                                ->first();
+                            
+                            if ($commandeArticle) {
+                                $prixAchat = $prixAchat ?: ($commandeArticle->prix_unitaire ?? 0);
+                                $prixVente = $prixVente ?: 0;
+                            }
+                        }
+
                         $entreeArticle = EntreeArticle::create([
                             'entree_id' => $entree->id,
                             'article_id' => $articleData['article_id'],
                             'quantite_recu' => $articleData['quantite_recu'],
                             'quantite_restant' => 0,
-                            'prix_achat' => $articleData['prix_achat'] ?? 0,
-                            'prix_vente' => $articleData['prix_vente'] ?? 0,
+                            'prix_achat' => $prixAchat,
+                            'prix_vente' => $prixVente,
                             'date_peremption' => $articleData['date_peremption'] ?? null,
                             'date_fabrication' => $articleData['date_fabrication'] ?? null,
                         ]);
@@ -442,9 +533,24 @@ class EntreeService implements EntreeInterface
                     }
                 }
 
-                // Calculer les totaux
+                // Calculer le montant total basé sur les EntreeArticles avec validation
+                $montantTotal = 0;
+                if (!empty($entreeArticles)) {
+                    foreach ($entreeArticles as $entreeArticle) {
+                        $quantite = floatval($entreeArticle->quantite_recu);
+                        $prix = floatval($entreeArticle->prix_achat);
+                        $sousTotal = $quantite * $prix;
+                        $montantTotal += $sousTotal;
+                    }
+                }
+                
+                // Vérifier si le montant total est dans les limites acceptables
+                if ($montantTotal > 9999999999.99) {
+                    throw new \Exception("Le montant total calculé ({$montantTotal}) dépasse la limite autorisée. Vérifiez les prix et quantités.");
+                }
+                
                 // Utiliser save() au lieu de update() pour éviter les problèmes de timestamps  
-                $entree->montant_total = 0;
+                $entree->montant_total = round($montantTotal, 2);
                 $entree->save();
 
                 return $entree->load($this->relations);
@@ -631,6 +737,7 @@ class EntreeService implements EntreeInterface
                 ]);
 
                 // Traiter chaque article pour les lots et mouvements
+                $montantTotal = 0;
                 foreach ($entree->articles as $entreeArticle) {
                     // Récupérer les données de l'article depuis entree_articles
                     $articleData = [
@@ -643,7 +750,20 @@ class EntreeService implements EntreeInterface
                     ];
 
                     $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
+                    
+                    // Accumuler le montant total avec validation
+                    $quantite = floatval($entreeArticle->quantite_recu);
+                    $prix = floatval($entreeArticle->prix_achat);
+                    $montantTotal += ($quantite * $prix);
                 }
+                
+                // Vérifier si le montant total est dans les limites acceptables
+                if ($montantTotal > 9999999999.99) {
+                    throw new \Exception("Le montant total calculé ({$montantTotal}) dépasse la limite autorisée. Vérifiez les prix et quantités.");
+                }
+                
+                // Mettre à jour le montant total final
+                $entree->update(['montant_total' => round($montantTotal, 2)]);
 
                 // Synchroniser avec la commande si liée
                 if ($entree->commande_id) {
@@ -671,9 +791,9 @@ class EntreeService implements EntreeInterface
                         }
                     }
 
-                    // 🆕 NOUVEAU : Mettre à jour seulement l'ÉTAT de livraison (pas le statut)
-                    $nouvelEtat = $commande->calculateEtat();
-                    $commande->update(['etat' => $nouvelEtat]);
+                    // 🆕 NOUVEAU : Mettre à jour le statut de livraison
+                    $nouveauStatutLivraison = $commande->calculateStatutLivraison();
+                    $commande->update(['statut_livraison' => $nouveauStatutLivraison]);
                 }
 
                 return $entree->load($this->relations);
@@ -730,7 +850,7 @@ class EntreeService implements EntreeInterface
 
     /**
      * Récupérer les commandes disponibles pour création d'entrées
-     * (Statut VALIDEE + État EN_ATTENTE ou PARTIELLEMENT_LIVREE)
+     * (Statut VALIDEE + Statut livraison EN_ATTENTE ou LIVREE_PARTIELLE)
      * @return Collection
      */
     public function getCommandesForEntree(): Collection
@@ -738,7 +858,7 @@ class EntreeService implements EntreeInterface
         try {
             return Commande::with(['fournisseur', 'articles.article'])
                 ->where('statut', 'VALIDEE')
-                ->whereIn('etat', ['EN_ATTENTE', 'PARTIELLEMENT_LIVREE'])
+                ->whereIn('statut_livraison', ['EN_ATTENTE', 'LIVREE_PARTIELLE'])
                 ->orderBy('date_commande', 'desc')
                 ->get();
         } catch (\Exception $e) {
@@ -782,5 +902,57 @@ class EntreeService implements EntreeInterface
         
         // Sinon, garder le statut actuel (probablement CONFIRMEE)
         return $commande->statut;
+    }
+
+    /**
+     * Mettre à jour les prix dans entree_articles basé sur les prix moyens pondérés des lots
+     */
+    private function updateEntreeArticlePrixFromLots(EntreeArticle $entreeArticle, array $lotsData): void
+    {
+        if (empty($lotsData)) {
+            return;
+        }
+
+        $totalQuantite = 0;
+        $totalPrixAchat = 0;
+        $totalPrixVente = 0;
+        $hasPrixAchat = false;
+        $hasPrixVente = false;
+
+        // Calculer les prix moyens pondérés
+        foreach ($lotsData as $lotData) {
+            $quantite = $lotData['quantite'] ?? 0;
+            $prixAchat = $lotData['prix_achat'] ?? 0;
+            $prixVente = $lotData['prix_vente'] ?? 0;
+
+            if ($quantite > 0) {
+                $totalQuantite += $quantite;
+
+                if ($prixAchat > 0) {
+                    $totalPrixAchat += ($quantite * $prixAchat);
+                    $hasPrixAchat = true;
+                }
+
+                if ($prixVente > 0) {
+                    $totalPrixVente += ($quantite * $prixVente);
+                    $hasPrixVente = true;
+                }
+            }
+        }
+
+        // Calculer les prix moyens et mettre à jour entree_articles
+        $updateData = [];
+        
+        if ($hasPrixAchat && $totalQuantite > 0) {
+            $updateData['prix_achat'] = $totalPrixAchat / $totalQuantite;
+        }
+        
+        if ($hasPrixVente && $totalQuantite > 0) {
+            $updateData['prix_vente'] = $totalPrixVente / $totalQuantite;
+        }
+
+        if (!empty($updateData)) {
+            $entreeArticle->update($updateData);
+        }
     }
 }

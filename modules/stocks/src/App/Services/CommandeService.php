@@ -21,8 +21,6 @@ class CommandeService implements CommandeInterface
     public $relations2 = ['expressionBesoin.articles.article', 'fournisseur', 
     'articles.article', 'created_by'];
 
-
-
     /**
      * Récupérer toutes les commandes
      * @return mixed
@@ -122,8 +120,8 @@ class CommandeService implements CommandeInterface
                     'montant_total' => $montantTotalCalcule
                 ]);
 
-                // Si la commande est créée directement avec le statut CONFIRMEE, impacter l'expression de besoin
-                if ($commande->statut === 'CONFIRMEE' && $commande->expression_besoin_id) {
+                // Si la commande est liée à une expression de besoin, mettre à jour les quantités approuvées
+                if ($commande->expression_besoin_id) {
                     $this->updateExpressionBesoinFromCommande($commande);
                 }
 
@@ -160,7 +158,13 @@ class CommandeService implements CommandeInterface
 
                 if ($articles !== null) {
                     $commande->articles()->delete();
-                    $this->validateAndCreateCommandeArticles($commande, $articles, $commande->expressionBesoin);
+                    
+                    if ($commande->expressionBesoin) {
+                        $this->validateAndCreateCommandeArticles($commande, $articles, $commande->expressionBesoin);
+                    } else {
+                        $this->createCommandeArticlesWithoutExpressionBesoin($commande, $articles);
+                    }
+                    
                     $commande->calculateMontantTotal();
                 }
 
@@ -373,6 +377,24 @@ class CommandeService implements CommandeInterface
     }
 
     /**
+     * Créer les articles de commande sans expression de besoin
+     */
+    private function createCommandeArticlesWithoutExpressionBesoin(Commande $commande, array $articles): void
+    {
+        foreach ($articles as $articleData) {
+            CommandeArticle::create([
+                'commande_id' => $commande->id,
+                'article_id' => $articleData['article_id'],
+                'quantite_commandee' => $articleData['quantite_commandee'],
+                'quantite_recu' => 0,
+                'prix_unitaire' => $articleData['prix_unitaire'] ?? 0,
+                'unite_mesure' => $articleData['unite_mesure'],
+                'livraison_partielle' => false,
+            ]);
+        }
+    }
+
+    /**
      * Créer les articles de commande et mettre à jour l'expression de besoin
      */
     private function validateAndCreateCommandeArticles(Commande $commande, array $articles, ExpressionBesoin $expressionBesoin): void
@@ -427,7 +449,7 @@ class CommandeService implements CommandeInterface
 
         // Mettre à jour le statut global de l'expression de besoin
         $expressionBesoin->update([
-            'statut' => 'APPROUVEE',
+            'etat' => 'TRAITE',
             'updated_by' => $this->getAuthenticatedUserId(),
         ]);
     }
@@ -451,14 +473,14 @@ class CommandeService implements CommandeInterface
                 // Mettre à jour l'expression de besoin avec la quantité approuvée
                 $expressionBesoinArticle->update([
                     'quantite_approuvee' => $quantiteCommandee,
-                    'statut' => 'APPROUVEE',
+                    'etatt' => 'TRAITE',
                 ]);
             }
         }
 
         // Mettre à jour le statut global de l'expression de besoin
         $expressionBesoin->update([
-            'statut' => 'APPROUVEE',
+            'etat' => 'TRAITE',
             'updated_by' => $this->getAuthenticatedUserId(),
         ]);
     }

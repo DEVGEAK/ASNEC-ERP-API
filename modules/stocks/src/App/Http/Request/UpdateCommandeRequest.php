@@ -24,7 +24,7 @@ class UpdateCommandeRequest extends FormRequest
         return [
             // Structure principale
             "commande" => "required|array",
-            "commande.expression_besoin_id" => "sometimes|required|exists:expression_besoins,id",
+            "commande.expression_besoin_id" => "nullable|exists:expression_besoins,id",
             "commande.fournisseur_id" => "nullable|exists:tiers,id",
             "commande.date_commande" => "sometimes|required|date",
             "commande.statut" => "nullable|in:EN_ATTENTE,CONFIRMEE,LIVREE_PARTIELLE,LIVREE,ANNULEE",

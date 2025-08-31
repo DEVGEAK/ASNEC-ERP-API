@@ -162,20 +162,31 @@ class Commande extends Model
         return $query->where('statut', 'ARCHIVEE');
     }
 
-    // 📦 SCOPES ÉTAT (Livraison)
-    public function scopeEnAttente($query)
+    // 📦 SCOPES STATUT LIVRAISON
+    public function scopeLivraisonEnAttente($query)
     {
-        return $query->where('etat', 'EN_ATTENTE');
+        return $query->where('statut_livraison', 'EN_ATTENTE');
     }
 
     public function scopePartiellementLivrees($query)
     {
-        return $query->where('etat', 'PARTIELLEMENT_LIVREE');
+        return $query->where('statut_livraison', 'LIVREE_PARTIELLE');
     }
 
     public function scopeLivrees($query)
     {
-        return $query->where('etat', 'LIVREE');
+        return $query->where('statut_livraison', 'LIVREE');
+    }
+
+    public function scopeLivraisonAnnulee($query)
+    {
+        return $query->where('statut_livraison', 'ANNULEE');
+    }
+
+    // 📦 SCOPES ÉTAT (Traitement)
+    public function scopeEnAttente($query)
+    {
+        return $query->where('etat', 'EN_ATTENTE');
     }
 
     public function scopeAnnulees($query)
@@ -236,12 +247,12 @@ class Commande extends Model
     // 📦 PERMISSIONS SELON ÉTAT (Livraison)
     public function canBeDelivered(): bool
     {
-        return $this->statut === 'VALIDEE' && in_array($this->etat, ['EN_ATTENTE', 'PARTIELLEMENT_LIVREE']);
+        return $this->statut === 'VALIDEE' && in_array($this->statut_livraison, ['EN_ATTENTE', 'LIVREE_PARTIELLE']);
     }
 
     public function canBeCancelled(): bool
     {
-        return $this->statut === 'VALIDEE' && $this->etat === 'EN_ATTENTE';
+        return $this->statut === 'VALIDEE' && $this->statut_livraison === 'EN_ATTENTE';
     }
 
     // 📊 ÉTATS DE LIVRAISON
@@ -255,15 +266,15 @@ class Commande extends Model
         return $this->articles()->where('quantite_recu', '>', 0)->count() > 0 && !$this->isCompletelyDelivered();
     }
 
-    // 📋 CALCUL AUTOMATIQUE DE L'ÉTAT SELON LIVRAISONS
-    public function calculateEtat(): string
+    // 📋 CALCUL AUTOMATIQUE DU STATUT DE LIVRAISON
+    public function calculateStatutLivraison(): string
     {
         if ($this->isCompletelyDelivered()) {
             return 'LIVREE';
         }
         
         if ($this->isPartiallyDelivered()) {
-            return 'PARTIELLEMENT_LIVREE';
+            return 'LIVREE_PARTIELLE';
         }
         
         return 'EN_ATTENTE';
@@ -274,6 +285,12 @@ class Commande extends Model
         $montantTotal = $this->articles()->get()->sum(function ($article) {
             return $article->quantite_commandee * ($article->prix_unitaire ?? 0);
         });
+
+        // Vérifier que le montant ne dépasse pas la limite de decimal(15,2)
+        $maxMontant = 9999999999999.99;
+        if ($montantTotal > $maxMontant) {
+            throw new \Exception("Le montant total ({$montantTotal}) dépasse la limite autorisée ({$maxMontant})");
+        }
 
         $this->update(['montant_total' => $montantTotal]);
     }

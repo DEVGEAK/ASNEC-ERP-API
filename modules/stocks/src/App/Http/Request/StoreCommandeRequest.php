@@ -26,7 +26,7 @@ class StoreCommandeRequest extends FormRequest
             "commande" => "required|array",
             "commande.expression_besoin_id" => "nullable|exists:expression_besoins,id",
             "commande.fournisseur_id" => "nullable|exists:tiers,id",
-            "commande.date_commande" => "required|date",
+            "commande.date_commande" => "nullable|date",
             "commande.statut" => "nullable|in:EN_ATTENTE,CONFIRMEE",
             "commande.description" => "nullable|string",
 
