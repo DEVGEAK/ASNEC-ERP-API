@@ -9,6 +9,7 @@ use Asnec\Stocks\App\Models\Commande;
 use Asnec\Stocks\App\Services\CommandeService;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class CommandeController extends ApiResponse
 {
@@ -36,7 +37,7 @@ class CommandeController extends ApiResponse
             
             return $this->sendSuccessResponse("Liste des commandes", $commandes);
         } catch (Exception $e) {
-            \Log::error('Erreur dans CommandeController@index: ' . $e->getMessage());
+            Log::error('Erreur dans CommandeController@index: ' . $e->getMessage());
             return $this->sendExceptionResponse($e);
         }
     }
@@ -167,7 +168,9 @@ class CommandeController extends ApiResponse
                 'livraisons.*.quantite_livree' => 'required|numeric|min:0.01',
             ]);
 
-            $commande = $this->commandeService->livrerCommande($id, $validatedData['livraisons']);
+            // TODO: Implémenter la méthode livrerCommande dans le service
+            // $commande = $this->commandeService->livrerCommande($id, $validatedData['livraisons']);
+            throw new \Exception('Méthode livrerCommande non implémentée');
             return $this->sendSuccessResponse("Commande livrée", $commande);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -183,11 +186,43 @@ class CommandeController extends ApiResponse
 
     // ================= NOUVELLES MÉTHODES D'ACTIONS =================
     
-    public function valider($id): \Illuminate\Http\JsonResponse
+    public function valider(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $commande = $this->commandeService->validerCommande($id);
+            $validatedData = $request->validate([
+                'text_validation' => 'nullable|string|max:1000',
+            ]);
+
+            $commande = $this->commandeService->validerCommande($id, $validatedData['text_validation'] ?? null);
             return $this->sendSuccessResponse("Commande validée", $commande);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function viser(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $validatedData = $request->validate([
+                'text_visa' => 'nullable|string|max:1000',
+            ]);
+
+            $commande = $this->commandeService->viserCommande($id, $validatedData['text_visa'] ?? null);
+            return $this->sendSuccessResponse("Commande visée", $commande);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }
@@ -224,11 +259,22 @@ class CommandeController extends ApiResponse
         }
     }
 
-    public function annuler($id): \Illuminate\Http\JsonResponse
+    public function annuler(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $commande = $this->commandeService->annulerCommande($id);
+            $validatedData = $request->validate([
+                'text_annulation' => 'nullable|string|max:1000',
+            ]);
+
+            $commande = $this->commandeService->annulerCommande($id, $validatedData['text_annulation'] ?? null);
             return $this->sendSuccessResponse("Commande annulée", $commande);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }

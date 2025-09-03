@@ -24,9 +24,15 @@ return new class extends Migration
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->enum('priorite', ['URGENT', 'HAUTE', 'NORMALE', 'BASSE'])->default('NORMALE');
-            $table->enum('statut', ['BROUILLON', 'REJETEE','VALIDEE'])->default('BROUILLON');
+            $table->enum('statut', ['BROUILLON', 'VISEE', 'REJETEE','VALIDEE'])->default('BROUILLON');
             $table->enum('etat', ['EN_ATTENTE', 'TRAITE', 'ANNULEE'])->default('EN_ATTENTE');
             $table->enum('statut_archive', ['ARCHIVEE', 'NON_ARCHIVEE'])->default('NON_ARCHIVEE');
+            $table->text('text_visa')->nullable();
+            $table->text('text_validation')->nullable();
+            $table->text('text_annulation')->nullable();
+            $table->unsignedBigInteger('visa_by')->nullable();
+            $table->timestamp('date_visa')->nullable();
+
             
             $table->enum('module', ['stock', 
             'depense'])->default('stock');
@@ -52,6 +58,7 @@ return new class extends Migration
             $table->foreign('fournisseur_id')->references('id')->on('tiers');
             $table->foreign('created_by')->references('id')->on('users');
             $table->foreign('updated_by')->references('id')->on('users');
+            $table->foreign('visa_by')->references('id')->on('users');
 
             $table->foreign('validation_by')->references('id')->on('users');
             $table->foreign('rejet_by')->references('id')->on('users');

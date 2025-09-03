@@ -130,11 +130,43 @@ class ExpressionBesoinController extends ApiResponse
         }
     }
 
-    public function valider($id): \Illuminate\Http\JsonResponse
+    public function valider(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $expressionBesoin = $this->expressionBesoinService->validerExpressionBesoin($id);
+            $validatedData = $request->validate([
+                'text_validation' => 'nullable|string|max:1000',
+            ]);
+
+            $expressionBesoin = $this->expressionBesoinService->validerExpressionBesoin($id, $validatedData['text_validation'] ?? null);
             return $this->sendSuccessResponse("Expression de besoin validée", $expressionBesoin);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function viser(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $validatedData = $request->validate([
+                'text_visa' => 'nullable|string|max:1000',
+            ]);
+
+            $expressionBesoin = $this->expressionBesoinService->viserExpressionBesoin($id, $validatedData['text_visa'] ?? null);
+            return $this->sendSuccessResponse("Expression de besoin visée", $expressionBesoin);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }
@@ -171,11 +203,22 @@ class ExpressionBesoinController extends ApiResponse
         }
     }
 
-    public function annuler($id): \Illuminate\Http\JsonResponse
+    public function annuler(Request $request, $id): \Illuminate\Http\JsonResponse
     {
         try {
-            $expressionBesoin = $this->expressionBesoinService->annulerExpressionBesoin($id);
+            $validatedData = $request->validate([
+                'text_annulation' => 'nullable|string|max:1000',
+            ]);
+
+            $expressionBesoin = $this->expressionBesoinService->annulerExpressionBesoin($id, $validatedData['text_annulation'] ?? null);
             return $this->sendSuccessResponse("Expression de besoin annulée", $expressionBesoin);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Erreur de validation',
+                'errors' => $e->errors(),
+                'data' => []
+            ], 422);
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
         }

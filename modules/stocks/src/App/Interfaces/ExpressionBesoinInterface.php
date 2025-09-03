@@ -9,10 +9,11 @@ interface ExpressionBesoinInterface
     public function updateExpressionBesoin(array $data, int $id);
     public function deleteExpressionBesoin(int $id);
     
-    public function validerExpressionBesoin(int $id);
+    public function validerExpressionBesoin(int $id, string $textValidation = null);
+    public function viserExpressionBesoin(int $id, string $textVisa = null);
     public function rejeterExpressionBesoin(int $id, string $motifRejet);
     public function traiterExpressionBesoin(int $id);
-    public function annulerExpressionBesoin(int $id);
+    public function annulerExpressionBesoin(int $id, string $textAnnulation = null);
     public function archiverExpressionBesoin(int $id);
     
     public function filterByStatut(string $statut);

@@ -255,27 +255,26 @@ class EntreeService implements EntreeInterface
                 ->first();
 
             if ($lotExistant) {
-                // 🔄 MAJ lot existant : Additionner quantité + écraser autres champs
+                // 🔄 MAJ lot existant : Additionner quantité temporaire
                 $lotExistant->update([
-                    'quantite_physique' => $lotExistant->quantite_physique + ($lotData['quantite'] ?? 0),
-                    'quantite_virtuelle' => $lotExistant->quantite_virtuelle + ($lotData['quantite'] ?? 0),
-                    'quantite_disponible' => $lotExistant->quantite_disponible + ($lotData['quantite'] ?? 0),
+                    'quantite_temp' => $lotExistant->quantite_temp + ($lotData['quantite'] ?? 0),
                     'prix_achat' => $prixAchat ?: $lotExistant->prix_achat,
                     'prix_vente' => $prixVente ?: $lotExistant->prix_vente,
                     'date_peremption' => $lotData['date_peremption'] ?? $lotExistant->date_peremption,
                     'date_fabrication' => $lotData['date_fabrication'] ?? $lotExistant->date_fabrication,
                 ]);
             } else {
-                // ✨ Créer nouveau lot
+                // ✨ Créer nouveau lot avec quantité temporaire
                 LotArticle::create([
                     'article_id' => $entreeArticle->article_id,
                     'entrepot_id' => $entrepotId,
                     'entree_article_id' => $entreeArticle->id,
                     'numero_lot' => $numeroLot,
-                    'quantite_physique' => $lotData['quantite'] ?? 0,
-                    'quantite_virtuelle' => $lotData['quantite'] ?? 0,
-                    'quantite_disponible' => $lotData['quantite'] ?? 0,
+                    'quantite_physique' => 0,
+                    'quantite_virtuelle' => 0,
+                    'quantite_disponible' => 0,
                     'quantite_reservee' => 0,
+                    'quantite_temp' => $lotData['quantite'] ?? 0,
                     'prix_achat' => $prixAchat,
                     'prix_vente' => $prixVente,
                     'date_peremption' => $lotData['date_peremption'] ?? null,
@@ -314,13 +313,14 @@ class EntreeService implements EntreeInterface
         }
 
         if ($lot) {
-            // 📊 MAJ lot existant avec moyenne pondérée des prix
-            $nouvelleQuantite = $lot->quantite_physique + $quantite;
+            // 📊 MAJ lot existant avec quantité temporaire
+            $nouvelleQuantiteTemp = $lot->quantite_temp + $quantite;
             
-            // Calcul prix d'achat moyen pondéré
+            // Calcul prix d'achat moyen pondéré basé sur stock existant + temp
+            $stockTotal = $lot->quantite_physique + $lot->quantite_temp;
             $nouveauPrixAchat = $lot->prix_achat;
-            if ($prixAchat > 0 && $lot->quantite_physique > 0) {
-                $nouveauPrixAchat = (($lot->quantite_physique * $lot->prix_achat) + ($quantite * $prixAchat)) / $nouvelleQuantite;
+            if ($prixAchat > 0 && $stockTotal > 0) {
+                $nouveauPrixAchat = ((($lot->quantite_physique * $lot->prix_achat) + ($lot->quantite_temp * $lot->prix_achat)) + ($quantite * $prixAchat)) / ($stockTotal + $quantite);
             } elseif ($prixAchat > 0) {
                 $nouveauPrixAchat = $prixAchat;
             }
@@ -329,14 +329,12 @@ class EntreeService implements EntreeInterface
             $nouveauPrixVente = $prixVente > 0 ? $prixVente : $lot->prix_vente;
 
             $lot->update([
-                'quantite_physique' => $nouvelleQuantite,
-                'quantite_virtuelle' => $lot->quantite_virtuelle + $quantite,
-                'quantite_disponible' => $lot->quantite_disponible + $quantite,
+                'quantite_temp' => $nouvelleQuantiteTemp,
                 'prix_achat' => $nouveauPrixAchat,
                 'prix_vente' => $nouveauPrixVente,
             ]);
         } else {
-            // ✨ Créer le premier lot pour cet article/entrepôt
+            // ✨ Créer le premier lot pour cet article/entrepôt avec quantité temporaire
             $article = Article::find($entreeArticle->article_id);
             $numeroLot = 'LOT-' . ($article->code_article ?? 'ART') . '-' . $entrepotId . '-' . date('Y-m');
             
@@ -345,10 +343,11 @@ class EntreeService implements EntreeInterface
                 'entrepot_id' => $entrepotId,
                 'entree_article_id' => null, // Lot générique
                 'numero_lot' => $numeroLot,
-                'quantite_physique' => $quantite,
-                'quantite_virtuelle' => $quantite,
-                'quantite_disponible' => $quantite,
+                'quantite_physique' => 0,
+                'quantite_virtuelle' => 0,
+                'quantite_disponible' => 0,
                 'quantite_reservee' => 0,
+                'quantite_temp' => $quantite,
                 'prix_achat' => $prixAchat,
                 'prix_vente' => $prixVente,
                 'disponible' => true,
@@ -385,16 +384,15 @@ class EntreeService implements EntreeInterface
             }
         }
 
-        // 4. Ajouter du stock au lot avec calcul du prix moyen pondéré
-        $nouvelleQuantitePhysique = $lot->quantite_physique + $quantiteRecu;
-        $nouvelleQuantiteVirtuelle = $lot->quantite_virtuelle + $quantiteRecu;
-        $nouvelleQuantiteDisponible = $lot->quantite_disponible + $quantiteRecu;
+        // 4. Ajouter du stock temporaire au lot avec calcul du prix moyen pondéré
+        $nouvelleQuantiteTemp = $lot->quantite_temp + $quantiteRecu;
 
         // Calcul du prix d'achat moyen pondéré si un nouveau prix est fourni
+        $stockTotal = $lot->quantite_physique + $lot->quantite_temp;
         $nouveauPrixAchat = $lot->prix_achat;
 
-        if ($prixAchat > 0 && $lot->quantite_physique > 0) {
-            $nouveauPrixAchat = (($lot->quantite_physique * $lot->prix_achat) + ($quantiteRecu * $prixAchat)) / $nouvelleQuantitePhysique;
+        if ($prixAchat > 0 && $stockTotal > 0) {
+            $nouveauPrixAchat = ((($lot->quantite_physique * $lot->prix_achat) + ($lot->quantite_temp * $lot->prix_achat)) + ($quantiteRecu * $prixAchat)) / ($stockTotal + $quantiteRecu);
         } elseif ($prixAchat > 0) {
             $nouveauPrixAchat = $prixAchat;
         }
@@ -402,18 +400,16 @@ class EntreeService implements EntreeInterface
         // Calcul du prix de vente (dernière valeur ou moyenne pondérée)
         $nouveauPrixVente = $lot->prix_vente;
         
-        if ($prixVente > 0 && $lot->quantite_physique > 0) {
+        if ($prixVente > 0 && $stockTotal > 0) {
             // Option 1: Prix de vente moyen pondéré (comme prix d'achat)
-            $nouveauPrixVente = (($lot->quantite_physique * $lot->prix_vente) + ($quantiteRecu * $prixVente)) / $nouvelleQuantitePhysique;
+            $nouveauPrixVente = ((($lot->quantite_physique * $lot->prix_vente) + ($lot->quantite_temp * $lot->prix_vente)) + ($quantiteRecu * $prixVente)) / ($stockTotal + $quantiteRecu);
         } elseif ($prixVente > 0) {
             // Option 2: Utiliser le nouveau prix de vente (écrase l'ancien)
             $nouveauPrixVente = $prixVente;
         }
 
         $lot->update([
-            'quantite_physique' => $nouvelleQuantitePhysique,
-            'quantite_virtuelle' => $nouvelleQuantiteVirtuelle,
-            'quantite_disponible' => $nouvelleQuantiteDisponible,
+            'quantite_temp' => $nouvelleQuantiteTemp,
             'prix_achat' => $nouveauPrixAchat,
             'prix_vente' => $nouveauPrixVente,
             'date_peremption' => $entreeArticle->date_peremption ?? $lot->date_peremption,
@@ -455,7 +451,14 @@ class EntreeService implements EntreeInterface
 
                 $entreeArticles = [];
                 if ($articles !== null) {
-                    // Supprimer les anciens articles
+                    // Supprimer les anciens articles ET leurs lots temporaires
+                    foreach ($entree->articles as $oldEntreeArticle) {
+                        // Supprimer les lots temporaires associés (quantite_temp > 0, quantite_physique = 0)
+                        LotArticle::where('entree_article_id', $oldEntreeArticle->id)
+                            ->where('quantite_physique', 0)
+                            ->where('quantite_temp', '>', 0)
+                            ->delete();
+                    }
                     $entree->articles()->delete();
 
                     // Créer les nouveaux articles
@@ -489,9 +492,18 @@ class EntreeService implements EntreeInterface
 
                         $entreeArticles[] = $entreeArticle;
 
-                        // Gestion des lots et mouvements seulement si l'entrée est validée
+                        // Gestion des lots selon le statut
                         if (($data['statut'] ?? $entree->statut) === 'VALIDEE') {
+                            // Si validée : créer lots avec quantités réelles + mouvements
                             $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
+                        } else {
+                            // Si brouillon : créer lots avec quantités temporaires seulement
+                            $article = Article::find($articleData['article_id']);
+                            if ($article && $article->perissable && !empty($articleData['lots'])) {
+                                $this->gererLotsPerissables($entreeArticle, $articleData['lots'], $entree->entrepot_id, $entree->commande_id);
+                            } else {
+                                $this->gererLotNonPerissable($entreeArticle, $articleData, $entree->entrepot_id, $entree->commande_id);
+                            }
                         }
                     }
 
@@ -736,20 +748,14 @@ class EntreeService implements EntreeInterface
                     'validated_at' => now(),
                 ]);
 
-                // Traiter chaque article pour les lots et mouvements
+                // Transférer les quantités temporaires vers les quantités réelles puis créer les mouvements
                 $montantTotal = 0;
                 foreach ($entree->articles as $entreeArticle) {
-                    // Récupérer les données de l'article depuis entree_articles
-                    $articleData = [
-                        'article_id' => $entreeArticle->article_id,
-                        'quantite_recu' => $entreeArticle->quantite_recu,
-                        'prix_achat' => $entreeArticle->prix_achat,
-                        'prix_vente' => $entreeArticle->prix_vente,
-                        'date_peremption' => $entreeArticle->date_peremption,
-                        'date_fabrication' => $entreeArticle->date_fabrication,
-                    ];
-
-                    $this->gererLotEtMouvement($entree, $entreeArticle, $articleData);
+                    // 1. Transférer quantite_temp vers quantités réelles
+                    $this->transfererQuantitesTempVersReelles($entree, $entreeArticle);
+                    
+                    // 2. Créer le mouvement de stock
+                    $this->creerMouvementStock($entree, $entreeArticle);
                     
                     // Accumuler le montant total avec validation
                     $quantite = floatval($entreeArticle->quantite_recu);
@@ -791,9 +797,18 @@ class EntreeService implements EntreeInterface
                         }
                     }
 
-                    // 🆕 NOUVEAU : Mettre à jour le statut de livraison
+                    // 🆕 Mettre à jour le statut de livraison et l'état
                     $nouveauStatutLivraison = $commande->calculateStatutLivraison();
-                    $commande->update(['statut_livraison' => $nouveauStatutLivraison]);
+                    
+                    // Déterminer le nouvel état selon le statut de livraison
+                    $nouvelEtat = $this->determinerEtatCommande($nouveauStatutLivraison);
+                    
+                    $commande->update([
+                        'statut_livraison' => $nouveauStatutLivraison,
+                        'etat' => $nouvelEtat,
+                        'traite_by' => $this->getAuthenticatedUserId(),
+                        'date_traite' => now()
+                    ]);
                 }
 
                 return $entree->load($this->relations);
@@ -905,6 +920,62 @@ class EntreeService implements EntreeInterface
     }
 
     /**
+     * Créer uniquement le mouvement de stock (les lots sont déjà créés)
+     */
+    private function creerMouvementStock(Entree $entree, EntreeArticle $entreeArticle): void
+    {
+        $articleId = $entreeArticle->article_id;
+        $entrepotId = $entree->entrepot_id;
+        $quantiteRecu = $entreeArticle->quantite_recu;
+
+        // Calculer le stock avant pour le mouvement
+        $lots = LotArticle::where('article_id', $articleId)
+            ->where('entrepot_id', $entrepotId)
+            ->get();
+            
+        $stockAvant = $lots->sum('quantite_physique') - $quantiteRecu; // Stock avant cette entrée
+
+        // Créer le mouvement de stock
+        Mouvement::enregistrerEntree(
+            $articleId,
+            $entrepotId,
+            $quantiteRecu,
+            $stockAvant,
+            $this->getAuthenticatedUserId(),
+            $entree->id
+        );
+    }
+
+    /**
+     * Transférer les quantités temporaires vers les quantités réelles lors de la validation
+     */
+    private function transfererQuantitesTempVersReelles(Entree $entree, EntreeArticle $entreeArticle): void
+    {
+        $articleId = $entreeArticle->article_id;
+        $entrepotId = $entree->entrepot_id;
+
+        // Récupérer tous les lots ayant des quantités temporaires pour cet article/entrepôt
+        $lots = LotArticle::where('article_id', $articleId)
+            ->where('entrepot_id', $entrepotId)
+            ->where('quantite_temp', '>', 0)
+            ->get();
+
+        foreach ($lots as $lot) {
+            if ($lot->quantite_temp > 0) {
+                // Transférer quantite_temp vers quantités réelles
+                $lot->quantite_physique += $lot->quantite_temp;
+                $lot->quantite_virtuelle += $lot->quantite_temp;
+                $lot->quantite_disponible += $lot->quantite_temp;
+                
+                // Remettre à zéro la quantité temporaire
+                $lot->quantite_temp = 0;
+                
+                $lot->save();
+            }
+        }
+    }
+
+    /**
      * Mettre à jour les prix dans entree_articles basé sur les prix moyens pondérés des lots
      */
     private function updateEntreeArticlePrixFromLots(EntreeArticle $entreeArticle, array $lotsData): void
@@ -954,5 +1025,20 @@ class EntreeService implements EntreeInterface
         if (!empty($updateData)) {
             $entreeArticle->update($updateData);
         }
+    }
+
+    /**
+     * Déterminer l'état de la commande selon le statut de livraison
+     */
+    private function determinerEtatCommande(string $statutLivraison): string
+    {
+        return match($statutLivraison) {
+            'LIVREE' => 'TRAITE',                    // Commande complètement livrée = traitée
+            'LIVREE_PARTIELLE' => 'TRAITE',          // Livraison partielle = commande en cours de traitement
+            'CONFIRMEE' => 'TRAITE',                 // Commande confirmée et en cours de livraison = traitée
+            'ANNULEE' => 'ANNULEE',                  // Commande annulée = annulée
+            'EN_ATTENTE' => 'EN_ATTENTE',            // Pas encore de livraison = en attente
+            default => 'EN_ATTENTE'
+        };
     }
 }

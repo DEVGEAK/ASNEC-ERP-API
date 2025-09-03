@@ -21,6 +21,7 @@ class LotArticle extends Model
         'quantite_virtuelle' => 'decimal:2',
         'quantite_disponible' => 'decimal:2',
         'quantite_reservee' => 'decimal:2',
+        'quantite_temp' => 'decimal:2',
         'prix_achat' => 'decimal:2',
         'prix_vente' => 'decimal:2',
         'date_peremption' => 'date',

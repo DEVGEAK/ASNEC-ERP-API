@@ -44,9 +44,6 @@ class StoreEntreeRequest extends FormRequest
             "articles.*.quantite_recu" => "required|numeric|min:0.01",
             "articles.*.prix_achat" => "nullable|numeric|min:0",
             "articles.*.prix_vente" => "nullable|numeric|min:0",
-            "articles.*.prix_unitaire_ht" => "nullable|numeric|min:0",
-            "articles.*.prix_unitaire_ttc" => "nullable|numeric|min:0",
-            "articles.*.taux_tva" => "nullable|numeric|min:0|max:100",
             "articles.*.date_peremption" => "nullable|date|after:today",
             "articles.*.date_fabrication" => "nullable|date|before_or_equal:today",
             
@@ -93,13 +90,6 @@ class StoreEntreeRequest extends FormRequest
             "articles.*.prix_achat.min" => "Le prix d'achat doit être positif",
             "articles.*.prix_vente.numeric" => "Le prix de vente doit être numérique",
             "articles.*.prix_vente.min" => "Le prix de vente doit être positif",
-            "articles.*.prix_unitaire_ht.numeric" => "Le prix unitaire HT doit être numérique",
-            "articles.*.prix_unitaire_ht.min" => "Le prix unitaire HT doit être positif",
-            "articles.*.prix_unitaire_ttc.numeric" => "Le prix unitaire TTC doit être numérique",
-            "articles.*.prix_unitaire_ttc.min" => "Le prix unitaire TTC doit être positif",
-            "articles.*.taux_tva.numeric" => "Le taux de TVA doit être numérique",
-            "articles.*.taux_tva.min" => "Le taux de TVA doit être positif",
-            "articles.*.taux_tva.max" => "Le taux de TVA ne peut pas dépasser 100%",
             "articles.*.date_peremption.date" => "La date de péremption doit être une date valide",
             "articles.*.date_peremption.after" => "La date de péremption doit être future",
             "articles.*.date_fabrication.date" => "La date de fabrication doit être une date valide",
@@ -144,20 +134,63 @@ class StoreEntreeRequest extends FormRequest
                     }
                 }
 
-                // Validation pour articles destinés à la vente
-                if ($article->destine_vente) {
-                    if (empty($articleData['prix_achat']) && empty($articleData['prix_unitaire_ht'])) {
+                // Validation : Prix d'achat TOUJOURS obligatoire
+                if ($article->perissable) {
+                    // Articles périssables : prix dans les lots
+                    $hasPrixAchatInLots = false;
+                    if (!empty($articleData['lots'])) {
+                        foreach ($articleData['lots'] as $lot) {
+                            if (!empty($lot['prix_achat']) && $lot['prix_achat'] > 0) {
+                                $hasPrixAchatInLots = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    if (!$hasPrixAchatInLots) {
                         $validator->errors()->add(
-                            "articles.{$index}.prix_achat", 
-                            "Le prix d'achat est obligatoire pour les articles destinés à la vente."
+                            "articles.{$index}.lots", 
+                            "Le prix d'achat est obligatoire dans au moins un lot pour les articles périssables."
                         );
                     }
-
-                    if (empty($articleData['prix_vente']) && empty($articleData['prix_unitaire_ttc'])) {
+                } else {
+                    // Articles non périssables : prix au niveau article
+                    if (empty($articleData['prix_achat']) || $articleData['prix_achat'] <= 0) {
                         $validator->errors()->add(
-                            "articles.{$index}.prix_vente", 
-                            "Le prix de vente est obligatoire pour les articles destinés à la vente."
+                            "articles.{$index}.prix_achat", 
+                            "Le prix d'achat est obligatoire."
                         );
+                    }
+                }
+
+                // Validation supplémentaire pour articles destinés à la vente : prix de vente obligatoire
+                if ($article->destine_vente) {
+                    if ($article->perissable) {
+                        // Articles périssables destinés à la vente : prix de vente dans les lots
+                        $hasPrixVenteInLots = false;
+                        if (!empty($articleData['lots'])) {
+                            foreach ($articleData['lots'] as $lot) {
+                                if (!empty($lot['prix_vente']) && $lot['prix_vente'] > 0) {
+                                    $hasPrixVenteInLots = true;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (!$hasPrixVenteInLots) {
+                            $validator->errors()->add(
+                                "articles.{$index}.lots", 
+                                "Le prix de vente est obligatoire dans au moins un lot pour les articles périssables destinés à la vente."
+                            );
+                        }
+                    } else {
+                        // Articles non périssables destinés à la vente : prix de vente au niveau article
+                        if (empty($articleData['prix_vente']) || $articleData['prix_vente'] <= 0) {
+                            $validator->errors()->add(
+                                "articles.{$index}.prix_vente", 
+                                "Le prix de vente est obligatoire pour les articles destinés à la vente."
+                            );
+                        }
                     }
                 }
             }
@@ -174,29 +207,30 @@ class StoreEntreeRequest extends FormRequest
         foreach ($lots as $lotIndex => $lot) {
             $totalQuantiteLots += $lot['quantite'] ?? 0;
 
-            // Pour articles périssables, vérifier les dates de péremption
+            // Pour articles périssables, vérifier la date de péremption
             if ($article->perissable) {
-                if (empty($lot['date_peremption']) && empty($lot['date_fabrication'])) {
+                if (empty($lot['date_peremption'])) {
                     $validator->errors()->add(
                         "articles.{$articleIndex}.lots.{$lotIndex}.date_peremption",
-                        "La date de péremption ou de fabrication est obligatoire pour les articles périssables."
+                        "La date de péremption est obligatoire pour les articles périssables."
                     );
                 }
             }
 
-            // Pour articles destinés à la vente, vérifier les prix dans les lots
-            if ($article->destine_vente) {
-                if (empty($lot['prix_achat'])) {
+            // Pour articles périssables : prix d'achat TOUJOURS obligatoire dans les lots
+            if ($article->perissable) {
+                if (empty($lot['prix_achat']) || $lot['prix_achat'] <= 0) {
                     $validator->errors()->add(
                         "articles.{$articleIndex}.lots.{$lotIndex}.prix_achat",
-                        "Le prix d'achat du lot est obligatoire pour les articles destinés à la vente."
+                        "Le prix d'achat du lot est obligatoire pour les articles périssables."
                     );
                 }
 
-                if (empty($lot['prix_vente'])) {
+                // Prix de vente obligatoire seulement si destiné à la vente
+                if ($article->destine_vente && (empty($lot['prix_vente']) || $lot['prix_vente'] <= 0)) {
                     $validator->errors()->add(
                         "articles.{$articleIndex}.lots.{$lotIndex}.prix_vente",
-                        "Le prix de vente du lot est obligatoire pour les articles destinés à la vente."
+                        "Le prix de vente du lot est obligatoire pour les articles périssables destinés à la vente."
                     );
                 }
             }

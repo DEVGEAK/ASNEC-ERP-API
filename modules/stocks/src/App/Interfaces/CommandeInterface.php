@@ -12,10 +12,11 @@ interface CommandeInterface
     public function deleteCommande(int $id);
 
     // Actions sur les commandes
-    public function validerCommande(int $id);
+    public function validerCommande(int $id, string $textValidation = null);
+    public function viserCommande(int $id, string $textVisa = null);
     public function rejeterCommande(int $id, array $data);
     public function traiterCommande(int $id);
-    public function annulerCommande(int $id);
+    public function annulerCommande(int $id, string $textAnnulation = null);
     public function archiverCommande(int $id);
 
     // Filtres spécifiques

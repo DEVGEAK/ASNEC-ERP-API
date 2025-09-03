@@ -22,7 +22,7 @@ class StoreArticleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "designation" => "required|string|max:255",
+            "designation" => "required|string|max:255|unique:articles",
             "description" => "nullable|string",
             "conditionnement" => "nullable|integer",
             "destine_vente" => "nullable|boolean",
@@ -47,6 +47,7 @@ class StoreArticleRequest extends FormRequest
             "designation.required" => "La désignation de l'article est obligatoire.",
             "designation.string" => "La désignation doit être une chaîne de caractères.",
             "designation.max" => "La désignation ne peut pas dépasser 255 caractères.",
+            "designation.unique" => "La désignation de l'article existe déjà.",
 
             "description.string" => "La description doit être une chaîne de caractères.",
 

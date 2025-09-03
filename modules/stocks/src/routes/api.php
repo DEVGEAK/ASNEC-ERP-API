@@ -29,6 +29,7 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
 
             // Actions de workflow
             Route::post('/{id}/valider', [ExpressionBesoinController::class, 'valider']);
+            Route::post('/{id}/viser', [ExpressionBesoinController::class, 'viser']);
             Route::post('/{id}/rejeter', [ExpressionBesoinController::class, 'rejeter']);
             Route::post('/{id}/traiter', [ExpressionBesoinController::class, 'traiter']);
             Route::post('/{id}/annuler', [ExpressionBesoinController::class, 'annuler']);
@@ -63,6 +64,7 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
 
             // Actions de workflow
             Route::post('/{id}/valider', [CommandeController::class, 'valider']);
+            Route::post('/{id}/viser', [CommandeController::class, 'viser']);
             Route::post('/{id}/rejeter', [CommandeController::class, 'rejeter']);
             Route::post('/{id}/traiter', [CommandeController::class, 'traiter']);
             Route::post('/{id}/annuler', [CommandeController::class, 'annuler']);

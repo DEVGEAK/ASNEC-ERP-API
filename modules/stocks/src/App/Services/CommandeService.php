@@ -16,10 +16,12 @@ class CommandeService implements CommandeInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['expressionBesoin', 'created_by', 'fournisseur', 'articles.article'];
+    public $relations = ['expressionBesoin', 'created_by', 'updated_by', 'validation_by', 
+    'visa_by', 'rejet_by', 'annulation_by', 'traite_by', 'archive_by', 'fournisseur', 'articles.article'];
 
     public $relations2 = ['expressionBesoin.articles.article', 'fournisseur', 
-    'articles.article', 'created_by'];
+    'articles.article', 'created_by', 'updated_by', 'validation_by', 'visa_by', 'rejet_by', 
+    'annulation_by', 'traite_by', 'archive_by'];
 
     /**
      * Récupérer toutes les commandes
@@ -125,8 +127,7 @@ class CommandeService implements CommandeInterface
                     $this->updateExpressionBesoinFromCommande($commande);
                 }
 
-                // 7. Recharger la commande avec toutes les relations
-                return $commande->load($this->relations);
+                return $commande;
             });
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
@@ -490,24 +491,68 @@ class CommandeService implements CommandeInterface
     /**
      * Valider une commande
      * @param int $id
+     * @param string|null $textValidation
      * @return mixed
      */
-    public function validerCommande(int $id): mixed
+    public function validerCommande(int $id, string $textValidation = null): mixed
     {
         try {
-            return DB::transaction(function () use ($id) {
+            return DB::transaction(function () use ($id, $textValidation) {
                 $commande = Commande::findOrFail($id);
 
                 if (!$commande->canBeValidated()) {
                     throw new \Exception('Cette commande ne peut pas être validée');
                 }
 
-                $commande->update([
+                $updateData = [
                     'statut' => 'VALIDEE',
                     'validation_by' => $this->getAuthenticatedUserId(),
                     'date_validation' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
+                ];
+
+                if ($textValidation) {
+                    $updateData['text_validation'] = $textValidation;
+                }
+
+                $commande->update($updateData);
+
+                return $commande->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Viser une commande
+     * @param int $id
+     * @param string|null $textVisa
+     * @return mixed
+     */
+    public function viserCommande(int $id, string $textVisa = null): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id, $textVisa) {
+                $commande = Commande::findOrFail($id);
+
+                if (!$commande->canBeVised()) {
+                    throw new \Exception('Cette commande ne peut pas être visée');
+                }
+
+                $updateData = [
+                    'statut' => 'VISEE',
+                    'visa_by' => $this->getAuthenticatedUserId(),
+                    'date_visa' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ];
+
+                if ($textVisa) {
+                    $updateData['text_visa'] = $textVisa;
+                }
+
+                $commande->update($updateData);
 
                 return $commande->load($this->relations);
             });
@@ -582,24 +627,31 @@ class CommandeService implements CommandeInterface
     /**
      * Annuler une commande (nouvelle méthode adaptée)
      * @param int $id
+     * @param string|null $textAnnulation
      * @return mixed
      */
-    public function annulerCommande(int $id): mixed
+    public function annulerCommande(int $id, string $textAnnulation = null): mixed
     {
         try {
-            return DB::transaction(function () use ($id) {
+            return DB::transaction(function () use ($id, $textAnnulation) {
                 $commande = Commande::findOrFail($id);
 
                 if (!$commande->canBeCancelled()) {
                     throw new \Exception('Cette commande ne peut pas être annulée');
                 }
 
-                $commande->update([
+                $updateData = [
                     'etat' => 'ANNULEE',
                     'annulation_by' => $this->getAuthenticatedUserId(),
                     'date_annulation' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
+                ];
+
+                if ($textAnnulation) {
+                    $updateData['text_annulation'] = $textAnnulation;
+                }
+
+                $commande->update($updateData);
 
                 return $commande->load($this->relations);
             });

@@ -30,14 +30,19 @@ class ExpressionBesoin extends Model
         'statut_archive',
         'type_expression',
         'motif_rejet',
+        'text_visa',
+        'text_validation',
+        'text_annulation',
         'created_by',
         'updated_by',
         'validation_by',
+        'visa_by',
         'rejet_by',
         'annulation_by',
         'traite_by',
         'archive_by',
         'date_validation',
+        'date_visa',
         'date_rejet',
         'date_traite',
         'date_annulation',
@@ -75,6 +80,7 @@ class ExpressionBesoin extends Model
         'date_emission' => 'date',
         'date_besoin' => 'date',
         'date_validation' => 'datetime',
+        'date_visa' => 'datetime',
         'date_rejet' => 'datetime',
         'date_traite' => 'datetime',
         'date_annulation' => 'datetime',
@@ -105,6 +111,11 @@ class ExpressionBesoin extends Model
     public function validation_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'validation_by');
+    }
+
+    public function visa_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'visa_by');
     }
 
     public function rejet_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -172,6 +183,11 @@ class ExpressionBesoin extends Model
         return $query->where('statut', 'BROUILLON');
     }
 
+    public function scopeVisees($query)
+    {
+        return $query->where('statut', 'VISEE');
+    }
+
     public function scopeValidees($query)
     {
         return $query->where('statut', 'VALIDEE');
@@ -232,9 +248,14 @@ class ExpressionBesoin extends Model
         return in_array($this->statut, ['BROUILLON', 'REJETEE']);
     }
 
-    public function canBeValidated(): bool
+    public function canBeVised(): bool
     {
         return $this->statut === 'BROUILLON' && $this->articles()->count() > 0;
+    }
+
+    public function canBeValidated(): bool
+    {
+        return in_array($this->statut, ['BROUILLON', 'VISEE']) && $this->articles()->count() > 0;
     }
 
     public function canBeApproved(): bool
@@ -244,7 +265,7 @@ class ExpressionBesoin extends Model
 
     public function canBeRejected(): bool
     {
-        return in_array($this->statut, ['BROUILLON', 'VALIDEE']) && $this->etat === 'EN_ATTENTE';
+        return in_array($this->statut, ['BROUILLON', 'VISEE', 'VALIDEE']) && $this->etat === 'EN_ATTENTE';
     }
 
     public function canBeTreated(): bool

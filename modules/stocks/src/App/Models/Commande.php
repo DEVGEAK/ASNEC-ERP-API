@@ -50,6 +50,7 @@ class Commande extends Model
         'rejected_at' => 'datetime',
         'archived_at' => 'datetime',
         'date_validation' => 'datetime',
+        'date_visa' => 'datetime',
         'date_rejet' => 'datetime',
         'date_traite' => 'datetime',
         'date_annulation' => 'datetime',
@@ -94,6 +95,11 @@ class Commande extends Model
     public function validation_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'validation_by');
+    }
+
+    public function visa_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'visa_by');
     }
 
     public function rejet_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -145,6 +151,11 @@ class Commande extends Model
     public function scopeBrouillons($query)
     {
         return $query->where('statut', 'BROUILLON');
+    }
+
+    public function scopeVisees($query)
+    {
+        return $query->where('statut', 'VISEE');
     }
 
     public function scopeValidees($query)
@@ -229,14 +240,19 @@ class Commande extends Model
         return $this->statut === 'BROUILLON';
     }
 
-    public function canBeValidated(): bool
+    public function canBeVised(): bool
     {
         return $this->statut === 'BROUILLON' && $this->articles()->count() > 0;
     }
 
+    public function canBeValidated(): bool
+    {
+        return in_array($this->statut, ['BROUILLON', 'VISEE']) && $this->articles()->count() > 0;
+    }
+
     public function canBeRejected(): bool
     {
-        return $this->statut === 'BROUILLON';
+        return in_array($this->statut, ['BROUILLON', 'VISEE']);
     }
 
     public function canBeArchived(): bool

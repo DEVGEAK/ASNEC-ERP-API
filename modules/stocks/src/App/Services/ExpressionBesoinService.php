@@ -16,7 +16,7 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 
     public $relations = ['demandeur', 'departement', 'articles.article', 
     'articles.approbateur', 'created_by', 'updated_by', 'validation_by', 
-    'rejet_by', 'annulation_by', 'traite_by', 'archive_by'];
+    'visa_by', 'rejet_by', 'annulation_by', 'traite_by', 'archive_by'];
 
     /**
      * @param int|null $id
@@ -286,24 +286,67 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 
     /**
      * @param int $id
+     * @param string|null $textValidation
      * @return mixed
      */
-    public function validerExpressionBesoin(int $id): mixed
+    public function validerExpressionBesoin(int $id, string $textValidation = null): mixed
     {
         try {
-            return DB::transaction(function () use ($id) {
+            return DB::transaction(function () use ($id, $textValidation) {
                 $expressionBesoin = ExpressionBesoin::findOrFail($id);
 
                 if (!$expressionBesoin->canBeValidated()) {
                     throw new \Exception('Cette expression de besoin ne peut pas être validée');
                 }
 
-                $expressionBesoin->update([
+                $updateData = [
                     'statut' => 'VALIDEE',
                     'validation_by' => $this->getAuthenticatedUserId(),
                     'date_validation' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
+                ];
+
+                if ($textValidation) {
+                    $updateData['text_validation'] = $textValidation;
+                }
+
+                $expressionBesoin->update($updateData);
+
+                return $expressionBesoin->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * @param int $id
+     * @param string|null $textVisa
+     * @return mixed
+     */
+    public function viserExpressionBesoin(int $id, string $textVisa = null): mixed
+    {
+        try {
+            return DB::transaction(function () use ($id, $textVisa) {
+                $expressionBesoin = ExpressionBesoin::findOrFail($id);
+
+                if (!$expressionBesoin->canBeVised()) {
+                    throw new \Exception('Cette expression de besoin ne peut pas être visée');
+                }
+
+                $updateData = [
+                    'statut' => 'VISEE',
+                    'visa_by' => $this->getAuthenticatedUserId(),
+                    'date_visa' => now(),
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ];
+
+                if ($textVisa) {
+                    $updateData['text_visa'] = $textVisa;
+                }
+
+                $expressionBesoin->update($updateData);
 
                 return $expressionBesoin->load($this->relations);
             });
@@ -375,24 +418,31 @@ class ExpressionBesoinService implements ExpressionBesoinInterface
 
     /**
      * @param int $id
+     * @param string|null $textAnnulation
      * @return mixed
      */
-    public function annulerExpressionBesoin(int $id): mixed
+    public function annulerExpressionBesoin(int $id, string $textAnnulation = null): mixed
     {
         try {
-            return DB::transaction(function () use ($id) {
+            return DB::transaction(function () use ($id, $textAnnulation) {
                 $expressionBesoin = ExpressionBesoin::findOrFail($id);
 
                 if (!$expressionBesoin->canBeCancelled()) {
                     throw new \Exception('Cette expression de besoin ne peut pas être annulée');
                 }
 
-                $expressionBesoin->update([
+                $updateData = [
                     'etat' => 'ANNULEE',
                     'annulation_by' => $this->getAuthenticatedUserId(),
                     'date_annulation' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ]);
+                ];
+
+                if ($textAnnulation) {
+                    $updateData['text_annulation'] = $textAnnulation;
+                }
+
+                $expressionBesoin->update($updateData);
 
                 return $expressionBesoin->load($this->relations);
             });
