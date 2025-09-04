@@ -26,6 +26,7 @@ use Asnec\Referentiels\database\seeders\SetpModuleSeeder;
 use Asnec\Referentiels\database\seeders\TarificationSeeder;
 use Asnec\Referentiels\database\seeders\TypeBesoinSeeder;
 use Asnec\Referentiels\database\seeders\TypeDepartmentSeeder;
+use Asnec\Referentiels\database\seeders\VersionTarificationSeeder;
 use Asnec\Users\database\seeders\AgentDepartmentSeeder;
 use Asnec\Users\database\seeders\AgentSeeder;
 use Asnec\Users\database\seeders\FonctionAgentSeeder;
@@ -50,6 +51,7 @@ class DatabaseSeeder extends Seeder
             ProfessionSeeder::class,
             QualificationSeeder::class,
             TarificationSeeder::class,
+            VersionTarificationSeeder::class,
             CategoriePrestationSeeder::class,
             PrestationSeeder::class,
             TypeDepartmentSeeder::class,

@@ -15,6 +15,8 @@ use Asnec\Referentiels\App\Http\Controllers\RoleController;
 use Asnec\Referentiels\App\Http\Controllers\SymptomeController;
 use Asnec\Referentiels\App\Http\Controllers\TarificationController;
 use Asnec\Referentiels\App\Http\Controllers\TypePrestationController;
+use Asnec\Referentiels\App\Http\Controllers\VersionTarificationController;
+use Asnec\Referentiels\App\Http\Controllers\PrestationTarificationController;
 use Illuminate\Support\Facades\Route;
 use Asnec\Referentiels\App\Http\Controllers\CategorieRessourceController;
 use Asnec\Referentiels\App\Http\Controllers\RessourceController;
@@ -22,6 +24,8 @@ use Asnec\Referentiels\App\Http\Controllers\TypeBesoinController;
 use Asnec\Referentiels\App\Http\Controllers\MotifUrgenceController;
 use Asnec\Referentiels\App\Http\Controllers\MotifReferenceController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryArticleController;
+use Asnec\Referentiels\App\Http\Controllers\CategoryBienServiceController;
+use Asnec\Referentiels\App\Http\Controllers\ServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ArticleController;
 use Asnec\Referentiels\App\Http\Controllers\TiersController;
 
@@ -104,10 +108,10 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
         Route::prefix("categorie-prestations")->group(function(){
             Route::controller(CategoriePrestationController::class)->group(function(){
                 Route::get("/", "getAllCategoriePrestations");
-                Route::get("show/{id}", "getCategoriePrestationById");
-                Route::post("create", "createCategoriePrestation");
-                Route::put("update/{id}", "updateCategoriePrestation");
-                Route::delete("delete/{id}", "deleteCategoriePrestation");
+                Route::get("/{id}", "getCategoriePrestationById");
+                Route::post("/", "createCategoriePrestation");
+                Route::put("/{id}", "updateCategoriePrestation");
+                Route::delete("/{id}", "deleteCategoriePrestation");
             });
         });
         Route::prefix("type-prestations")->group(function(){
@@ -122,18 +126,41 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
         Route::prefix("tarifications")->group(function(){
             Route::controller(TarificationController::class)->group(function(){
                 Route::get("/", "getAllTarifications");
-                Route::get("show/{id}", "getTarificationById");
-                Route::post("create", "createTarification");
-                Route::put("update/{id}", "updateTarification");
-                Route::delete("delete/{id}", "deleteTarification");
+                Route::get("/{id}", "getTarificationById");
+                Route::post("", "createTarification");
+                Route::put("/{id}", "updateTarification");
+                Route::delete("/{id}", "deleteTarification");
+            });
+        });
+        Route::prefix("version-tarifications")->group(function(){
+            Route::controller(VersionTarificationController::class)->group(function(){
+                Route::get("/", "getAllVersionTarifications");
+                Route::get("/{id}", "getVersionTarificationById");
+                Route::get("/{id}/global", "getDetails");
+                Route::post("/", "createVersionTarification");
+                Route::put("/{id}", "updateVersionTarification");
+                Route::delete("/{id}", "deleteVersionTarification");
+            });
+        });
+        Route::prefix("prestation-tarifications")->group(function(){
+            Route::controller(PrestationTarificationController::class)->group(function(){
+                Route::get("/", "getAllPrestationTarifications");
+                Route::get("/active", "getActivePrestationTarifications");
+                Route::get("/prestation/{prestationId}", "getPrestationTarificationsByPrestation");
+                Route::get("/tarification/{tarificationId}", "getPrestationTarificationsByTarification");
+                Route::get("/{id}", "getPrestationTarificationById");
+                Route::post("/", "createPrestationTarification");
+                Route::put("/{id}", "updatePrestationTarification");
+                Route::delete("/{id}", "deletePrestationTarification");
             });
         });
         Route::prefix("prestations")->group(function(){
             Route::controller(PrestationController::class)->group(function(){
                 Route::get("/", "getAllPrestations");
+                Route::get("/with-articles-services", "getAllPrestationsWithArticlesAndServices");
                 Route::get("/soins", "getAllPrestationTypeSoin");
                 Route::get("/medicaments", "getAllPrestationTypeMedicament");
-                Route::get("show/{id}", "getPrestationById");
+                Route::get("/{id}", "getPrestationById");
                 Route::get("by-type/{id}", "getPrestationByTypePresation");
                 Route::post("create", "createPrestation");
                 Route::put("update/{id}", "updatePrestation");
@@ -232,6 +259,40 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::post('/', [CategoryArticleController::class, 'store']);
             Route::put('/{id}', [CategoryArticleController::class, 'update']);
             Route::delete('/{id}', [CategoryArticleController::class, 'destroy']);
+        });
+
+        // Routes pour les catégories de biens et services
+        Route::prefix('categories-bien-services')->group(function () {
+            Route::get('/', [CategoryBienServiceController::class, 'index']);
+            Route::post('/', [CategoryBienServiceController::class, 'store']);
+            
+            // Routes spécifiques aux catégories de biens et services (AVANT les routes avec {id})
+            Route::get('/actives', [CategoryBienServiceController::class, 'getActive']);
+            Route::get('/type/{type}', [CategoryBienServiceController::class, 'getByType']);
+            Route::get('/parent/{parentId?}', [CategoryBienServiceController::class, 'getByParent']);
+            Route::get('/prestation/{prestationId}', [CategoryBienServiceController::class, 'getByPrestation']);
+            
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [CategoryBienServiceController::class, 'show']);
+            Route::put('/{id}', [CategoryBienServiceController::class, 'update']);
+            Route::delete('/{id}', [CategoryBienServiceController::class, 'destroy']);
+        });
+
+        // Routes pour les services
+        Route::prefix('services')->group(function () {
+            Route::get('/', [ServiceController::class, 'index']);
+            Route::post('/', [ServiceController::class, 'store']);
+            
+            // Routes spécifiques aux services (AVANT les routes avec {id})
+            Route::get('/actifs', [ServiceController::class, 'getActive']);
+            Route::get('/gratuits', [ServiceController::class, 'getFree']);
+            Route::get('/categorie/{categoryId}', [ServiceController::class, 'getByCategory']);
+            Route::get('/destination/{destination}', [ServiceController::class, 'getByDestination']);
+            
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ServiceController::class, 'show']);
+            Route::put('/{id}', [ServiceController::class, 'update']);
+            Route::delete('/{id}', [ServiceController::class, 'destroy']);
         });
 
         // Routes pour les articles

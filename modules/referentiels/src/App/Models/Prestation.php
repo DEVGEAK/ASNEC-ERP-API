@@ -21,6 +21,24 @@ class Prestation extends Model
 
     protected $guarded = [];
 
+    protected static function boot()
+    {
+        parent::boot();
+        
+        static::creating(function ($model) {
+            $model->code_prestation = self::generateSystemCode();
+        });
+    }
+
+    public static function generateSystemCode()
+    {
+        $prefix = 'PREST';
+        $lastPrestation = self::withTrashed()->orderBy('id', 'desc')->first();
+        $nextNumber = $lastPrestation ? $lastPrestation->id + 1 : 1;
+        
+        return $prefix . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
+    }
+
     public function ant_ordonances()
     {
         return $this->hasMany(AntOrdonnance::class, "prestation_id");
@@ -41,7 +59,7 @@ class Prestation extends Model
     {
         return $this->belongsToMany(Tarification::class, 'prestation_tarification',
             'prestation_id', 'tarification_id')
-            ->withPivot(['status', 'type_tarif', 'date_debut', 'date_fin'])
+            ->withPivot(['status', 'type_tarif'])
             ->withTimestamps()
             ->orderBy('prestation_tarification.created_at', 'desc')
             ->limit(1);
@@ -51,7 +69,7 @@ class Prestation extends Model
     {
         return $this->belongsToMany(Tarification::class, 'prestation_tarification',
             'prestation_id', 'tarification_id')
-            ->withPivot(['status', 'type_tarif', 'date_debut', 'date_fin'])
+            ->withPivot(['status', 'type_tarif'])
             ->withTimestamps();
     }
 
@@ -98,5 +116,21 @@ class Prestation extends Model
     public function ordonance(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(OrdonanceConsultation::class, "prestation_id");
+    }
+
+    /**
+     * Relation vers l'article associé à cette prestation (relation 1:1)
+     */
+    public function article(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Article::class, 'prestation_id');
+    }
+
+    /**
+     * Relation vers le service associé à cette prestation (relation 1:1)
+     */
+    public function service(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Service::class, 'prestation_id');
     }
 }

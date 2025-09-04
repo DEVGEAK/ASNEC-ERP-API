@@ -13,15 +13,17 @@ return new class extends Migration
     {
         Schema::create('prestations', function (Blueprint $table) {
             $table->id();
+            $table->string("code_prestation")->unique()->nullable();
             $table->string("name");
+            $table->string("designation_commerciale")->nullable();
             $table->string("description")->nullable();
-            $table->string("short_name")->nullable();
             $table->string("slug")->nullable();
-            $table->enum("type", ["MEDICAMENT", "SOIN", "EXAMEN", "PRESTATION"])->nullable();
-            $table->string("duree_estimee")->nullable();
+            $table->string("type")->nullable();//ARTICLE, SERVICE
+            $table->string("tag")->nullable();//EXAMEN, SOIN, MEDICAMENT, PRESTATION
+            $table->enum("module", ["HEALTH", "ENTREPRISE"])->nullable();
             $table->unsignedBigInteger("categorie_prestation_id")->nullable();
             $table->boolean("is_active")->default(true);
-            $table->boolean("is_free")->default(false);
+            $table->boolean("destine_vente")->default(false);
             $table->boolean("acompte_autorise")->default(true);
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();

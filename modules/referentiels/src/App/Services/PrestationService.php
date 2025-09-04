@@ -3,22 +3,30 @@
 namespace Asnec\Referentiels\App\Services;
 
 use App\Traits\AuthUserTrait;
-use Asnec\Raa\App\Models\Patient;
 use Asnec\Referentiels\App\Interfaces\PrestationInterface;
 use Asnec\Referentiels\App\Models\Prestation;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class PrestationService implements PrestationInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['departments',
+    public $relations = [
+        'departments',
         'tarifications',
         'categorie_prestation',
-        'current_tarification'
+        'current_tarification',
+        'article' => [
+            'categoryBienService',
+            'createdBy',
+            'updatedBy'
+        ],
+        'service' => [
+            'categoryBienService',
+            'createdBy',
+            'updatedBy'
+        ]
     ];
     public function getAllPrestations(int $id = null): \Illuminate\Database\Eloquent\Collection
     {
@@ -104,11 +112,56 @@ class PrestationService implements PrestationInterface
 
             DB::commit();
 
-            return $prestation->load(['departments', 'tarifications', 'categorie_prestation']);
+            return $prestation->load(['departments', 'tarifications', 'categorie_prestation', 'article.categoryBienService', 'service.categoryBienService']);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Récupère toutes les prestations avec leurs articles et services associés
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public function getAllPrestationsWithArticlesAndServices(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Prestation::with([
+            'tarifications',
+            'categorie_prestation',
+            'current_tarification',
+            'article' => [
+                'categoryBienService',
+                'createdBy',
+                'updatedBy'
+            ],
+            'service' => [
+                'categoryBienService',
+                'createdBy',
+                'updatedBy'
+            ]
+        ])->get();
+    }
+
+    /**
+     * Récupère toutes les prestations de type médicament
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public function getAllPrestationMedicaments(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Prestation::where('type', 'MEDICAMENT')
+            ->with($this->relations)
+            ->get();
+    }
+
+    /**
+     * Récupère toutes les prestations de type soin
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public function getAllPrestationSoins(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Prestation::where('type', 'SOIN')
+            ->with($this->relations)
+            ->get();
     }
 
     /**

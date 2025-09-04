@@ -6,10 +6,10 @@ use App\Http\Controllers\ApiResponse;
 use Asnec\Referentiels\App\Http\Request\StoreArticleRequest;
 use Asnec\Referentiels\App\Http\Request\UpdateArticleRequest;
 use Asnec\Referentiels\App\Models\Article;
-use Asnec\Referentiels\App\Models\CategoryArticle;
 use Asnec\Referentiels\App\Services\ArticleService;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ArticleController extends ApiResponse
 {
@@ -63,13 +63,23 @@ class ArticleController extends ApiResponse
     public function destroy($id): \Illuminate\Http\JsonResponse
     {
         try {
-            $article = Article::findOrFail($id);
-            
-            $article->deleted_by = auth()->id();
-            $article->save();
-            $article->delete();
-            
-            return $this->sendSuccessResponse("Article supprimé", $article);
+            return DB::transaction(function () use ($id) {
+                $article = Article::findOrFail($id);
+
+                // Supprimer la prestation associée si elle existe
+                if ($article->prestation_id && $article->prestation) {
+                    $article->prestation->deleted_by = auth()->id();
+                    $article->prestation->save();
+                    $article->prestation->delete();
+                }
+
+                // Supprimer l'article
+                $article->deleted_by = auth()->id();
+                $article->save();
+                $article->delete();
+
+                return $this->sendSuccessResponse("Article supprimé avec succès", $article);
+            });
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

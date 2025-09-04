@@ -16,7 +16,7 @@ class TarificationService implements TarificationInterface
      */
     public function getAllTarifications(int $id = null)
     {
-        $tarifications = Tarification::with('prestations');
+        $tarifications = Tarification::with(['prestations', 'version_tarification']);
         if ($id) {
             return $tarifications->findOrFail($id);
         }
@@ -37,14 +37,19 @@ class TarificationService implements TarificationInterface
             $tarification = Tarification::create($tarificationData);
 
             $prestations = collect($data['prestations'])->mapWithKeys(function ($prestation) {
-                return [$prestation['id'] => ['is_active' => $prestation['is_active']]];
+                return [
+                    $prestation['id'] => [
+                        'status' => $prestation['status'],
+                        'type_tarif' => $prestation['type_tarif']
+                    ]
+                ];
             });
 
             $tarification->prestations()->attach($prestations);
 
             DB::commit();
 
-            return $tarification->load(['prestations']);
+            return $tarification->load(['prestations', 'version_tarification']);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
@@ -68,14 +73,19 @@ class TarificationService implements TarificationInterface
             $tarification->update($tarificationData);
 
             $prestations = collect($data['prestations'])->mapWithKeys(function ($prestation) {
-                return [$prestation['id'] => ['is_active' => $prestation['is_active']]];
+                return [
+                    $prestation['id'] => [
+                        'status' => $prestation['status'],
+                        'type_tarif' => $prestation['type_tarif']
+                    ]
+                ];
             });
 
             $tarification->prestations()->sync($prestations);
 
             DB::commit();
 
-            return $tarification->load(['prestations']);
+            return $tarification->load(['prestations', 'version_tarification']);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

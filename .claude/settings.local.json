@@ -3,7 +3,20 @@
     "allow": [
       "Bash(php artisan make:migration:*)",
       "Bash(php artisan:*)",
-      "Bash(php:*)"
+      "Bash(php:*)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\referentiels/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\referentiels/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\referentiels\\pages/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\referentiels\\pages\\referentiels/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\referentiels\\pages\\referentiels\\tiers/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\referentiels\\stores/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\types/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\types/**)",
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\types/**)"
     ],
     "deny": [],
     "ask": [],

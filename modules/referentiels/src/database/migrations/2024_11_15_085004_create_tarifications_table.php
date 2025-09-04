@@ -13,7 +13,11 @@ return new class extends Migration
     {
         Schema::create('tarifications', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger("version_tarification_id")->nullable();
             $table->double("price");
+            $table->text("comments")->nullable();
+            $table->foreign("version_tarification_id")->references("id")->on("version_tarifications")->cascadeOnDelete();
+
             $table->timestamps();
             $table->softDeletes();
         });

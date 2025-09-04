@@ -5,7 +5,10 @@ namespace Asnec\Referentiels\App\Services;
 use App\Traits\AuthUserTrait;
 use Asnec\Referentiels\App\Interfaces\ArticleInterface;
 use Asnec\Referentiels\App\Models\Article;
+use Asnec\Referentiels\App\Models\Prestation;
+use Asnec\Referentiels\App\Models\CategoryBienService;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -13,7 +16,7 @@ class ArticleService implements ArticleInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['categorie', 'created_by', 'updated_by'];
+    public $relations = ['categoryBienService', 'prestation', 'createdBy', 'updatedBy'];
 
     /**
      * @param int|null $id
@@ -34,10 +37,41 @@ class ArticleService implements ArticleInterface
      */
     public function createArticle(array $data): mixed
     {
-        return Article::create(array_merge($data, [
-            'created_by' => $this->getAuthenticatedUserId(),
-            //'slug' => isset($data['nom']) ? Str::slug($data['nom']) : null,
-        ]));
+        try {
+            return DB::transaction(function () use ($data) {
+                // 1. Récupérer la catégorie bien/service pour obtenir le categorie_prestation_id
+                $categoryBienService = CategoryBienService::findOrFail($data['categories_bien_service_id']);
+                
+                // 2. Créer la prestation avec le categorie_prestation_id
+                $prestationData = [
+                    'name' => $data['designation'],
+                    'description' => $data['description'] ?? null,
+                    'designation_commerciale' => $data['designation_commerciale'] ?? null,
+                    'type' => 'ARTICLE',
+                    'tag' => $data['tag'] ?? 'ARTICLE',
+                    'is_active' => $data['is_active'] ?? true,
+                    'destine_vente' => $data['destine_vente'] ?? false,
+                    'acompte_autorise' => $data['acompte_autorise'] ?? true,
+                    'categorie_prestation_id' => $categoryBienService->categorie_prestation_id,
+                    'created_by' => $this->getAuthenticatedUserId(),
+                ];
+                
+                $prestation = Prestation::create($prestationData);
+
+                // 3. Créer l'article avec l'ID de la prestation
+                $articleData = array_merge($data, [
+                    'prestation_id' => $prestation->id,
+                    'created_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                $article = Article::create($articleData);
+
+                return $article->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
     }
 
     /**
@@ -47,12 +81,49 @@ class ArticleService implements ArticleInterface
      */
     public function updateArticle(array $data, int $id): mixed
     {
-        $article = Article::findOrFail($id);
-        $article->update(array_merge($data, [
-            'updated_by' => $this->getAuthenticatedUserId(),
-            //'slug' => isset($data['nom']) ? Str::slug($data['nom']) : $article->slug,
-        ]));
-        return $article;
+        try {
+            return DB::transaction(function () use ($data, $id) {
+                $article = Article::findOrFail($id);
+                
+                // 1. Récupérer la nouvelle catégorie bien/service si elle a changé
+                $newCategoryBienService = null;
+                if (isset($data['categories_bien_service_id']) && $data['categories_bien_service_id'] != $article->categories_bien_service_id) {
+                    $newCategoryBienService = CategoryBienService::findOrFail($data['categories_bien_service_id']);
+                }
+                
+                // 2. Mettre à jour la prestation associée si elle existe
+                if ($article->prestation_id && $article->prestation) {
+                    $prestationData = [
+                        'name' => $data['designation'],
+                        'description' => $data['description'] ?? $article->prestation->description,
+                        'designation_commerciale' => $data['designation_commerciale'] ?? $article->prestation->designation_commerciale,
+                        'is_active' => $data['is_active'] ?? $article->prestation->is_active,
+                        'destine_vente' => $data['destine_vente'] ?? $article->prestation->destine_vente,
+                        'acompte_autorise' => $data['acompte_autorise'] ?? $article->prestation->acompte_autorise,
+                        'updated_by' => $this->getAuthenticatedUserId(),
+                    ];
+                    
+                    // Si la catégorie a changé, mettre à jour le categorie_prestation_id
+                    if ($newCategoryBienService) {
+                        $prestationData['categorie_prestation_id'] = $newCategoryBienService->categorie_prestation_id;
+                    }
+                    
+                    $article->prestation->update($prestationData);
+                }
+
+                // 3. Mettre à jour l'article
+                $articleData = array_merge($data, [
+                    'updated_by' => $this->getAuthenticatedUserId(),
+                ]);
+
+                $article->update($articleData);
+
+                return $article->load($this->relations);
+            });
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
     }
 
     /**

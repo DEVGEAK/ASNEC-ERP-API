@@ -18,11 +18,11 @@ class Article extends Model
         parent::boot();
         
         static::creating(function ($model) {
-            $model->code_article = self::generateCode();
+            $model->code_article_sys = self::generateSystemCode();
         });
     }
 
-    public static function generateCode()
+    public static function generateSystemCode()
     {
         $prefix = 'ART';
         $lastArticle = self::withTrashed()->orderBy('id', 'desc')->first();
@@ -32,40 +32,55 @@ class Article extends Model
     }
 
     protected $casts = [
-        'actif' => 'boolean',
+        'destine_vente' => 'boolean',
         'perissable' => 'boolean',
-        'prix_vente_ht' => 'decimal:2',
-        'prix_vente_ttc' => 'decimal:2',
+        'acompte_autorise' => 'boolean',
+        'is_active' => 'boolean',
         'stock_minimum' => 'integer'
     ];
 
-    public function categorie(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function categoryBienService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(CategoryArticle::class, 'categorie_id');
+        return $this->belongsTo(CategoryBienService::class, 'categories_bien_service_id');
     }
 
-    public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Prestation::class, 'prestation_id');
+    }
+
+    public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function updated_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function updatedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function deletedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
+    }
+
     public function scopeActifs($query)
     {
-        return $query->where('actif', true);
+        return $query->where('is_active', true);
     }
 
-    public function scopeByTypeUsage($query, $type)
+    public function scopeByCategory($query, $categoryId)
     {
-        return $query->where('type_usage', $type);
+        return $query->where('categories_bien_service_id', $categoryId);
     }
 
-    public function scopeByCategorie($query, $categorieId)
+    public function scopeDestineVente($query, $destineVente = true)
     {
-        return $query->where('categorie_id', $categorieId);
+        return $query->where('destine_vente', $destineVente);
+    }
+
+    public function scopePerissable($query, $perissable = true)
+    {
+        return $query->where('perissable', $perissable);
     }
 }

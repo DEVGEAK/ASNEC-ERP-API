@@ -26,6 +26,16 @@ class PrestationController extends ApiResponse
         }
     }
 
+    public function getAllPrestationsWithArticlesAndServices(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $prestations = $this->prestationService->getAllPrestationsWithArticlesAndServices();
+            return $this->sendSuccessResponse("Liste des prestations avec articles et services", $prestations);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
     public function getAllPrestationTypeMedicament(){
         try {
             $prestations = $this->prestationService->getAllPrestationMedicaments();

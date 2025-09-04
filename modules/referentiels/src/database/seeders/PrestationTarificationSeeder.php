@@ -2,8 +2,10 @@
 
 namespace Asnec\Referentiels\database\seeders;
 
+use Asnec\Raa\App\Models\PrestationTarification;
+use Asnec\Referentiels\App\Models\Prestation;
+use Asnec\Referentiels\App\Models\Tarification;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class PrestationTarificationSeeder extends Seeder
 {
@@ -12,12 +14,41 @@ class PrestationTarificationSeeder extends Seeder
      */
     public function run(): void
     {
-        $departments = [
-            ['tarification_id' => 1, 'prestation_id' => 1], // 1
-        ];
+        // Récupérer quelques prestations et tarifications existantes
+        $prestations = Prestation::take(5)->get();
+        $tarifications = Tarification::take(3)->get();
 
-        foreach ($departments as $data) {
-            DB::table('prestation_tarification')->insert($data);
+        if ($prestations->isEmpty() || $tarifications->isEmpty()) {
+            return;
         }
+
+        $prestationTarifications = [];
+
+        foreach ($prestations as $prestation) {
+            foreach ($tarifications as $tarification) {
+                $prestationTarifications[] = [
+                    'prestation_id' => $prestation->id,
+                    'tarification_id' => $tarification->id,
+                    'status' => $this->getRandomStatus(),
+                    'type_tarif' => $this->getRandomTypeTarif(),
+                ];
+            }
+        }
+
+        foreach ($prestationTarifications as $data) {
+            PrestationTarification::create($data);
+        }
+    }
+
+    private function getRandomStatus(): string
+    {
+        $statuses = ['active', 'expirée', 'prochaine'];
+        return $statuses[array_rand($statuses)];
+    }
+
+    private function getRandomTypeTarif(): string
+    {
+        $types = ['standard', 'vip'];
+        return $types[array_rand($types)];
     }
 }

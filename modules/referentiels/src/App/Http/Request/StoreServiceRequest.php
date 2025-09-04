@@ -1,0 +1,51 @@
+<?php
+
+namespace Asnec\Referentiels\App\Http\Request;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreServiceRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            "designation" => "required|string|max:200|unique:services",
+            "code_service" => "nullable|string|max:50|unique:services",
+            "description" => "nullable|string",
+            "categories_bien_service_id" => "required|integer|exists:categories_bien_services,id",
+            "destine_vente" => "boolean",
+            "acompte_autorise" => "boolean",
+            "is_active" => "boolean",
+            "is_free" => "boolean",
+            "prix" => "nullable|numeric|min:0",
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            "designation.required" => "La désignation du service est obligatoire",
+            "designation.max" => "La désignation ne doit pas dépasser 200 caractères",
+            "designation.unique" => "Cette désignation est déjà utilisée",
+            "code_service.unique" => "Ce code de service est déjà utilisé",
+            "code_service.max" => "Le code ne doit pas dépasser 50 caractères",
+            "categories_bien_service_id.required" => "La catégorie est obligatoire",
+            "categories_bien_service_id.exists" => "La catégorie sélectionnée n'existe pas",
+            "prix.numeric" => "Le prix doit être un nombre",
+            "prix.min" => "Le prix ne peut pas être négatif",
+        ];
+    }
+}

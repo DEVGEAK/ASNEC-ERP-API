@@ -22,23 +22,32 @@ class StoreTarificationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "price" => "required|unique:tarifications",
+            "version_tarification_id" => "required|exists:version_tarifications,id",
+            "price" => "required|numeric|min:0",
+            "comments" => "nullable|string",
             "prestations.*.id" => "required|exists:prestations,id",
-            "prestations.*.is_active" => "required|boolean"
+            "prestations.*.status" => "required|in:active,expirée,prochaine",
+            "prestations.*.type_tarif" => "required|in:standard,vip"
         ];
     }
 
     public function messages(): array
     {
         return [
+            "version_tarification_id.exists" => "La version de tarification sélectionnée est invalide.",
+            
             "price.required" => "Le prix est obligatoire.",
-            "price.unique" => "Le prix est déjà utilisé.",
+            "price.numeric" => "Le prix doit être un nombre.",
+            "price.min" => "Le prix doit être supérieur ou égal à 0.",
 
             "prestations.*.id.required" => "L'identifiant de la prestation est obligatoire.",
             "prestations.*.id.exists" => "La prestation sélectionnée est invalide.",
 
-            "prestations.*.is_active.required" => "Le statut actif est obligatoire.",
-            "prestations.*.is_active.boolean" => "Le statut actif doit être un booléen (true ou false)."
+            "prestations.*.status.required" => "Le statut est obligatoire.",
+            "prestations.*.status.in" => "Le statut doit être 'active', 'expirée' ou 'prochaine'.",
+
+            "prestations.*.type_tarif.required" => "Le type de tarif est obligatoire.",
+            "prestations.*.type_tarif.in" => "Le type de tarif doit être 'standard' ou 'vip'."
         ];
     }
 

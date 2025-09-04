@@ -14,6 +14,8 @@ return new class extends Migration
         // classification thématique ou logique (Radiologie, Laboratoire, Consultation, etc.)
         Schema::create('categorie_prestations', function (Blueprint $table) {
             $table->id();
+            $table->string("code_categorie_prestation_sys")->unique()->nullable();;
+            $table->string("code_categorie_prestation")->unique()->nullable();
             $table->string("name");
             $table->string("slug")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
