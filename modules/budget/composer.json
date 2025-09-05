@@ -1,0 +1,18 @@
+{
+    "name": "asnec/budget",
+    "description": "Module budget",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Asnec\\Budget\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "DevProsper",
+            "email": "prosperngouari38@gmail.com"
+        }
+    ],
+    "require": {}
+}

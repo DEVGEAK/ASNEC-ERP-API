@@ -31,7 +31,9 @@
 
             "Asnec\\Referentiels\\Database\\Seeders\\": "modules/referentiels/src/database/seeders/",
             "Asnec\\Raa\\Database\\Seeders\\": "modules/raa/src/database/seeders/",
-            "Modules\\Raa\\Database\\factories\\": "modules/raa/src/database/factories/"
+            "Modules\\Raa\\Database\\factories\\": "modules/raa/src/database/factories/",
+            "Asnec\\Budget\\Database\\Seeders\\": "modules/budget/src/database/seeders/",
+            "Asnec\\Budget\\Database\\factories\\": "modules/budget/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -46,7 +48,9 @@
             "Asnec\\Communication\\": "modules/communication/src",
             "Asnec\\Referentiels\\App\\Models\\": "modules/referentiels/src/App/Models/",
             "Asnec\\Communication\\\\App\\Models\\": "modules/communication/src/App/Models/",
-            "Asnec\\Stocks\\": "modules/stocks/src"
+            "Asnec\\Stocks\\": "modules/stocks/src",
+            "Asnec\\Budget\\": "modules/budget/src",
+            "Asnec\\Budget\\App\\Models\\": "modules/budget/src/App/Models/"
         }
     },
     "scripts": {

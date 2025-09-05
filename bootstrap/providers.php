@@ -10,4 +10,5 @@ return [
     Asnec\Users\UserServiceProvider::class,
     \Asnec\Communication\CommunicationServiceProvider::class,
     \Asnec\Stocks\StocksServiceProvider::class,
+    \Asnec\Budget\BudgetServiceProvider::class,
 ];
