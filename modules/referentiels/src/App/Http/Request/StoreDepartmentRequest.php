@@ -24,9 +24,7 @@ class StoreDepartmentRequest extends FormRequest
         return [
             "name" => "required|unique:departments",
             "description" => "nullable|string",
-            "category_department_id" => "nullable|exists:category_departments,id",
-            "type_department_id" => "required|exists:type_departments,id",
-            "type" => "required|in:ENTREPOT,DEPARTMENT",
+            "type" => "required|in:DIRECTION,SERVICE,UNITE,ASSUREUR,BANQUE,ENTREPOT",
             "adresse" => "nullable|string",
             "parent_id" => "nullable|exists:departments,id",
             "tiers_id" => "nullable|exists:tiers,id",
@@ -37,6 +35,8 @@ class StoreDepartmentRequest extends FormRequest
             "responsable_nom" => "nullable|string|max:100",
             "responsable_telephone" => "nullable|string|max:20",
             "status" => "boolean",
+            "visible_acceuil" => "boolean",
+            "status_system" => "integer|in:0,1",
         ];
     }
 
@@ -51,7 +51,7 @@ class StoreDepartmentRequest extends FormRequest
             "parent_id.exists" => "Le département parent sélectionné n'existe pas",
             "tiers_id.exists" => "Le tiers sélectionné n'existe pas",
             "type.required" => "Le type de département est obligatoire",
-            "type.in" => "Le type de département doit être ENTREPOT_CENTRAL, ENTREPOT_RELAIS, ENTREPOT_CHANTIER ou DEPARTMENT",
+            "type.in" => "Le type de département doit être DIRECTION, SERVICE, UNITE, ASSUREUR, BANQUE ou ENTREPOT",
             "telephone.max" => "Le numéro de téléphone ne doit pas dépasser 20 caractères",
             "email.email" => "L'adresse email doit être valide",
             "latitude.numeric" => "La latitude doit être numérique",
@@ -59,8 +59,9 @@ class StoreDepartmentRequest extends FormRequest
             "responsable_nom.max" => "Le nom du responsable ne doit pas dépasser 100 caractères",
             "responsable_telephone.max" => "Le téléphone du responsable ne doit pas dépasser 20 caractères",
             "status.boolean" => "Le statut doit être un booléen",
-            "service_urgence.boolean" => "Service urgence doit être un booléen",
             "visible_acceuil.boolean" => "Visible accueil doit être un booléen",
+            "status_system.integer" => "Le statut système doit être un entier",
+            "status_system.in" => "Le statut système doit être 0 ou 1",
         ];
     }
 }

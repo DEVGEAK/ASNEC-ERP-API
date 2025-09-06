@@ -13,7 +13,8 @@ class DepartmentService implements DepartmentInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['agents.personne', 'type','created_by', 'updated_by', 'parent', 'enfants', 'tiers'];
+    public $relations = ['agents.personne','created_by', 
+    'updated_by', 'parent', 'enfants'];
     public $relations2 = ['agents.personne','enfants', 'tiers'];
 
     /**
@@ -203,6 +204,28 @@ class DepartmentService implements DepartmentInterface
             }
 
             return $query->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Toggle status_system d'un département (active/désactive)
+     * @param int $id
+     * @return mixed
+     */
+    public function toggleStatusSystem(int $id): mixed
+    {
+        try {
+            $department = Department::findOrFail($id);
+            
+            // Toggle : si status_system = 1, on met 0, sinon on met 1
+            $department->status_system = $department->status_system === 1 ? 0 : 1;
+            //$department->updated_by = $this->getAuthUser()?->id;
+            $department->save();
+            
+            return $department->load($this->relations);
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;

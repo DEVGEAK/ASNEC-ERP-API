@@ -31,20 +31,10 @@ class Department extends Model
             "department_id", "agent_id")->withPivot(["start_date", "end_date"]);
     }
 
-    public function category(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(CategoryDepartment::class, "category_department_id");
-    }
-
     public function prestations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(Prestation::class, 'departement_prestation',
             'department_id', 'prestation_id');
-    }
-
-    public function type(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(TypeDepartment::class, "type_department_id");
     }
 
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -79,11 +69,6 @@ class Department extends Model
     public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Department::class, "parent_id");
-    }
-
-    public function tiers(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(\Asnec\Referentiels\App\Models\Tiers::class, "tiers_id");
     }
 
     public function lots(): \Illuminate\Database\Eloquent\Relations\HasMany

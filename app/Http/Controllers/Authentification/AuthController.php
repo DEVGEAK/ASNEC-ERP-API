@@ -87,7 +87,7 @@ class AuthController extends ApiResponse
                 "msg" => "Connexion réussie",
                 "data" => [
                     "user" => $user->load("agent.personne", "agent.departments",
-                        "agent.departments.category", "agent.departments.type"),
+                        "agent.departments", "agent.departments"),
                     "current_department" => $user->agent ? $user->agent->currentDepartment() : null,
                     "permissions" => $user->permissionsList(),
                     "token" => $token->token

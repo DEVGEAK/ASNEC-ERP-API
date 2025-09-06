@@ -15,8 +15,6 @@ return new class extends Migration
             $table->id();
             $table->string("code_department_sys")->unique();
             $table->string("code_department")->unique()->nullable();
-            $table->unsignedBigInteger("category_department_id")->nullable();
-            $table->unsignedBigInteger("type_department_id");
             $table->string("name")->unique();
             $table->string("slug")->nullable();
             $table->string("adresse")->nullable();
@@ -25,25 +23,21 @@ return new class extends Migration
             $table->string("longitude")->nullable();
             $table->string("email")->nullable();
             $table->boolean("status")->default(false);
+            $table->boolean("visible_acceuil")->default(false);
+            $table->boolean("status_system")->default(true);
             $table->enum('type', 
-            ['ENTREPOT', 
-            'DEPARTMENT'])->default('DEPARTMENT');
+            ['DIRECTION', 
+            'SERVICE','UNITE','ASSUREUR','BANQUE','ENTREPOT'])->default('UNITE');
             $table->text('description')->nullable();
             $table->string('responsable_nom', 100)->nullable();
             $table->string('responsable_telephone', 20)->nullable();
             $table->unsignedBigInteger("parent_id")->nullable();
-            $table->unsignedBigInteger("tiers_id")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             $table->unsignedBigInteger("delete_by")->nullable();
 
             $table->foreign("parent_id")
                 ->references("id")->on("departments")->onDelete("cascade");
-            //$table->foreign("tiers_id")->references("id")->on("tiers")->onDelete("set null");
-            $table->foreign("type_department_id")
-                ->references("id")->on("type_departments")->onDelete("cascade");
-            $table->foreign("category_department_id")
-                ->references("id")->on("category_departments")->onDelete("cascade");
             $table->timestamps();
             $table->softDeletes();
         });

@@ -114,4 +114,26 @@ class RoleController extends ApiResponse
             return $this->sendErrorResponse($e);
         }
     }
+
+    /**
+     * Toggle status_system d'un rôle (active/désactive)
+     * @param int $id
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function toggleStatusSystem(int $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $role = Role::findOrFail($id);
+            
+            // Toggle : si status_system = 1, on met 0, sinon on met 1
+            $role->status_system = $role->status_system === 1 ? 0 : 1;
+            $role->updated_by = $this->getAuthenticatedUserId();
+            $role->save();
+            
+            $status = $role->status_system === 1 ? 'activé' : 'désactivé';
+            return $this->sendSuccessResponse("Rôle $status", $role->load(['permissions', 'users']));
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
 }

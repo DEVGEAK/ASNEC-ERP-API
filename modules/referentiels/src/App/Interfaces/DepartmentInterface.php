@@ -10,4 +10,5 @@ interface DepartmentInterface
     public function getAllAssureurs();
     public function getDepartmentModuleAcceuil();
     public function getDepartmentsByType(string $type);
+    public function toggleStatusSystem(int $id);
 }

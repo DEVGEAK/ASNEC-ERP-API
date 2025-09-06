@@ -12,6 +12,7 @@ Route::prefix("api/v1/users")->middleware(['cors'])->group(function(){
         Route::get("/{id}", [UserController::class, "getUserById"]);
         Route::post("/", [IdentificationUserController::class, "createUser"]);
         Route::put("/{id}", [IdentificationUserController::class, "updateUser"]);
+        Route::post("/toggle-status-system/{id}", [UserController::class, "toggleStatusSystem"]);
         Route::post("create-by-agent-id", [IdentificationUserController::class, "createUserByAgenId"]);
     });
 });

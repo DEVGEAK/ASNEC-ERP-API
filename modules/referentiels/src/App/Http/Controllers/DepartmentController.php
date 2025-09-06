@@ -217,4 +217,20 @@ class DepartmentController extends ApiResponse
             return $this->sendErrorResponse($e);
         }
     }
+
+    /**
+     * Toggle status_system d'un département (active/désactive)
+     * @param int $id
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function toggleStatusSystem(int $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $department = $this->departmentService->toggleStatusSystem($id);
+            $status = $department->status_system === 1 ? 'activé' : 'désactivé';
+            return $this->sendSuccessResponse("Département $status", $department);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
 }

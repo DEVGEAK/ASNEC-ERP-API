@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('pin')->nullable();
+            $table->boolean("status_system")->default(true);
             $table->enum('status', ['active', 'inactive'])->default('active');
             $table->date('account_activation_start_date')->nullable();
             $table->date("account_expiration_date")->nullable();

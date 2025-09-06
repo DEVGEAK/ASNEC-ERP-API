@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string("slug")->unique()->nullable();
             $table->string('description')->nullable();
             $table->boolean("status")->default(true);
+            $table->boolean("status_system")->default(true);
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             $table->unsignedBigInteger("delete_by")->nullable();

@@ -68,6 +68,7 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::get("/{id}", "getRole");
                 Route::post("/", "createRole");
                 Route::put("/{id}", "updateRole");
+                Route::post("/toggle-status-system/{id}", "toggleStatusSystem");
                 Route::delete("/{id}", "deleteRole");
             });
         });
@@ -93,6 +94,7 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::get("/{id}", "getDepartmentById");
                 Route::post("", "createDepartment");
                 Route::put("/{id}", "updateDepartment");
+                Route::post("/toggle-status-system/{id}", "toggleStatusSystem");
                 Route::get("/fournisseurs", "getAllFournisseurs");
                 Route::get("/type/{type}", "getDepartmentsByType");
             });

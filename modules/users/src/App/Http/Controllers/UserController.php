@@ -11,10 +11,7 @@ class UserController extends ApiResponse
     protected $relations = [
         "agent"=>[
             "personne",
-            "departments"=>[
-                "category",
-                "type"
-            ],
+            "departments"
         ],
         "groups",
         "roles.permissions",
@@ -60,6 +57,27 @@ class UserController extends ApiResponse
             return $this->sendSuccessResponse("L'utilisateur a été supprimé avec succès", null, 204);
         }catch (\Exception $e){
             return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Toggle status_system d'un utilisateur (active/désactive)
+     * @param int $id
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function toggleStatusSystem(int $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $user = User::findOrFail($id);
+            
+            // Toggle : si status_system = 1, on met 0, sinon on met 1
+            $user->status_system = $user->status_system === 1 ? 0 : 1;
+            $user->save();
+            
+            $status = $user->status_system === 1 ? 'activé' : 'désactivé';
+            return $this->sendSuccessResponse("Utilisateur $status", $user->load($this->relations));
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
         }
     }
 }
