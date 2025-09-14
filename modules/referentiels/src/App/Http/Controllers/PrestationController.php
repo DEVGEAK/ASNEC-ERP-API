@@ -7,6 +7,7 @@ use Asnec\Referentiels\App\Http\Request\StorePrestationRequest;
 use Asnec\Referentiels\App\Http\Request\UpdatePrestationRequest;
 use Asnec\Referentiels\App\Models\Prestation;
 use Asnec\Referentiels\App\Services\PrestationService;
+use App\Models\TypePrestationComptable;
 use Exception;
 
 class PrestationController extends ApiResponse
@@ -94,6 +95,19 @@ class PrestationController extends ApiResponse
         try {
             $prestation = $this->prestationService->deletePrestation($id);
             return $this->sendSuccessResponse("Prestation supprimée", $prestation);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Get all types prestations comptables for dropdowns
+     */
+    public function getTypesPrestationsComptables(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $types = TypePrestationComptable::orderBy('name')->get();
+            return $this->sendSuccessResponse("Liste des types de prestations comptables", $types);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

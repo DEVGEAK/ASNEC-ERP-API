@@ -11,6 +11,7 @@ use Asnec\Raa\App\Models\Paiement;
 use Asnec\Raa\App\Models\PaiementPrestation;
 use Asnec\Raa\App\Models\PrestationTarification;
 use Asnec\Raa\App\Models\ReductionPrestation;
+use App\Models\TypePrestationComptable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -132,5 +133,13 @@ class Prestation extends Model
     public function service(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Service::class, 'prestation_id');
+    }
+
+    /**
+     * Relation vers le type de prestation comptable
+     */
+    public function typePrestationComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(TypePrestationComptable::class, 'type_prestation_comptable_id');
     }
 }
