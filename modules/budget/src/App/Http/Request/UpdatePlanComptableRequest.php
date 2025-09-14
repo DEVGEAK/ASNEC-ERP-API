@@ -26,7 +26,10 @@ class UpdatePlanComptableRequest extends FormRequest
             "libelle" => "required|string|max:255",
             "code" => "required|string|max:50",
             "niveau" => "required|integer|min:0",
+            "type" => "nullable|string|max:100",
+            "nature" => "nullable|string|max:100",
             "parent_id" => "nullable|integer|exists:plan_comptable,id",
+            "categorie_plan_comptable_id" => "nullable|integer|exists:categorie_plan_comptable,id",
             "version_plan_comptable_id" => "nullable|integer|exists:version_plan_comptable,id",
         ];
     }
@@ -43,8 +46,12 @@ class UpdatePlanComptableRequest extends FormRequest
             "niveau.required" => "Le niveau est obligatoire",
             "niveau.integer" => "Le niveau doit être un entier",
             "niveau.min" => "Le niveau doit être supérieur ou égal à 0",
+            "type.max" => "Le type ne doit pas dépasser 100 caractères",
+            "nature.max" => "La nature ne doit pas dépasser 100 caractères",
             "parent_id.integer" => "L'ID du parent doit être un entier",
             "parent_id.exists" => "Le parent sélectionné n'existe pas",
+            "categorie_plan_comptable_id.integer" => "L'ID de la catégorie plan comptable doit être un entier",
+            "categorie_plan_comptable_id.exists" => "La catégorie plan comptable sélectionnée n'existe pas",
             "version_plan_comptable_id.integer" => "L'ID de la version plan comptable doit être un entier",
             "version_plan_comptable_id.exists" => "La version plan comptable sélectionnée n'existe pas",
         ];

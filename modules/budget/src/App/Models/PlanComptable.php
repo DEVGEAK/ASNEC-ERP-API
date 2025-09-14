@@ -69,6 +69,11 @@ class PlanComptable extends Model
         return $this->belongsTo(VersionPlanComptable::class, 'version_plan_comptable_id');
     }
 
+    public function categorie(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(CategoriePlanComptable::class, 'categorie_plan_comptable_id');
+    }
+
     public function scopeByNiveau($query, $niveau)
     {
         return $query->where('niveau', $niveau);
@@ -102,5 +107,20 @@ class PlanComptable extends Model
     public function scopeByLibelle($query, $libelle)
     {
         return $query->where('libelle', 'LIKE', "%{$libelle}%");
+    }
+
+    public function scopeByType($query, $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    public function scopeByNature($query, $nature)
+    {
+        return $query->where('nature', $nature);
+    }
+
+    public function scopeByCategoriePlanComptable($query, $categorieId)
+    {
+        return $query->where('categorie_plan_comptable_id', $categorieId);
     }
 }

@@ -12,7 +12,9 @@ class PlanComptableService implements PlanComptableInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['created_by', 'updated_by', 'versionPlanComptable', 'children.children.children'];
+    public $relations = ['created_by', 'updated_by', 
+    'versionPlanComptable', 'categorie', 
+    'children.children.children'];
 
     /**
      * @param int|null $id
@@ -185,6 +187,21 @@ class PlanComptableService implements PlanComptableInterface
                 }
             }
 
+            // Filtrer par type
+            if (isset($filters['type']) && !empty($filters['type'])) {
+                $query->byType($filters['type']);
+            }
+
+            // Filtrer par nature
+            if (isset($filters['nature']) && !empty($filters['nature'])) {
+                $query->byNature($filters['nature']);
+            }
+
+            // Filtrer par catégorie plan comptable
+            if (isset($filters['categorie_plan_comptable_id']) && $filters['categorie_plan_comptable_id'] !== null) {
+                $query->byCategoriePlanComptable($filters['categorie_plan_comptable_id']);
+            }
+
             // Recherche textuelle
             if (isset($filters['search']) && !empty($filters['search'])) {
                 $search = $filters['search'];
@@ -192,7 +209,9 @@ class PlanComptableService implements PlanComptableInterface
                     $q->where('libelle', 'LIKE', "%{$search}%")
                       ->orWhere('code', 'LIKE', "%{$search}%")
                       ->orWhere('code_plan_comptable', 'LIKE', "%{$search}%")
-                      ->orWhere('code_plan_comptable_sys', 'LIKE', "%{$search}%");
+                      ->orWhere('code_plan_comptable_sys', 'LIKE', "%{$search}%")
+                      ->orWhere('type', 'LIKE', "%{$search}%")
+                      ->orWhere('nature', 'LIKE', "%{$search}%");
                 });
             }
 

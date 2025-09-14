@@ -22,7 +22,7 @@ class PlanComptableController extends ApiResponse
     public function index(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $filters = $request->only(['niveau', 'code', 'code_plan_comptable', 'code_plan_comptable_sys', 'parent_id', 'search']);
+            $filters = $request->only(['niveau', 'code', 'code_plan_comptable', 'code_plan_comptable_sys', 'parent_id', 'type', 'nature', 'categorie_plan_comptable_id', 'search']);
             $planComptable = $this->planComptableService->filterPlanComptable($filters);
             return $this->sendSuccessResponse("Liste des plans comptables", $planComptable);
         } catch (Exception $e) {
