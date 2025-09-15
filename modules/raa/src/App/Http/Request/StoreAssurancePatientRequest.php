@@ -23,7 +23,7 @@ class StoreAssurancePatientRequest extends FormRequest
             'type_patient.patient_id' => 'nullable|exists:patients,id',
 
             'assurance.name' => 'required|string|max:255',
-            'assurance.numero_assurance' => 'nullable|string|max:255|unique:assurances,numero_assurance',
+            'assurance.numero_assurance' => 'nullable|string|max:255|unique:assurances,numero_assurance,NULL,id,deleted_at,NULL',
             'assurance.assureur_id' => 'required|exists:departments,id',
             'assurance.taux' => 'nullable|regex:/^\d+(\.\d{1,2})?$/|min:0|max:100',
             'assurance.is_active' => 'required|boolean',

@@ -298,7 +298,7 @@ class PatientService implements PatientInterface
             ]);
 
             // Gestion de l'assurance si le patient est assuré
-            if ($isAssure) {
+            /*if ($isAssure) {
                 // Vérifier si le patient a déjà un type patient actuel
                 $currentTypePatient = $patient->type_patients()->where('date_fin', null)->first();
 
@@ -368,7 +368,7 @@ class PatientService implements PatientInterface
                     'patient_id' => $patient->id,
                     'created_by' => $this->getAuthenticatedUserId()
                 ]);
-            }
+            }*/
 
             DB::commit();
             return $this->getAllPatients($id);

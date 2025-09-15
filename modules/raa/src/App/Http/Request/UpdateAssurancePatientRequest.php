@@ -32,7 +32,7 @@ class UpdateAssurancePatientRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:255',
-                Rule::unique('assurances', 'numero_assurance')->ignore($assuranceId),
+                Rule::unique('assurances', 'numero_assurance')->ignore($assuranceId)->whereNull('deleted_at'),
             ],
             'assurance.assureur_id' => 'required|exists:departments,id',
             'assurance.taux' => 'nullable|regex:/^\d+(\.\d{1,2})?$/|min:0|max:100',

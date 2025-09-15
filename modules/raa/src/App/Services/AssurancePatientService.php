@@ -22,7 +22,7 @@ class AssurancePatientService implements AssurancePatientInterface
      * Relations utilisées dans les requêtes
      */
     private array $relations = [
-        "department.category",
+        "department",
         "type_patient",
         "patient_assurances"=>[
             "patient"=>[

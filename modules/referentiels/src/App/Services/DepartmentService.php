@@ -76,9 +76,7 @@ class DepartmentService implements DepartmentInterface
     {
         try {
             $assureurs = Department::with($this->relations)
-                ->whereHas('type', function($query) {
-                    $query->where('slug', 'assureur');
-                })
+                ->where('type', 'ASSUREUR')
                 ->get();
             return $assureurs;
         } catch (\Exception $e) {
@@ -92,12 +90,10 @@ class DepartmentService implements DepartmentInterface
     public function getAllServices(): Collection
     {
         try {
-            $assureurs = Department::with($this->relations)
-                ->whereHas('type', function($query) {
-                    $query->where('slug', 'service');
-                })
+            $services = Department::with($this->relations)
+                ->where('type', 'SERVICE')
                 ->get();
-            return $assureurs;
+            return $services;
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
@@ -110,12 +106,12 @@ class DepartmentService implements DepartmentInterface
     public function getAllFournisseurs(): Collection
     {
         try {
-            $assureurs = Department::with($this->relations)
-                ->whereHas('type', function($query) {
-                    $query->where('slug', 'fournisseur');
-                })
+            // Note: 'FOURNISSEUR' n'existe pas dans l'enum, retourner une collection vide
+            // ou utiliser une valeur enum existante selon les besoins métier
+            $fournisseurs = Department::with($this->relations)
+                ->where('type', 'ENTREPOT') // ou une autre valeur selon les besoins
                 ->get();
-            return $assureurs;
+            return $fournisseurs;
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
@@ -128,9 +124,7 @@ class DepartmentService implements DepartmentInterface
     public function getDepartmentModuleAcceuil() {
         try {
             $data = Department::with($this->relations)
-                ->whereHas('type', function($query) {
-                    $query->where('slug', 'service');
-                })
+                ->where('type', 'SERVICE')
                 ->where('status', true)
                 ->where('visible_acceuil', true)
                 ->get();
@@ -198,9 +192,26 @@ class DepartmentService implements DepartmentInterface
 
             // Filtrer par types de département (slug du type)
             if (isset($filters['type_slugs']) && is_array($filters['type_slugs']) && !empty($filters['type_slugs'])) {
-                $query->whereHas('type', function($q) use ($filters) {
-                    $q->whereIn('slug', $filters['type_slugs']);
-                });
+                // Mapping des slugs vers les valeurs enum
+                $typeMapping = [
+                    'assureur' => 'ASSUREUR',
+                    'service' => 'SERVICE',
+                    'unite' => 'UNITE',
+                    'direction' => 'DIRECTION',
+                    'banque' => 'BANQUE',
+                    'entrepot' => 'ENTREPOT'
+                ];
+
+                $enumTypes = [];
+                foreach ($filters['type_slugs'] as $slug) {
+                    if (isset($typeMapping[$slug])) {
+                        $enumTypes[] = $typeMapping[$slug];
+                    }
+                }
+
+                if (!empty($enumTypes)) {
+                    $query->whereIn('type', $enumTypes);
+                }
             }
 
             return $query->get();

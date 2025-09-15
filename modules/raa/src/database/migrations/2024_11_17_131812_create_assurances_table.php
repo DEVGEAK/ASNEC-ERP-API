@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('assurances', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('numero_assurance')->unique();
+            $table->string('numero_assurance')->nullable()->unique();
             $table->unsignedBigInteger("assureur_id")->nullable();
             $table->unsignedBigInteger("patient_id")->nullable();
             $table->double('taux')->nullable(); //Si applicable
