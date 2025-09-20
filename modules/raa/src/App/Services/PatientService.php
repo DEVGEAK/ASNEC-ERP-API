@@ -33,7 +33,7 @@ class PatientService implements PatientInterface
             ]
         ],
         "receptions" => [
-            "admissions.department.category",
+            "admissions.department",
             "created_by",
             "updated_by",
             "parent",
