@@ -11,4 +11,6 @@ return [
     \Asnec\Communication\CommunicationServiceProvider::class,
     \Asnec\Stocks\StocksServiceProvider::class,
     \Asnec\Budget\BudgetServiceProvider::class,
+    \Asnec\Demo\DemoServiceProvider::class,
+    \Asnec\Consultations\ConsultationsServiceProvider::class,
 ];

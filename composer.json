@@ -2,7 +2,10 @@
     "name": "laravel/laravel",
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.2",
@@ -25,15 +28,19 @@
             "Asnec\\": "asnec/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/",
-
             "Modules\\Users\\Database\\Seeders\\": "modules/users/src/database/seeders/",
             "Modules\\Users\\Database\\factories\\": "modules/users/src/database/factories/",
-
             "Asnec\\Referentiels\\Database\\Seeders\\": "modules/referentiels/src/database/seeders/",
             "Asnec\\Raa\\Database\\Seeders\\": "modules/raa/src/database/seeders/",
             "Modules\\Raa\\Database\\factories\\": "modules/raa/src/database/factories/",
             "Asnec\\Budget\\Database\\Seeders\\": "modules/budget/src/database/seeders/",
-            "Asnec\\Budget\\Database\\factories\\": "modules/budget/src/database/factories/"
+            "Asnec\\Budget\\Database\\factories\\": "modules/budget/src/database/factories/",
+            "Asnec\\Demo\\": "modules/demo/src",
+            "Asnec\\Demo\\Database\\Seeders\\": "modules/demo/src/database/seeders/",
+            "Asnec\\Demo\\Database\\Factories\\": "modules/demo/src/database/factories/",
+            "Asnec\\Consultations\\": "modules/consultations/src",
+            "Asnec\\Consultations\\Database\\Seeders\\": "modules/consultations/src/database/seeders/",
+            "Asnec\\Consultations\\Database\\Factories\\": "modules/consultations/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -50,7 +57,11 @@
             "Asnec\\Communication\\\\App\\Models\\": "modules/communication/src/App/Models/",
             "Asnec\\Stocks\\": "modules/stocks/src",
             "Asnec\\Budget\\": "modules/budget/src",
-            "Asnec\\Budget\\App\\Models\\": "modules/budget/src/App/Models/"
+            "Asnec\\Budget\\App\\Models\\": "modules/budget/src/App/Models/",
+            "Asnec\\Demo\\": "modules/demo/src",
+            "Asnec\\Demo\\App\\Models\\": "modules/demo/src/App/Models/",
+            "Asnec\\Consultations\\": "modules/consultations/src",
+            "Asnec\\Consultations\\App\\Models\\": "modules/consultations/src/App/Models/"
         }
     },
     "scripts": {
