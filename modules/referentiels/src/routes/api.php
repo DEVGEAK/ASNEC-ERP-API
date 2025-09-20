@@ -185,10 +185,10 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::controller(SymptomeController::class)->group(function(){
                 Route::get("/", "getAllSymptomes");
                 Route::get("/services", "getAllSymptomesServices");
-                Route::get("show/{id}", "getSymptomeById");
-                Route::post("create", "createSymptome");
-                Route::put("update/{id}", "updateSymptome");
-                Route::delete("delete/{id}", "deleteSymptome");
+                Route::get("/{id}", "getSymptomeById");
+                Route::post("", "createSymptome");
+                Route::put("/{id}", "updateSymptome");
+                Route::delete("/{id}", "deleteSymptome");
             });
         });
 
@@ -196,10 +196,10 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::controller(PlainteController::class)->group(function(){
                 Route::get("/", "getAllPlaintes");
                 Route::get("/services", "getAllPlaintesServices");
-                Route::get("show/{id}", "getPlainteById");
-                Route::post("create", "createPlainte");
-                Route::put("update/{id}", "updatePlainte");
-                Route::delete("delete/{id}", "deletePlainte");
+                Route::get("/{id}", "getPlainteById");
+                Route::post("", "createPlainte");
+                Route::put("/{id}", "updatePlainte");
+                Route::delete("/{id}", "deletePlainte");
             });
         });
 
