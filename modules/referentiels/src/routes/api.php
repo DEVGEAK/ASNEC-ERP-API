@@ -28,6 +28,11 @@ use Asnec\Referentiels\App\Http\Controllers\CategoryBienServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ArticleController;
 use Asnec\Referentiels\App\Http\Controllers\TiersController;
+use Asnec\Referentiels\App\Http\Controllers\TypePrelevementController;
+use Asnec\Referentiels\App\Http\Controllers\ContenantController;
+use Asnec\Referentiels\App\Http\Controllers\MethodeAnalyseController;
+use Asnec\Referentiels\App\Http\Controllers\TypeEquipementController;
+use Asnec\Referentiels\App\Http\Controllers\EquipementController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -319,6 +324,104 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/prospects', [TiersController::class, 'getProspects']);
             Route::get('/fournisseurs', [TiersController::class, 'getFournisseurs']);
             Route::put('/{id}/convert-to-client', [TiersController::class, 'convertProspectToClient']);
+        });
+
+        // Routes pour les types de prélèvement
+        Route::prefix('type-prelevements')->group(function () {
+            Route::get('/', [TypePrelevementController::class, 'index']);
+            Route::post('/', [TypePrelevementController::class, 'store']);
+
+            // Routes spécifiques aux types de prélèvement (AVANT les routes avec {id})
+            Route::get('/active', [TypePrelevementController::class, 'active']);
+            Route::get('/statistics', [TypePrelevementController::class, 'statistics']);
+            Route::post('/search', [TypePrelevementController::class, 'search']);
+            Route::get('/check-code-type', [TypePrelevementController::class, 'checkCodeType']);
+            Route::put('/{id}/toggle-status', [TypePrelevementController::class, 'toggleStatus']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [TypePrelevementController::class, 'show']);
+            Route::put('/{id}', [TypePrelevementController::class, 'update']);
+            Route::delete('/{id}', [TypePrelevementController::class, 'destroy']);
+        });
+
+        // Routes pour les contenants
+        Route::prefix('contenants')->group(function () {
+            Route::get('/', [ContenantController::class, 'index']);
+            Route::post('/', [ContenantController::class, 'store']);
+
+            // Routes spécifiques aux contenants (AVANT les routes avec {id})
+            Route::get('/active', [ContenantController::class, 'active']);
+            Route::get('/statistics', [ContenantController::class, 'statistics']);
+            Route::get('/options', [ContenantController::class, 'getOptions']);
+            Route::post('/search', [ContenantController::class, 'search']);
+            Route::get('/check-code-contenant', [ContenantController::class, 'checkCodeContenant']);
+            Route::get('/type-prelevement/{typePrelevementId}', [ContenantController::class, 'getByTypePrelevement']);
+            Route::put('/{id}/toggle-status', [ContenantController::class, 'toggleStatus']);
+            Route::put('/{id}/associate-types', [ContenantController::class, 'associateToTypePrelevements']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ContenantController::class, 'show']);
+            Route::put('/{id}', [ContenantController::class, 'update']);
+            Route::delete('/{id}', [ContenantController::class, 'destroy']);
+        });
+
+        // Routes pour les méthodes d'analyse
+        Route::prefix('methode-analyses')->group(function () {
+            Route::get('/', [MethodeAnalyseController::class, 'index']);
+            Route::post('/', [MethodeAnalyseController::class, 'store']);
+
+            // Routes spécifiques aux méthodes d'analyse (AVANT les routes avec {id})
+            Route::get('/active', [MethodeAnalyseController::class, 'active']);
+            Route::get('/type/{type}', [MethodeAnalyseController::class, 'byType']);
+            Route::post('/search', [MethodeAnalyseController::class, 'search']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [MethodeAnalyseController::class, 'show']);
+            Route::put('/{id}', [MethodeAnalyseController::class, 'update']);
+            Route::delete('/{id}', [MethodeAnalyseController::class, 'destroy']);
+        });
+
+        // Routes pour les types d'équipements
+        Route::prefix('type-equipements')->group(function () {
+            Route::get('/', [TypeEquipementController::class, 'index']);
+            Route::post('/', [TypeEquipementController::class, 'store']);
+
+            // Routes spécifiques aux types d'équipements (AVANT les routes avec {id})
+            Route::get('/active', [TypeEquipementController::class, 'active']);
+            Route::get('/statistics', [TypeEquipementController::class, 'statistics']);
+            Route::post('/search', [TypeEquipementController::class, 'search']);
+            Route::get('/check-code-type', [TypeEquipementController::class, 'checkCodeTypeEquipement']);
+            Route::put('/{id}/toggle-status', [TypeEquipementController::class, 'toggleStatus']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [TypeEquipementController::class, 'show']);
+            Route::put('/{id}', [TypeEquipementController::class, 'update']);
+            Route::delete('/{id}', [TypeEquipementController::class, 'destroy']);
+        });
+
+        // Routes pour les équipements
+        Route::prefix('equipements')->group(function () {
+            Route::get('/', [EquipementController::class, 'index']);
+            Route::post('/', [EquipementController::class, 'store']);
+
+            // Routes spécifiques aux équipements (AVANT les routes avec {id})
+            Route::get('/active', [EquipementController::class, 'active']);
+            Route::get('/statistics', [EquipementController::class, 'statistics']);
+            Route::get('/options', [EquipementController::class, 'getOptions']);
+            Route::post('/search', [EquipementController::class, 'search']);
+            Route::get('/check-code-equipement', [EquipementController::class, 'checkCodeEquipement']);
+            Route::get('/check-numero-serie', [EquipementController::class, 'checkNumeroSerie']);
+            Route::get('/type/{typeEquipementId}', [EquipementController::class, 'getByType']);
+            Route::get('/methode-analyse/{methodeAnalyseId}', [EquipementController::class, 'getByMethodeAnalyse']);
+            Route::put('/{id}/toggle-status', [EquipementController::class, 'toggleStatus']);
+            Route::put('/{id}/change-statut', [EquipementController::class, 'changeStatut']);
+            Route::put('/{id}/planifier-maintenance', [EquipementController::class, 'planifierMaintenance']);
+            Route::put('/{id}/associate-methodes', [EquipementController::class, 'associateToMethodes']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [EquipementController::class, 'show']);
+            Route::put('/{id}', [EquipementController::class, 'update']);
+            Route::delete('/{id}', [EquipementController::class, 'destroy']);
         });
 
     });

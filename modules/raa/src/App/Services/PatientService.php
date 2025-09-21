@@ -73,7 +73,7 @@ class PatientService implements PatientInterface
         try {
             $today = now()->startOfDay();
 
-            $patients = Patient::with($this->relations)
+            $patients = Patient::with($this->relations2)
                 ->with(['patient_assurances.assurance' => function($query) {
                     return $query->orderBy('created_at', 'desc');
                 }])

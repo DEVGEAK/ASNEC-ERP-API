@@ -27,9 +27,10 @@ return new class extends Migration
             $table->boolean("status_system")->default(true);
             $table->enum('type', 
             ['DIRECTION', 
-            'SERVICE','UNITE','ASSUREUR','BANQUE','ENTREPOT'])->default('UNITE');
+            'SERVICE','UNITE','ASSUREUR','BANQUE','ENTREPOT','PARTENAIRE_PRESCRIPTEUR'])->default('UNITE');
             $table->text('description')->nullable();
             $table->string('responsable_nom', 100)->nullable();
+            $table->integer('pourcentage_partenaire_pres')->nullable();
             $table->string('responsable_telephone', 20)->nullable();
             $table->unsignedBigInteger("parent_id")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
