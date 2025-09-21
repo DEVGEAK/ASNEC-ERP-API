@@ -54,6 +54,11 @@ class DepartementSeeder extends Seeder
             ['name' => 'ASNEC-IT', 'description' => 'Services numeriques', 'adresse'=> '12 Rue MAZAR', 'telephone'=> '+242 06 685 72 57', 'status'=>true, 'code_department_sys' => 'ASIT'], // 24
             ['name' => 'ETS SAPHIR - Inc', 'description' => 'Services bio-médicaux', 'adresse'=> '12 Rue MAZAR', 'telephone'=> '+242 06 685 72 57', 'status'=>true, 'code_department_sys' => 'SAPH'], // 25
             ['name' => 'CAMEPS', 'description' => 'Centrale Achats produits pharmaceutiques', 'adresse'=> '12 Rue MAZAR', 'telephone'=> '+242 06 685 72 57', 'status'=>true, 'code_department_sys' => 'CAME'], // 26
+            
+            // PARTENAIRES PRESCRIPTEURS
+            ['name' => 'Cabinet Médical Dr. MOUKALA', 'description' => 'Cabinet de médecine générale', 'type' => 'PARTENAIRE_PRESCRIPTEUR', 'adresse'=> 'Avenue de l\'Indépendance', 'telephone'=> '+242 05 123 45 67', 'responsable_nom' => 'Dr. MOUKALA', 'responsable_telephone' => '+242 05 123 45 67', 'pourcentage_partenaire_pres' => 15, 'status'=>true, 'code_department_sys' => 'CMMK'], // 27
+            ['name' => 'Clinique Saint-Joseph', 'description' => 'Clinique privée', 'type' => 'PARTENAIRE_PRESCRIPTEUR', 'adresse'=> 'Quartier Moukondo', 'telephone'=> '+242 05 234 56 78', 'responsable_nom' => 'Dr. NGOMA', 'responsable_telephone' => '+242 05 234 56 78', 'pourcentage_partenaire_pres' => 20, 'status'=>true, 'code_department_sys' => 'CSJ'], // 28
+            ['name' => 'Centre de Santé de Talangaï', 'description' => 'Centre de santé communautaire', 'type' => 'PARTENAIRE_PRESCRIPTEUR', 'adresse'=> 'Talangaï', 'telephone'=> '+242 05 345 67 89', 'responsable_nom' => 'Dr. KIMBEMBE', 'responsable_telephone' => '+242 05 345 67 89', 'pourcentage_partenaire_pres' => 10, 'status'=>true, 'code_department_sys' => 'CST'], // 29
         ];
 
         foreach ($departments as $department) {

@@ -8,6 +8,7 @@ interface DepartmentInterface
     public function createDepartment(array $data);
     public function updateDepartment(array $data, int $id);
     public function getAllAssureurs();
+    public function getAllPartenairesPrescripteurs();
     public function getDepartmentModuleAcceuil();
     public function getDepartmentsByType(string $type);
     public function toggleStatusSystem(int $id);

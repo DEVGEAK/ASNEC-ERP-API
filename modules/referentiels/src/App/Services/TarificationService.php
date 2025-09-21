@@ -47,6 +47,9 @@ class TarificationService implements TarificationInterface
 
             $tarification->prestations()->attach($prestations);
 
+            // Mettre à jour le prix des prestations avec le prix de la tarification
+            $this->updatePrestationsPrice($tarification);
+
             DB::commit();
 
             return $tarification->load(['prestations', 'version_tarification']);
@@ -83,6 +86,9 @@ class TarificationService implements TarificationInterface
 
             $tarification->prestations()->sync($prestations);
 
+            // Mettre à jour le prix des prestations avec le prix de la tarification
+            $this->updatePrestationsPrice($tarification);
+
             DB::commit();
 
             return $tarification->load(['prestations', 'version_tarification']);
@@ -106,6 +112,24 @@ class TarificationService implements TarificationInterface
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
+        }
+    }
+
+    /**
+     * Met à jour le prix des prestations associées à une tarification
+     * 
+     * @param Tarification $tarification
+     * @return void
+     */
+    private function updatePrestationsPrice(Tarification $tarification)
+    {
+        // Récupérer toutes les prestations associées à cette tarification
+        $prestationIds = $tarification->prestations()->pluck('prestations.id');
+        
+        if ($prestationIds->isNotEmpty()) {
+            // Mettre à jour le prix de toutes les prestations avec le prix de la tarification
+            \Asnec\Referentiels\App\Models\Prestation::whereIn('id', $prestationIds)
+                ->update(['prix' => (int) $tarification->price]);
         }
     }
 }

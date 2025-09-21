@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string("designation_commerciale")->nullable();
             $table->string("description")->nullable();
             $table->string("slug")->nullable();
+            $table->integer("prix")->nullable();
             $table->string("type")->nullable();//ARTICLE, SERVICE
             $table->string("tag")->nullable();//EXAMEN, SOIN, MEDICAMENT, PRESTATION
             $table->enum("module", ["HEALTH", "ENTREPRISE"])->nullable();

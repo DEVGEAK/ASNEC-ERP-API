@@ -23,10 +23,13 @@ class DepartmentService implements DepartmentInterface
      */
     public function getAllDepartments(int $id = null): mixed
     {
-        $department =  Department::with($this->relations);
+        $department = Department::with($this->relations)
+                            ->orderBy('created_at', 'desc');
+        
         if ($id) {
             return $department->findOrFail($id);
         }
+        
         return $department->get();
     }
 
@@ -51,6 +54,7 @@ class DepartmentService implements DepartmentInterface
         return Department::create(array_merge($data, [
             'created_by' => $this->getAuthenticatedUserId(),
             'slug' => Str::slug($data['name']),
+            'status_system' => 1,
         ]));
     }
 
@@ -87,7 +91,20 @@ class DepartmentService implements DepartmentInterface
     /**
      * @return Collection
      */
-    public function getAllServices(): Collection
+    public function getAllPartenairesPrescripteurs(): Collection
+    {
+        try {
+            $partenairesPrescripteurs = Department::with($this->relations)
+                ->where('type', 'PARTENAIRE_PRESCRIPTEUR')
+                ->get();
+            return $partenairesPrescripteurs;
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
     {
         try {
             $services = Department::with($this->relations)
@@ -199,7 +216,8 @@ class DepartmentService implements DepartmentInterface
                     'unite' => 'UNITE',
                     'direction' => 'DIRECTION',
                     'banque' => 'BANQUE',
-                    'entrepot' => 'ENTREPOT'
+                    'entrepot' => 'ENTREPOT',
+                    'partenaire_prescripteur' => 'PARTENAIRE_PRESCRIPTEUR'
                 ];
 
                 $enumTypes = [];

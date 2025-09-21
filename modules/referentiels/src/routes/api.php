@@ -95,6 +95,7 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::get("/visible-acceuil", "getDepartementModuleAcceuil");
                 Route::get("/assureurs", "getAllAssureurs");
                 Route::get("/services", "getAllServices");
+                Route::get("/partenaires-prescripteurs", "getAllPartenairesPrescripteurs");
                 Route::get("/step/{step}", "getDepartmentsByStep");
                 Route::get("/{id}", "getDepartmentById");
                 Route::post("", "createDepartment");

@@ -6,6 +6,7 @@ use Asnec\Raa\App\Models\PrestationTarification;
 use Asnec\Referentiels\App\Models\Prestation;
 use Asnec\Referentiels\App\Models\Tarification;
 use Asnec\Referentiels\App\Models\VersionTarification;
+use Asnec\Referentiels\App\Services\TarificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -129,5 +130,119 @@ class TarificationIntegrationTest extends TestCase
                 'tarification_id' => $tarification->id
             ]);
         }
+    }
+
+    public function test_tarification_service_updates_prestation_prices_on_creation()
+    {
+        // Créer une version de tarification
+        $versionTarification = VersionTarification::factory()->create();
+        
+        // Créer des prestations avec des prix initiaux
+        $prestation1 = Prestation::factory()->create(['prix' => 1000]);
+        $prestation2 = Prestation::factory()->create(['prix' => 2000]);
+        
+        // Données pour créer une tarification via le service
+        $data = [
+            'version_tarification_id' => $versionTarification->id,
+            'price' => 5000.00,
+            'comments' => 'Test tarification',
+            'prestations' => [
+                [
+                    'id' => $prestation1->id,
+                    'status' => 'active',
+                    'type_tarif' => 'standard'
+                ],
+                [
+                    'id' => $prestation2->id,
+                    'status' => 'active',
+                    'type_tarif' => 'standard'
+                ]
+            ]
+        ];
+        
+        // Utiliser le service pour créer la tarification
+        $tarificationService = new TarificationService();
+        $tarification = $tarificationService->createTarification($data);
+        
+        // Vérifier que la tarification a été créée
+        $this->assertDatabaseHas('tarifications', [
+            'id' => $tarification->id,
+            'price' => 5000.00
+        ]);
+        
+        // Vérifier que les prestations ont été associées
+        $this->assertDatabaseHas('prestation_tarification', [
+            'prestation_id' => $prestation1->id,
+            'tarification_id' => $tarification->id
+        ]);
+        $this->assertDatabaseHas('prestation_tarification', [
+            'prestation_id' => $prestation2->id,
+            'tarification_id' => $tarification->id
+        ]);
+        
+        // Vérifier que les prix des prestations ont été mis à jour
+        $prestation1->refresh();
+        $prestation2->refresh();
+        
+        $this->assertEquals(5000, $prestation1->prix);
+        $this->assertEquals(5000, $prestation2->prix);
+    }
+
+    public function test_tarification_service_updates_prestation_prices_on_update()
+    {
+        // Créer une version de tarification
+        $versionTarification = VersionTarification::factory()->create();
+        
+        // Créer des prestations avec des prix initiaux
+        $prestation1 = Prestation::factory()->create(['prix' => 1000]);
+        $prestation2 = Prestation::factory()->create(['prix' => 2000]);
+        
+        // Créer une tarification initiale
+        $tarification = Tarification::factory()->create([
+            'version_tarification_id' => $versionTarification->id,
+            'price' => 3000.00
+        ]);
+        
+        // Associer les prestations à la tarification
+        $tarification->prestations()->attach([
+            $prestation1->id => ['status' => 'active', 'type_tarif' => 'standard'],
+            $prestation2->id => ['status' => 'active', 'type_tarif' => 'standard']
+        ]);
+        
+        // Données pour mettre à jour la tarification
+        $updateData = [
+            'version_tarification_id' => $versionTarification->id,
+            'price' => 7500.00,
+            'comments' => 'Updated tarification',
+            'prestations' => [
+                [
+                    'id' => $prestation1->id,
+                    'status' => 'active',
+                    'type_tarif' => 'standard'
+                ],
+                [
+                    'id' => $prestation2->id,
+                    'status' => 'active',
+                    'type_tarif' => 'standard'
+                ]
+            ]
+        ];
+        
+        // Utiliser le service pour mettre à jour la tarification
+        $tarificationService = new TarificationService();
+        $updatedTarification = $tarificationService->updateTarification($updateData, $tarification->id);
+        
+        // Vérifier que la tarification a été mise à jour
+        $this->assertDatabaseHas('tarifications', [
+            'id' => $tarification->id,
+            'price' => 7500.00
+        ]);
+        
+        // Vérifier que les prix des prestations ont été mis à jour
+        $prestation1->refresh();
+        $prestation2->refresh();
+        
+        $this->assertEquals(7500, $prestation1->prix);
+        $this->assertEquals(7500, $prestation2->prix);
     }
 }

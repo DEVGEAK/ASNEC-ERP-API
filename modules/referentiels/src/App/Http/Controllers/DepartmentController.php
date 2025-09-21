@@ -76,6 +76,16 @@ class DepartmentController extends ApiResponse
         }
     }
 
+    public function getAllPartenairesPrescripteurs(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $partenairesPrescripteurs = $this->departmentService->getAllPartenairesPrescripteurs();
+            return $this->sendSuccessResponse('Liste des partenaires prescripteurs.', $partenairesPrescripteurs);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
     public function getAllFournisseurs(): \Illuminate\Http\JsonResponse
     {
         try {

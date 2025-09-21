@@ -23,6 +23,7 @@ class Department extends Model
         'service_urgence' => 'boolean',
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
+        'pourcentage_partenaire_pres' => 'integer',
     ];
 
     public function agents(): \Illuminate\Database\Eloquent\Relations\BelongsToMany

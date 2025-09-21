@@ -31,6 +31,11 @@ class Prestation extends Model
         });
     }
 
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\PrestationFactory::new();
+    }
+
     public static function generateSystemCode()
     {
         $prefix = 'PREST';
