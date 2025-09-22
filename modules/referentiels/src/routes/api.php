@@ -28,6 +28,9 @@ use Asnec\Referentiels\App\Http\Controllers\CategoryBienServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ArticleController;
 use Asnec\Referentiels\App\Http\Controllers\TiersController;
+use Asnec\Referentiels\App\Http\Controllers\ContactTiersController;
+use Asnec\Referentiels\App\Http\Controllers\ObjetRelanceController;
+use Asnec\Referentiels\App\Http\Controllers\SuiviRelanceTiersController;
 use Asnec\Referentiels\App\Http\Controllers\TypePrelevementController;
 use Asnec\Referentiels\App\Http\Controllers\ContenantController;
 use Asnec\Referentiels\App\Http\Controllers\MethodeAnalyseController;
@@ -317,14 +320,36 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
         // Routes pour les tiers
         Route::prefix('tiers')->group(function () {
             Route::get('/', [TiersController::class, 'index']);
-            Route::get('/{id}', [TiersController::class, 'show']);
             Route::post('/', [TiersController::class, 'store']);
-            Route::put('/{id}', [TiersController::class, 'update']);
-            Route::delete('/{id}', [TiersController::class, 'destroy']);
+
+            // Routes spécifiques pour les conversions et statuts (AVANT les routes avec {id})
             Route::get('/clients', [TiersController::class, 'getClients']);
             Route::get('/prospects', [TiersController::class, 'getProspects']);
             Route::get('/fournisseurs', [TiersController::class, 'getFournisseurs']);
+            Route::get('/statistiques-conversions', [TiersController::class, 'getStatistiquesConversions']);
+
+            // Routes avec {id} spécifiques
+            Route::get('/{id}/conversions-possibles', [TiersController::class, 'getConversionsPossibles']);
+            Route::get('/{id}/historique-statuts', [TiersController::class, 'getHistoriqueStatuts']);
+            Route::post('/{id}/convertir', [TiersController::class, 'convertirTiers']);
+            Route::post('/{id}/desactiver-statut', [TiersController::class, 'desactiverStatut']);
             Route::put('/{id}/convert-to-client', [TiersController::class, 'convertProspectToClient']);
+
+            // Routes génériques avec {id} en dernier
+            Route::get('/{id}', [TiersController::class, 'show']);
+            Route::put('/{id}', [TiersController::class, 'update']);
+            Route::delete('/{id}', [TiersController::class, 'destroy']);
+
+            // Routes pour les contacts de tiers
+            Route::get('/{tiersId}/contacts', [ContactTiersController::class, 'index']);
+            Route::post('/{tiersId}/contacts', [ContactTiersController::class, 'store']);
+            Route::get('/{tiersId}/contacts/search', [ContactTiersController::class, 'search']);
+            Route::get('/{tiersId}/contacts/principal', [ContactTiersController::class, 'getPrincipal']);
+            Route::get('/{tiersId}/contacts/statistics', [ContactTiersController::class, 'getStatistics']);
+            Route::get('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'show']);
+            Route::put('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'update']);
+            Route::delete('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'destroy']);
+            Route::post('/{tiersId}/contacts/{contactId}/set-principal', [ContactTiersController::class, 'setPrincipal']);
         });
 
         // Routes pour les types de prélèvement
@@ -423,6 +448,36 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/{id}', [EquipementController::class, 'show']);
             Route::put('/{id}', [EquipementController::class, 'update']);
             Route::delete('/{id}', [EquipementController::class, 'destroy']);
+        });
+
+        // Routes pour les objets de relance
+        Route::prefix('objet-relances')->group(function () {
+            Route::get('/', [ObjetRelanceController::class, 'index']);
+            Route::post('/', [ObjetRelanceController::class, 'store']);
+
+            // Routes spécifiques aux objets de relance (AVANT les routes avec {id})
+            Route::get('/active', [ObjetRelanceController::class, 'getActive']);
+            Route::get('/statistics', [ObjetRelanceController::class, 'getStatistics']);
+            Route::put('/{id}/toggle-status', [ObjetRelanceController::class, 'toggleStatus']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ObjetRelanceController::class, 'show']);
+            Route::put('/{id}', [ObjetRelanceController::class, 'update']);
+            Route::delete('/{id}', [ObjetRelanceController::class, 'destroy']);
+        });
+
+        // Routes pour les suivis de relances (dans le contexte des tiers)
+        Route::prefix('tiers/{tiersId}/relances')->group(function () {
+            Route::get('/', [SuiviRelanceTiersController::class, 'index']);
+            Route::post('/', [SuiviRelanceTiersController::class, 'store']);
+            Route::get('/search', [SuiviRelanceTiersController::class, 'search']);
+            Route::get('/statistics', [SuiviRelanceTiersController::class, 'getStatistics']);
+            Route::get('/statut/{statut}', [SuiviRelanceTiersController::class, 'getByStatut']);
+            Route::get('/{suiviId}', [SuiviRelanceTiersController::class, 'show']);
+            Route::put('/{suiviId}', [SuiviRelanceTiersController::class, 'update']);
+            Route::delete('/{suiviId}', [SuiviRelanceTiersController::class, 'destroy']);
+            Route::post('/{suiviId}/realiser', [SuiviRelanceTiersController::class, 'marquerRealise']);
+            Route::post('/{suiviId}/reporter', [SuiviRelanceTiersController::class, 'reporter']);
         });
 
     });

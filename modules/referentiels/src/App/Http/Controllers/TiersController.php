@@ -128,19 +128,140 @@ class TiersController extends ApiResponse
     {
         try {
             $tiers = Tiers::findOrFail($id);
-            
+
             if ($tiers->type !== 'PROSPECT') {
                 throw new Exception("Ce tiers n'est pas un prospect");
             }
-            
+
             $tiers->update([
                 'type' => 'CLIENT',
                 'statut' => 'CONVERTI',
                 'date_derniere_action' => now(),
                 'updated_by' => auth()->id()
             ]);
-            
+
             return $this->sendSuccessResponse("Prospect converti en client", $tiers);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Convertir un tiers vers un nouveau type
+     */
+    public function convertirTiers(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $request->validate([
+                'nouveau_type' => 'required|in:PROSPECT,CLIENT,FOURNISSEUR',
+                'notes' => 'nullable|string|max:1000'
+            ]);
+
+            $result = $this->tiersService->convertirTiers(
+                $id,
+                $request->nouveau_type,
+                $request->notes
+            );
+
+            return $this->sendSuccessResponse($result['message'], $result);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Désactiver un statut spécifique d'un tiers
+     */
+    public function desactiverStatut(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $request->validate([
+                'type' => 'required|in:PROSPECT,CLIENT,FOURNISSEUR'
+            ]);
+
+            $success = $this->tiersService->desactiverStatut($id, $request->type);
+
+            return $this->sendSuccessResponse(
+                "Statut {$request->type} désactivé avec succès",
+                ['success' => $success]
+            );
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Obtenir l'historique des statuts d'un tiers
+     */
+    public function getHistoriqueStatuts($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $historique = $this->tiersService->getHistoriqueStatuts($id);
+            return $this->sendSuccessResponse("Historique des statuts", $historique);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Obtenir les statistiques des conversions
+     */
+    public function getStatistiquesConversions(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $statistiques = $this->tiersService->getStatistiquesConversions();
+            return $this->sendSuccessResponse("Statistiques des conversions", $statistiques);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Obtenir les types de conversion possibles pour un tiers
+     */
+    public function getConversionsPossibles($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $tiers = Tiers::with('statutsActifs')->findOrFail($id);
+            $typesActifs = $tiers->getTypesStatutsActifs();
+
+            $conversionsPossibles = [];
+
+            // Prospect peut devenir Client ou Fournisseur
+            if (in_array('PROSPECT', $typesActifs) || $tiers->type === 'PROSPECT') {
+                if (!in_array('CLIENT', $typesActifs)) {
+                    $conversionsPossibles[] = [
+                        'type' => 'CLIENT',
+                        'libelle' => 'Convertir en Client',
+                        'description' => 'Le prospect devient un client'
+                    ];
+                }
+                if (!in_array('FOURNISSEUR', $typesActifs)) {
+                    $conversionsPossibles[] = [
+                        'type' => 'FOURNISSEUR',
+                        'libelle' => 'Convertir en Fournisseur',
+                        'description' => 'Le prospect devient un fournisseur'
+                    ];
+                }
+            }
+
+            // Client peut devenir Fournisseur
+            if (in_array('CLIENT', $typesActifs) && !in_array('FOURNISSEUR', $typesActifs)) {
+                $conversionsPossibles[] = [
+                    'type' => 'FOURNISSEUR',
+                    'libelle' => 'Ajouter le statut Fournisseur',
+                    'description' => 'Le client devient aussi fournisseur'
+                ];
+            }
+
+            return $this->sendSuccessResponse(
+                "Conversions possibles pour {$tiers->raison_sociale}",
+                [
+                    'tiers' => $tiers,
+                    'types_actifs' => $typesActifs,
+                    'conversions_possibles' => $conversionsPossibles
+                ]
+            );
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

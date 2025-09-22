@@ -13,8 +13,8 @@ class DepartmentService implements DepartmentInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['agents.personne','created_by', 
-    'updated_by', 'parent', 'enfants'];
+    public $relations = ['agents.personne','created_by',
+    'updated_by', 'parent', 'enfants', 'tiers'];
     public $relations2 = ['agents.personne','enfants', 'tiers'];
 
     /**
@@ -217,7 +217,8 @@ class DepartmentService implements DepartmentInterface
                     'direction' => 'DIRECTION',
                     'banque' => 'BANQUE',
                     'entrepot' => 'ENTREPOT',
-                    'partenaire_prescripteur' => 'PARTENAIRE_PRESCRIPTEUR'
+                    'partenaire_prescripteur' => 'PARTENAIRE_PRESCRIPTEUR',
+                    'chantier' => 'CHANTIER',
                 ];
 
                 $enumTypes = [];

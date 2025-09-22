@@ -28,12 +28,20 @@ return new class extends Migration
             $table->enum('type', 
             ['DIRECTION', 
             'SERVICE','UNITE','ASSUREUR','BANQUE','ENTREPOT',
-            'PARTENAIRE_PRESCRIPTEUR'])->default('UNITE');
+            'PARTENAIRE_PRESCRIPTEUR','CHANTIER'])->default('UNITE');
+
+            $table->enum('type_entrepot', ['CENTRALE', 'RELAIS'])->default('CENTRALE');
+            $table->string('ville_entrepot', 100)->nullable();
+            $table->date('date_debut_travaux')->nullable();
+            $table->date('date_fin_travaux')->nullable();
+
+
             $table->text('description')->nullable();
             $table->string('responsable_nom', 100)->nullable();
             $table->integer('pourcentage_partenaire_pres')->nullable();
             $table->string('responsable_telephone', 20)->nullable();
             $table->unsignedBigInteger("parent_id")->nullable();
+            $table->unsignedBigInteger("tiers_id")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             $table->unsignedBigInteger("delete_by")->nullable();

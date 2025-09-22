@@ -91,4 +91,88 @@ class Tiers extends Model
     {
         return $query->where('type', 'FOURNISSEUR');
     }
+
+    /**
+     * Relation avec les statuts du tiers
+     */
+    public function statuts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(StatutTiers::class, 'tiers_id');
+    }
+
+    /**
+     * Récupérer le statut actuel du tiers
+     */
+    public function statutActuel(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(StatutTiers::class, 'tiers_id')
+                    ->where('etat', true)
+                    ->orderBy('date_devenir', 'desc');
+    }
+
+    /**
+     * Récupérer tous les statuts actifs du tiers
+     */
+    public function statutsActifs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(StatutTiers::class, 'tiers_id')
+                    ->where('etat', true)
+                    ->orderBy('date_devenir', 'desc');
+    }
+
+    /**
+     * Vérifier si le tiers a un statut spécifique actif
+     */
+    public function hasStatutActif($type): bool
+    {
+        return $this->statutsActifs()
+                    ->where('type', $type)
+                    ->exists();
+    }
+
+    /**
+     * Obtenir tous les types de statuts actifs
+     */
+    public function getTypesStatutsActifs(): array
+    {
+        return $this->statutsActifs()
+                    ->pluck('type')
+                    ->unique()
+                    ->toArray();
+    }
+
+    /**
+     * Relation avec les contacts du tiers
+     */
+    public function contacts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\Asnec\Referentiels\App\Models\ContactTiers::class, 'tiers_id');
+    }
+
+    /**
+     * Relation avec les relances du tiers
+     */
+    public function relances(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SuiviRelanceTiers::class, 'tiers_id');
+    }
+
+    /**
+     * Récupérer le contact principal du tiers
+     */
+    public function contactPrincipal(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(\Asnec\Referentiels\App\Models\ContactTiers::class, 'tiers_id')
+                    ->where('contact_principal', true);
+    }
+
+    /**
+     * Récupérer tous les contacts actifs du tiers
+     */
+    public function contactsActifs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\Asnec\Referentiels\App\Models\ContactTiers::class, 'tiers_id')
+                    ->orderBy('contact_principal', 'desc')
+                    ->orderBy('nom');
+    }
 }

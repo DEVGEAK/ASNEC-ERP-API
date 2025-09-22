@@ -5,15 +5,17 @@ namespace Asnec\Referentiels\App\Services;
 use App\Traits\AuthUserTrait;
 use Asnec\Referentiels\App\Interfaces\TiersInterface;
 use Asnec\Referentiels\App\Models\Tiers;
+use Asnec\Referentiels\App\Models\StatutTiers;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class TiersService implements TiersInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['created_by', 'updated_by'];
+    public $relations = ['created_by', 'updated_by', 'statutsActifs', 'statutActuel', 'contactsActifs', 'contactPrincipal'];
 
     /**
      * @param int|null $id
@@ -34,10 +36,16 @@ class TiersService implements TiersInterface
      */
     public function createTiers(array $data): mixed
     {
-        return Tiers::create(array_merge($data, [
-            'created_by' => $this->getAuthenticatedUserId(),
-            //'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : null,
-        ]));
+        return DB::transaction(function () use ($data) {
+            $tiers = Tiers::create(array_merge($data, [
+                'created_by' => $this->getAuthenticatedUserId(),
+            ]));
+
+            // Créer le statut initial dans la table statut_tiers
+            $this->createStatutTiers($tiers->id, $data['type'], now(), false);
+
+            return $tiers;
+        });
     }
 
     /**
@@ -178,5 +186,168 @@ class TiersService implements TiersInterface
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
         }
+    }
+
+    /**
+     * Créer un nouveau statut pour un tiers
+     */
+    public function createStatutTiers(int $tiersId, string $type, $dateDevenir, bool $isConversion = false, ?string $notes = null): StatutTiers
+    {
+        return StatutTiers::create([
+            'tiers_id' => $tiersId,
+            'type' => $type,
+            'date_devenir' => $dateDevenir,
+            'date_conversation' => $isConversion ? now() : null,
+            'notes_conversion' => $notes,
+            'etat' => true,
+            'created_by' => $this->getAuthenticatedUserId(),
+        ]);
+    }
+
+    /**
+     * Convertir un tiers (prospect -> client, client -> fournisseur, etc.)
+     */
+    public function convertirTiers(int $tiersId, string $nouveauType, ?string $notes = null): array
+    {
+        return DB::transaction(function () use ($tiersId, $nouveauType, $notes) {
+            $tiers = Tiers::findOrFail($tiersId);
+
+            // Vérifier si le tiers a déjà ce statut actif
+            if ($tiers->hasStatutActif($nouveauType)) {
+                throw new \Exception("Le tiers a déjà le statut {$nouveauType} actif.");
+            }
+
+            // Capturer le type initial pour le message de retour
+            $typeInitial = $tiers->type;
+            $statutDesactive = null;
+
+            // Si c'est un prospect qui devient client ou fournisseur, désactiver le statut prospect
+            if ($typeInitial === 'PROSPECT' && in_array($nouveauType, ['CLIENT', 'FOURNISSEUR'])) {
+                $this->desactiverStatutSansRecalcul($tiersId, 'PROSPECT');
+                $statutDesactive = 'PROSPECT';
+            }
+
+            // Créer le nouveau statut
+            $nouveauStatut = $this->createStatutTiers(
+                $tiersId,
+                $nouveauType,
+                now(),
+                true,
+                $notes
+            );
+
+            // Mettre à jour le type principal du tiers selon la priorité :
+            // FOURNISSEUR > CLIENT > PROSPECT
+            $typesActifs = $tiers->getTypesStatutsActifs();
+            $typesActifs[] = $nouveauType;
+            $typesActifs = array_unique($typesActifs);
+
+            if (in_array('FOURNISSEUR', $typesActifs)) {
+                $tiers->update(['type' => 'FOURNISSEUR']);
+            } elseif (in_array('CLIENT', $typesActifs)) {
+                $tiers->update(['type' => 'CLIENT']);
+            } else {
+                $tiers->update(['type' => 'PROSPECT']);
+            }
+
+            return [
+                'tiers' => $tiers->fresh($this->relations),
+                'nouveau_statut' => $nouveauStatut,
+                'message' => "Conversion réussie : {$tiers->raison_sociale} est maintenant {$nouveauType}",
+                'statut_desactive' => $statutDesactive
+            ];
+        });
+    }
+
+    /**
+     * Désactiver un statut spécifique d'un tiers
+     */
+    public function desactiverStatut(int $tiersId, string $type): bool
+    {
+        return DB::transaction(function () use ($tiersId, $type) {
+            $statut = StatutTiers::where('tiers_id', $tiersId)
+                                ->where('type', $type)
+                                ->where('etat', true)
+                                ->first();
+
+            if (!$statut) {
+                throw new \Exception("Aucun statut {$type} actif trouvé pour ce tiers.");
+            }
+
+            $statut->update([
+                'etat' => false,
+                'updated_by' => $this->getAuthenticatedUserId()
+            ]);
+
+            // Recalculer le type principal du tiers
+            $tiers = Tiers::findOrFail($tiersId);
+            $typesActifs = $tiers->getTypesStatutsActifs();
+
+            if (empty($typesActifs)) {
+                // Si aucun statut actif, remettre en prospect
+                $tiers->update(['type' => 'PROSPECT']);
+            } else {
+                // Prendre le type avec la priorité la plus élevée
+                if (in_array('FOURNISSEUR', $typesActifs)) {
+                    $tiers->update(['type' => 'FOURNISSEUR']);
+                } elseif (in_array('CLIENT', $typesActifs)) {
+                    $tiers->update(['type' => 'CLIENT']);
+                } else {
+                    $tiers->update(['type' => 'PROSPECT']);
+                }
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Désactiver un statut sans recalculer le type principal (pour usage interne)
+     */
+    private function desactiverStatutSansRecalcul(int $tiersId, string $type): bool
+    {
+        $statut = StatutTiers::where('tiers_id', $tiersId)
+                            ->where('type', $type)
+                            ->where('etat', true)
+                            ->first();
+
+        if ($statut) {
+            $statut->update([
+                'etat' => false,
+                'updated_by' => $this->getAuthenticatedUserId()
+            ]);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Obtenir l'historique des statuts d'un tiers
+     */
+    public function getHistoriqueStatuts(int $tiersId): Collection
+    {
+        return StatutTiers::with(['created_by', 'updated_by'])
+                         ->where('tiers_id', $tiersId)
+                         ->orderBy('date_devenir', 'desc')
+                         ->get();
+    }
+
+    /**
+     * Obtenir les statistiques des conversions
+     */
+    public function getStatistiquesConversions(): array
+    {
+        return [
+            'total_conversions' => StatutTiers::where('date_conversation', '!=', null)->count(),
+            'prospects_vers_clients' => StatutTiers::where('type', 'CLIENT')
+                                                 ->where('date_conversation', '!=', null)->count(),
+            'clients_vers_fournisseurs' => StatutTiers::where('type', 'FOURNISSEUR')
+                                                     ->where('date_conversation', '!=', null)->count(),
+            'conversions_ce_mois' => StatutTiers::where('date_conversation', '!=', null)
+                                               ->whereMonth('date_conversation', now()->month)
+                                               ->whereYear('date_conversation', now()->year)
+                                               ->count(),
+        ];
     }
 }

@@ -24,6 +24,8 @@ class Department extends Model
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
         'pourcentage_partenaire_pres' => 'integer',
+        'date_debut_travaux' => 'date',
+        'date_fin_travaux' => 'date',
     ];
 
     public function agents(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
@@ -70,6 +72,11 @@ class Department extends Model
     public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Department::class, "parent_id");
+    }
+
+    public function tiers(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Tiers::class, "tiers_id");
     }
 
     public function lots(): \Illuminate\Database\Eloquent\Relations\HasMany
