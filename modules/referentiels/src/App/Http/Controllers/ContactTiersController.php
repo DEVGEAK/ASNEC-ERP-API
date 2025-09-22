@@ -35,7 +35,7 @@ class ContactTiersController extends ApiResponse
             $contacts = ContactTiers::with(['created_by', 'updated_by'])
                                   ->where('tiers_id', $tiersId)
                                   ->orderBy('contact_principal', 'desc')
-                                  ->orderBy('nom')
+                                  ->orderBy('created_at', 'desc')
                                   ->get();
 
             return $this->sendSuccessResponse("Contacts du tiers", $contacts);
@@ -167,10 +167,10 @@ class ContactTiersController extends ApiResponse
                                             ->count();
 
                 if ($autresContacts > 0) {
-                    // Promouvoir automatiquement le premier contact comme principal
+                    // Promouvoir automatiquement le contact le plus récent comme principal
                     $nouveauPrincipal = ContactTiers::where('tiers_id', $tiersId)
                                                   ->where('id', '!=', $contactId)
-                                                  ->orderBy('nom')
+                                                  ->orderBy('created_at', 'desc')
                                                   ->first();
 
                     if ($nouveauPrincipal) {
@@ -229,7 +229,7 @@ class ContactTiersController extends ApiResponse
                                             ->orWhere('telephone', 'LIKE', "%{$search}%");
                                   })
                                   ->orderBy('contact_principal', 'desc')
-                                  ->orderBy('nom')
+                                  ->orderBy('created_at', 'desc')
                                   ->get();
 
             return $this->sendSuccessResponse("Résultats de recherche", $contacts);
