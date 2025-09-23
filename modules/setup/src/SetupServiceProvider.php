@@ -1,10 +1,10 @@
 <?php
 
-namespace Asnec\Chantiers;
+namespace Asnec\Setup;
 
 use Illuminate\Support\ServiceProvider;
 
-class ChantiersServiceProvider extends ServiceProvider
+class SetupServiceProvider extends ServiceProvider
 {
     /**
      * Register services.
@@ -20,6 +20,6 @@ class ChantiersServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-
+        //
     }
 }

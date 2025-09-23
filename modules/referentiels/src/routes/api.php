@@ -36,6 +36,9 @@ use Asnec\Referentiels\App\Http\Controllers\ContenantController;
 use Asnec\Referentiels\App\Http\Controllers\MethodeAnalyseController;
 use Asnec\Referentiels\App\Http\Controllers\TypeEquipementController;
 use Asnec\Referentiels\App\Http\Controllers\EquipementController;
+use Asnec\Referentiels\App\Http\Controllers\TypeTicketController;
+use Asnec\Referentiels\App\Http\Controllers\TicketController;
+use Asnec\Referentiels\App\Http\Controllers\MaintenanceEquipementController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -478,6 +481,75 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::delete('/{suiviId}', [SuiviRelanceTiersController::class, 'destroy']);
             Route::post('/{suiviId}/realiser', [SuiviRelanceTiersController::class, 'marquerRealise']);
             Route::post('/{suiviId}/reporter', [SuiviRelanceTiersController::class, 'reporter']);
+        });
+
+        // Routes pour les types de tickets
+        Route::prefix('type-tickets')->group(function () {
+            Route::get('/', [TypeTicketController::class, 'getAllTypeTickets']);
+            Route::get('/{id}', [TypeTicketController::class, 'getTypeTicketById']);
+            Route::post('/', [TypeTicketController::class, 'createTypeTicket']);
+            Route::put('/{id}', [TypeTicketController::class, 'updateTypeTicket']);
+            Route::delete('/{id}', [TypeTicketController::class, 'deleteTypeTicket']);
+        });
+
+        // Routes pour les tickets
+        Route::prefix('tickets')->group(function () {
+            Route::get('/', [TicketController::class, 'getAllTickets']);
+            Route::post('/', [TicketController::class, 'createTicket']);
+
+            // Routes spécifiques (AVANT les routes avec {id})
+            Route::get('/filter', [TicketController::class, 'filterTickets']);
+            Route::get('/options', [TicketController::class, 'getOptions']);
+            Route::get('/statut/{statut}', [TicketController::class, 'getTicketsByStatut']);
+            Route::get('/priorite/{priorite}', [TicketController::class, 'getTicketsByPriorite']);
+            Route::get('/department/{departmentId}', [TicketController::class, 'getTicketsByDepartment']);
+            Route::get('/tiers/{tiersId}', [TicketController::class, 'getTicketsByTiers']);
+            Route::get('/assigned-to/{userId}', [TicketController::class, 'getTicketsAssignedTo']);
+            Route::get('/created-by/{userId}', [TicketController::class, 'getTicketsCreatedBy']);
+
+            // Actions de workflow
+            Route::post('/{id}/assigner', [TicketController::class, 'assignerTicket']);
+            Route::post('/{id}/prendre-en-charge', [TicketController::class, 'prendreEnCharge']);
+            Route::post('/{id}/resoudre', [TicketController::class, 'resoudreTicket']);
+            Route::post('/{id}/fermer', [TicketController::class, 'fermerTicket']);
+            Route::post('/{id}/annuler', [TicketController::class, 'annulerTicket']);
+            Route::post('/{id}/rouvrir', [TicketController::class, 'rouvrirTicket']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [TicketController::class, 'getTicketById']);
+            Route::put('/{id}', [TicketController::class, 'updateTicket']);
+            Route::delete('/{id}', [TicketController::class, 'deleteTicket']);
+        });
+
+        // Routes pour les maintenances d'équipements
+        Route::prefix('maintenance-equipements')->group(function () {
+            Route::get('/', [MaintenanceEquipementController::class, 'getAllMaintenances']);
+            Route::post('/', [MaintenanceEquipementController::class, 'createMaintenance']);
+
+            // Routes spécifiques (AVANT les routes avec {id})
+            Route::get('/filter', [MaintenanceEquipementController::class, 'filterMaintenances']);
+            Route::get('/options', [MaintenanceEquipementController::class, 'getOptions']);
+            Route::get('/statistics', [MaintenanceEquipementController::class, 'getStatistics']);
+            Route::get('/dashboard', [MaintenanceEquipementController::class, 'getDashboard']);
+            Route::get('/en-retard', [MaintenanceEquipementController::class, 'getMaintenancesEnRetard']);
+            Route::get('/prochaines', [MaintenanceEquipementController::class, 'getProchainesMaintenances']);
+            Route::get('/equipement/{equipementId}', [MaintenanceEquipementController::class, 'getMaintenancesByEquipement']);
+            Route::get('/technicien/{technicienId}', [MaintenanceEquipementController::class, 'getMaintenancesByTechnicien']);
+            Route::get('/statut/{statut}', [MaintenanceEquipementController::class, 'getMaintenancesByStatut']);
+
+            // Actions de workflow
+            Route::post('/{id}/demarrer', [MaintenanceEquipementController::class, 'demarrerMaintenance']);
+            Route::post('/{id}/terminer', [MaintenanceEquipementController::class, 'terminerMaintenance']);
+            Route::post('/{id}/annuler', [MaintenanceEquipementController::class, 'annulerMaintenance']);
+            Route::post('/{id}/reporter', [MaintenanceEquipementController::class, 'reporterMaintenance']);
+            Route::post('/{id}/valider', [MaintenanceEquipementController::class, 'validerMaintenance']);
+            Route::post('/{id}/sous-maintenance', [MaintenanceEquipementController::class, 'creerSousMaintenance']);
+            Route::post('/{id}/planifier-prochaine', [MaintenanceEquipementController::class, 'planifierProchaineMaintenance']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [MaintenanceEquipementController::class, 'getMaintenanceById']);
+            Route::put('/{id}', [MaintenanceEquipementController::class, 'updateMaintenance']);
+            Route::delete('/{id}', [MaintenanceEquipementController::class, 'deleteMaintenance']);
         });
 
     });
