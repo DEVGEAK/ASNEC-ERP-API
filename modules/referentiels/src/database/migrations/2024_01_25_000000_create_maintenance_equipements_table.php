@@ -88,7 +88,7 @@ return new class extends Migration
             $table->index(['maintenance_parent_id']);
 
             // Contraintes de clés étrangères
-            $table->foreign('equipement_id')->references('id_equipement')->on('equipements')->onDelete('cascade');
+            //$table->foreign('equipement_id')->references('id_equipement')->on('equipements')->onDelete('cascade');
             $table->foreign('maintenance_parent_id')->references('id')->on('maintenance_equipements')->onDelete('set null');
             $table->foreign('technicien_responsable_id')->references('id')->on('users')->onDelete('set null');
             $table->foreign('validateur_id')->references('id')->on('users')->onDelete('set null');
