@@ -40,6 +40,12 @@ class PermissionSeeder extends Seeder
             //permissions permissions
             ["name" => "Gestion des permissions", "slug" => "menu-permission", "status" => 1, "parent" => null, "module_id" => 9, "code_permission_sys" => "USR-PERM-MENU"], // 19
             ["name" => "Liste des permissions", "slug" => "list-permission", "status" => 1, "parent" => 19, "module_id" => 9, "code_permission_sys" => "USR-PERM-LIST"], // 20
+            
+            // ajouts divers
+            ["name" => "Permissions Admin", "slug" => "menu-admin", "status" => 1, "parent" => null, "module_id" => 16, "code_permission_sys" => "GEN-DASH-ADM"],//21
+            ["name" => "Dashboard SIC", "slug" => "dash-sic", "status" => 1, "parent" => 21, "module_id" => 16, "code_permission_sys" => "GEN-DASH-SIC"],//22
+            ["name" => "Administration système", "slug" => "admin-system", "status" => 1, "parent" => 21, "module_id" => 16, "code_permission_sys" => "ADM-SYS"],//23
+            ["name" => "Administration référentiel", "slug" => "admin-referentiel", "status" => 1, "parent" => 21, "module_id" => 16, "code_permission_sys" => "ADM-REF"],//24
         ];
 
         foreach ($donnees as $fonc) {

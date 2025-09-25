@@ -88,6 +88,11 @@ class ModuleSeeder extends Seeder
                 'slug' => 'urgences',
                 'code_module_sys' => 'URG001'
             ], // 15
+            [
+                'libelle' => 'Administration',
+                'slug' => 'administration',
+                'code_module_sys' => 'ADM001'
+            ], // 16
         ];
 
         foreach ($modules as $data) {

@@ -180,8 +180,8 @@ class IdentificationUserController extends ApiResponse implements Indentificatio
             // Recharger les relations pour la réponse
             $user->load([
                 "agent.personne", 
-                "agent.departments.category", 
-                "agent.departments.type", 
+                "agent.departments", 
+                "agent.departments", 
                 "roles.permissions", 
                 "groups"
             ]);
