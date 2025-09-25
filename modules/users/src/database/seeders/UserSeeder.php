@@ -14,10 +14,10 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $users = [
-            // Développeur/Admin
+            // Réceptionniste
             [
-                'username' => 'DevProsper',
-                'email' => 'ngprosper@asnec-it.com',
+                'username' => 'receptionniste',
+                'email' => 'receptionniste@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -27,10 +27,10 @@ class UserSeeder extends Seeder
                 'updated_at' => now(),
             ],
 
-            // SERVICES DE DIRECTION
+            // Commercial
             [
-                'username' => 'DGCompte',
-                'email' => 'dg@asnec-it.com',
+                'username' => 'commercial',
+                'email' => 'commercial@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -39,9 +39,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // System
             [
-                'username' => 'DEFCompte',
-                'email' => 'def@asnec-it.com',
+                'username' => 'system',
+                'email' => 'system@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -50,9 +52,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Admin-Entreprise
             [
-                'username' => 'DCBCompte',
-                'email' => 'dcb@asnec-it.com',
+                'username' => 'admin-entreprise',
+                'email' => 'admin.entreprise@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -61,9 +65,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Admin-Labo
             [
-                'username' => 'DLPCompte',
-                'email' => 'dlp@asnec-it.com',
+                'username' => 'admin-labo',
+                'email' => 'admin.labo@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -72,9 +78,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Admin-Health
             [
-                'username' => 'DRHCompte',
-                'email' => 'drh@asnec-it.com',
+                'username' => 'admin-health',
+                'email' => 'admin.health@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -83,9 +91,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Maintenancier
             [
-                'username' => 'DGMCompte',
-                'email' => 'dgm@asnec-it.com',
+                'username' => 'maintenancier',
+                'email' => 'maintenancier@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -95,10 +105,10 @@ class UserSeeder extends Seeder
                 'updated_at' => now(),
             ],
 
-            // SERVICES FINANCIERS ET COMPTABLES
+            // Logisticien
             [
-                'username' => 'ServiceBudgetCompte',
-                'email' => 'budget@asnec-it.com',
+                'username' => 'logisticien',
+                'email' => 'logisticien@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -107,9 +117,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Réceptionniste-Health
             [
-                'username' => 'ServiceEconomieCompte',
-                'email' => 'economie@asnec-it.com',
+                'username' => 'receptionniste-health',
+                'email' => 'receptionniste.health@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -118,9 +130,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Réceptionniste-Labo
             [
-                'username' => 'AgentComptableCompte',
-                'email' => 'ac@asnec-it.com',
+                'username' => 'receptionniste-labo',
+                'email' => 'receptionniste.labo@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -129,9 +143,11 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Médecin-Généraliste
             [
-                'username' => 'ServiceDepenseCompte',
-                'email' => 'depense@asnec-it.com',
+                'username' => 'medecin-generaliste',
+                'email' => 'medecin.generaliste@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
@@ -140,219 +156,15 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ],
+
+            // Admin-Comptable
             [
-                'username' => 'ServiceFondsValeursCompte',
-                'email' => 'fondsvaleurs@asnec-it.com',
+                'username' => 'admin-comptable',
+                'email' => 'admin.comptable@asnec-it.com',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
                 'pin' => Hash::make('123456'),
                 'agent_id' => 12,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceComptabiliteCompte',
-                'email' => 'comptabilite@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 13,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceCompteGestionCompte',
-                'email' => 'comptegestion@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 14,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // SERVICES OPÉRATIONNELS
-            [
-                'username' => 'PharmacieCompte',
-                'email' => 'pharmacie@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 15,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceSoldeCompte',
-                'email' => 'solde@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 16,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceInformatiqueCompte',
-                'email' => 'informatique@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 17,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // SERVICES SUPPORTS
-            [
-                'username' => 'GestionnaireCreditCompte',
-                'email' => 'gestioncredit@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 18,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'SecretariatDGCompte',
-                'email' => 'secretariatdg@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 19,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // ACTEURS SPÉCIFIQUES
-            [
-                'username' => 'Fonde1Compte',
-                'email' => 'fonde1@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 20,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'Fonde2Compte',
-                'email' => 'fonde2@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 21,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'Fonde3Compte',
-                'email' => 'fonde3@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 22,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'RegisseurCompte',
-                'email' => 'regisseur@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 23,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ComiteReceptionCompte',
-                'email' => 'comitereception@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 24,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'TeneurCompte1',
-                'email' => 'teneurcompte1@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 25,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'TeneurCompte2',
-                'email' => 'teneurcompte2@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 26,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-
-            // SERVICES DEMANDEURS (exemples)
-            [
-                'username' => 'ServiceMedecineCompte',
-                'email' => 'medecine@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 27,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceChirurgieCompte',
-                'email' => 'chirurgie@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 28,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceMaintenanceCompte',
-                'email' => 'maintenance@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 29,
-                'remember_token' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'username' => 'ServiceSecuriteCompte',
-                'email' => 'securite@asnec-it.com',
-                'email_verified_at' => now(),
-                'password' => Hash::make('password'),
-                'pin' => Hash::make('123456'),
-                'agent_id' => 30,
                 'remember_token' => null,
                 'created_at' => now(),
                 'updated_at' => now(),

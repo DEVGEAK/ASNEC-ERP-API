@@ -16,7 +16,8 @@
       "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\app\\types/**)",
       "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE/**)",
       "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\types/**)",
-      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\types/**)"
+      "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\types/**)",
+      "Read(//c/laragon/www/ASNEC-STOCK-BACKOFFICE/**)"
     ],
     "deny": [],
     "ask": [],
