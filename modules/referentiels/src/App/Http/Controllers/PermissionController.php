@@ -5,21 +5,21 @@ namespace Asnec\Referentiels\App\Http\Controllers;
 use App\Http\Controllers\ApiResponse;
 use Asnec\Referentiels\app\Models\Permission;
 use Asnec\Referentiels\App\Models\Module;
-use Asnec\Users\app\Http\Services\FormaData;
+use Asnec\Referentiels\App\Http\Services\PermissionFormatter;
 use Exception;
 
 class PermissionController extends ApiResponse
 {
-    protected FormaData $formatData;
-    public function __construct(FormaData $formatData)
+    protected PermissionFormatter $permissionFormatter;
+    public function __construct(PermissionFormatter $permissionFormatter)
     {
-        $this->formatData = $formatData;
+        $this->permissionFormatter = $permissionFormatter;
     }
     public function getAllPermissions(): \Illuminate\Http\JsonResponse
     {
         try {
             $permissions = Permission::all()->toArray();
-            $restructuredPermissions = $this->formatData->restructurePermissions($permissions);
+            $restructuredPermissions = $this->permissionFormatter->restructurePermissions($permissions);
             return $this->sendSuccessResponse("Liste des permissions", $restructuredPermissions);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
@@ -47,7 +47,7 @@ class PermissionController extends ApiResponse
                 return $this->sendErrorResponse("Module non trouvé", null, 404);
             }
             $permissions = Permission::where('module_id', $module->id)->get()->toArray();
-            $restructuredPermissions = $this->formatData->restructurePermissions($permissions);
+            $restructuredPermissions = $this->permissionFormatter->restructurePermissions($permissions);
             return $this->sendSuccessResponse("Liste des permissions pour le module {$slug}", $restructuredPermissions);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
