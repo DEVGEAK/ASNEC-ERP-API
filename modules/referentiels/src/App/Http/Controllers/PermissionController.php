@@ -3,7 +3,7 @@
 namespace Asnec\Referentiels\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
-use Asnec\Referentiels\app\Models\Permission;
+use Asnec\Referentiels\App\Models\Permission;
 use Asnec\Referentiels\App\Models\Module;
 use Asnec\Referentiels\App\Http\Services\PermissionFormatter;
 use Exception;
