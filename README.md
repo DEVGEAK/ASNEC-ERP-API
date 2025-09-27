@@ -28,3 +28,5 @@ php artisan receptions:generate --count=300 --batch=100
 php artisan rendezvous:generate --count=300 --batch=100
 
 php artisan categories-prestations:generate --categories=100 --categories-biens=200 --prestations=1000
+
+php artisan departments:generate --departments=200
