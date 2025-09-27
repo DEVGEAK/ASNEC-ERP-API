@@ -574,6 +574,7 @@ class WirepickProvider extends AbstractSmsProvider
             'ERD' => ['status' => 'delivery_error', 'success' => false, 'error' => 'Erreur de livraison'],
             'EXP' => ['status' => 'expired', 'success' => false, 'error' => 'Message expiré'],
             'REJ' => ['status' => 'rejected', 'success' => false, 'error' => 'Message rejeté'],
+            'RTN' => ['status' => 'returned', 'success' => false, 'error' => 'Message retourné (numéro invalide ou problème de routage)'],
             'UNK' => ['status' => 'unknown', 'success' => false, 'error' => 'Statut inconnu']
         ];
 
@@ -604,20 +605,10 @@ class WirepickProvider extends AbstractSmsProvider
      */
     private function formatPhoneForWirepick(string $phone): string
     {
-        // Nettoyer le numéro
+        // Nettoyer le numéro (enlever espaces, tirets, parenthèses)
         $clean = preg_replace('/[^0-9+]/', '', $phone);
 
-        // S'assurer que ça commence par +242 pour le Congo
-        if (!str_starts_with($clean, '+')) {
-            if (str_starts_with($clean, '242')) {
-                $clean = '+' . $clean;
-            } elseif (str_starts_with($clean, '0')) {
-                $clean = '+242' . substr($clean, 1);
-            } else {
-                $clean = '+242' . $clean;
-            }
-        }
-
+        // Retourner le numéro tel quel - le formatage sera fait côté frontend
         return $clean;
     }
 
@@ -690,23 +681,13 @@ class WirepickProvider extends AbstractSmsProvider
      */
     public function validatePhone(string $phone): bool
     {
-        // Validation basique pour les numéros du Congo
+        // Validation basique - accepter tout numéro avec au moins 8 chiffres
         $cleaned = preg_replace('/[^0-9+]/', '', $phone);
 
-        // Formats acceptés pour le Congo (+242)
-        $patterns = [
-            '/^\+242[0-9]{8,9}$/',  // +242XXXXXXXX
-            '/^242[0-9]{8,9}$/',    // 242XXXXXXXX
-            '/^0[0-9]{8,9}$/'       // 0XXXXXXXX
-        ];
+        // Doit contenir au moins 8 chiffres
+        $numbersOnly = preg_replace('/[^0-9]/', '', $cleaned);
 
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $cleaned)) {
-                return true;
-            }
-        }
-
-        return false;
+        return strlen($numbersOnly) >= 8;
     }
 
     /**

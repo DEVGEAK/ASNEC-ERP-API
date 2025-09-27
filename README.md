@@ -18,3 +18,5 @@ Créer une commande de création d'une commande qui permet de créer un module
 php artisan migrate:fresh --seed
 php artisan referentiel:seed
 php artisan passport:client --personal
+
+php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose

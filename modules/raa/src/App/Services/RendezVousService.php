@@ -111,10 +111,13 @@ class RendezVousService implements RendezVousInterface
             $data['patient_id'] = $consultation->patient_id;
         }
 
-        $rendezVous = RendezVous::create($data);
+        // Exclure le champ 'ref' des données car il sera généré automatiquement
+        $dataToCreate = collect($data)->except(['ref'])->toArray();
+
+        $rendezVous = RendezVous::create($dataToCreate);
         $userId = optional(auth())->id() ?? 1;
         $rendezVous->created_by = $userId;
-        $rendezVous->ref = ASNEC::generateNEP();
+        $rendezVous->ref = $this->generateUniqueRef();
         $rendezVous->save();
 
         // Envoi du SMS au patient
@@ -144,7 +147,11 @@ class RendezVousService implements RendezVousInterface
     public function updateRendezVous(array $data, int $id): \Illuminate\Database\Eloquent\Model
     {
         $rendezVous = RendezVous::findOrFail($id);
-        $rendezVous->update($data);
+
+        // Exclure le champ 'ref' lors de la mise à jour pour éviter les conflits de contrainte unique
+        $dataToUpdate = collect($data)->except(['ref'])->toArray();
+
+        $rendezVous->update($dataToUpdate);
         $userId = optional(auth())->id() ?? 1;
         $rendezVous->updated_by = $userId;
         $rendezVous->save();
@@ -420,6 +427,43 @@ class RendezVousService implements RendezVousInterface
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error('Erreur lors de la suggestion de créneaux libres: ' . $e->getMessage());
             return [];
+        }
+    }
+
+    /**
+     * Génère une référence unique pour un rendez-vous
+     * @return string
+     */
+    private function generateUniqueRef(): string
+    {
+        try {
+            $today = now()->format('Y-m-d');
+            $prefix = 'RDV-' . $today;
+
+            // Trouver le dernier numéro pour aujourd'hui
+            $lastRendezVous = RendezVous::where('ref', 'like', $prefix . '-%')
+                ->orderBy('ref', 'desc')
+                ->first();
+
+            $nextNumber = 1;
+            if ($lastRendezVous && $lastRendezVous->ref) {
+                // Extraire le numéro de la dernière référence
+                $parts = explode('-', $lastRendezVous->ref);
+                if (count($parts) >= 4) {
+                    $lastNumber = intval(end($parts));
+                    $nextNumber = $lastNumber + 1;
+                }
+            }
+
+            // Formater le numéro avec des zéros à gauche (4 chiffres)
+            $formattedNumber = str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+
+            return $prefix . '-' . $formattedNumber;
+
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error('Erreur lors de la génération de référence unique: ' . $e->getMessage());
+            // Fallback: utiliser timestamp + random pour éviter les conflits
+            return 'RDV-' . now()->format('Y-m-d') . '-' . time() . '-' . rand(1000, 9999);
         }
     }
 
