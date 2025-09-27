@@ -21,7 +21,18 @@ class ReceptionService implements ReceptionInterface
 {
     use AuthUserTrait;
     private array $relations = [
-        "patient.personne",
+        "patient"=>[
+            "personne",
+            "type_patients",
+            "patient_assurances.assurance",
+            "patient_assurances" => [
+                "assurance" => [
+                    "assurance_prestations.prestation",
+                    "type_patient",
+                    "department"
+                ]
+            ],
+        ],
         "factures"=>[
             "reductions.reduction_prestations.prestation",
             "prestations.tarifications"
@@ -35,12 +46,23 @@ class ReceptionService implements ReceptionInterface
         "enfants"
     ];
 
+    private array $relations2 = [
+        "patient"=>[
+            "personne",
+        ],
+        "admissions.department",
+    ];
+
     public $new_admission;
 
     public function getAllReceptions(int $id = null)
     {
         try {
-            $data = Reception::with($this->relations);
+            // Utiliser relations2 pour la liste (plus léger)
+            // Utiliser relations pour le détail (plus complet)
+            $relations = $id ? $this->relations : $this->relations2;
+            $data = Reception::with($relations);
+            
             if ($id) {
                 return $data->findOrFail($id);
             }
@@ -181,6 +203,73 @@ class ReceptionService implements ReceptionInterface
 
                                 // Synchroniser les prestations avec la facture
                                 $facture->prestations()->sync($prestationsMap);
+                            } elseif ($assurance && $assurance->is_active && !$assurance->taux_globale) {
+                                // Patient assuré avec taux partiel/par prestation
+                                $facture = new Facture();
+                                $facture->patient_id = $receptionData['patient_id'];
+                                $facture->reception_id = $reception->id;
+                                $facture->status = "en attente";
+                                $facture->taux_applicable = "taux partiel";
+                                $facture->created_by = $this->getAuthenticatedUserId();
+
+                                $montantTotal = 0;
+                                $partAssureurTotal = 0;
+                                $prestationsData = [];
+                                $tauxTotal = 0;
+                                $nombrePrestations = count($prestations);
+
+                                // Calcul des prestations et leurs taux
+                                foreach ($prestations as $prestation) {
+                                    // Récupération du taux d'assurance pour la prestation
+                                    $assurancePrestation = AssurancePrestation::where('assurance_id', $assurance->id)
+                                        ->where('prestation_id', $prestation['id'])
+                                        ->first();
+
+                                    $taux = $assurancePrestation ? ($assurancePrestation->taux ?? 0) : 0;
+                                    $tauxTotal += $taux; // Accumulation pour calcul de moyenne
+
+                                    // Récupération de la tarification active
+                                    $tarification = PrestationTarification::where('prestation_id', $prestation['id'])
+                                        ->where('status', 'active')
+                                        ->where(function ($query) {
+                                            $query->whereNull('date_fin')
+                                                ->orWhere('date_fin', '>=', now());
+                                        })
+                                        ->first();
+
+                                    // Calcul du montant de la prestation
+                                    $price = $tarification ? $tarification->tarification->price : 0;
+                                    $montantPrestation = $price * $prestation['quantity'];
+                                    $montantTotal += $montantPrestation;
+
+                                    // Calcul de la part assureur pour cette prestation spécifique
+                                    $partAssureurPrestation = round($montantPrestation * $taux / 100, 2);
+                                    $partAssureurTotal += $partAssureurPrestation;
+
+                                    // Stocker les données de la prestation pour la sync plus tard
+                                    $prestationsData[$prestation['id']] = [
+                                        'quantity' => $prestation['quantity'],
+                                        'taux_applicable' => $taux,
+                                        'montant_prestation' => $montantPrestation,
+                                    ];
+                                }
+
+                                // Calcul du taux moyen des prestations
+                                $tauxMoyen = $nombrePrestations > 0 ? round($tauxTotal / $nombrePrestations, 2) : 0;
+
+                                // Calcul des parts assureur et client
+                                $partClient = round($montantTotal - $partAssureurTotal, 2);
+
+                                // Sauvegarde des données dans la facture
+                                $facture->montant_total = $montantTotal;
+                                $facture->taux_assurance = $tauxMoyen; // Taux moyen des prestations
+                                $facture->part_assureur = $partAssureurTotal;
+                                $facture->part_client = $partClient; // Montant que le patient doit payer
+                                $facture->montant_a_payer = $partClient;
+                                $facture->save();
+
+                                // Synchroniser les prestations avec la facture sans le champ 'part_assureur'
+                                $facture->prestations()->sync($prestationsData);
                             } else {
                                 // Si le patient est assuré mais que l'assurance n'est pas active, facture standard
                                 $facture = new Facture();
@@ -221,9 +310,8 @@ class ReceptionService implements ReceptionInterface
                                 $facture->prestations()->sync($prestationsMap);
                             }
                         }
-
-                        // Logique pour les patients abonnés ou assurés avec taux partiel/par prestation
-                        if ($type == "abonné" || ($type == "assuré" && $assurance && $assurance->is_active && !$assurance->taux_globale)) {
+                        // Logique pour les patients abonnés
+                        elseif ($type == "abonné") {
                             $assurance = Assurance::where('patient_id', $receptionData['patient_id'])
                                 ->latest('created_at')
                                 ->first();
@@ -240,6 +328,8 @@ class ReceptionService implements ReceptionInterface
                                 $montantTotal = 0;
                                 $partAssureurTotal = 0;
                                 $prestationsData = [];
+                                $tauxTotal = 0;
+                                $nombrePrestations = count($prestations);
 
                                 // Calcul des prestations et leurs taux
                                 foreach ($prestations as $prestation) {
@@ -249,6 +339,7 @@ class ReceptionService implements ReceptionInterface
                                         ->first();
 
                                     $taux = $assurancePrestation ? ($assurancePrestation->taux ?? 0) : 0;
+                                    $tauxTotal += $taux; // Accumulation pour calcul de moyenne
 
                                     // Récupération de la tarification active
                                     $tarification = PrestationTarification::where('prestation_id', $prestation['id'])
@@ -276,13 +367,17 @@ class ReceptionService implements ReceptionInterface
                                     ];
                                 }
 
+                                // Calcul du taux moyen des prestations
+                                $tauxMoyen = $nombrePrestations > 0 ? round($tauxTotal / $nombrePrestations, 2) : 0;
+
                                 // Calcul des parts assureur et client
                                 $partClient = round($montantTotal - $partAssureurTotal, 2);
 
                                 // Sauvegarde des données dans la facture
                                 $facture->montant_total = $montantTotal;
+                                $facture->taux_assurance = $tauxMoyen; // Taux moyen des prestations
                                 $facture->part_assureur = $partAssureurTotal;
-                                $facture->part_client = $partClient;
+                                $facture->part_client = $partClient; // Montant que le patient doit payer
                                 $facture->montant_a_payer = $partClient;
                                 $facture->save();
 
@@ -290,9 +385,8 @@ class ReceptionService implements ReceptionInterface
                                 $facture->prestations()->sync($prestationsData);
                             }
                         }
-
                         // Logique pour les patients standard
-                        if ($type == "standard") {
+                        elseif ($type == "standard") {
                             // Création de la facture
                             $facture = new Facture();
                             $facture->patient_id = $receptionData['patient_id'];
@@ -490,6 +584,64 @@ class ReceptionService implements ReceptionInterface
                             $facture->save();
 
                             $facture->prestations()->sync($prestationsMap);
+                        } elseif ($assurance && $assurance->is_active && !$assurance->taux_globale) {
+                            // Patient assuré avec taux partiel/par prestation
+                            $facture = new Facture();
+                            $facture->patient_id = $receptionData['patient_id'];
+                            $facture->reception_id = $reception->id;
+                            $facture->status = "en attente";
+                            $facture->taux_applicable = "taux partiel";
+                            $facture->created_by = $this->getAuthenticatedUserId();
+
+                            $montantTotal = 0;
+                            $partAssureurTotal = 0;
+                            $prestationsData = [];
+                            $tauxTotal = 0;
+                            $nombrePrestations = count($prestations);
+
+                            foreach ($prestations as $prestation) {
+                                $assurancePrestation = AssurancePrestation::where('assurance_id', $assurance->id)
+                                    ->where('prestation_id', $prestation['id'])
+                                    ->first();
+
+                                $taux = $assurancePrestation ? ($assurancePrestation->taux ?? 0) : 0;
+                                $tauxTotal += $taux; // Accumulation pour calcul de moyenne
+
+                                $tarification = PrestationTarification::where('prestation_id', $prestation['id'])
+                                    ->where('status', 'active')
+                                    ->where(function ($query) {
+                                        $query->whereNull('date_fin')
+                                            ->orWhere('date_fin', '>=', now());
+                                    })
+                                    ->first();
+
+                                $price = $tarification ? $tarification->tarification->price : 0;
+                                $montantPrestation = $price * $prestation['quantity'];
+                                $montantTotal += $montantPrestation;
+
+                                $partAssureurPrestation = round($montantPrestation * $taux / 100, 2);
+                                $partAssureurTotal += $partAssureurPrestation;
+
+                                $prestationsData[$prestation['id']] = [
+                                    'quantity' => $prestation['quantity'],
+                                    'taux_applicable' => $taux,
+                                    'montant_prestation' => $montantPrestation,
+                                ];
+                            }
+
+                            // Calcul du taux moyen des prestations
+                            $tauxMoyen = $nombrePrestations > 0 ? round($tauxTotal / $nombrePrestations, 2) : 0;
+
+                            $partClient = round($montantTotal - $partAssureurTotal, 2);
+
+                            $facture->montant_total = $montantTotal;
+                            $facture->taux_assurance = $tauxMoyen; // Taux moyen des prestations
+                            $facture->part_assureur = $partAssureurTotal;
+                            $facture->part_client = $partClient; // Montant que le patient doit payer
+                            $facture->montant_a_payer = $partClient;
+                            $facture->save();
+
+                            $facture->prestations()->sync($prestationsData);
                         } else {
                             // Si le patient est assuré mais que l'assurance n'est pas active, facture standard
                             $facture = new Facture();
@@ -529,9 +681,8 @@ class ReceptionService implements ReceptionInterface
                             $facture->prestations()->sync($prestationsMap);
                         }
                     }
-
-                    // Logique pour les patients abonnés ou assurés avec taux partiel
-                    if ($type == "abonné" || ($type == "assuré" && $assurance && $assurance->is_active && !$assurance->taux_globale)) {
+                    // Logique pour les patients abonnés
+                    elseif ($type == "abonné") {
                         $assurance = Assurance::where('patient_id', $receptionData['patient_id'])
                             ->latest('created_at')
                             ->first();
@@ -547,6 +698,8 @@ class ReceptionService implements ReceptionInterface
                             $montantTotal = 0;
                             $partAssureurTotal = 0;
                             $prestationsData = [];
+                            $tauxTotal = 0;
+                            $nombrePrestations = count($prestations);
 
                             foreach ($prestations as $prestation) {
                                 $assurancePrestation = AssurancePrestation::where('assurance_id', $assurance->id)
@@ -554,6 +707,7 @@ class ReceptionService implements ReceptionInterface
                                     ->first();
 
                                 $taux = $assurancePrestation ? ($assurancePrestation->taux ?? 0) : 0;
+                                $tauxTotal += $taux; // Accumulation pour calcul de moyenne
 
                                 $tarification = PrestationTarification::where('prestation_id', $prestation['id'])
                                     ->where('status', 'active')
@@ -577,20 +731,23 @@ class ReceptionService implements ReceptionInterface
                                 ];
                             }
 
+                            // Calcul du taux moyen des prestations
+                            $tauxMoyen = $nombrePrestations > 0 ? round($tauxTotal / $nombrePrestations, 2) : 0;
+
                             $partClient = round($montantTotal - $partAssureurTotal, 2);
 
                             $facture->montant_total = $montantTotal;
+                            $facture->taux_assurance = $tauxMoyen; // Taux moyen des prestations
                             $facture->part_assureur = $partAssureurTotal;
-                            $facture->part_client = $partClient;
+                            $facture->part_client = $partClient; // Montant que le patient doit payer
                             $facture->montant_a_payer = $partClient;
                             $facture->save();
 
                             $facture->prestations()->sync($prestationsData);
                         }
                     }
-
                     // Logique pour les patients standard
-                    if ($type == "standard") {
+                    elseif ($type == "standard") {
                         $facture = new Facture();
                         $facture->patient_id = $receptionData['patient_id'];
                         $facture->reception_id = $reception->id;
@@ -650,7 +807,7 @@ class ReceptionService implements ReceptionInterface
             $today = now()->startOfDay();
             $departmentId = $this->getDepartmentId();
 
-            $receptions = Reception::with($this->relations)
+            $receptions = Reception::with($this->relations2)
                 ->whereDate('created_at', $today)
                 ->where('department_id', $departmentId)
                 ->orderBy('created_at', 'desc')

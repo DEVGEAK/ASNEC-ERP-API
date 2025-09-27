@@ -32,7 +32,6 @@ class AssurancePatientService implements AssurancePatientInterface
         ],
         "assurance_prestations.prestation"=>[
             "type_prestation",
-            "categorie_prestation",
             "tarifications"
         ],
     ];
