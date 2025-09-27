@@ -17,7 +17,7 @@ class DepartmentPrestationSeeder extends Seeder
         ];
 
         foreach ($departments as $data) {
-            DB::table('department_prestation')->insert($data);
+            //DB::table('department_prestation')->insert($data);
         }
     }
 }
