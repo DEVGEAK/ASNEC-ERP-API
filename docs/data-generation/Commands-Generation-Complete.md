@@ -58,7 +58,26 @@ echo "yes" | php artisan rendezvous:generate --count=1000
 - `--batch=N` : Taille des lots de traitement (défaut: 100)
 - `--force` : Forcer même si des données existent
 
-### 4. 🏷️ Génération de Catégories, Prestations et Tarifications
+### 4. 🏥 Génération de Départements
+```bash
+# Commande de base (30 départements)
+php artisan departments:generate
+
+# Génération personnalisée
+php artisan departments:generate --departments=50
+
+# Forcer la génération
+php artisan departments:generate --departments=30 --force
+
+# Avec confirmation automatique
+echo "yes" | php artisan departments:generate --departments=40
+```
+
+**Options :**
+- `--departments=N` : Nombre de départements à générer (défaut: 30)
+- `--force` : Forcer même si des données existent
+
+### 5. 🏷️ Génération de Catégories, Prestations et Tarifications
 ```bash
 # Commande de base (20 catégories, 50 catégories-biens, 200 prestations)
 php artisan categories-prestations:generate
@@ -87,6 +106,7 @@ echo "yes" | php artisan categories-prestations:generate --categories=30 --categ
 
 ### 🧪 Setup de test (rapide)
 ```bash
+echo "yes" | php artisan departments:generate --departments=15
 echo "yes" | php artisan patients:generate --count=50
 echo "yes" | php artisan categories-prestations:generate --categories=5 --categories-biens=10 --prestations=30 --with-tarifications
 echo "yes" | php artisan receptions:generate --count=30
@@ -95,6 +115,7 @@ echo "yes" | php artisan rendezvous:generate --count=50
 
 ### 💻 Setup de développement
 ```bash
+echo "yes" | php artisan departments:generate --departments=25
 echo "yes" | php artisan patients:generate --count=200
 echo "yes" | php artisan categories-prestations:generate --categories=15 --categories-biens=30 --prestations=100 --with-tarifications
 echo "yes" | php artisan receptions:generate --count=100 --batch=50
@@ -103,6 +124,7 @@ echo "yes" | php artisan rendezvous:generate --count=300
 
 ### 🎯 Setup de démonstration
 ```bash
+echo "yes" | php artisan departments:generate --departments=40
 echo "yes" | php artisan patients:generate --count=300
 echo "yes" | php artisan categories-prestations:generate --categories=20 --categories-biens=50 --prestations=200 --with-tarifications
 echo "yes" | php artisan receptions:generate --count=200 --batch=50
@@ -111,6 +133,7 @@ echo "yes" | php artisan rendezvous:generate --count=500
 
 ### ⚡ Setup de performance (gros volume)
 ```bash
+echo "yes" | php artisan departments:generate --departments=60
 echo "yes" | php artisan patients:generate --count=1000
 echo "yes" | php artisan categories-prestations:generate --categories=50 --categories-biens=100 --prestations=800 --with-tarifications
 echo "yes" | php artisan receptions:generate --count=500 --batch=100
@@ -165,6 +188,16 @@ echo "yes" | php artisan rendezvous:generate --count=500
 - **Relations** : Patients, agents, départements
 - **États** : Normal/urgent, prévu/effectué/annulé/reporté
 - **Rappels** : Dates de rappel pour SMS automatiques
+
+### Départements
+- **Types de départements** : DIRECTION, SERVICE, UNITE, ENTREPOT, PARTENAIRE_PRESCRIPTEUR
+- **Services médicaux** : Cardiologie, Neurologie, Pédiatrie, Gynécologie, Chirurgie, etc.
+- **Unités spécialisées** : Soins Intensifs, Néonatologie, Hémodialyse, Urgences, etc.
+- **Services administratifs** : Direction, Admissions, Facturation, Informatique, etc.
+- **Entrepôts** : Pharmacie Centrale, Matériel Médical, avec types CENTRALE/RELAIS
+- **Hiérarchie** : 70% départements principaux, 30% sous-départements
+- **Localisation** : Coordonnées GPS, adresses, téléphones
+- **État** : Actifs/inactifs, visibles à l'accueil, en travaux
 
 ### Catégories, Prestations et Tarifications
 - **Catégories prestations** : 8 types prédéfinis (consultations, examens, soins, médicaments, chirurgie, hospitalisation, rééducation, prévention)

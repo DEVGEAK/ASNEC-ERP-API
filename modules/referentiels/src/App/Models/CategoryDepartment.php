@@ -12,6 +12,11 @@ class CategoryDepartment extends Model
 
     protected $guarded = [];
 
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\CategoryDepartmentFactory::new();
+    }
+
     public function departments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Department::class);

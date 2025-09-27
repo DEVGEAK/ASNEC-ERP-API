@@ -14,6 +14,11 @@ class TypeDepartment extends Model
 
     protected $guarded = [];
 
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\TypeDepartmentFactory::new();
+    }
+
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(\Asnec\Users\app\Models\User::class, "created_by");

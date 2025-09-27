@@ -17,6 +17,11 @@ class Department extends Model
 
     protected $guarded = [];
 
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\DepartmentFactory::new();
+    }
+
     protected $casts = [
         'status' => 'boolean',
         'visible_acceuil' => 'boolean',
