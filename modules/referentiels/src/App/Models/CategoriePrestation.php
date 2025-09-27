@@ -41,9 +41,9 @@ class CategoriePrestation extends Model
         return $prefix . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
     }
 
-    public function prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function prestations(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
     {
-        return $this->hasMany(Prestation::class);
+        return $this->hasManyThrough(Prestation::class, CategoryBienService::class, 'categorie_prestation_id', 'categories_bien_service_id');
     }
 
     public function categoriesBienServices(): \Illuminate\Database\Eloquent\Relations\HasMany
