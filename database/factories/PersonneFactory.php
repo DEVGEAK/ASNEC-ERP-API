@@ -26,14 +26,14 @@ class PersonneFactory extends Factory
         $sexe = $this->faker->randomElement(['M', 'F']);
         $nom = $sexe === 'M' ? $this->faker->lastName() : $this->faker->lastName();
         $prenom = $sexe === 'M' ? $this->faker->firstNameMale() : $this->faker->firstNameFemale();
-        
+
         return [
             'nom' => strtoupper($nom),
             'prenom' => ucfirst(strtolower($prenom)),
             'sexe' => $sexe,
             'date_naissance' => $this->faker->dateTimeBetween('-80 years', '-18 years'),
             'lieu_naissance' => $this->faker->city(),
-            'etat_civil' => $this->faker->randomElement(['Célibataire', 'Concubinage', 'Marié', 'Veuf(ve)']),
+            'etat_civil' => $this->faker->randomElement($this->getEtatCivilValues()),
             'groupe_sanguin' => $this->faker->randomElement(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']),
             'statut_vie' => 'en vie',
             'nom_pere' => strtoupper($this->faker->lastName()),
@@ -77,5 +77,32 @@ class PersonneFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'date_naissance' => $this->faker->dateTimeBetween('-80 years', '-18 years'),
         ]);
+    }
+
+    /**
+     * Récupère les valeurs enum autorisées pour etat_civil depuis la base de données
+     */
+    private function getEtatCivilValues(): array
+    {
+        try {
+            $result = \Illuminate\Support\Facades\DB::select('SHOW COLUMNS FROM personnes WHERE Field = "etat_civil"');
+
+            if (!empty($result)) {
+                // Extraire les valeurs de l'enum : enum('val1','val2','val3')
+                $enumString = $result[0]->Type;
+                preg_match('/enum\((.*)\)/', $enumString, $matches);
+
+                if (isset($matches[1])) {
+                    // Convertir 'val1','val2','val3' en ['val1', 'val2', 'val3']
+                    $values = str_getcsv($matches[1], ',', "'");
+                    return $values;
+                }
+            }
+        } catch (\Exception $e) {
+            // En cas d'erreur, fallback sur les valeurs par défaut
+        }
+
+        // Fallback par défaut si la récupération échoue
+        return ['Célibataire', 'Concubinage', 'Marié', 'Veuf(ve)'];
     }
 } 
