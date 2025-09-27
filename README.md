@@ -20,3 +20,5 @@ php artisan referentiel:seed
 php artisan passport:client --personal
 
 php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose
+
+php artisan patients:generate --count=300 --batch=100

@@ -36,15 +36,15 @@ class ReceptionFactory extends Factory
             'relation' => $this->faker->optional(0.3)->randomElement([
                 'Conjoint(e)', 'Ami(e)', 'Frère', 'Soeur', 'Enfant', 'Autre parent'
             ]),
-            'motif_reference' => $this->faker->optional(0.4)->randomElement([
+            'reference_motif' => $this->faker->optional(0.4)->randomElement([
                 'Consultation spécialisée', 'Examens complémentaires', 'Suivi médical', 'Urgence', 'Contrôle post-opératoire', 'Vaccination', 'Bilan de santé'
             ]),
-            'structure_id_reference' => Department::inRandomOrder()->first()?->id,
+            'reference_structure_id' => Department::inRandomOrder()->first()?->id,
             'department_id' => Department::inRandomOrder()->first()?->id,
             'type_arrive' => $this->faker->randomElement(['Référence', 'Auto-référe', 'Contre référés']),
             'type_reception' => $this->faker->randomElement(['Ordinaire', 'Urgences']),
-            'numero_ticket' => $this->faker->unique()->numerify('TK####'),
-            'nep' => $this->faker->unique()->numerify('NEP#######'),
+            'numero_ticket' => 'TK' . microtime(true) * 10000 . $this->faker->randomNumber(2, true),
+            'nep' => 'NEP' . microtime(true) * 10000 . $this->faker->randomNumber(3, true),
             'status' => $this->faker->randomElement(['AC', 'NC']), // Actif, Non conforme
             'urgence' => $this->faker->boolean(15), // 15% de chance d'être en urgence
             'urgence_motif' => null,
