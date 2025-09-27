@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('modele', 100)->nullable();
             $table->string('numero_serie', 100)->nullable()->unique();
             $table->unsignedBigInteger('type_equipement_id');
-            $table->enum('statut', ['actif', 'maintenance', 'hors_service'])->default('actif');
+            $table->enum('statut', ['fonctionnel', 'maintenance', 'hors_service','en_panne','en_test'])->default('fonctionnel');
             $table->date('date_installation')->nullable();
             $table->date('date_derniere_maintenance')->nullable();
             $table->date('date_prochaine_maintenance')->nullable();

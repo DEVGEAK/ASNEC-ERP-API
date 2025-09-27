@@ -26,6 +26,7 @@ class UpdatePersonneRequest extends FormRequest
             'prenom' => ['required', 'string', 'max:255'],
             'date_naissance' => ['nullable', 'date'],
             'lieu_naissance' => ['nullable', 'string', 'max:255'],
+            'etat_civil' => ['nullable', 'string', 'in:Célibataire,Concubinage,Marié(e),Veuf(ve)'],
             'sexe' => ['required', 'string', 'max:15'],
             'groupe_sanguin' => ['nullable', 'string', 'max:15'],
             'statut_vie' => ['nullable', 'string', 'max:255'],
@@ -53,6 +54,7 @@ class UpdatePersonneRequest extends FormRequest
             'prenom.required' => 'Le prenom est obligatoire',
             'date_naissance.required' => 'La date de naissance est obligatoire',
             'sexe.required' => 'Le sexe est obligatoire',
+            'etat_civil.in' => 'L\'état civil doit être : Célibataire, Concubinage, Marié(e), ou Veuf(ve)',
         ];
     }
 }

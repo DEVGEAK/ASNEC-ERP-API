@@ -25,7 +25,7 @@ class Equipement extends Model
     /**
      * Les valeurs autorisées pour les enums
      */
-    public const STATUT_OPTIONS = ['actif', 'maintenance', 'hors_service'];
+    public const STATUT_OPTIONS = ['fonctionnel', 'maintenance', 'hors_service', 'en_panne', 'en_test'];
 
     /**
      * Relations
@@ -122,9 +122,11 @@ class Equipement extends Model
     public function getFormattedStatutAttribute()
     {
         return match($this->statut) {
-            'actif' => 'Actif',
+            'fonctionnel' => 'Fonctionnel',
             'maintenance' => 'En maintenance',
             'hors_service' => 'Hors service',
+            'en_panne' => 'En panne',
+            'en_test' => 'En test',
             default => $this->statut
         };
     }
@@ -133,7 +135,7 @@ class Equipement extends Model
     {
         return $this->date_prochaine_maintenance && 
                $this->date_prochaine_maintenance < now() && 
-               $this->statut === 'actif';
+               $this->statut === 'fonctionnel';
     }
 
     public function getDaysUntilMaintenanceAttribute()
@@ -156,6 +158,10 @@ class Equipement extends Model
             if (auth()->check()) {
                 $model->created_by = auth()->id();
             }
+            // Génération automatique du code si absent
+            if (empty($model->code_equipement)) {
+                $model->code_equipement = self::generateSystemCode();
+            }
         });
 
         static::updating(function ($model) {
@@ -170,5 +176,16 @@ class Equipement extends Model
                 $model->save();
             }
         });
+    }
+
+    /**
+     * Génère un code système unique pour l'équipement
+     */
+    public static function generateSystemCode(): string
+    {
+        $prefix = 'EQP';
+        $last = self::withTrashed()->orderBy('id_equipement', 'desc')->first();
+        $nextNumber = $last ? ((int) $last->id_equipement + 1) : 1;
+        return $prefix . str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
     }
 }

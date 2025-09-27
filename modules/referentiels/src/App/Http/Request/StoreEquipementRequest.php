@@ -27,7 +27,7 @@ class StoreEquipementRequest extends FormRequest
             'modele' => 'nullable|string|max:100',
             'numero_serie' => 'nullable|string|max:100|unique:equipements,numero_serie',
             'type_equipement_id' => 'required|integer|exists:type_equipements,id_type_equipement',
-            'statut' => ['required', Rule::in(['actif', 'maintenance', 'hors_service'])],
+            'statut' => ['required', Rule::in(['fonctionnel', 'maintenance', 'hors_service', 'en_panne', 'en_test'])],
             'date_installation' => 'nullable|date',
             'date_derniere_maintenance' => 'nullable|date',
             'date_prochaine_maintenance' => 'nullable|date',
@@ -56,7 +56,7 @@ class StoreEquipementRequest extends FormRequest
             'type_equipement_id.required' => 'Le type d\'équipement est obligatoire.',
             'type_equipement_id.exists' => 'Le type d\'équipement sélectionné n\'existe pas.',
             'statut.required' => 'Le statut est obligatoire.',
-            'statut.in' => 'Le statut doit être actif, maintenance ou hors_service.',
+            'statut.in' => 'Le statut doit être fonctionnel, maintenance, hors_service, en_panne ou en_test.',
             'date_installation.date' => 'La date d\'installation doit être une date valide.',
             'date_derniere_maintenance.date' => 'La date de dernière maintenance doit être une date valide.',
             'date_prochaine_maintenance.date' => 'La date de prochaine maintenance doit être une date valide.',
@@ -75,7 +75,7 @@ class StoreEquipementRequest extends FormRequest
     {
         $this->merge([
             'actif' => $this->boolean('actif', true),
-            'statut' => $this->input('statut', 'actif'),
+            'statut' => $this->input('statut', 'fonctionnel'),
         ]);
     }
 }

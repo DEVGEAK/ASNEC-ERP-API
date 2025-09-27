@@ -21,7 +21,7 @@ return new class extends Migration
             $table->date("date_naissance")->nullable();
             $table->string("lieu_naissance")->nullable();
             $table->enum("sexe", ["M", "F"]);
-            $table->enum("etat_civil", ["Célibataire", "Concubinage", "Marié", "Veuf(ve)"])->nullable();
+            $table->enum("etat_civil", ["Célibataire", "Concubinage", "Marié(e)", "Veuf(ve)"])->nullable();
             $table->enum("groupe_sanguin", ["A+", "A-", "B+",
                 "B-", "AB+", "AB-", "O+", "O-"])->nullable();
             $table->enum("statut_vie", ["en vie", "décédé"])->default("en vie");
