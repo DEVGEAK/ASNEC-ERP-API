@@ -41,7 +41,7 @@ class PersonneFactory extends Factory
             'nom_mere' => strtoupper($this->faker->lastName()),
             'prenom_mere' => ucfirst(strtolower($this->faker->firstNameFemale())),
             'type_piece_identite' => $this->faker->randomElement(['CNI', 'Passeport', 'Permis de conduire', 'Autre']),
-            'numero_piece_identite' => $this->faker->unique()->numerify('##########'),
+            'numero_piece_identite' => time() . $this->faker->randomNumber(6, true),
             'nationnalite' => $this->faker->country(),
             'date_delivrance_piece_identite' => $this->faker->dateTimeBetween('-10 years', '-1 year'),
             'date_expiration_piece_identite' => $this->faker->dateTimeBetween('+1 year', '+10 years'),
