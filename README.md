@@ -22,3 +22,9 @@ php artisan passport:client --personal
 php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose
 
 php artisan patients:generate --count=300 --batch=100
+
+php artisan receptions:generate --count=300 --batch=100
+
+php artisan rendezvous:generate --count=300 --batch=100
+
+php artisan categories-prestations:generate --categories=100 --categories-biens=200 --prestations=1000

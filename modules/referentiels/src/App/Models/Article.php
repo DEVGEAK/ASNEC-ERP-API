@@ -13,6 +13,14 @@ class Article extends Model
 
     protected $guarded = [];
 
+    /**
+     * Create a new factory instance for the model.
+     */
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\ArticleFactory::new();
+    }
+
     protected static function boot()
     {
         parent::boot();

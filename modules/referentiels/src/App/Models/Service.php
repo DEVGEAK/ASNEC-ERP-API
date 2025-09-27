@@ -13,6 +13,14 @@ class Service extends Model
 
     protected $guarded = [];
 
+    /**
+     * Create a new factory instance for the model.
+     */
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\ServiceFactory::new();
+    }
+
     protected $casts = [
         'destine_vente' => 'boolean',
         'acompte_autorise' => 'boolean',

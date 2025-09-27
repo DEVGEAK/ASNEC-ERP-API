@@ -16,6 +16,11 @@ class PrestationTarification extends Model
 
     protected $guarded = [];
 
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\PrestationTarificationFactory::new();
+    }
+
     protected static function boot()
     {
         parent::boot();

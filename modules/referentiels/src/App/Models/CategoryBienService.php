@@ -12,8 +12,16 @@ class CategoryBienService extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'categories_bien_services';
-    
+
     protected $guarded = [];
+
+    /**
+     * Create a new factory instance for the model.
+     */
+    protected static function newFactory()
+    {
+        return \Asnec\Referentiels\database\factories\CategoryBienServiceFactory::new();
+    }
 
     protected $casts = [
         'actif' => 'boolean',
