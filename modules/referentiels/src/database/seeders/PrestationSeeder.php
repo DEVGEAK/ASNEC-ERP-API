@@ -22,7 +22,7 @@ class PrestationSeeder extends Seeder
         ];
 
         foreach ($prestations as $prestation) {
-            Prestation::create($prestation);
+            //Prestation::create($prestation);
         }
     }
 }
