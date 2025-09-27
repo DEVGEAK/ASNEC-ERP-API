@@ -42,7 +42,7 @@ class ArticleService implements ArticleInterface
                 // 1. Récupérer la catégorie bien/service pour obtenir le categorie_prestation_id
                 $categoryBienService = CategoryBienService::findOrFail($data['categories_bien_service_id']);
                 
-                // 2. Créer la prestation avec le categorie_prestation_id
+                // 2. Créer la prestation (sans categorie_prestation_id car cette colonne n'existe pas)
                 $prestationData = [
                     'name' => $data['designation'],
                     'description' => $data['description'] ?? null,
@@ -52,7 +52,7 @@ class ArticleService implements ArticleInterface
                     'is_active' => $data['is_active'] ?? true,
                     'destine_vente' => $data['destine_vente'] ?? false,
                     'acompte_autorise' => $data['acompte_autorise'] ?? true,
-                    'categorie_prestation_id' => $categoryBienService->categorie_prestation_id,
+                    'categories_bien_service_id' => $data['categories_bien_service_id'],
                     'created_by' => $this->getAuthenticatedUserId(),
                 ];
                 
@@ -103,9 +103,9 @@ class ArticleService implements ArticleInterface
                         'updated_by' => $this->getAuthenticatedUserId(),
                     ];
                     
-                    // Si la catégorie a changé, mettre à jour le categorie_prestation_id
+                    // Si la catégorie a changé, mettre à jour categories_bien_service_id
                     if ($newCategoryBienService) {
-                        $prestationData['categorie_prestation_id'] = $newCategoryBienService->categorie_prestation_id;
+                        $prestationData['categories_bien_service_id'] = $data['categories_bien_service_id'];
                     }
                     
                     $article->prestation->update($prestationData);
