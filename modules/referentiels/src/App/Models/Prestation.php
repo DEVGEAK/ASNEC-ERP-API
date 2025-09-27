@@ -79,9 +79,9 @@ class Prestation extends Model
             ->withTimestamps();
     }
 
-    public function categorie_prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function categories_bien_service(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(CategoriePrestation::class);
+        return $this->belongsTo(CategoryBienService::class);
     }
 
     public function paiements(): \Illuminate\Database\Eloquent\Relations\HasMany

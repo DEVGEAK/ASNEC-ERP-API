@@ -28,7 +28,7 @@ class UpdatePrestationRequest extends FormRequest
             "slug" => "nullable|string",
             "type" => "nullable|in:MEDICAMENT,SOIN,EXAMEN,PRESTATION",
             "duree_estimee" => "nullable|string",
-            "categorie_prestation_id" => "nullable|exists:categorie_prestations,id",
+            "categories_bien_service_id" => "nullable|exists:categories_bien_services,id",
             "type_prestation_comptable_id" => "nullable|exists:types_prestations_comptables,id",
             "is_active" => "sometimes|boolean",
             "is_free" => "sometimes|boolean",

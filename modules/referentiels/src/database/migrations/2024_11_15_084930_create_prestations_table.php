@@ -22,15 +22,15 @@ return new class extends Migration
             $table->string("type")->nullable();//ARTICLE, SERVICE
             $table->string("tag")->nullable();//EXAMEN, SOIN, MEDICAMENT, PRESTATION
             $table->enum("module", ["HEALTH", "ENTREPRISE"])->nullable();
-            $table->unsignedBigInteger("categorie_prestation_id")->nullable();
+            $table->unsignedBigInteger("categories_bien_service_id")->nullable();
             $table->boolean("is_active")->default(true);
             $table->boolean("destine_vente")->default(false);
             $table->boolean("acompte_autorise")->default(true);
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
 
-            $table->foreign("categorie_prestation_id")->references("id")
-                ->on("categorie_prestations")->cascadeOnDelete();
+            $table->foreign("categories_bien_service_id")->references("id")
+                ->on("categories_bien_services")->cascadeOnDelete();
             $table->timestamps();
             $table->softDeletes();
         });

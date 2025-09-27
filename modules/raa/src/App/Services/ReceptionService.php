@@ -28,7 +28,7 @@ class ReceptionService implements ReceptionInterface
         ],
         "structure_reference",
         "archived_by",
-        "admissions.department.category",
+        "admissions.department",
         "created_by",
         "updated_by",
         "parent",
@@ -141,6 +141,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture->status = "en attente";
                                 $facture->taux_assurance = $assurance->taux;
                                 $facture->taux_applicable = "taux global";
+                                $facture->created_by = $this->getAuthenticatedUserId();
 
                                 // Initialiser le montant total
                                 $montantTotal = 0;
@@ -187,6 +188,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture->reception_id = $reception->id;
                                 $facture->status = "en attente";
                                 $facture->taux_applicable = "standard";
+                                $facture->created_by = $this->getAuthenticatedUserId();
 
                                 $montantTotal = 0;
 
@@ -233,6 +235,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture->reception_id = $reception->id;
                                 $facture->status = "en attente";
                                 $facture->taux_applicable = "taux partiel";
+                                $facture->created_by = $this->getAuthenticatedUserId();
 
                                 $montantTotal = 0;
                                 $partAssureurTotal = 0;
@@ -296,6 +299,7 @@ class ReceptionService implements ReceptionInterface
                             $facture->reception_id = $reception->id;
                             $facture->status = "en attente";
                             $facture->taux_applicable = "standard";
+                            $facture->created_by = $this->getAuthenticatedUserId();
 
                             // Initialiser le montant total
                             $montantTotal = 0;
@@ -455,6 +459,7 @@ class ReceptionService implements ReceptionInterface
                             $facture->status = "en attente";
                             $facture->taux_assurance = $assurance->taux;
                             $facture->taux_applicable = "taux global";
+                            $facture->created_by = $this->getAuthenticatedUserId();
 
                             $montantTotal = 0;
                             $prestationsMap = collect($prestations)->mapWithKeys(function ($prestation) use (&$montantTotal) {
@@ -492,6 +497,7 @@ class ReceptionService implements ReceptionInterface
                             $facture->reception_id = $reception->id;
                             $facture->status = "en attente";
                             $facture->taux_applicable = "standard";
+                            $facture->created_by = $this->getAuthenticatedUserId();
 
                             $montantTotal = 0;
                             $prestationsMap = collect($prestations)->mapWithKeys(function ($prestation) use (&$montantTotal) {
@@ -536,6 +542,7 @@ class ReceptionService implements ReceptionInterface
                             $facture->reception_id = $reception->id;
                             $facture->status = "en attente";
                             $facture->taux_applicable = "taux partiel";
+                            $facture->created_by = $this->getAuthenticatedUserId();
 
                             $montantTotal = 0;
                             $partAssureurTotal = 0;
@@ -589,6 +596,7 @@ class ReceptionService implements ReceptionInterface
                         $facture->reception_id = $reception->id;
                         $facture->status = "en attente";
                         $facture->taux_applicable = "standard";
+                        $facture->created_by = $this->getAuthenticatedUserId();
 
                         $montantTotal = 0;
                         $prestationsMap = collect($prestations)->mapWithKeys(function ($prestation) use (&$montantTotal) {

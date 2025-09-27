@@ -15,7 +15,6 @@ class PrestationService implements PrestationInterface
     public $relations = [
         'departments',
         'tarifications',
-        'categorie_prestation',
         'current_tarification',
         'article' => [
             'categoryBienService',
