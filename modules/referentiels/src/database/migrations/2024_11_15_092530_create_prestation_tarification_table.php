@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -17,7 +18,7 @@ return new class extends Migration
             $table->unsignedBigInteger("tarification_id")->nullable();
             $table->enum("status", ["active", "expirée", "prochaine"])->default("active");
             $table->enum("type_tarif", ["standard", "vip"])->default("standard");
-            $table->date("date_fin")->nullable();
+            $table->date("date_fin")->default(DB::raw('DATE_ADD(NOW(), INTERVAL 2 YEAR)'));
 
             $table->foreign("prestation_id")->references("id")->on("prestations")->cascadeOnDelete();
             $table->foreign("tarification_id")->references("id")->on("tarifications")->cascadeOnDelete();
