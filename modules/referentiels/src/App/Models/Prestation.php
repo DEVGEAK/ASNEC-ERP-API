@@ -75,7 +75,7 @@ class Prestation extends Model
     {
         return $this->belongsToMany(Tarification::class, 'prestation_tarification',
             'prestation_id', 'tarification_id')
-            ->withPivot(['status', 'type_tarif'])
+            ->withPivot(['status', 'type_tarif', 'date_fin'])
             ->withTimestamps();
     }
 

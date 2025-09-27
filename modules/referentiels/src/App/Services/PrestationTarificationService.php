@@ -31,6 +31,11 @@ class PrestationTarificationService implements PrestationTarificationInterface
     public function createPrestationTarification(array $data)
     {
         try {
+            // Ajouter date_fin par défaut à +2 ans si elle n'est pas fournie
+            if (!isset($data['date_fin']) || empty($data['date_fin'])) {
+                $data['date_fin'] = now()->addYears(2)->format('Y-m-d');
+            }
+
             $prestationTarification = PrestationTarification::create($data);
             return $prestationTarification->load(['prestation', 'tarification']);
         } catch (\Exception $e) {

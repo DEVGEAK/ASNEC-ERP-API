@@ -16,6 +16,17 @@ class PrestationTarification extends Model
 
     protected $guarded = [];
 
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($model) {
+            if (empty($model->date_fin)) {
+                $model->date_fin = now()->addYears(2)->format('Y-m-d');
+            }
+        });
+    }
+
     public function prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Prestation::class, 'prestation_id');
