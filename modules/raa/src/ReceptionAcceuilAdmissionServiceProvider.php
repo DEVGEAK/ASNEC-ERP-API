@@ -2,6 +2,8 @@
 namespace Asnec\Raa;
 
 use Illuminate\Support\ServiceProvider;
+use Asnec\Raa\App\Console\Commands\SendReminderSmsCommand;
+use Asnec\Raa\App\Console\Commands\SendDayOfAppointmentSmsCommand;
 
 class ReceptionAcceuilAdmissionServiceProvider extends ServiceProvider
 {
@@ -19,6 +21,12 @@ class ReceptionAcceuilAdmissionServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-
+        // Enregistrer les commandes console
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                SendReminderSmsCommand::class,
+                SendDayOfAppointmentSmsCommand::class,
+            ]);
+        }
     }
 }
