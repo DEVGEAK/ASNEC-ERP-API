@@ -804,11 +804,11 @@ class ReceptionService implements ReceptionInterface
     public function showToDaysReceptions()
     {
         try {
-            $today = now()->startOfDay();
+            $thirtyDaysAgo = now()->subDays(30)->startOfDay();
             $departmentId = $this->getDepartmentId();
 
             $receptions = Reception::with($this->relations2)
-                ->whereDate('created_at', $today)
+                ->where('created_at', '>=', $thirtyDaysAgo)
                 ->where('department_id', $departmentId)
                 ->orderBy('created_at', 'desc')
                 ->orderBy('updated_at', 'desc')

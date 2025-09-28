@@ -68,6 +68,26 @@ class PatientService implements PatientInterface
             throw $e;
         }
     }
+    /*
+    public function showToDaysPatients(): \Illuminate\Database\Eloquent\Collection
+    {
+        try {
+            $thirtyDaysAgo = now()->subDays(30)->startOfDay();
+
+            $patients = Patient::with($this->relations2)
+                ->with(['patient_assurances.assurance' => function($query) {
+                    return $query->orderBy('created_at', 'desc');
+                }])
+                ->where('created_at', '>=', $thirtyDaysAgo)
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+            return $patients;
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+    */
     public function showToDaysPatients(): \Illuminate\Database\Eloquent\Collection
     {
         try {
