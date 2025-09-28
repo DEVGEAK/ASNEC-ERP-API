@@ -174,15 +174,11 @@ class RendezVousService implements RendezVousInterface
     public function showToDaysRendezvous(): mixed
     {
         try {
-            $today = now()->format('Y-m-d');
-
             $rendez_vous = RendezVous::with($this->relations)
-                ->whereDate('created_at', $today)
-                ->orderBy("created_at", "desc")
+                ->where('statut', 'Prévu')
                 ->get();
             return $rendez_vous;
         } catch (\Exception $e) {
-            // Log de l'erreur recommandé
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
         }
