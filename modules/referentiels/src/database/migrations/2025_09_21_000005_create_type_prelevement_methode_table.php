@@ -24,7 +24,7 @@ return new class extends Migration
                 ->onDelete('cascade');
 
             $table->foreign('id_methode')
-                ->references('id_methode')->on('methode_analyses')
+                ->references('id')->on('methode_analyses')
                 ->onDelete('cascade');
 
             // Index composite pour éviter les doublons et améliorer les performances

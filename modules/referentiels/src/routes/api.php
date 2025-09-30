@@ -42,6 +42,7 @@ use Asnec\Referentiels\App\Http\Controllers\MaintenanceEquipementController;
 use Asnec\Referentiels\App\Http\Controllers\ExamenTypePrelevementContenantController;
 use Asnec\Referentiels\App\Http\Controllers\CategorieExamenController;
 use Asnec\Referentiels\App\Http\Controllers\TypeResultatController;
+use Asnec\Referentiels\App\Http\Controllers\ExamenController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -604,6 +605,32 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/statistics', [TypeResultatController::class, 'statistics']);
             Route::get('/check-code', [TypeResultatController::class, 'checkCode']);
             Route::put('/{id}/toggle-status', [TypeResultatController::class, 'toggleStatus']);
+        });
+
+        // Routes CRUD pour les examens
+        Route::prefix('examens')->group(function () {
+            // Routes CRUD de base
+            Route::get('/', [ExamenController::class, 'index']);
+            Route::post('/', [ExamenController::class, 'store']);
+
+            // Routes spécifiques aux examens (AVANT les routes avec {id})
+            Route::get('/active', [ExamenController::class, 'active']);
+            Route::get('/statistics', [ExamenController::class, 'statistics']);
+            Route::get('/options', [ExamenController::class, 'getOptions']);
+            Route::post('/search', [ExamenController::class, 'search']);
+            Route::get('/check-code-examen', [ExamenController::class, 'checkCodeExamen']);
+            Route::get('/categorie/{categorieId}', [ExamenController::class, 'getByCategorie']);
+            Route::post('/{id}/duplicate', [ExamenController::class, 'duplicate']);
+            Route::get('/{id}/validate-production', [ExamenController::class, 'validateForProduction']);
+            Route::get('/{id}/parametres', [ExamenController::class, 'getParametres']);
+            Route::put('/{id}/parametres', [ExamenController::class, 'updateParametres']);
+            Route::get('/{id}/conditions-preanalytiques', [ExamenController::class, 'getConditionsPreanalytiques']);
+            Route::put('/{id}/toggle-status', [ExamenController::class, 'toggleStatus']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ExamenController::class, 'show']);
+            Route::put('/{id}', [ExamenController::class, 'update']);
+            Route::delete('/{id}', [ExamenController::class, 'destroy']);
         });
 
     });

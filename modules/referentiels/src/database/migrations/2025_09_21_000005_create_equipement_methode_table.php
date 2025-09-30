@@ -27,7 +27,7 @@ return new class extends Migration
 
             // Clés étrangères
             $table->foreign('id_equipement')->references('id_equipement')->on('equipements')->onDelete('cascade');
-            $table->foreign('id_methode')->references('id_methode')->on('methode_analyses')->onDelete('cascade');
+            $table->foreign('id_methode')->references('id')->on('methode_analyses')->onDelete('cascade');
 
             // Contrainte d'unicité
             $table->unique(['id_equipement', 'id_methode']);
