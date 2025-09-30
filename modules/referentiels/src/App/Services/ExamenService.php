@@ -77,6 +77,8 @@ class ExamenService
             'parametres.reglesInterpretation',
             'parametres.modelesCommentaires',
             'conditionsPreanalytiques',
+            'modelesCommentaires',
+            'reglesInterpretation',
             'createdBy',
             'updatedBy'
         ])->findOrFail($id);
@@ -88,11 +90,17 @@ class ExamenService
     public function createExamen(array $data): Examen
     {
         return DB::transaction(function () use ($data) {
+            \Log::info('🚀 Début création examen', ['data' => $data]);
+
             // 1. CRÉER LA PRESTATION EN PREMIER (OBLIGATOIRE)
+            \Log::info('📝 Création prestation...');
             $prestation = $this->createPrestation($data);
+            \Log::info('✅ Prestation créée', ['prestation_id' => $prestation->id]);
 
             // 2. CRÉER L'EXAMEN
+            \Log::info('📝 Création examen...');
             $examen = $this->createExamenEntity($data['examen'], $prestation->id);
+            \Log::info('✅ Examen créé', ['examen_id' => $examen->id]);
 
             // 3. CRÉER LES PARAMÈTRES ET LEURS RELATIONS
             if (isset($data['parametres']) && is_array($data['parametres'])) {
@@ -102,10 +110,15 @@ class ExamenService
             }
 
             // 4. CRÉER LES CONDITIONS PRÉANALYTIQUES
+            \Log::info('📝 Création conditions préanalytiques...');
             if (isset($data['conditions_preanalytiques']) && is_array($data['conditions_preanalytiques'])) {
+                \Log::info('📋 Données conditions préanalytiques', ['conditions' => $data['conditions_preanalytiques']]);
                 foreach ($data['conditions_preanalytiques'] as $conditionData) {
-                    $this->createConditionPreanalytique($examen->id, $conditionData);
+                    $condition = $this->createConditionPreanalytique($examen->id, $conditionData);
+                    \Log::info('✅ Condition préanalytique créée', ['condition_id' => $condition->id]);
                 }
+            } else {
+                \Log::warning('⚠️ Aucune condition préanalytique fournie');
             }
 
             return $this->getExamenById($examen->id);
@@ -117,15 +130,32 @@ class ExamenService
      */
     private function createPrestation(array $data): Prestation
     {
+        \Log::info('📋 Données reçues pour prestation', ['prestation_data' => $data['prestation'] ?? 'non fournie']);
+
         $prestationData = [
-            'categorie_bien_service_id' => $data['examen']['categorie_bien_service_id'],
-            'type' => 'SERVICE',
-            'tag' => 'EXAMEN',
-            'prix' => null, // Géré ailleurs
-            'actif' => $data['examen']['actif'] ?? true
+            'categories_bien_service_id' => $data['prestation']['categorie_bien_service_id'] ?? null,
+            'name' => $data['examen']['libelle'] ?? 'Prestation Examen',
+            'type' => $data['prestation']['type'] ?? 'EXAMEN',
+            'tag' => $data['prestation']['tag'] ?? $data['examen']['code'] ?? 'EXAMEN',
+            'prix' => $data['prestation']['prix'] ?? null,
+            'is_active' => $data['prestation']['actif'] ?? true
         ];
 
-        return Prestation::create($prestationData);
+        \Log::info('📦 Données prestation finales', ['prestationData' => $prestationData]);
+
+        try {
+            \Log::info('🔄 Tentative de création prestation...');
+            $prestation = Prestation::create($prestationData);
+            \Log::info('✅ Prestation sauvegardée', ['prestation' => $prestation->toArray()]);
+            return $prestation;
+        } catch (\Exception $e) {
+            \Log::error('❌ Erreur lors de la création prestation', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'data' => $prestationData
+            ]);
+            throw $e;
+        }
     }
 
     /**
@@ -213,14 +243,21 @@ class ExamenService
         }
 
         // 7. Créer les modèles de commentaires (optionnel)
+        \Log::info('📝 Création modèles de commentaires...');
         if (isset($parametreData['modeles_commentaires']) && is_array($parametreData['modeles_commentaires'])) {
+            \Log::info('📋 Données modèles commentaires', ['modeles' => $parametreData['modeles_commentaires']]);
             foreach ($parametreData['modeles_commentaires'] as $modeleData) {
                 $modeleData['parametre_analyse_id'] = $parametre->id;
                 $modeleData['examen_id'] = $examen->id;
                 $modeleData['actif'] = $modeleData['actif'] ?? true;
                 $modeleData['utilisation_count'] = 0;
-                ModeleCommentaire::create($modeleData);
+
+                \Log::info('📦 Données modèle commentaire à créer', ['modeleData' => $modeleData]);
+                $modele = ModeleCommentaire::create($modeleData);
+                \Log::info('✅ Modèle commentaire créé', ['modele_id' => $modele->id]);
             }
+        } else {
+            \Log::warning('⚠️ Aucun modèle de commentaire fourni pour ce paramètre');
         }
 
         return $parametre;
@@ -255,8 +292,8 @@ class ExamenService
                 $prestationData = [
                     'actif' => $data['examen']['actif'] ?? $examen->actif
                 ];
-                if (isset($data['examen']['categorie_bien_service_id'])) {
-                    $prestationData['categorie_bien_service_id'] = $data['examen']['categorie_bien_service_id'];
+                if (isset($data['prestation']['categorie_bien_service_id'])) {
+                    $prestationData['categorie_bien_service_id'] = $data['prestation']['categorie_bien_service_id'];
                 }
                 $examen->prestation->update($prestationData);
             }

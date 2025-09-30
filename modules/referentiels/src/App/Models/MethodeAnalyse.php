@@ -11,7 +11,7 @@ class MethodeAnalyse extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $primaryKey = 'id_methode';
+    // protected $primaryKey = 'id'; // Utilise la clé primaire par défaut 'id'
     protected $guarded = [];
 
     protected $casts = [
@@ -32,7 +32,7 @@ class MethodeAnalyse extends Model
         return $this->belongsToMany(
             TypePrelevement::class,
             'type_prelevement_methode',
-            'id_methode',
+            'id',
             'id_type_prelevement'
         )->withPivot(['is_active'])->withTimestamps();
     }
@@ -47,7 +47,7 @@ class MethodeAnalyse extends Model
         return $this->belongsToMany(
             Equipement::class,
             'equipement_methode',
-            'id_methode',
+            'id',
             'id_equipement'
         )->withPivot(['is_active'])->withTimestamps();
     }

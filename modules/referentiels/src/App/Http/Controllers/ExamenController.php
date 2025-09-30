@@ -43,6 +43,7 @@ class ExamenController extends ApiResponse
             $examen = $this->examenService->getExamenById($id);
             return $this->sendSuccessResponse("Examen trouvé", $examen);
         } catch (Exception $e) {
+            \Log::error('❌ Erreur dans show controller:', ['error' => $e->getMessage()]);
             return $this->sendErrorResponse($e);
         }
     }

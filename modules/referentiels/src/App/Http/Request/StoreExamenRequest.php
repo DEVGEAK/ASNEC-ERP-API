@@ -24,7 +24,7 @@ class StoreExamenRequest extends FormRequest
             // Données de l'examen principal
             'examen.code' => 'required|string|max:20|unique:examens,code',
             'examen.libelle' => 'required|string|min:3|max:200',
-            'examen.categorie_bien_service_id' => 'required|integer|exists:categorie_bien_services,id',
+            'examen.categorie_examen_id' => 'required|integer|exists:categorie_examens,id',
             'examen.abreviation' => 'nullable|string|max:50',
             'examen.description' => 'nullable|string',
             'examen.type_examen' => 'required|in:Simple,Composite,Calcule,Tableau,Graphique',
@@ -35,6 +35,13 @@ class StoreExamenRequest extends FormRequest
             'examen.necessite_validation_biologiste' => 'boolean',
             'examen.template_rapport' => 'nullable|string|max:100',
             'examen.actif' => 'boolean',
+
+            // Données de la prestation
+            'prestation.type' => 'required|string|max:50',
+            'prestation.tag' => 'required|string|max:50',
+            'prestation.prix' => 'nullable|numeric|min:0',
+            'prestation.categorie_bien_service_id' => 'required|integer|exists:categories_bien_services,id',
+            'prestation.actif' => 'boolean',
 
             // Paramètres d'analyse
             'parametres' => 'required|array|min:1',
@@ -126,8 +133,15 @@ class StoreExamenRequest extends FormRequest
             'examen.libelle.min' => 'Le libellé doit contenir au moins 3 caractères',
             'examen.type_examen.required' => 'Le type d\'examen est obligatoire',
             'examen.type_examen.in' => 'Le type d\'examen doit être: Simple, Composite, Calcule, Tableau ou Graphique',
-            'examen.categorie_bien_service_id.required' => 'La catégorie d\'examen est obligatoire',
-            'examen.categorie_bien_service_id.exists' => 'La catégorie sélectionnée n\'existe pas',
+            'examen.categorie_examen_id.required' => 'La catégorie d\'examen est obligatoire',
+            'examen.categorie_examen_id.exists' => 'La catégorie sélectionnée n\'existe pas',
+
+            'prestation.type.required' => 'Le type de prestation est obligatoire',
+            'prestation.tag.required' => 'Le tag de prestation est obligatoire',
+            'prestation.prix.numeric' => 'Le prix doit être un nombre',
+            'prestation.prix.min' => 'Le prix ne peut pas être négatif',
+            'prestation.categorie_bien_service_id.required' => 'La catégorie de bien/service est obligatoire',
+            'prestation.categorie_bien_service_id.exists' => 'La catégorie de bien/service sélectionnée n\'existe pas',
 
             'parametres.required' => 'Au moins un paramètre est obligatoire',
             'parametres.min' => 'Au moins un paramètre est obligatoire',

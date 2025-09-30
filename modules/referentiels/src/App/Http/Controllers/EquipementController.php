@@ -261,7 +261,7 @@ class EquipementController extends ApiResponse
         try {
             $request->validate([
                 'methode_analyse_ids' => 'required|array',
-                'methode_analyse_ids.*' => 'integer|exists:methode_analyses,id_methode'
+                'methode_analyse_ids.*' => 'integer|exists:methode_analyses,id'
             ]);
 
             $equipement = $this->equipementService->associateToMethodesAnalyses(

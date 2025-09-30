@@ -226,7 +226,7 @@ class MethodeAnalyseService
         $query = MethodeAnalyse::where('code_methode', $codeMethode);
 
         if ($excludeId) {
-            $query->where('id_methode', '!=', $excludeId);
+            $query->where('id', '!=', $excludeId);
         }
 
         return $query->exists();

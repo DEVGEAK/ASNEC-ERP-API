@@ -250,7 +250,7 @@ class EquipementService
     public function getEquipementsByMethodeAnalyse(int $methodeAnalyseId): Collection
     {
         return Equipement::whereHas('methodesAnalyses', function ($query) use ($methodeAnalyseId) {
-            $query->where('id_methode', $methodeAnalyseId)
+            $query->where('id', $methodeAnalyseId)
                   ->where('is_active', true);
         })->actif()->orderBy('libelle')->get();
     }

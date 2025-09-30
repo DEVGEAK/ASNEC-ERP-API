@@ -31,7 +31,7 @@ class UpdateExamenRequest extends FormRequest
                 Rule::unique('examens', 'code')->ignore($examenId)
             ],
             'examen.libelle' => 'required|string|min:3|max:200',
-            'examen.categorie_bien_service_id' => 'required|integer|exists:categorie_bien_services,id',
+            'examen.categorie_examen_id' => 'required|integer|exists:categorie_examens,id',
             'examen.abreviation' => 'nullable|string|max:50',
             'examen.description' => 'nullable|string',
             'examen.type_examen' => 'required|in:Simple,Composite,Calcule,Tableau,Graphique',
@@ -156,8 +156,8 @@ class UpdateExamenRequest extends FormRequest
             'examen.libelle.min' => 'Le libellé doit contenir au moins 3 caractères',
             'examen.type_examen.required' => 'Le type d\'examen est obligatoire',
             'examen.type_examen.in' => 'Le type d\'examen doit être: Simple, Composite, Calcule, Tableau ou Graphique',
-            'examen.categorie_bien_service_id.required' => 'La catégorie d\'examen est obligatoire',
-            'examen.categorie_bien_service_id.exists' => 'La catégorie sélectionnée n\'existe pas',
+            'examen.categorie_examen_id.required' => 'La catégorie d\'examen est obligatoire',
+            'examen.categorie_examen_id.exists' => 'La catégorie sélectionnée n\'existe pas',
 
             'parametres.*.parametre.code.required' => 'Le code du paramètre est obligatoire',
             'parametres.*.parametre.libelle.required' => 'Le libellé du paramètre est obligatoire',

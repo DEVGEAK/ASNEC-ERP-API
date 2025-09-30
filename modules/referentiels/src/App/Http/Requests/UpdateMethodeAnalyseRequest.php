@@ -21,7 +21,7 @@ class UpdateMethodeAnalyseRequest extends FormRequest
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('methode_analyses', 'code_methode')->ignore($methodeId, 'id_methode')
+                Rule::unique('methode_analyses', 'code_methode')->ignore($methodeId)
             ],
             'libelle' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],

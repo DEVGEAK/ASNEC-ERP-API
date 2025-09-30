@@ -41,7 +41,7 @@ class Equipement extends Model
             MethodeAnalyse::class,
             'equipement_methode',
             'id_equipement',
-            'id_methode'
+            'id'
         )->withPivot(['is_active'])->withTimestamps();
     }
 

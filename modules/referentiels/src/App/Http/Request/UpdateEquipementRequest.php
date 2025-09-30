@@ -46,7 +46,7 @@ class UpdateEquipementRequest extends FormRequest
             'localisation' => 'nullable|string|max:255',
             'actif' => 'boolean',
             'methodes' => 'nullable|array',
-            'methodes.*' => 'integer|exists:methode_analyses,id_methode'
+            'methodes.*' => 'integer|exists:methode_analyses,id'
         ];
     }
 
