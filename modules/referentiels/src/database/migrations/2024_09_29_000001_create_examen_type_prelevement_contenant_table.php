@@ -35,11 +35,7 @@ return new class extends Migration
             $table->unique(['examen_id', 'type_prelevement_id', 'contenant_id'], 'unique_examen_type_contenant');
             $table->unique(['examen_id', 'ordre_priorite'], 'unique_examen_priorite');
 
-            // Clés étrangères
-            $table->foreign('type_prelevement_id')->references('id')->on('type_prelevements')->onDelete('cascade');
-            $table->foreign('contenant_id')->references('id_contenant')->on('contenants')->onDelete('cascade');
-            $table->foreign('created_by')->references('id')->on('users')->onDelete('set null');
-            $table->foreign('updated_by')->references('id')->on('users')->onDelete('set null');
+            // Clés étrangères ajoutées dans une migration ultérieure pour garantir l'ordre
         });
     }
 
