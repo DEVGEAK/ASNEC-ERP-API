@@ -25,8 +25,12 @@ php artisan patients:generate --count=300 --batch=100
 
 php artisan receptions:generate --count=300 --batch=100
 
-php artisan rendezvous:generate --count=300 --batch=100
+php artisan rendezvous:generate --count=700 --batch=100
 
 php artisan categories-prestations:generate --categories=100 --categories-biens=200 --prestations=1000
 
 php artisan departments:generate --departments=200
+
+php artisan create-module.php nomModule
+
+php create-module-structure.php nomdumodule

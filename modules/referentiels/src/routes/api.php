@@ -39,6 +39,9 @@ use Asnec\Referentiels\App\Http\Controllers\EquipementController;
 use Asnec\Referentiels\App\Http\Controllers\TypeTicketController;
 use Asnec\Referentiels\App\Http\Controllers\TicketController;
 use Asnec\Referentiels\App\Http\Controllers\MaintenanceEquipementController;
+use Asnec\Referentiels\App\Http\Controllers\ExamenTypePrelevementContenantController;
+use Asnec\Referentiels\App\Http\Controllers\CategorieExamenController;
+use Asnec\Referentiels\App\Http\Controllers\TypeResultatController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -550,6 +553,57 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/{id}', [MaintenanceEquipementController::class, 'getMaintenanceById']);
             Route::put('/{id}', [MaintenanceEquipementController::class, 'updateMaintenance']);
             Route::delete('/{id}', [MaintenanceEquipementController::class, 'deleteMaintenance']);
+        });
+
+        // Routes CRUD pour les configurations examen-type-prélèvement-contenant
+        Route::prefix('examen-type-prelevement-contenant')->group(function () {
+            // Routes CRUD de base
+            Route::get('/', [ExamenTypePrelevementContenantController::class, 'index']);
+            Route::get('/{id}', [ExamenTypePrelevementContenantController::class, 'show']);
+            Route::post('/', [ExamenTypePrelevementContenantController::class, 'store']);
+            Route::put('/{id}', [ExamenTypePrelevementContenantController::class, 'update']);
+            Route::delete('/{id}', [ExamenTypePrelevementContenantController::class, 'destroy']);
+
+            // Routes spéciales
+            Route::patch('/{id}/restore', [ExamenTypePrelevementContenantController::class, 'restore']);
+            Route::get('/examen/{examenId}', [ExamenTypePrelevementContenantController::class, 'getByExamen']);
+            Route::patch('/examen/{examenId}/reorder-priorities', [ExamenTypePrelevementContenantController::class, 'reorderPriorities']);
+            Route::post('/duplicate-configurations', [ExamenTypePrelevementContenantController::class, 'duplicateConfigurations']);
+        });
+
+        // Routes CRUD pour les catégories d'examens
+        Route::prefix('categorie-examens')->group(function () {
+            // Routes CRUD de base
+            Route::get('/', [CategorieExamenController::class, 'index']);
+            Route::get('/{id}', [CategorieExamenController::class, 'show']);
+            Route::post('/', [CategorieExamenController::class, 'store']);
+            Route::put('/{id}', [CategorieExamenController::class, 'update']);
+            Route::delete('/{id}', [CategorieExamenController::class, 'destroy']);
+
+            // Routes spéciales
+            Route::patch('/{id}/restore', [CategorieExamenController::class, 'restore']);
+            Route::get('/active', [CategorieExamenController::class, 'active']);
+            Route::get('/statistics', [CategorieExamenController::class, 'statistics']);
+            Route::get('/check-code', [CategorieExamenController::class, 'checkCode']);
+            Route::put('/{id}/toggle-status', [CategorieExamenController::class, 'toggleStatus']);
+            Route::get('/department/{departmentId}', [CategorieExamenController::class, 'getByDepartment']);
+        });
+
+        // Routes CRUD pour les types de résultats
+        Route::prefix('types-resultats')->group(function () {
+            // Routes CRUD de base
+            Route::get('/', [TypeResultatController::class, 'index']);
+            Route::get('/{id}', [TypeResultatController::class, 'show']);
+            Route::post('/', [TypeResultatController::class, 'store']);
+            Route::put('/{id}', [TypeResultatController::class, 'update']);
+            Route::delete('/{id}', [TypeResultatController::class, 'destroy']);
+
+            // Routes spéciales
+            Route::patch('/{id}/restore', [TypeResultatController::class, 'restore']);
+            Route::get('/active', [TypeResultatController::class, 'active']);
+            Route::get('/statistics', [TypeResultatController::class, 'statistics']);
+            Route::get('/check-code', [TypeResultatController::class, 'checkCode']);
+            Route::put('/{id}/toggle-status', [TypeResultatController::class, 'toggleStatus']);
         });
 
     });
