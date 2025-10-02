@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compte Rendu - Clairance Créatinine</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-bottom: 4px solid #5a67d8;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        .info-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 25px 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .info-block {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .info-block h3 {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 14px;
+        }
+        
+        .info-label {
+            color: #495057;
+            font-weight: 500;
+        }
+        
+        .info-value {
+            color: #212529;
+            font-weight: 600;
+        }
+        
+        .category-header {
+            background: #667eea;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-left: 5px solid #5a67d8;
+        }
+        
+        .results-section {
+            padding: 30px;
+        }
+        
+        .exam-title {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .exam-subtitle {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .section-title {
+            font-size: 15px;
+            color: #2d3748;
+            font-weight: 600;
+            margin: 25px 0 15px 0;
+            padding: 10px 15px;
+            background: #f7fafc;
+            border-left: 4px solid #667eea;
+        }
+        
+        .results-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 20px 0;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .results-table thead {
+            background: #f7fafc;
+        }
+        
+        .results-table th {
+            padding: 12px 15px;
+            text-align: left;
+            font-size: 12px;
+            font-weight: 600;
+            color: #4a5568;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .results-table td {
+            padding: 15px;
+            font-size: 14px;
+            color: #2d3748;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .results-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .results-table tbody tr:hover {
+            background: #f7fafc;
+        }
+        
+        .param-cell {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        
+        .result-cell {
+            font-size: 16px;
+            font-weight: 700;
+        }
+        
+        .result-normal {
+            color: #28a745;
+        }
+        
+        .result-anormal {
+            color: #ff6b6b;
+        }
+        
+        .unite-cell {
+            color: #6c757d;
+            font-size: 13px;
+        }
+        
+        .reference-cell {
+            color: #495057;
+            font-size: 13px;
+            background: #f8f9fa;
+        }
+        
+        .badge-calc {
+            display: inline-block;
+            background: #e7f3ff;
+            color: #0066cc;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+            text-transform: uppercase;
+        }
+        
+        .calc-highlight {
+            background: #fffbeb;
+            border-left: 4px solid #f59e0b;
+        }
+        
+        .calc-icon {
+            display: inline-block;
+            background: #f59e0b;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 24px;
+            font-size: 14px;
+            margin-right: 8px;
+        }
+        
+        .formula-box {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        
+        .formula-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4a5568;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .formula-title::before {
+            content: "∑";
+            font-size: 20px;
+            color: #667eea;
+            margin-right: 8px;
+        }
+        
+        .formula-content {
+            background: white;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e0;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #2d3748;
+            margin-bottom: 15px;
+        }
+        
+        .formula-vars {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .var-item {
+            background: white;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+            font-size: 13px;
+        }
+        
+        .var-label {
+            color: #6c757d;
+            font-weight: 500;
+        }
+        
+        .var-value {
+            color: #2d3748;
+            font-weight: 700;
+            margin-left: 5px;
+        }
+        
+        .interpretation-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .interpretation-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #856404;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .interpretation-title::before {
+            content: "▲";
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        .interpretation-content {
+            font-size: 14px;
+            color: #856404;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+        
+        .message-clinical {
+            background: #e7f3ff;
+            border-left: 4px solid #0066cc;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .message-clinical-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #004080;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+        
+        .message-clinical-content {
+            font-size: 13px;
+            color: #004080;
+            line-height: 1.8;
+        }
+        
+        .variations-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        
+        .variations-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+        }
+        
+        .variations-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .variations-list li {
+            padding: 8px 0;
+            color: #495057;
+            font-size: 13px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .variations-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .variations-list li::before {
+            content: "→";
+            color: #667eea;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        
+        .recommendations {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .recommendations-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #155724;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .recommendations-title::before {
+            content: "💡";
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        .recommendations-content {
+            font-size: 13px;
+            color: #155724;
+            line-height: 1.8;
+        }
+        
+        .recommendations-content ul {
+            margin-left: 20px;
+            margin-top: 5px;
+        }
+        
+        .recommendations-content li {
+            margin: 5px 0;
+        }
+        
+        .method-info {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 15px 20px;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+        
+        .method-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .method-content {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+            margin-top: 40px;
+            border-top: 2px solid #e9ecef;
+        }
+        
+        .signature-block {
+            text-align: center;
+        }
+        
+        .signature-line {
+            border-top: 2px solid #2d3748;
+            padding-top: 10px;
+            margin-top: 50px;
+        }
+        
+        .signature-title {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .signature-name {
+            font-size: 14px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .signature-date {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 3px;
+        }
+        
+        .footer {
+            background: #2d3748;
+            color: white;
+            padding: 15px 30px;
+            font-size: 11px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        
+        .footer p {
+            opacity: 0.9;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-validated {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-icon {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .status-validated {
+            background: #28a745;
+        }
+        
+        @media (max-width: 768px) {
+            .info-section, .signatures, .formula-vars {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>LABORATOIRE [NOM]</h1>
+            <p>COMPTE RENDU D'ANALYSES MÉDICALES</p>
+        </div>
+        
+        <div class="info-section">
+            <div class="info-block">
+                <h3>Informations Patient</h3>
+                <div class="info-row">
+                    <span class="info-label">Patient:</span>
+                    <span class="info-value">Mme KOFFI Marie</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Âge:</span>
+                    <span class="info-value">62 ans</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Sexe:</span>
+                    <span class="info-value">F</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Poids:</span>
+                    <span class="info-value">68 kg</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">N° dossier:</span>
+                    <span class="info-value">LAB-2025-002</span>
+                </div>
+            </div>
+            
+            <div class="info-block">
+                <h3>Informations Prescription</h3>
+                <div class="info-row">
+                    <span class="info-label">Prescripteur:</span>
+                    <span class="info-value">Dr. DIALLO</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date prélèvement:</span>
+                    <span class="info-value">15/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date rendu:</span>
+                    <span class="info-value">15/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Statut:</span>
+                    <span class="info-value">
+                        <span class="badge badge-validated">
+                            <span class="status-icon status-validated"></span>
+                            Validé
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="category-header">
+            🧬 BIOCHIMIE
+        </div>
+        
+        <div class="results-section">
+            <div class="exam-title">
+                FONCTION RÉNALE
+            </div>
+            <div class="exam-subtitle">
+                Formule de Cockcroft-Gault
+            </div>
+            
+            <!-- Paramètre mesuré -->
+            <div class="section-title">Paramètre</div>
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th style="width: 40%">Paramètre</th>
+                        <th style="width: 20%">Résultat</th>
+                        <th style="width: 15%">Unité</th>
+                        <th style="width: 25%">Valeurs référence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="param-cell">Créatinine sérique</td>
+                        <td class="result-cell result-normal">12.5</td>
+                        <td class="unite-cell">mg/l</td>
+                        <td class="reference-cell">(F: 6.0-12.0)</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <!-- Valeur calculée -->
+            <div class="section-title">
+                <span class="calc-icon">∑</span>
+                Clairance de la créatinine
+            </div>
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th style="width: 40%">Paramètre</th>
+                        <th style="width: 20%">Résultat</th>
+                        <th style="width: 15%">Unité</th>
+                        <th style="width: 25%">Valeurs référence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="calc-highlight">
+                        <td class="param-cell">
+                            Clairance calculée
+                            <span class="badge-calc">Calculé</span>
+                        </td>
+                        <td class="result-cell result-anormal">55.2</td>
+                        <td class="unite-cell">ml/min</td>
+                        <td class="reference-cell">(80-130)</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <!-- Formule de calcul -->
+            <div class="formula-box">
+                <div class="formula-title">Méthode de calcul</div>
+                <div class="formula-content">
+                    Clairance = ((140 - âge) × poids) / (créat × 0.814) × 0.85
+                </div>
+                <div class="formula-vars">
+                    <div class="var-item">
+                        <span class="var-label">Âge:</span>
+                        <span class="var-value">62 ans</span>
+                    </div>
+                    <div class="var-item">
+                        <span class="var-label">Poids:</span>
+                        <span class="var-value">68 kg</span>
+                    </div>
+                    <div class="var-item">
+                        <span class="var-label">Sexe:</span>
+                        <span class="var-value">Féminin (coefficient 0.85)</span>
+                    </div>
+                    <div class="var-item">
+                        <span class="var-label">Créatinine:</span>
+                        <span class="var-value">12.5 mg/l</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Interprétation -->
+            <div class="interpretation-box">
+                <div class="interpretation-title">▲ Interprétation</div>
+                <div class="interpretation-content">
+                    Insuffisance rénale modérée - Stade 3
+                </div>
+            </div>
+            
+            <!-- Message clinique -->
+            <div class="message-clinical">
+                <div class="message-clinical-title">Commentaire technique</div>
+                <div class="message-clinical-content">
+                    L'équation de Cockcroft-Gault permet d'estimer le débit de filtration glomérulaire (DFG) ajusté à 1,73m² de surface corporelle.
+                </div>
+            </div>
+            
+            <!-- Variations physiologiques -->
+            <div class="variations-box">
+                <div class="variations-title">Variations physiologiques</div>
+                <ul class="variations-list">
+                    <li>≥ 90 ml/min : Fonction rénale normale</li>
+                    <li>60 - 89 ml/min : Insuffisance rénale légère - Stade 2</li>
+                    <li>30 - 59 ml/min : Insuffisance rénale modérée - Stade 3</li>
+                    <li>&lt; 15 ml/min : Insuffisance rénale sévère</li>
+                </ul>
+            </div>
+            
+            <!-- Recommandations -->
+            <div class="recommendations">
+                <div class="recommendations-title">Recommandations</div>
+                <div class="recommendations-content">
+                    <ul>
+                        <li>Surveillance de la fonction rénale recommandée</li>
+                        <li>Adaptation des posologies médicamenteuses si nécessaire</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Méthode -->
+            <div class="method-info">
+                <div class="method-title">📋 Méthode d'analyse</div>
+                <div class="method-content">
+                    Créatinine sérique dosée par méthode Jaffé cinétique compensée
+                </div>
+            </div>
+        </div>
+        
+        <div class="signatures">
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Technicien</div>
+                    <div class="signature-name">Mme KOUASSI Marie</div>
+                    <div class="signature-date">Date validation: 15/01/2025 14:30</div>
+                </div>
+            </div>
+            
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Biologiste</div>
+                    <div class="signature-name">Dr. NGOMA Pierre</div>
+                    <div class="signature-date">Date validation: 15/01/2025 16:00</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>
+                Ce document est un compte rendu d'analyses médicales.<br>
+                Il doit être interprété par un médecin dans le cadre du contexte clinique du patient.<br>
+                Laboratoire agréé - Accréditation COFRAC N° XXX-XXX
+            </p>
+        </div>
+    </div>
+</body>
+</html>

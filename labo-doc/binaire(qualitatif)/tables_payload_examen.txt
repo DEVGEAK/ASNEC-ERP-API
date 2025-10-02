@@ -1,0 +1,466 @@
+# CONFIGURATION TYPE BINAIRE - TABLES ET CHAMPS
+
+## VUE D'ENSEMBLE
+
+Le type BINAIRE est utilisé pour les résultats Positif/Négatif (et parfois Douteux).
+Exemple typique: Test de grossesse (βHCG qualitatif)
+
+---
+
+## 1. TABLE: examens
+
+### Champs à renseigner
+
+```sql
+id                                  INT PK AUTO
+prestation_id                       INT FK → prestations.id (UNIQUE)
+code                                VARCHAR(20) UNIQUE
+libelle                             VARCHAR(200)
+categorie_bien_service_id           INT FK → categories_biens_services.id
+categorie_examen_id                 INT FK → categories_examens.id
+abreviation                         VARCHAR(50) NULLABLE
+description                         TEXT NULLABLE
+type_examen                         VARCHAR(50) = 'Simple'
+delai_rendu_heures                  INT DEFAULT 24
+a_jeun_requis                       BOOLEAN DEFAULT false
+instructions_patient                TEXT NULLABLE
+instructions_prelevement            TEXT NULLABLE
+necessite_validation_biologiste     BOOLEAN DEFAULT true
+template_rapport                    VARCHAR(100) NULLABLE
+actif                               BOOLEAN DEFAULT true
+created_at                          TIMESTAMP
+updated_at                          TIMESTAMP
+```
+
+### Valeurs spécifiques TYPE BINAIRE
+
+- **type_examen**: `'Simple'`
+- **delai_rendu_heures**: Généralement court (1-3h) pour tests rapides
+- **necessite_validation_biologiste**: `true` pour tests critiques
+
+---
+
+## 2. TABLE: parametres_analyse
+
+### Champs à renseigner
+
+```sql
+id                      INT PK AUTO
+code                    VARCHAR(20) UNIQUE
+libelle                 VARCHAR(100)
+unite                   VARCHAR(20) NULLABLE = NULL
+type_resultat_id        INT FK → types_resultats.id
+decimales               INT NULLABLE = NULL
+methode_analyse_id      INT FK → methodes_analyse.id NULLABLE
+description             TEXT NULLABLE
+actif                   BOOLEAN DEFAULT true
+created_at              TIMESTAMP
+updated_at              TIMESTAMP
+```
+
+### Valeurs spécifiques TYPE BINAIRE
+
+- **type_resultat_id**: ID correspondant au code `'BINAIRE'` dans types_resultats
+- **unite**: `NULL` (pas d'unité pour résultat binaire)
+- **decimales**: `NULL` (pas de décimales)
+- **methode_analyse_id**: Ex: FIA, Immunochromatographie
+
+---
+
+## 3. TABLE: parametres_configuration
+
+### Champs à renseigner
+
+```sql
+id                      INT PK AUTO
+parametre_analyse_id    INT FK → parametres_analyse.id (UNIQUE)
+format_saisie           VARCHAR(50)
+min_value               DECIMAL(10,2) NULLABLE = NULL
+max_value               DECIMAL(10,2) NULLABLE = NULL
+masque_saisie           VARCHAR(50) NULLABLE
+regex_validation        VARCHAR(255) NULLABLE
+placeholder             VARCHAR(100) NULLABLE
+aide_saisie             TEXT NULLABLE
+obligatoire             BOOLEAN DEFAULT true
+```
+
+### Valeurs spécifiques TYPE BINAIRE
+
+- **format_saisie**: `'radio'` (choix unique parmi 2-3 options)
+- **min_value**: `NULL`
+- **max_value**: `NULL`
+- **obligatoire**: `true` généralement
+
+---
+
+## 4. TABLE: valeurs_predefinies
+
+### Champs à renseigner
+
+```sql
+id                          INT PK AUTO
+parametre_analyse_id        INT FK → parametres_analyse.id
+valeur                      VARCHAR(200)
+code                        VARCHAR(20)
+ordre_affichage             INT
+interpretation              VARCHAR(50) NULLABLE
+couleur_affichage           VARCHAR(20) NULLABLE
+necessite_commentaire       BOOLEAN DEFAULT false
+actif                       BOOLEAN DEFAULT true
+```
+
+### Valeurs spécifiques TYPE BINAIRE
+
+**Option 1: Résultat simple (2 valeurs)**
+
+| valeur    | code | ordre | interpretation | couleur | necessite_commentaire |
+|-----------|------|-------|----------------|---------|----------------------|
+| Positif   | POS  | 1     | Positif        | green   | false                |
+| Négatif   | NEG  | 2     | Négatif        | gray    | false                |
+
+**Option 2: Résultat avec zone grise (3 valeurs)**
+
+| valeur    | code    | ordre | interpretation | couleur | necessite_commentaire |
+|-----------|---------|-------|----------------|---------|----------------------|
+| Positif   | POS     | 1     | Positif        | green   | false                |
+| Négatif   | NEG     | 2     | Négatif        | gray    | false                |
+| Douteux   | DOUTEUX | 3     | Douteux        | orange  | true                 |
+
+### Codes couleur recommandés
+
+- **Positif**: `'green'` (résultat confirmé)
+- **Négatif**: `'gray'` ou `'blue'` (absence)
+- **Douteux**: `'orange'` ou `'yellow'` (nécessite contrôle)
+
+---
+
+## 5. TABLE: examen_parametres
+
+### Champs à renseigner
+
+```sql
+id                          INT PK AUTO
+examen_id                   INT FK → examens.id
+parametre_analyse_id        INT FK → parametres_analyse.id
+groupe_id                   INT FK → groupes_parametres.id NULLABLE = NULL
+ordre_affichage             INT DEFAULT 1
+obligatoire                 BOOLEAN DEFAULT true
+afficher_dans_rapport       BOOLEAN DEFAULT true
+largeur_colonne             INT DEFAULT 100
+```
+
+### Valeurs spécifiques TYPE BINAIRE
+
+- **groupe_id**: `NULL` (type_examen='Simple')
+- **ordre_affichage**: `1` (généralement paramètre unique)
+- **obligatoire**: `true`
+
+---
+
+## 6. TABLE: modeles_commentaires
+
+### Champs à renseigner
+
+```sql
+id                          INT PK AUTO
+parametre_analyse_id        INT FK → parametres_analyse.id NULLABLE
+examen_id                   INT FK → examens.id NULLABLE
+titre                       VARCHAR(100)
+commentaire                 TEXT
+type_commentaire            ENUM('Technique', 'Clinique', 'Recommandation', 'Conclusion')
+conditions_affichage        JSON NULLABLE
+categorie                   VARCHAR(50) NULLABLE
+mots_cles                   VARCHAR(255) NULLABLE
+utilisation_count           INT DEFAULT 0
+actif                       BOOLEAN DEFAULT true
+```
+
+### Modèles TYPE BINAIRE (Exemple βHCG)
+
+**Commentaire 1: Résultat Positif**
+```json
+{
+    "titre": "Résultat positif",
+    "commentaire": "Présence de βHCG. Test en faveur d'une grossesse évolutive.",
+    "type_commentaire": "Clinique",
+    "conditions_affichage": {"valeur": "Positif"}
+}
+```
+
+**Commentaire 2: Résultat Négatif**
+```json
+{
+    "titre": "Résultat négatif",
+    "commentaire": "Absence de βHCG détectable. Grossesse peu probable.",
+    "type_commentaire": "Clinique",
+    "conditions_affichage": {"valeur": "Négatif"}
+}
+```
+
+**Commentaire 3: Résultat Douteux**
+```json
+{
+    "titre": "Résultat douteux",
+    "commentaire": "Résultat incertain. Il est recommandé de refaire le test 48-72h plus tard ou de doser les βHCG quantitatives.",
+    "type_commentaire": "Recommandation",
+    "conditions_affichage": {"valeur": "Douteux"}
+}
+```
+
+---
+
+## 7. TABLE: protocoles_examens (OPTIONNEL)
+
+### Champs à renseigner
+
+```sql
+id                      INT PK AUTO
+examen_id               INT FK → examens.id
+type_protocole          ENUM('PRELEVEMENT', 'PREPARATION', 'CONSERVATION', 'ANALYSE')
+titre                   VARCHAR(100)
+description             TEXT
+instructions            TEXT
+materiel_necessaire     TEXT NULLABLE
+duree_estimee           INT NULLABLE
+ordre                   INT
+actif                   BOOLEAN DEFAULT true
+```
+
+### Exemple TYPE BINAIRE
+
+```json
+{
+    "type_protocole": "PRELEVEMENT",
+    "titre": "Prélèvement sanguin",
+    "description": "Prélèvement veineux standard",
+    "instructions": "1. Identifier le patient\n2. Prélever 5ml sang veineux\n3. Tube sec ou EDTA\n4. Homogénéiser doucement",
+    "duree_estimee": 5,
+    "ordre": 1
+}
+```
+
+---
+
+## 8. TABLE: conditions_preanalytiques (OPTIONNEL)
+
+### Champs à renseigner
+
+```sql
+id                  INT PK AUTO
+examen_id           INT FK → examens.id
+type_condition      ENUM('JEJUNE', 'HEURE_PRELEVEMENT', 'MEDICAMENT', 'ACTIVITE_PHYSIQUE', 'HYDRATATION', 'AUTRE')
+description         TEXT
+obligatoire         BOOLEAN DEFAULT false
+message_patient     TEXT NULLABLE
+```
+
+### Exemple TYPE BINAIRE (généralement aucune condition)
+
+Pour test de grossesse: généralement **aucune condition préanalytique**
+
+Si besoin:
+```json
+{
+    "type_condition": "HEURE_PRELEVEMENT",
+    "description": "Test plus fiable sur les premières urines du matin",
+    "obligatoire": false,
+    "message_patient": "Pour un résultat optimal, effectuer le test le matin au réveil"
+}
+```
+
+---
+
+## TABLES NON UTILISÉES POUR TYPE BINAIRE
+
+Les tables suivantes **NE SONT PAS** utilisées pour le type BINAIRE:
+
+❌ **valeurs_reference** - Pas de normes numériques pour résultat binaire
+❌ **valeurs_critiques** - Pas de seuils critiques
+❌ **regles_interpretation** - Pas de conditions SQL (interprétation via valeurs_predefinies)
+❌ **formules_calcul** - Pas de calculs
+❌ **parametres_dependances** - Généralement pas de dépendances
+❌ **groupes_parametres** - Type Simple = pas de groupes
+❌ **tableaux_interpretation** - Pas de tableaux
+❌ **configurations_graphiques** - Pas de graphiques
+❌ **configurations_tableaux** - Pas de tableaux matriciels
+❌ **validations_croisees** - Généralement pas nécessaire (paramètre unique)
+
+---
+
+## PAYLOAD JSON COMPLET - EXEMPLE TYPE BINAIRE
+
+```json
+{
+  "examen": {
+    "code": "BHCG_QUAL",
+    "libelle": "β-HCG qualitatif (Test de grossesse)",
+    "categorie_bien_service_id": 2,
+    "categorie_examen_id": 3,
+    "type_examen": "Simple",
+    "delai_rendu_heures": 1,
+    "a_jeun_requis": false,
+    "necessite_validation_biologiste": true,
+    "actif": true
+  },
+  "parametres": [
+    {
+      "parametre": {
+        "code": "BHCG_QUAL",
+        "libelle": "β-HCG qualitatif",
+        "unite": null,
+        "type_resultat_id": 5,
+        "decimales": null,
+        "methode_analyse_id": 12
+      },
+      "configuration": {
+        "format_saisie": "radio",
+        "obligatoire": true
+      },
+      "liaison_examen": {
+        "ordre_affichage": 1,
+        "obligatoire": true,
+        "afficher_dans_rapport": true
+      },
+      "valeurs_predefinies": [
+        {
+          "valeur": "Positif",
+          "code": "POS",
+          "ordre_affichage": 1,
+          "interpretation": "Positif",
+          "couleur_affichage": "green",
+          "necessite_commentaire": false
+        },
+        {
+          "valeur": "Négatif",
+          "code": "NEG",
+          "ordre_affichage": 2,
+          "interpretation": "Négatif",
+          "couleur_affichage": "gray",
+          "necessite_commentaire": false
+        },
+        {
+          "valeur": "Douteux",
+          "code": "DOUTEUX",
+          "ordre_affichage": 3,
+          "interpretation": "Douteux",
+          "couleur_affichage": "orange",
+          "necessite_commentaire": true
+        }
+      ],
+      "modeles_commentaires": [
+        {
+          "titre": "Résultat positif",
+          "commentaire": "Présence de βHCG. Test en faveur d'une grossesse évolutive.",
+          "type_commentaire": "Clinique",
+          "conditions_affichage": {"valeur": "Positif"}
+        },
+        {
+          "titre": "Résultat négatif",
+          "commentaire": "Absence de βHCG détectable. Grossesse peu probable.",
+          "type_commentaire": "Clinique",
+          "conditions_affichage": {"valeur": "Négatif"}
+        },
+        {
+          "titre": "Résultat douteux",
+          "commentaire": "Résultat incertain. Il est recommandé de refaire le test 48-72h plus tard ou de doser les βHCG quantitatives.",
+          "type_commentaire": "Recommandation",
+          "conditions_affichage": {"valeur": "Douteux"}
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+## RÉSUMÉ - TABLES À IMPACTER (ORDRE)
+
+### Tables OBLIGATOIRES
+
+1. **prestations** - Créer/Mettre à jour AVANT examen
+2. **examens** - Avec prestation_id
+3. **parametres_analyse** - type_resultat_id = BINAIRE
+4. **parametres_configuration** - format_saisie = 'radio'
+5. **valeurs_predefinies** - 2-3 valeurs (Positif/Négatif/Douteux)
+6. **examen_parametres** - Liaison
+
+### Tables FORTEMENT RECOMMANDÉES
+
+7. **modeles_commentaires** - Commentaires par valeur (très utile!)
+
+### Tables OPTIONNELLES
+
+8. **protocoles_examens** - Si instructions techniques nécessaires
+9. **conditions_preanalytiques** - Rarement pour type binaire
+
+---
+
+## VALIDATION PAYLOAD
+
+### Règles de validation
+
+```php
+// Validation examen
+'examen.type_examen' => 'required|in:Simple',
+'examen.code' => 'required|unique:examens|max:20',
+
+// Validation paramètre
+'parametres.*.parametre.type_resultat_id' => 'required|exists:types_resultats,id',
+// Vérifier que type_resultat.code = 'BINAIRE'
+
+// Validation configuration
+'parametres.*.configuration.format_saisie' => 'required|in:radio',
+'parametres.*.configuration.obligatoire' => 'boolean',
+
+// Validation valeurs_predefinies (OBLIGATOIRE pour BINAIRE)
+'parametres.*.valeurs_predefinies' => 'required|array|min:2|max:3',
+'parametres.*.valeurs_predefinies.*.valeur' => 'required',
+'parametres.*.valeurs_predefinies.*.code' => 'required|unique_in_array',
+'parametres.*.valeurs_predefinies.*.ordre_affichage' => 'required|integer',
+'parametres.*.valeurs_predefinies.*.couleur_affichage' => 'nullable|in:green,red,orange,yellow,gray,blue',
+
+// Validation modeles_commentaires
+'parametres.*.modeles_commentaires.*.conditions_affichage' => 'nullable|json',
+```
+
+---
+
+## DIFFÉRENCES AVEC AUTRES TYPES
+
+| Caractéristique | TYPE BINAIRE | TYPE NUMERIQUE | TYPE TEXTE_LIBRE |
+|-----------------|--------------|----------------|------------------|
+| format_saisie | radio | input_number | textarea/input_text |
+| valeurs_predefinies | OBLIGATOIRE | NON | NON |
+| valeurs_reference | NON | OUI | NON |
+| valeurs_critiques | NON | OUI | NON |
+| regles_interpretation | NON | OUI | NON |
+| unite | NULL | OUI | NULL |
+| decimales | NULL | OUI | NULL |
+| modeles_commentaires | RECOMMANDÉ | OPTIONNEL | RECOMMANDÉ |
+
+---
+
+## NOTES IMPORTANTES
+
+1. **Valeurs prédéfinies OBLIGATOIRES** pour type BINAIRE
+2. **Format saisie = 'radio'** (choix unique visuel)
+3. **Pas de valeurs_reference** (pas de normes pour Positif/Négatif)
+4. **Commentaires par valeur** très utiles via conditions_affichage
+5. **3ème valeur "Douteux"** courante pour zone grise
+6. **necessite_commentaire = true** pour valeur "Douteux"
+7. **Couleurs distinctes** pour identification visuelle rapide
+8. **Type_examen = 'Simple'** toujours (1 seul paramètre)
+9. **Délai court** généralement (1-3h pour tests rapides)
+
+---
+
+## EXEMPLES D'EXAMENS TYPE BINAIRE
+
+- Test de grossesse (βHCG qualitatif)
+- Sérologies (VIH, Hépatites) - Positif/Négatif
+- Recherche de sang dans les selles
+- Test de grossesse urinaire
+- AgHBs (Antigène Hépatite B)
+- Tests rapides COVID-19
+- Recherche de protéines de Bence-Jones

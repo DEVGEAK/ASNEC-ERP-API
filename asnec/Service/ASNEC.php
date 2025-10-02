@@ -4,6 +4,7 @@ namespace Asnec\Service;
 
 use Asnec\Raa\App\Models\Admission;
 use Asnec\Raa\App\Models\Reception;
+use Asnec\Laboratoires\App\Models\PrescriptionExamen;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -123,6 +124,55 @@ class ASNEC
             $ticketNumber = "RCP-{$year}{$month}{$day}-{$formattedNumber}";
 
             return $ticketNumber;
+        });
+    }
+
+    /**
+     * Génère un code de prescription unique
+     *
+     * @return string
+     */
+    public static function generatePrescriptionCode(): string
+    {
+        return DB::transaction(function () {
+            $now = Carbon::now();
+            $year = $now->format('Y');
+            $month = $now->format('m');
+            $day = $now->format('d');
+
+            // Format proposé : PRS-AAAAMMJJ-XXXXX
+            // PRS = Prescription
+            // AAAAMMJJ = Date
+            // XXXXX = Numéro séquentiel sur 5 chiffres réinitialisé chaque jour
+
+            $pattern = "PRS-{$year}{$month}{$day}-%";
+
+            // Rechercher le plus grand numéro de prescription pour aujourd'hui
+            $lastPrescriptionNumber = PrescriptionExamen::where('code', 'LIKE', $pattern)
+                ->lockForUpdate()
+                ->get()
+                ->map(function ($prescription) {
+                    // Extraire le numéro à 5 chiffres
+                    preg_match('/(\d{5})$/', $prescription->code, $matches);
+                    return isset($matches[1]) ? (int)$matches[1] : 0;
+                })
+                ->max();
+
+            // Incrémenter le numéro
+            $sequentialNumber = ($lastPrescriptionNumber ?? 0) + 1;
+
+            // Vérifier si on dépasse 99999
+            if ($sequentialNumber > 99999) {
+                throw new \Exception("Le numéro maximum de prescriptions pour aujourd'hui a été atteint");
+            }
+
+            // Formater le numéro séquentiel sur 5 chiffres
+            $formattedNumber = str_pad($sequentialNumber, 5, '0', STR_PAD_LEFT);
+
+            // Construire le code de prescription complet
+            $prescriptionCode = "PRS-{$year}{$month}{$day}-{$formattedNumber}";
+
+            return $prescriptionCode;
         });
     }
 }

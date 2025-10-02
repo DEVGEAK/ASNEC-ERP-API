@@ -1,0 +1,75 @@
+{
+  "resultat_examen": {
+    "code_resultat": "RES-2025-005",
+    "demande_examen_id": 19,
+    "examen_demande_id": 49,
+    "examen_id": 20,
+    "patient_id": 14,
+    "date_resultat": "2025-01-15",
+    "heure_resultat": "11:00:00",
+    "statut": "en_cours",
+    "type_examen": "Composite",
+    "urgence": false,
+    "technicien_id": 6,
+    "saisi_par": 6
+  },
+  "valeurs": [
+    {
+      "parametre_analyse_id": 40,
+      "examen_parametre_id": 70,
+      "valeur_numerique": 8.50,
+      "unite": "10^9/l",
+      "type_valeur": "numerique",
+      "commentaire_technique": "Leucocytes",
+      "operateur_id": 6,
+      "date_saisie_valeur": "2025-01-15 11:00:00"
+    },
+    {
+      "parametre_analyse_id": 41,
+      "examen_parametre_id": 71,
+      "valeur_numerique": 28.5,
+      "unite": "%",
+      "type_valeur": "numerique",
+      "commentaire_technique": "Lymphocytes %",
+      "operateur_id": 6,
+      "date_saisie_valeur": "2025-01-15 11:00:00"
+    },
+    {
+      "parametre_analyse_id": 42,
+      "examen_parametre_id": 72,
+      "valeur_calculee": 2.42,
+      "unite": "10^9/l",
+      "type_valeur": "calcule",
+      "commentaire_technique": "Lymphocytes absolus calculés",
+      "operateur_id": 6,
+      "date_saisie_valeur": "2025-01-15 11:00:00"
+    },
+    {
+      "parametre_analyse_id": 43,
+      "examen_parametre_id": 73,
+      "valeur_numerique": 11.5,
+      "unite": "g/dl",
+      "type_valeur": "numerique",
+      "commentaire_technique": "Hémoglobine",
+      "operateur_id": 6,
+      "date_saisie_valeur": "2025-01-15 11:00:00"
+    },
+    {
+      "parametre_analyse_id": 44,
+      "examen_parametre_id": 74,
+      "valeur_numerique": 285,
+      "unite": "10^9/l",
+      "type_valeur": "numerique",
+      "commentaire_technique": "Plaquettes",
+      "operateur_id": 6,
+      "date_saisie_valeur": "2025-01-15 11:00:00"
+    }
+  ],
+  "commentaires": [
+    {
+      "type_commentaire": "clinique",
+      "commentaire": "Hémoglobine diminuée - Anémie modérée normocytaire normochrome",
+      "auteur_id": 6
+    }
+  ]
+}

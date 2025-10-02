@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compte Rendu - Test de Grossesse</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-bottom: 4px solid #5a67d8;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        .info-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 25px 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .info-block {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .info-block h3 {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 14px;
+        }
+        
+        .info-label {
+            color: #495057;
+            font-weight: 500;
+        }
+        
+        .info-value {
+            color: #212529;
+            font-weight: 600;
+        }
+        
+        .category-header {
+            background: #667eea;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-left: 5px solid #5a67d8;
+        }
+        
+        .results-section {
+            padding: 30px;
+        }
+        
+        .exam-title {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .exam-subtitle {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 30px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        /* Résultat binaire - Positif */
+        .result-binary-positive {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 50px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 30px 0;
+            box-shadow: 0 4px 20px rgba(40, 167, 69, 0.3);
+        }
+        
+        .result-binary-icon-positive {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+        
+        .result-binary-title {
+            font-size: 16px;
+            opacity: 0.95;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .result-binary-value {
+            font-size: 56px;
+            font-weight: 700;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .result-binary-subtitle {
+            font-size: 18px;
+            opacity: 0.95;
+            margin-top: 15px;
+        }
+        
+        /* Interprétation */
+        .interpretation-box {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .interpretation-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #155724;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .interpretation-title::before {
+            content: "✓";
+            font-size: 18px;
+            margin-right: 8px;
+        }
+        
+        .interpretation-content {
+            font-size: 14px;
+            color: #155724;
+            line-height: 1.8;
+            font-weight: 500;
+        }
+        
+        /* Commentaire clinique */
+        .clinical-comment {
+            background: #e7f3ff;
+            border-left: 4px solid #0066cc;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .clinical-comment-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #004080;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        
+        .clinical-comment-content {
+            font-size: 14px;
+            color: #004080;
+            line-height: 1.8;
+        }
+        
+        /* Valeurs de référence */
+        .reference-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        
+        .reference-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+        }
+        
+        .reference-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .reference-list li {
+            padding: 8px 0;
+            color: #495057;
+            font-size: 13px;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .reference-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .reference-list li::before {
+            content: "•";
+            color: #667eea;
+            font-weight: bold;
+            display: inline-block;
+            width: 1em;
+            margin-right: 0.5em;
+        }
+        
+        /* Recommandations */
+        .recommendations {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .recommendations-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #856404;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .recommendations-title::before {
+            content: "💡";
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        .recommendations-content {
+            font-size: 13px;
+            color: #856404;
+            line-height: 1.8;
+        }
+        
+        .recommendations-content ul {
+            margin-left: 20px;
+            margin-top: 5px;
+        }
+        
+        .recommendations-content li {
+            margin: 5px 0;
+        }
+        
+        /* Méthode */
+        .method-info {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 15px 20px;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+        
+        .method-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .method-content {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        /* Signatures */
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+            margin-top: 40px;
+            border-top: 2px solid #e9ecef;
+        }
+        
+        .signature-block {
+            text-align: center;
+        }
+        
+        .signature-line {
+            border-top: 2px solid #2d3748;
+            padding-top: 10px;
+            margin-top: 50px;
+        }
+        
+        .signature-title {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .signature-name {
+            font-size: 14px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .signature-date {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 3px;
+        }
+        
+        .footer {
+            background: #2d3748;
+            color: white;
+            padding: 15px 30px;
+            font-size: 11px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        
+        .footer p {
+            opacity: 0.9;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-validated {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-icon {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .status-validated {
+            background: #28a745;
+        }
+        
+        @media (max-width: 768px) {
+            .info-section, .signatures {
+                grid-template-columns: 1fr;
+            }
+            
+            .result-binary-value {
+                font-size: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>LABORATOIRE [NOM]</h1>
+            <p>COMPTE RENDU D'ANALYSES MÉDICALES</p>
+        </div>
+        
+        <div class="info-section">
+            <div class="info-block">
+                <h3>Informations Patient</h3>
+                <div class="info-row">
+                    <span class="info-label">Patient:</span>
+                    <span class="info-value">Mme ASSIE Fatoumate</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Âge:</span>
+                    <span class="info-value">32 ans</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Sexe:</span>
+                    <span class="info-value">F</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">N° dossier:</span>
+                    <span class="info-value">LAB-2025-004</span>
+                </div>
+            </div>
+            
+            <div class="info-block">
+                <h3>Informations Prescription</h3>
+                <div class="info-row">
+                    <span class="info-label">Prescripteur:</span>
+                    <span class="info-value">Dr. CAMARA</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date prélèvement:</span>
+                    <span class="info-value">15/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date rendu:</span>
+                    <span class="info-value">15/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Statut:</span>
+                    <span class="info-value">
+                        <span class="badge badge-validated">
+                            <span class="status-icon status-validated"></span>
+                            Validé
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="category-header">
+            🧪 HORMONOLOGIE
+        </div>
+        
+        <div class="results-section">
+            <div class="exam-title">
+                β-HCG QUALITATIF (Test de grossesse)
+            </div>
+            <div class="exam-subtitle">
+                (Tech. FIA)
+            </div>
+            
+            <!-- Résultat binaire - POSITIF -->
+            <div class="result-binary-positive">
+                <div class="result-binary-icon-positive">✓</div>
+                <div class="result-binary-title">Résultat</div>
+                <div class="result-binary-value">POSITIF ✓</div>
+                <div class="result-binary-subtitle">Test en faveur d'une grossesse évolutive</div>
+            </div>
+            
+            <!-- Interprétation -->
+            <div class="interpretation-box">
+                <div class="interpretation-title">Interprétation</div>
+                <div class="interpretation-content">
+                    Présence de βHCG. Test en faveur d'une grossesse évolutive.
+                </div>
+            </div>
+            
+            <!-- Commentaire clinique -->
+            <div class="clinical-comment">
+                <div class="clinical-comment-title">Commentaire clinique</div>
+                <div class="clinical-comment-content">
+                    Ce test qualitatif détecte la présence d'hormone gonadotrophine chorionique (βHCG) dans le sang. Un résultat positif est en faveur d'une grossesse en cours.
+                </div>
+            </div>
+            
+            <!-- Recommandations -->
+            <div class="recommendations">
+                <div class="recommendations-title">Recommandations</div>
+                <div class="recommendations-content">
+                    <ul>
+                        <li>Consultation gynécologique pour suivi de grossesse</li>
+                        <li>Échographie de datation recommandée</li>
+                        <li>Pour datation précise, un dosage quantitatif de βHCG peut être effectué</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Valeurs de référence -->
+            <div class="reference-box">
+                <div class="reference-title">Valeurs de référence</div>
+                <ul class="reference-list">
+                    <li>< 5.8 mUI/ml : Absence de grossesse</li>
+                    <li>5.8 - 25 mUI/ml : Début de grossesse possible</li>
+                    <li>> 25 mUI/ml : Grossesse probable</li>
+                </ul>
+            </div>
+            
+            <!-- Méthode -->
+            <div class="method-info">
+                <div class="method-title">📋 Méthode d'analyse</div>
+                <div class="method-content">
+                    Immunofluorescence (FIA) - Détection qualitative de la βHCG
+                </div>
+            </div>
+        </div>
+        
+        <div class="signatures">
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Technicien</div>
+                    <div class="signature-name">M. OUATTARA</div>
+                    <div class="signature-date">Date validation: 15/01/2025 11:00</div>
+                </div>
+            </div>
+            
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Biologiste</div>
+                    <div class="signature-name">Dr. NGOMA Pierre</div>
+                    <div class="signature-date">Date validation: 15/01/2025 11:30</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>
+                Ce document est un compte rendu d'analyses médicales.<br>
+                Il doit être interprété par un médecin dans le cadre du contexte clinique du patient.<br>
+                Laboratoire agréé - Accréditation COFRAC N° XXX-XXX
+            </p>
+        </div>
+    </div>
+</body>
+</html>

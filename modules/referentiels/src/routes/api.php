@@ -43,6 +43,7 @@ use Asnec\Referentiels\App\Http\Controllers\ExamenTypePrelevementContenantContro
 use Asnec\Referentiels\App\Http\Controllers\CategorieExamenController;
 use Asnec\Referentiels\App\Http\Controllers\TypeResultatController;
 use Asnec\Referentiels\App\Http\Controllers\ExamenController;
+use Asnec\Referentiels\App\Http\Controllers\ExamenTexteLibreController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -631,6 +632,39 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/{id}', [ExamenController::class, 'show']);
             Route::put('/{id}', [ExamenController::class, 'update']);
             Route::delete('/{id}', [ExamenController::class, 'destroy']);
+        });
+
+        // Routes CRUD pour les examens TEXTE_LIBRE
+        Route::prefix('examens-texte-libre')->group(function () {
+            // Routes CRUD de base
+            Route::get('/', [ExamenTexteLibreController::class, 'index']);
+            Route::post('/', [ExamenTexteLibreController::class, 'store']);
+
+            // Routes spécifiques aux examens TEXTE_LIBRE (AVANT les routes avec {id})
+            Route::get('/active', [ExamenTexteLibreController::class, 'active']);
+            Route::get('/statistics', [ExamenTexteLibreController::class, 'statistics']);
+            Route::get('/options', [ExamenTexteLibreController::class, 'getOptions']);
+            Route::post('/search', [ExamenTexteLibreController::class, 'search']);
+            Route::get('/check-code-examen', [ExamenTexteLibreController::class, 'checkCodeExamen']);
+            Route::get('/categorie/{categorieId}', [ExamenTexteLibreController::class, 'getByCategorie']);
+            Route::post('/{id}/duplicate', [ExamenTexteLibreController::class, 'duplicate']);
+            Route::get('/{id}/validate-production', [ExamenTexteLibreController::class, 'validateForProduction']);
+            Route::get('/{id}/parametres', [ExamenTexteLibreController::class, 'getParametres']);
+            Route::put('/{id}/parametres', [ExamenTexteLibreController::class, 'updateParametres']);
+            Route::get('/{id}/conditions-preanalytiques', [ExamenTexteLibreController::class, 'getConditionsPreanalytiques']);
+            Route::get('/{id}/protocoles-examens', [ExamenTexteLibreController::class, 'getProtocolesExamens']);
+            Route::put('/{id}/protocoles-examens', [ExamenTexteLibreController::class, 'updateProtocolesExamens']);
+            Route::get('/{id}/modeles-commentaires', [ExamenTexteLibreController::class, 'getModelesCommentaires']);
+            Route::get('/{id}/generate-protocole-template', [ExamenTexteLibreController::class, 'generateProtocoleTemplate']);
+            Route::get('/{id}/suggestions-commentaires', [ExamenTexteLibreController::class, 'getSuggestionsCommentaires']);
+            Route::get('/{id}/export', [ExamenTexteLibreController::class, 'exportExamen']);
+            Route::post('/import', [ExamenTexteLibreController::class, 'importExamen']);
+            Route::put('/{id}/toggle-status', [ExamenTexteLibreController::class, 'toggleStatus']);
+
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ExamenTexteLibreController::class, 'show']);
+            Route::put('/{id}', [ExamenTexteLibreController::class, 'update']);
+            Route::delete('/{id}', [ExamenTexteLibreController::class, 'destroy']);
         });
 
     });

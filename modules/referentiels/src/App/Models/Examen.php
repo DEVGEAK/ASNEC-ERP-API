@@ -88,6 +88,11 @@ class Examen extends Model
         return $this->hasMany(RegleInterpretation::class, 'examen_id');
     }
 
+    public function protocolesExamens(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ProtocoleExamen::class, 'examen_id');
+    }
+
     public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

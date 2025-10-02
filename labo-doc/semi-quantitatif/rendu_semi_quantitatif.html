@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compte Rendu - Protéinurie Bandelette</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-bottom: 4px solid #5a67d8;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        .info-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 25px 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .info-block {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .info-block h3 {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 14px;
+        }
+        
+        .info-label {
+            color: #495057;
+            font-weight: 500;
+        }
+        
+        .info-value {
+            color: #212529;
+            font-weight: 600;
+        }
+        
+        .category-header {
+            background: #667eea;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-left: 5px solid #5a67d8;
+        }
+        
+        .results-section {
+            padding: 30px;
+        }
+        
+        .exam-title {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .exam-subtitle {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 30px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        /* Échelle semi-quantitative */
+        .scale-container {
+            background: #f7fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 30px;
+            margin: 30px 0;
+        }
+        
+        .scale-title {
+            font-size: 14px;
+            color: #4a5568;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 25px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .scale-strip {
+            display: flex;
+            height: 80px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .scale-item {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 20px;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+            position: relative;
+            transition: transform 0.3s;
+        }
+        
+        .scale-item:hover {
+            transform: scaleY(1.1);
+            z-index: 1;
+        }
+        
+        .scale-neg {
+            background: #28a745;
+        }
+        
+        .scale-traces {
+            background: #ffc107;
+        }
+        
+        .scale-plus1 {
+            background: #fd7e14;
+        }
+        
+        .scale-plus2 {
+            background: #dc3545;
+        }
+        
+        .scale-plus3 {
+            background: #c82333;
+        }
+        
+        .scale-plus4 {
+            background: #8b0000;
+        }
+        
+        .scale-item-active {
+            transform: scaleY(1.2);
+            box-shadow: 0 0 20px rgba(253, 126, 20, 0.8);
+            border: 3px solid white;
+        }
+        
+        .scale-labels {
+            display: flex;
+            margin-top: 15px;
+        }
+        
+        .scale-label {
+            flex: 1;
+            text-align: center;
+            font-size: 11px;
+            color: #6c757d;
+            font-weight: 500;
+        }
+        
+        /* Résultat principal */
+        .result-main {
+            background: linear-gradient(135deg, #fd7e14 0%, #dc3545 100%);
+            color: white;
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 30px 0;
+            box-shadow: 0 4px 20px rgba(253, 126, 20, 0.3);
+        }
+        
+        .result-main-title {
+            font-size: 14px;
+            opacity: 0.95;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .result-main-value {
+            font-size: 72px;
+            font-weight: 700;
+            margin: 20px 0;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+        }
+        
+        .result-main-subtitle {
+            font-size: 18px;
+            opacity: 0.95;
+            margin-top: 15px;
+        }
+        
+        /* Interprétation */
+        .interpretation-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .interpretation-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #856404;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .interpretation-title::before {
+            content: "▲";
+            font-size: 18px;
+            margin-right: 8px;
+        }
+        
+        .interpretation-content {
+            font-size: 14px;
+            color: #856404;
+            line-height: 1.8;
+            font-weight: 500;
+        }
+        
+        /* Tableau correspondance */
+        .correspondence-table {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        
+        .correspondence-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+        }
+        
+        .correspondence-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 10px;
+            font-size: 13px;
+        }
+        
+        .correspondence-symbol {
+            font-weight: 700;
+            color: #2d3748;
+            padding: 8px 15px;
+            text-align: center;
+        }
+        
+        .correspondence-value {
+            color: #495057;
+            padding: 8px 15px;
+            border-left: 2px solid #dee2e6;
+        }
+        
+        /* Recommandations */
+        .recommendations {
+            background: #ffe6e6;
+            border-left: 4px solid #ff6b6b;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .recommendations-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #c82333;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .recommendations-title::before {
+            content: "⚠";
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        .recommendations-content {
+            font-size: 13px;
+            color: #c82333;
+            line-height: 1.8;
+        }
+        
+        .recommendations-content ul {
+            margin-left: 20px;
+            margin-top: 5px;
+        }
+        
+        .recommendations-content li {
+            margin: 5px 0;
+        }
+        
+        /* Commentaire */
+        .comment-box {
+            background: #e7f3ff;
+            border-left: 4px solid #0066cc;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .comment-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #004080;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        
+        .comment-content {
+            font-size: 13px;
+            color: #004080;
+            line-height: 1.8;
+        }
+        
+        /* Méthode */
+        .method-info {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 15px 20px;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+        
+        .method-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .method-content {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        /* Signatures */
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+            margin-top: 40px;
+            border-top: 2px solid #e9ecef;
+        }
+        
+        .signature-block {
+            text-align: center;
+        }
+        
+        .signature-line {
+            border-top: 2px solid #2d3748;
+            padding-top: 10px;
+            margin-top: 50px;
+        }
+        
+        .signature-title {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .signature-name {
+            font-size: 14px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .signature-date {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 3px;
+        }
+        
+        .footer {
+            background: #2d3748;
+            color: white;
+            padding: 15px 30px;
+            font-size: 11px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        
+        .footer p {
+            opacity: 0.9;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-validated {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-icon {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .status-validated {
+            background: #28a745;
+        }
+        
+        @media (max-width: 768px) {
+            .info-section, .signatures {
+                grid-template-columns: 1fr;
+            }
+            
+            .scale-strip {
+                height: 60px;
+            }
+            
+            .scale-item {
+                font-size: 16px;
+            }
+            
+            .result-main-value {
+                font-size: 48px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>LABORATOIRE [NOM]</h1>
+            <p>COMPTE RENDU D'ANALYSES MÉDICALES</p>
+        </div>
+        
+        <div class="info-section">
+            <div class="info-block">
+                <h3>Informations Patient</h3>
+                <div class="info-row">
+                    <span class="info-label">Patient:</span>
+                    <span class="info-value">M. KOUADIO Thomas</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Âge:</span>
+                    <span class="info-value">55 ans</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Sexe:</span>
+                    <span class="info-value">M</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">N° dossier:</span>
+                    <span class="info-value">LAB-2025-005</span>
+                </div>
+            </div>
+            
+            <div class="info-block">
+                <h3>Informations Prescription</h3>
+                <div class="info-row">
+                    <span class="info-label">Prescripteur:</span>
+                    <span class="info-value">Dr. TOURE</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date prélèvement:</span>
+                    <span class="info-value">15/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date rendu:</span>
+                    <span class="info-value">15/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Statut:</span>
+                    <span class="info-value">
+                        <span class="badge badge-validated">
+                            <span class="status-icon status-validated"></span>
+                            Validé
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="category-header">
+            💧 ANALYSE D'URINE
+        </div>
+        
+        <div class="results-section">
+            <div class="exam-title">
+                BANDELETTE URINAIRE RÉACTIVE
+            </div>
+            <div class="exam-subtitle">
+                Paramètre: Protéines
+            </div>
+            
+            <!-- Échelle semi-quantitative -->
+            <div class="scale-container">
+                <div class="scale-title">Échelle semi-quantitative</div>
+                <div class="scale-strip">
+                    <div class="scale-item scale-neg">Négatif</div>
+                    <div class="scale-item scale-traces">Traces</div>
+                    <div class="scale-item scale-plus1 scale-item-active">+</div>
+                    <div class="scale-item scale-plus2">++</div>
+                    <div class="scale-item scale-plus3">+++</div>
+                    <div class="scale-item scale-plus4">++++</div>
+                </div>
+                <div class="scale-labels">
+                    <div class="scale-label">0</div>
+                    <div class="scale-label">~0.15</div>
+                    <div class="scale-label">~0.3</div>
+                    <div class="scale-label">~1</div>
+                    <div class="scale-label">~3</div>
+                    <div class="scale-label">~10</div>
+                </div>
+            </div>
+            
+            <!-- Résultat principal -->
+            <div class="result-main">
+                <div class="result-main-title">Résultat</div>
+                <div class="result-main-value">+</div>
+                <div class="result-main-subtitle">≈ 0.3 g/L</div>
+            </div>
+            
+            <!-- Interprétation -->
+            <div class="interpretation-box">
+                <div class="interpretation-title">Interprétation</div>
+                <div class="interpretation-content">
+                    Protéinurie modérée. Contrôle et quantification recommandés.
+                </div>
+            </div>
+            
+            <!-- Tableau de correspondance -->
+            <div class="correspondence-table">
+                <div class="correspondence-title">📊 Échelle de correspondance</div>
+                <div class="correspondence-grid">
+                    <div class="correspondence-symbol">Négatif</div>
+                    <div class="correspondence-value">Absence de protéines détectables</div>
+                    
+                    <div class="correspondence-symbol">Traces</div>
+                    <div class="correspondence-value">≈ 0.15 g/L - Protéinurie minime</div>
+                    
+                    <div class="correspondence-symbol">+</div>
+                    <div class="correspondence-value">≈ 0.3 g/L - Protéinurie modérée</div>
+                    
+                    <div class="correspondence-symbol">++</div>
+                    <div class="correspondence-value">≈ 1 g/L - Protéinurie importante</div>
+                    
+                    <div class="correspondence-symbol">+++</div>
+                    <div class="correspondence-value">≈ 3 g/L - Protéinurie majeure</div>
+                    
+                    <div class="correspondence-symbol">++++</div>
+                    <div class="correspondence-value">≈ 10 g/L - Protéinurie massive</div>
+                </div>
+            </div>
+            
+            <!-- Recommandations -->
+            <div class="recommendations">
+                <div class="recommendations-title">Action recommandée</div>
+                <div class="recommendations-content">
+                    <ul>
+                        <li>Doser la protéinurie des 24h</li>
+                        <li>Bilan rénal complet recommandé</li>
+                        <li>Recherche d'une protéinurie pathologique</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Commentaire -->
+            <div class="comment-box">
+                <div class="comment-title">Commentaire</div>
+                <div class="comment-content">
+                    La présence d'une protéinurie + nécessite une exploration approfondie de la fonction rénale. Un dosage quantitatif sur les urines de 24h permettra d'évaluer précisément le degré de protéinurie.
+                </div>
+            </div>
+            
+            <!-- Méthode -->
+            <div class="method-info">
+                <div class="method-title">📋 Méthode d'analyse</div>
+                <div class="method-content">
+                    Bandelette urinaire réactive - Lecture visuelle par comparaison colorimétrique
+                </div>
+            </div>
+        </div>
+        
+        <div class="signatures">
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Technicien</div>
+                    <div class="signature-name">Mme KONE</div>
+                    <div class="signature-date">Date validation: 15/01/2025 15:00</div>
+                </div>
+            </div>
+            
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Biologiste</div>
+                    <div class="signature-name">Dr. NGOMA Pierre</div>
+                    <div class="signature-date">Date validation: 15/01/2025 15:30</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>
+                Ce document est un compte rendu d'analyses médicales.<br>
+                Il doit être interprété par un médecin dans le cadre du contexte clinique du patient.<br>
+                Laboratoire agréé - Accréditation COFRAC N° XXX-XXX
+            </p>
+        </div>
+    </div>
+</body>
+</html>

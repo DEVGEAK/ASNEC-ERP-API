@@ -1,0 +1,300 @@
+-- =====================================================
+-- TABLES DE CONFIGURATION - TYPE NUMÉRIQUE (Glycémie)
+-- =====================================================
+
+-- =====================================================
+-- TABLE 1 : prestations (OBLIGATOIRE - PREMIÈRE)
+-- =====================================================
+CREATE TABLE prestations (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    code VARCHAR(50) UNIQUE NOT NULL,
+    libelle VARCHAR(200) NOT NULL,
+    categorie_bien_service_id BIGINT NOT NULL,
+    type ENUM('SERVICE', 'PRODUIT') DEFAULT 'SERVICE',
+    tag ENUM('EXAMEN', 'CONSULTATION', 'ACTE', 'PRODUIT') DEFAULT 'EXAMEN',
+    description TEXT NULL,
+    prix DECIMAL(10,2) NULL,
+    actif BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    
+    INDEX idx_code (code),
+    INDEX idx_categorie (categorie_bien_service_id),
+    FOREIGN KEY (categorie_bien_service_id) REFERENCES categories_biens_services(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 2 : examens (OBLIGATOIRE - DEUXIÈME)
+-- =====================================================
+CREATE TABLE examens (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    prestation_id BIGINT UNIQUE NOT NULL,
+    code VARCHAR(20) UNIQUE NOT NULL,
+    libelle VARCHAR(200) NOT NULL,
+    categorie_bien_service_id BIGINT NOT NULL,
+    categorie_examen_id BIGINT NOT NULL,
+    abreviation VARCHAR(50) NULL,
+    description TEXT NULL,
+    type_examen ENUM('Simple', 'Composite', 'Calcule', 'Tableau', 'Graphique') DEFAULT 'Simple',
+    delai_rendu_heures INT DEFAULT 24,
+    a_jeun_requis BOOLEAN DEFAULT FALSE,
+    instructions_patient TEXT NULL,
+    instructions_prelevement TEXT NULL,
+    necessite_validation_biologiste BOOLEAN DEFAULT TRUE,
+    template_rapport VARCHAR(100) NULL,
+    actif BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    
+    INDEX idx_prestation (prestation_id),
+    INDEX idx_code (code),
+    INDEX idx_categorie_bien_service (categorie_bien_service_id),
+    INDEX idx_categorie_examen (categorie_examen_id),
+    INDEX idx_type (type_examen),
+    
+    FOREIGN KEY (prestation_id) REFERENCES prestations(id),
+    FOREIGN KEY (categorie_bien_service_id) REFERENCES categories_biens_services(id),
+    FOREIGN KEY (categorie_examen_id) REFERENCES categories_examens(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 3 : parametres_analyse (OBLIGATOIRE)
+-- =====================================================
+CREATE TABLE parametres_analyse (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    code VARCHAR(20) UNIQUE NOT NULL,
+    libelle VARCHAR(100) NOT NULL,
+    unite VARCHAR(20) NOT NULL,
+    type_resultat_id BIGINT NOT NULL,
+    decimales INT DEFAULT 2,
+    methode_analyse_id BIGINT NULL,
+    description TEXT NULL,
+    actif BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    
+    INDEX idx_code (code),
+    INDEX idx_type_resultat (type_resultat_id),
+    
+    FOREIGN KEY (type_resultat_id) REFERENCES types_resultats(id),
+    FOREIGN KEY (methode_analyse_id) REFERENCES methodes_analyse(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 4 : parametres_configuration (OBLIGATOIRE)
+-- =====================================================
+CREATE TABLE parametres_configuration (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parametre_analyse_id BIGINT UNIQUE NOT NULL,
+    format_saisie ENUM('input_number', 'select', 'radio', 'textarea', 'input_text') DEFAULT 'input_number',
+    min_value DECIMAL(10,2) NOT NULL,
+    max_value DECIMAL(10,2) NOT NULL,
+    masque_saisie VARCHAR(50) NULL,
+    regex_validation VARCHAR(255) NULL,
+    placeholder VARCHAR(100) NULL,
+    aide_saisie TEXT NULL,
+    obligatoire BOOLEAN DEFAULT TRUE,
+    
+    INDEX idx_parametre (parametre_analyse_id),
+    
+    FOREIGN KEY (parametre_analyse_id) REFERENCES parametres_analyse(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 5 : examen_parametres (OBLIGATOIRE)
+-- =====================================================
+CREATE TABLE examen_parametres (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    examen_id BIGINT NOT NULL,
+    parametre_analyse_id BIGINT NOT NULL,
+    groupe_id BIGINT NULL,
+    ordre_affichage INT DEFAULT 1,
+    obligatoire BOOLEAN DEFAULT TRUE,
+    afficher_dans_rapport BOOLEAN DEFAULT TRUE,
+    largeur_colonne INT DEFAULT 100,
+    
+    INDEX idx_examen (examen_id),
+    INDEX idx_parametre (parametre_analyse_id),
+    INDEX idx_groupe (groupe_id),
+    UNIQUE KEY unique_examen_parametre (examen_id, parametre_analyse_id),
+    
+    FOREIGN KEY (examen_id) REFERENCES examens(id) ON DELETE CASCADE,
+    FOREIGN KEY (parametre_analyse_id) REFERENCES parametres_analyse(id),
+    FOREIGN KEY (groupe_id) REFERENCES groupes_parametres(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 6 : valeurs_reference (SPÉCIFIQUE NUMÉRIQUE)
+-- =====================================================
+CREATE TABLE valeurs_reference (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parametre_analyse_id BIGINT NOT NULL,
+    sexe ENUM('M', 'F', 'Tous') DEFAULT 'Tous',
+    age_min INT NULL,
+    age_max INT NULL,
+    condition_physiologique VARCHAR(50) NULL,
+    semaine_grossesse INT NULL,
+    valeur_min DECIMAL(10,2) NOT NULL,
+    valeur_max DECIMAL(10,2) NOT NULL,
+    valeur_texte VARCHAR(200) NULL,
+    unite VARCHAR(20) NOT NULL,
+    population VARCHAR(50) NULL,
+    commentaire TEXT NULL,
+    actif BOOLEAN DEFAULT TRUE,
+    
+    INDEX idx_parametre (parametre_analyse_id),
+    INDEX idx_sexe (sexe),
+    
+    FOREIGN KEY (parametre_analyse_id) REFERENCES parametres_analyse(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 7 : valeurs_critiques (SPÉCIFIQUE NUMÉRIQUE)
+-- =====================================================
+CREATE TABLE valeurs_critiques (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parametre_analyse_id BIGINT NOT NULL,
+    valeur_critique_min DECIMAL(10,2) NOT NULL,
+    valeur_critique_max DECIMAL(10,2) NOT NULL,
+    niveau_alerte ENUM('Attention', 'Alerte', 'Critique') DEFAULT 'Critique',
+    action_requise TEXT NOT NULL,
+    delai_notification_minutes INT DEFAULT 30,
+    
+    INDEX idx_parametre (parametre_analyse_id),
+    
+    FOREIGN KEY (parametre_analyse_id) REFERENCES parametres_analyse(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 8 : regles_interpretation (SPÉCIFIQUE NUMÉRIQUE)
+-- =====================================================
+CREATE TABLE regles_interpretation (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parametre_analyse_id BIGINT NOT NULL,
+    examen_id BIGINT NULL,
+    nom_regle VARCHAR(100) NOT NULL,
+    condition_sql TEXT NOT NULL,
+    interpretation TEXT NOT NULL,
+    niveau_alerte ENUM('Normal', 'Attention', 'Alerte', 'Critique') DEFAULT 'Normal',
+    couleur VARCHAR(20) NULL,
+    message_technique TEXT NULL,
+    message_clinique TEXT NULL,
+    action_recommandee TEXT NULL,
+    ordre_priorite INT DEFAULT 1,
+    actif BOOLEAN DEFAULT TRUE,
+    
+    INDEX idx_parametre (parametre_analyse_id),
+    INDEX idx_examen (examen_id),
+    INDEX idx_ordre (ordre_priorite),
+    
+    FOREIGN KEY (parametre_analyse_id) REFERENCES parametres_analyse(id) ON DELETE CASCADE,
+    FOREIGN KEY (examen_id) REFERENCES examens(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 9 : conditions_preanalytiques (SPÉCIFIQUE NUMÉRIQUE)
+-- =====================================================
+CREATE TABLE conditions_preanalytiques (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    examen_id BIGINT NOT NULL,
+    type_condition ENUM('JEJUNE', 'HEURE_PRELEVEMENT', 'MEDICAMENT', 'ACTIVITE_PHYSIQUE', 'HYDRATATION', 'AUTRE') NOT NULL,
+    description TEXT NOT NULL,
+    obligatoire BOOLEAN DEFAULT FALSE,
+    message_patient TEXT NULL,
+    
+    INDEX idx_examen (examen_id),
+    INDEX idx_type (type_condition),
+    
+    FOREIGN KEY (examen_id) REFERENCES examens(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 10 : modeles_commentaires (OPTIONNEL)
+-- =====================================================
+CREATE TABLE modeles_commentaires (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    parametre_analyse_id BIGINT NULL,
+    examen_id BIGINT NULL,
+    titre VARCHAR(100) NULL,
+    commentaire TEXT NOT NULL,
+    type_commentaire ENUM('Technique', 'Clinique', 'Recommandation', 'Conclusion') NOT NULL,
+    conditions_affichage JSON NULL,
+    categorie VARCHAR(50) NULL,
+    mots_cles VARCHAR(255) NULL,
+    utilisation_count INT DEFAULT 0,
+    actif BOOLEAN DEFAULT TRUE,
+    
+    INDEX idx_parametre (parametre_analyse_id),
+    INDEX idx_examen (examen_id),
+    INDEX idx_type (type_commentaire),
+    
+    FOREIGN KEY (parametre_analyse_id) REFERENCES parametres_analyse(id) ON DELETE CASCADE,
+    FOREIGN KEY (examen_id) REFERENCES examens(id) ON DELETE CASCADE,
+    CHECK (parametre_analyse_id IS NOT NULL OR examen_id IS NOT NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- TABLE 11 : protocoles_examens (OPTIONNEL)
+-- =====================================================
+CREATE TABLE protocoles_examens (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    examen_id BIGINT NOT NULL,
+    type_protocole ENUM('PRELEVEMENT', 'PREPARATION', 'CONSERVATION', 'ANALYSE') NOT NULL,
+    titre VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL,
+    instructions TEXT NOT NULL,
+    materiel_necessaire TEXT NULL,
+    duree_estimee INT NULL,
+    ordre INT DEFAULT 1,
+    actif BOOLEAN DEFAULT TRUE,
+    
+    INDEX idx_examen (examen_id),
+    INDEX idx_type (type_protocole),
+    INDEX idx_ordre (ordre),
+    
+    FOREIGN KEY (examen_id) REFERENCES examens(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- =====================================================
+-- RÉSUMÉ DES 11 TABLES POUR TYPE NUMÉRIQUE
+-- =====================================================
+/*
+TABLES OBLIGATOIRES (9) :
+1. prestations                    → Créer/Mettre à jour EN PREMIER
+2. examens                         → Créer APRÈS prestations
+3. parametres_analyse             → Définir le paramètre
+4. parametres_configuration       → Configuration saisie (min/max)
+5. examen_parametres              → Lier examen ↔ paramètre
+6. valeurs_reference              → Normes biologiques
+7. valeurs_critiques              → Seuils d'urgence
+8. regles_interpretation          → Interprétation automatique
+9. conditions_preanalytiques      → Préparation patient (à jeun, etc.)
+
+TABLES OPTIONNELLES (2) :
+10. modeles_commentaires          → Commentaires prédéfinis
+11. protocoles_examens            → Instructions opératoires
+
+ORDRE DE CRÉATION :
+1. prestations
+2. examens
+3. parametres_analyse
+4. parametres_configuration
+5. examen_parametres
+6. valeurs_reference
+7. valeurs_critiques
+8. regles_interpretation
+9. conditions_preanalytiques
+10. modeles_commentaires
+11. protocoles_examens
+*/

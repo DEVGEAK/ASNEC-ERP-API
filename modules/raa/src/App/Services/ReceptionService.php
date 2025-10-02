@@ -93,6 +93,7 @@ class ReceptionService implements ReceptionInterface
             $reception->reference_motif = $receptionData['reference_motif'] ?? null;
             $reception->reference_motif_id = $receptionData['reference_motif_id'] ?? null;
             $reception->reference_structure_id = $receptionData['reference_structure_id'] ?? null;
+            $reception->structure_partenaire_id = $receptionData['structure_partenaire_id'] ?? null;
             $reception->department_id = $this->getDepartmentId();
 
             $reception->type_arrive = $receptionData['type_arrive'] ?? null;
@@ -504,6 +505,9 @@ class ReceptionService implements ReceptionInterface
             }
             if (isset($receptionData['reference_structure_id'])) {
                 $reception->structure_id_reference = $receptionData['reference_structure_id'];
+            }
+            if (isset($receptionData['structure_partenaire_id'])) {
+                $reception->structure_partenaire_id = $receptionData['structure_partenaire_id'];
             }
             if (isset($receptionData['type_arrive'])) {
                 $reception->type_arrive = $receptionData['type_arrive'];

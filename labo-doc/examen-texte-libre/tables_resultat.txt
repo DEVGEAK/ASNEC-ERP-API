@@ -1,0 +1,76 @@
+TABLES ET CHAMPS POUR CRÉER UN RÉSULTAT (TYPE TEXTE LIBRE)
+TABLE 1 : resultats_examens
+Champs à renseigner :
+
+demande_examen_id
+examen_demande_id
+examen_id
+patient_id
+code_resultat
+date_resultat
+heure_resultat
+statut
+observations_generales
+conclusion_biologiste
+recommandations
+saisi_par
+date_saisie
+valide_par
+date_validation
+technicien_id
+biologiste_validateur_id
+
+
+TABLE 2 : valeurs_resultats
+Champs à renseigner :
+
+resultat_examen_id
+parametre_analyse_id
+valeur_texte ← TEXTE SAISI PAR LE TECHNICIEN
+type_valeur ('texte')
+commentaire_technique
+commentaire_biologique
+operateur_id
+date_saisie_valeur
+valide
+valide_par
+date_validation_valeur
+
+
+TABLE 3 : commentaires_resultats (optionnelle)
+Champs à renseigner :
+
+resultat_examen_id
+valeur_resultat_id
+type_commentaire
+commentaire
+modele_commentaire_id
+auteur_id
+date_ajout
+
+
+TABLE 4 : validations_resultats
+Champs à renseigner :
+
+resultat_examen_id
+type_validation
+valideur_id
+fonction_valideur
+date_validation
+statut_avant
+statut_apres
+commentaire_validation
+
+
+WORKFLOW DE SAISIE
+1. resultats_examens
+   └─> Créer l'enregistrement principal
+
+2. valeurs_resultats
+   └─> Saisir valeur_texte (le contenu du résultat)
+
+3. commentaires_resultats (optionnel)
+   └─> Ajouter commentaires supplémentaires
+
+4. validations_resultats
+   └─> Enregistrer validation biologiste

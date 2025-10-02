@@ -1,0 +1,51 @@
+{
+  "resultat_examen": {
+    "code_resultat": "RES-2025-004",
+    "demande_examen_id": 18,
+    "examen_demande_id": 48,
+    "examen_id": 15,
+    "patient_id": 13,
+    "date_resultat": "2025-01-15",
+    "heure_resultat": "10:30:00",
+    "statut": "en_cours",
+    "type_examen": "Simple",
+    "urgence": false,
+    "technicien_id": 5,
+    "saisi_par": 5
+  },
+  "valeurs": [
+    {
+      "parametre_analyse_id": 30,
+      "examen_parametre_id": 60,
+      "valeur_numerique": null,
+      "valeur_texte": null,
+      "valeur_calculee": null,
+      "valeur_qualitative": "A",
+      "unite": null,
+      "type_valeur": "qualitatif",
+      "commentaire_technique": "Méthode Beth Vincent",
+      "operateur_id": 5,
+      "date_saisie_valeur": "2025-01-15 10:30:00"
+    },
+    {
+      "parametre_analyse_id": 31,
+      "examen_parametre_id": 61,
+      "valeur_numerique": null,
+      "valeur_texte": null,
+      "valeur_calculee": null,
+      "valeur_qualitative": "Positif",
+      "unite": null,
+      "type_valeur": "qualitatif",
+      "commentaire_technique": "Rhésus positif confirmé",
+      "operateur_id": 5,
+      "date_saisie_valeur": "2025-01-15 10:30:00"
+    }
+  ],
+  "commentaires": [
+    {
+      "type_commentaire": "clinique",
+      "commentaire": "Groupe sanguin A+ confirmé par double détermination",
+      "auteur_id": 5
+    }
+  ]
+}

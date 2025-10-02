@@ -48,12 +48,15 @@ return new class extends Migration
             $table->unsignedBigInteger("reference_motif_id")->nullable();
             $table->string("reference_motif")->nullable();
             $table->unsignedBigInteger("reference_structure_id")->nullable();
+            $table->unsignedBigInteger("structure_partenaire_id")->nullable();
+            
 
 
             $table->foreign('patient_id')->references('id')->on('patients')->cascadeOnDelete();
             $table->foreign('parent_id')->references('id')->on('receptions')->cascadeOnDelete();
             $table->foreign('agent_id')->references('id')->on('agents')->cascadeOnDelete();
             $table->foreign('department_id')->references('id')->on('departments')->cascadeOnDelete();
+            $table->foreign('structure_partenaire_id')->references('id')->on('departments')->cascadeOnDelete();
             //$table->foreign('motif_reference_id')->references('id')->on('motif_references')->cascadeOnDelete();
             //$table->foreign('motif_urgence_id')->references('id')->on('motif_urgences')->cascadeOnDelete();
             $table->timestamps();

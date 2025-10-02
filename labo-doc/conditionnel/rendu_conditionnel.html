@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compte Rendu - ECBU</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-bottom: 4px solid #5a67d8;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        .info-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 25px 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+        
+        .info-block {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .info-block h3 {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 14px;
+        }
+        
+        .info-label {
+            color: #495057;
+            font-weight: 500;
+        }
+        
+        .info-value {
+            color: #212529;
+            font-weight: 600;
+        }
+        
+        .category-header {
+            background: #667eea;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-left: 5px solid #5a67d8;
+        }
+        
+        .results-section {
+            padding: 30px;
+        }
+        
+        .exam-title {
+            font-size: 20px;
+            color: #2d3748;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .exam-subtitle {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        /* Sections conditionnelles */
+        .section-box {
+            margin-bottom: 25px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .section-header {
+            background: linear-gradient(to right, #4a5568, #2d3748);
+            color: white;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .section-header:hover {
+            background: linear-gradient(to right, #2d3748, #1a202c);
+        }
+        
+        .section-toggle {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .section-content {
+            padding: 20px;
+            background: white;
+        }
+        
+        .section-content.collapsed {
+            display: none;
+        }
+        
+        /* Renseignements cliniques */
+        .clinical-info {
+            background: #f7fafc;
+            border-left: 4px solid #667eea;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        
+        .clinical-info-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #4a5568;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+        
+        .clinical-info-content {
+            font-size: 13px;
+            color: #2d3748;
+        }
+        
+        /* Paramètres simples */
+        .param-row {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            padding: 10px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .param-row:last-child {
+            border-bottom: none;
+        }
+        
+        .param-label {
+            font-weight: 600;
+            color: #4a5568;
+            font-size: 13px;
+        }
+        
+        .param-value {
+            color: #2d3748;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        /* Numération */
+        .numeration-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 15px 0;
+        }
+        
+        .numeration-item {
+            background: #f7fafc;
+            padding: 12px;
+            border-radius: 6px;
+            border-left: 3px solid #667eea;
+        }
+        
+        .numeration-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        
+        .numeration-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+        
+        .numeration-value.alert {
+            color: #ff6b6b;
+        }
+        
+        .numeration-normal {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 3px;
+        }
+        
+        /* Culture - Résultat principal */
+        .culture-result {
+            background: #ffe6e6;
+            border: 2px solid #ff6b6b;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .culture-result-positive {
+            background: #ffe6e6;
+            border-color: #ff6b6b;
+        }
+        
+        .culture-result-title {
+            font-size: 13px;
+            color: #c82333;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        
+        .culture-result-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #c82333;
+            margin: 10px 0;
+        }
+        
+        .culture-details {
+            margin-top: 20px;
+        }
+        
+        .culture-detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #ffcccc;
+        }
+        
+        .culture-detail-row:last-child {
+            border-bottom: none;
+        }
+        
+        .culture-detail-label {
+            font-weight: 600;
+            color: #c82333;
+        }
+        
+        .culture-detail-value {
+            font-weight: 700;
+            color: #c82333;
+        }
+        
+        /* Interprétation */
+        .interpretation-alert {
+            background: #ff6b6b;
+            color: white;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(255, 107, 107, 0.3);
+        }
+        
+        .interpretation-alert-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .interpretation-alert-title::before {
+            content: "⚠";
+            font-size: 20px;
+            margin-right: 10px;
+        }
+        
+        .interpretation-alert-content {
+            font-size: 14px;
+            line-height: 1.8;
+        }
+        
+        /* Antibiogramme */
+        .antibio-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 15px 0;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .antibio-table thead {
+            background: #2d3748;
+            color: white;
+        }
+        
+        .antibio-table th {
+            padding: 12px 15px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .antibio-table td {
+            padding: 12px 15px;
+            font-size: 13px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .antibio-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .antibio-table tbody tr:hover {
+            background: #f7fafc;
+        }
+        
+        .antibio-family {
+            background: #f7fafc;
+            font-weight: 600;
+            color: #2d3748;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+        
+        .antibio-name {
+            padding-left: 25px;
+            color: #4a5568;
+        }
+        
+        .sensibilite-S {
+            color: white;
+            background: #28a745;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-align: center;
+            display: inline-block;
+            min-width: 30px;
+        }
+        
+        .sensibilite-I {
+            color: white;
+            background: #ffc107;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-align: center;
+            display: inline-block;
+            min-width: 30px;
+        }
+        
+        .sensibilite-R {
+            color: white;
+            background: #dc3545;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-align: center;
+            display: inline-block;
+            min-width: 30px;
+        }
+        
+        /* Légende */
+        .legend {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+            font-size: 12px;
+            color: #6c757d;
+        }
+        
+        .legend-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #495057;
+        }
+        
+        /* Conclusion */
+        .conclusion-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .conclusion-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #856404;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        
+        .conclusion-content {
+            font-size: 14px;
+            color: #856404;
+            line-height: 1.8;
+        }
+        
+        /* Commentaire clinique */
+        .clinical-comment {
+            background: #e7f3ff;
+            border-left: 4px solid #0066cc;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .clinical-comment-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #004080;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        
+        .clinical-comment-content {
+            font-size: 13px;
+            color: #004080;
+            line-height: 1.8;
+        }
+        
+        /* Recommandations */
+        .recommendations {
+            background: #ffe6e6;
+            border-left: 4px solid #ff6b6b;
+            padding: 20px 25px;
+            margin: 25px 0;
+            border-radius: 4px;
+        }
+        
+        .recommendations-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #c82333;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .recommendations-title::before {
+            content: "💊";
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        .recommendations-content {
+            font-size: 13px;
+            color: #c82333;
+            line-height: 1.8;
+        }
+        
+        /* Signatures */
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+            margin-top: 40px;
+            border-top: 2px solid #e9ecef;
+        }
+        
+        .signature-block {
+            text-align: center;
+        }
+        
+        .signature-line {
+            border-top: 2px solid #2d3748;
+            padding-top: 10px;
+            margin-top: 50px;
+        }
+        
+        .signature-title {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .signature-name {
+            font-size: 14px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .signature-date {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 3px;
+        }
+        
+        .footer {
+            background: #2d3748;
+            color: white;
+            padding: 15px 30px;
+            font-size: 11px;
+            text-align: center;
+            line-height: 1.8;
+        }
+        
+        .footer p {
+            opacity: 0.9;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-validated {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-icon {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .status-validated {
+            background: #28a745;
+        }
+        
+        @media (max-width: 768px) {
+            .info-section, .signatures, .numeration-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>LABORATOIRE [NOM]</h1>
+            <p>COMPTE RENDU D'ANALYSES MÉDICALES</p>
+        </div>
+        
+        <div class="info-section">
+            <div class="info-block">
+                <h3>Informations Patient</h3>
+                <div class="info-row">
+                    <span class="info-label">Patient:</span>
+                    <span class="info-value">Mlle KEITA Mariam</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Âge:</span>
+                    <span class="info-value">42 ans</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Sexe:</span>
+                    <span class="info-value">F</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">N° dossier:</span>
+                    <span class="info-value">LAB-2025-008</span>
+                </div>
+            </div>
+            
+            <div class="info-block">
+                <h3>Informations Prescription</h3>
+                <div class="info-row">
+                    <span class="info-label">Prescripteur:</span>
+                    <span class="info-value">Dr. FOFANA</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date prélèvement:</span>
+                    <span class="info-value">14/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Date rendu:</span>
+                    <span class="info-value">16/01/2025</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Statut:</span>
+                    <span class="info-value">
+                        <span class="badge badge-validated">
+                            <span class="status-icon status-validated"></span>
+                            Validé
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="category-header">
+            🦠 BACTÉRIOLOGIE
+        </div>
+        
+        <div class="results-section">
+            <div class="exam-title">
+                EXAMEN CYTOBACTÉRIOLOGIQUE DES URINES (ECBU)
+            </div>
+            <div class="exam-subtitle">
+                Prélèvement: Urines du milieu de jet
+            </div>
+            
+            <!-- Renseignements cliniques -->
+            <div class="clinical-info">
+                <div class="clinical-info-title">Renseignements cliniques</div>
+                <div class="clinical-info-content">
+                    Recueil: Apporté | Volume: 50 mL
+                </div>
+            </div>
+            
+            <!-- SECTION 1: EXAMEN MACROSCOPIQUE -->
+            <div class="section-box">
+                <div class="section-header">
+                    EXAMEN MACROSCOPIQUE
+                    <span class="section-toggle">−</span>
+                </div>
+                <div class="section-content">
+                    <div class="param-row">
+                        <div class="param-label">Aspect:</div>
+                        <div class="param-value">Trouble</div>
+                    </div>
+                    <div class="param-row">
+                        <div class="param-label">Couleur:</div>
+                        <div class="param-value">Jaunâtre</div>
+                    </div>
+                    <div class="param-row">
+                        <div class="param-label">Culot:</div>
+                        <div class="param-value">Abondant</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- SECTION 2: EXAMEN MICROSCOPIQUE / CYTOLOGIE -->
+            <div class="section-box">
+                <div class="section-header">
+                    EXAMEN MICROSCOPIQUE / CYTOLOGIE
+                    <span class="section-toggle">−</span>
+                </div>
+                <div class="section-content">
+                    <div class="numeration-grid">
+                        <div class="numeration-item">
+                            <div class="numeration-label">Cellules épithéliales:</div>
+                            <div class="numeration-value">Nombreuses</div>
+                        </div>
+                        <div class="numeration-item">
+                            <div class="numeration-label">Cylindres:</div>
+                            <div class="numeration-value">Absents</div>
+                        </div>
+                        <div class="numeration-item">
+                            <div class="numeration-label">Cristaux:</div>
+                            <div class="numeration-value">Absents</div>
+                        </div>
+                        <div class="numeration-item">
+                            <div class="numeration-label">Hématies:</div>
+                            <div class="numeration-value">8.500 /mm³</div>
+                            <div class="numeration-normal">(N < 5.000)</div>
+                        </div>
+                        <div class="numeration-item">
+                            <div class="numeration-label">Levures:</div>
+                            <div class="numeration-value">Absentes</div>
+                        </div>
+                        <div class="numeration-item">
+                            <div class="numeration-label">Filaments mycéliens:</div>
+                            <div class="numeration-value">Absents</div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 20px; padding: 15px; background: #ffe6e6; border-radius: 6px;">
+                        <div style="font-weight: 600; color: #c82333; margin-bottom: 8px;">NUMÉRATION DES ÉLÉMENTS</div>
+                        <div class="param-row" style="border-bottom: none; padding: 5px 0;">
+                            <div class="param-label">Leucocytes:</div>
+                            <div class="param-value" style="color: #c82333; font-weight: 700; font-size: 16px;">>100.000 /mm³</div>
+                        </div>
+                        <div style="font-size: 12px; color: #856404; margin-top: 5px;">(N < 10.000) ▲</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- SECTION 3: CULTURE BACTÉRIOLOGIQUE -->
+            <div class="section-box">
+                <div class="section-header">
+                    CULTURE BACTÉRIOLOGIQUE
+                    <span class="section-toggle">−</span>
+                </div>
+                <div class="section-content">
+                    <div class="culture-result culture-result-positive">
+                        <div class="culture-result-title">Culture</div>
+                        <div class="culture-result-value">POSITIVE</div>
+                        
+                        <div class="culture-details">
+                            <div class="culture-detail-row">
+                                <div class="culture-detail-label">Coloration de Gram:</div>
+                                <div class="culture-detail-value">Présence de bacilles Gram négatif en quantité importante</div>
+                            </div>
+                            <div class="culture-detail-row">
+                                <div class="culture-detail-label">Germe isolé:</div>
+                                <div class="culture-detail-value">Escherichia coli</div>
+                            </div>
+                            <div class="culture-detail-row">
+                                <div class="culture-detail-label">Constante de KASS:</div>
+                                <div class="culture-detail-value">2,5 x 10⁵ UFC/ml</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="interpretation-alert">
+                        <div class="interpretation-alert-title">▲ Interprétation</div>
+                        <div class="interpretation-alert-content">
+                            Infection urinaire confirmée (≥10⁵ UFC/ml)
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- SECTION 4: ANTIBIOGRAMME -->
+            <div class="section-box">
+                <div class="section-header">
+                    ANTIBIOGRAMME - Escherichia coli
+                    <span class="section-toggle">−</span>
+                </div>
+                <div class="section-content">
+                    <table class="antibio-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 50%">Antibiotique</th>
+                                <th style="width: 25%; text-align: center;">Sensibilité</th>
+                                <th style="width: 25%; text-align: center;">Diamètre (mm)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="antibio-family" colspan="3">PÉNICILLINES</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Amoxicilline</td>
+                                <td style="text-align: center;"><span class="sensibilite-R">R</span></td>
+                                <td style="text-align: center;">8</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Amox + Ac. Clavulanique</td>
+                                <td style="text-align: center;"><span class="sensibilite-S">S</span></td>
+                                <td style="text-align: center;">22</td>
+                            </tr>
+                            
+                            <tr>
+                                <td class="antibio-family" colspan="3">CÉPHALOSPORINES</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Céfotaxime</td>
+                                <td style="text-align: center;"><span class="sensibilite-S">S</span></td>
+                                <td style="text-align: center;">28</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Ceftazidime</td>
+                                <td style="text-align: center;"><span class="sensibilite-S">S</span></td>
+                                <td style="text-align: center;">26</td>
+                            </tr>
+                            
+                            <tr>
+                                <td class="antibio-family" colspan="3">CARBAPÉNÈMES</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Imipénème</td>
+                                <td style="text-align: center;"><span class="sensibilite-S">S</span></td>
+                                <td style="text-align: center;">32</td>
+                            </tr>
+                            
+                            <tr>
+                                <td class="antibio-family" colspan="3">AMINOSIDES</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Gentamicine</td>
+                                <td style="text-align: center;"><span class="sensibilite-S">S</span></td>
+                                <td style="text-align: center;">20</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Amikacine</td>
+                                <td style="text-align: center;"><span class="sensibilite-S">S</span></td>
+                                <td style="text-align: center;">22</td>
+                            </tr>
+                            
+                            <tr>
+                                <td class="antibio-family" colspan="3">FLUOROQUINOLONES</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Ciprofloxacine</td>
+                                <td style="text-align: center;"><span class="sensibilite-I">I</span></td>
+                                <td style="text-align: center;">18</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Ofloxacine</td>
+                                <td style="text-align: center;"><span class="sensibilite-I">I</span></td>
+                                <td style="text-align: center;">17</td>
+                            </tr>
+                            
+                            <tr>
+                                <td class="antibio-family" colspan="3">SULFAMIDES</td>
+                            </tr>
+                            <tr>
+                                <td class="antibio-name">Cotrimoxazole</td>
+                                <td style="text-align: center;"><span class="sensibilite-R">R</span></td>
+                                <td style="text-align: center;">10</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <div class="legend">
+                        <div class="legend-title">Légende:</div>
+                        S = Sensible | I = Intermédiaire | R = Résistant
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Conclusion -->
+            <div class="conclusion-box">
+                <div class="conclusion-title">Conclusion</div>
+                <div class="conclusion-content">
+                    Infection urinaire à Escherichia coli.
+                </div>
+            </div>
+            
+            <!-- Commentaire clinique -->
+            <div class="clinical-comment">
+                <div class="clinical-comment-title">Commentaire clinique</div>
+                <div class="clinical-comment-content">
+                    Leucocyturie significative associée à une bactériurie importante confirmant une infection urinaire. La souche isolée présente une résistance à l'amoxicilline et au cotrimoxazole.
+                </div>
+            </div>
+            
+            <!-- Recommandations thérapeutiques -->
+            <div class="recommendations">
+                <div class="recommendations-title">Recommandations thérapeutiques</div>
+                <div class="recommendations-content">
+                    Antibiothérapie adaptée à l'antibiogramme recommandée.<br>
+                    Molécules actives: Amoxicilline + Acide clavulanique, Céphalosporines 3G, Aminosides.<br><br>
+                    Contrôle ECBU recommandé 48-72h après fin du traitement.
+                </div>
+            </div>
+        </div>
+        
+        <div class="signatures">
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Technicien</div>
+                    <div class="signature-name">M. CISSE</div>
+                    <div class="signature-date">Date validation: 16/01/2025 18:00</div>
+                </div>
+            </div>
+            
+            <div class="signature-block">
+                <div class="signature-line">
+                    <div class="signature-title">Biologiste</div>
+                    <div class="signature-name">Dr. NGOMA Pierre</div>
+                    <div class="signature-date">Signature:</div>
+                    <div class="signature-date">Date validation: 16/01/2025 18:00</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>
+                Ce document est un compte rendu d'analyses médicales.<br>
+                Il doit être interprété par un médecin dans le cadre du contexte clinique du patient.<br>
+                Laboratoire agréé - Accréditation COFRAC N° XXX-XXX
+            </p>
+        </div>
+    </div>
+</body>
+</html>

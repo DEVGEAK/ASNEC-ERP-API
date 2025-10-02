@@ -1,0 +1,177 @@
+TABLES POUR LES RÉSULTATS - CHAMPS UNIQUEMENT
+TABLE 1 : resultats_examens
+Champs :
+
+id
+code_resultat
+demande_examen_id
+examen_demande_id
+examen_id
+patient_id
+date_resultat
+heure_resultat
+statut
+type_examen
+urgence
+observations_generales
+conclusion_biologiste
+recommandations
+technicien_id
+saisi_par
+date_saisie
+biologiste_validateur_id
+valide_par
+date_validation
+imprime
+date_impression
+nombre_impressions
+envoye_patient
+date_envoi
+created_by
+updated_by
+deleted_by
+created_at
+updated_at
+deleted_at
+
+
+TABLE 2 : valeurs_resultats
+Champs :
+
+id
+resultat_examen_id
+parametre_analyse_id
+examen_parametre_id
+valeur_numerique
+valeur_texte
+valeur_calculee
+valeur_qualitative
+unite
+type_valeur
+statut_valeur
+hors_norme
+interpretation_automatique
+alerte_declenchee
+niveau_alerte
+commentaire_technique
+commentaire_biologique
+methode_analyse_utilisee
+appareil_utilise
+operateur_id
+date_saisie_valeur
+valide
+valide_par
+date_validation_valeur
+modifie
+ancienne_valeur
+raison_modification
+created_at
+updated_at
+
+
+TABLE 3 : commentaires_resultats
+Champs :
+
+id
+resultat_examen_id
+valeur_resultat_id
+type_commentaire
+commentaire
+modele_commentaire_id
+auteur_id
+date_ajout
+created_at
+updated_at
+
+
+TABLE 4 : validations_resultats
+Champs :
+
+id
+resultat_examen_id
+type_validation
+valideur_id
+fonction_valideur
+date_validation
+statut_avant
+statut_apres
+commentaire_validation
+signature_electronique
+created_at
+
+
+TABLE 5 : historique_resultats
+Champs :
+
+id
+resultat_examen_id
+valeur_resultat_id
+action
+champ_modifie
+ancienne_valeur
+nouvelle_valeur
+user_id
+date_action
+raison
+created_at
+
+
+TABLE 6 : alertes_resultats
+Champs :
+
+id
+resultat_examen_id
+valeur_resultat_id
+type_alerte
+niveau_urgence
+message_alerte
+action_requise
+declenchee_par
+date_declenchement
+traitee
+traitee_par
+date_traitement
+commentaire_traitement
+created_at
+
+
+TABLE 7 : impressions_resultats
+Champs :
+
+id
+resultat_examen_id
+type_impression
+format_document
+imprime_par
+date_impression
+destinataire
+nombre_copies
+fichier_pdf
+created_at
+
+
+TABLE 8 : transmissions_resultats
+Champs :
+
+id
+resultat_examen_id
+type_transmission
+destinataire
+moyen_transmission
+date_transmission
+statut_transmission
+transmis_par
+accuse_reception
+date_accuse_reception
+created_at
+
+
+RÉSUMÉ DES 8 TABLES
+1. resultats_examens          → Entête principal
+2. valeurs_resultats          → Valeurs des paramètres
+3. commentaires_resultats     → Commentaires additionnels
+4. validations_resultats      → Traçabilité validations
+5. historique_resultats       → Audit trail modifications
+6. alertes_resultats          → Alertes critiques
+7. impressions_resultats      → Historique impressions
+8. transmissions_resultats    → Envois patients/médecins

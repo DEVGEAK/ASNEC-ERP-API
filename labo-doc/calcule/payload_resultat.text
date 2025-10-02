@@ -1,0 +1,50 @@
+{
+  "resultat_examen": {
+    "code_resultat": "RES-2025-003",
+    "demande_examen_id": 17,
+    "examen_demande_id": 47,
+    "examen_id": 10,
+    "patient_id": 12,
+    "date_resultat": "2025-01-15",
+    "heure_resultat": "16:00:00",
+    "statut": "en_cours",
+    "type_examen": "Calcule",
+    "urgence": false,
+    "technicien_id": 3,
+    "saisi_par": 3
+  },
+  "valeurs": [
+    {
+      "parametre_analyse_id": 25,
+      "examen_parametre_id": 55,
+      "valeur_numerique": 12.5,
+      "valeur_texte": null,
+      "valeur_calculee": null,
+      "valeur_qualitative": null,
+      "unite": "mg/l",
+      "type_valeur": "numerique",
+      "commentaire_technique": "Créatinine sérique mesurée",
+      "operateur_id": 3,
+      "date_saisie_valeur": "2025-01-15 16:00:00"
+    },
+    {
+      "parametre_analyse_id": 26,
+      "examen_parametre_id": 56,
+      "valeur_numerique": null,
+      "valeur_texte": null,
+      "valeur_calculee": 55.2,
+      "valeur_qualitative": null,
+      "unite": "ml/min",
+      "type_valeur": "calcule",
+      "commentaire_technique": "Calculé selon formule Cockcroft-Gault",
+      "operateur_id": 3,
+      "date_saisie_valeur": "2025-01-15 16:00:00"
+    }
+  ],
+  "donnees_calcul": {
+    "age": 62,
+    "poids": 68,
+    "sexe": "F",
+    "creat_serum": 12.5
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "resultat_examen": {
+    "code_resultat": "RES-2025-001",
+    "demande_examen_id": 15,
+    "examen_demande_id": 45,
+    "examen_id": 5,
+    "patient_id": 10,
+    "date_resultat": "2025-01-15",
+    "heure_resultat": "14:30:00",
+    "statut": "en_cours",
+    "type_examen": "Simple",
+    "urgence": false,
+    "observations_generales": null,
+    "conclusion_biologiste": null,
+    "recommandations": null,
+    "technicien_id": 3,
+    "saisi_par": 3
+  },
+  "valeurs": [
+    {
+      "parametre_analyse_id": 12,
+      "examen_parametre_id": 45,
+      "valeur_numerique": 1.35,
+      "valeur_texte": null,
+      "valeur_calculee": null,
+      "valeur_qualitative": null,
+      "unite": "g/l",
+      "type_valeur": "numerique",
+      "commentaire_technique": "Prélèvement à jeun respecté",
+      "methode_analyse_utilisee": "Enzymatique",
+      "appareil_utilise": "Cobas 6000",
+      "operateur_id": 3,
+      "date_saisie_valeur": "2025-01-15 14:30:00"
+    }
+  ],
+  "commentaires": [
+    {
+      "type_commentaire": "technique",
+      "commentaire": "Échantillon conforme, analyse réalisée dans les délais",
+      "auteur_id": 3
+    }
+  ]
+}

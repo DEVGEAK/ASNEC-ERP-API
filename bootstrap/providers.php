@@ -14,4 +14,5 @@ return [
     \Asnec\Demo\DemoServiceProvider::class,
     \Asnec\Consultations\ConsultationsServiceProvider::class,
     \Asnec\Setup\SetupServiceProvider::class,
+    \Asnec\Laboratoires\LaboratoiresServiceProvider::class,
 ];

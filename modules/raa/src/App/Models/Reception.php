@@ -71,6 +71,16 @@ class Reception extends Model
         return $this->belongsTo(User::class, 'archived_by');
     }
 
+    public function structure_partenaire(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'structure_partenaire_id');
+    }
+
+    public function prescriptions_examens(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\Asnec\Laboratoires\App\Models\PrescriptionExamen::class, 'reception_id');
+    }
+
     /**
      * Create a new factory instance for the model.
      */
