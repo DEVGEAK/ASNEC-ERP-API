@@ -1,6 +1,5 @@
 <?php
 
-use Asnec\Laboratoires\App\Http\Controllers\LaboratoiresController;
 use Asnec\Laboratoires\App\Http\Controllers\ReceptionLaboController;
 use Illuminate\Support\Facades\Route;
 

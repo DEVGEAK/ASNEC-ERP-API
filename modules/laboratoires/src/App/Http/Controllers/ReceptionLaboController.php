@@ -28,19 +28,7 @@ class ReceptionLaboController extends ApiResponse
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = $request->get('per_page', 15);
-            $search = $request->get('search');
-            $statut = $request->get('statut');
-            $dateFrom = $request->get('date_from');
-            $dateTo = $request->get('date_to');
-
-            $receptions = $this->receptionLaboService->getAllReceptions(
-                $perPage,
-                $search,
-                $statut,
-                $dateFrom,
-                $dateTo
-            );
+            $receptions = $this->receptionLaboService->getAllReceptions();
 
             return $this->sendSuccessResponse('Réceptions récupérées avec succès', $receptions);
 
@@ -58,7 +46,7 @@ class ReceptionLaboController extends ApiResponse
     public function show(int $id): JsonResponse
     {
         try {
-            $reception = $this->receptionLaboService->getReceptionById($id);
+            $reception = $this->receptionLaboService->getAllReceptions($id);
 
             return $this->sendSuccessResponse('Réception récupérée avec succès', $reception);
 

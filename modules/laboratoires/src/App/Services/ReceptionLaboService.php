@@ -339,88 +339,27 @@ class ReceptionLaboService
     /**
      * Récupérer toutes les réceptions avec leurs prescriptions
      *
-     * @param int $perPage
-     * @param string|null $search
-     * @param string|null $statut
-     * @param string|null $dateFrom
-     * @param string|null $dateTo
+     * @param int|null $id
      * @return mixed
      */
-    public function getAllReceptions(int $perPage = 15, ?string $search = null, ?string $statut = null, ?string $dateFrom = null, ?string $dateTo = null): mixed
+    public function getAllReceptions(int $id = null): mixed
     {
         try {
             // Utiliser relations2 pour la liste (plus léger)
-            $query = Reception::with($this->relations2);
-
-            // Filtre par recherche
-            if ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('numero_ticket', 'like', "%{$search}%")
-                      ->orWhere('nep', 'like', "%{$search}%")
-                      ->orWhereHas('patient.personne', function ($subQuery) use ($search) {
-                          $subQuery->where('nom', 'like', "%{$search}%")
-                                   ->orWhere('prenom', 'like', "%{$search}%")
-                                   ->orWhere('telephone', 'like', "%{$search}%");
-                      })
-                      ->orWhereHas('prescriptions_examens', function ($subQuery) use ($search) {
-                          $subQuery->where('code', 'like', "%{$search}%")
-                                   ->orWhere('prescripteur', 'like', "%{$search}%")
-                                   ->orWhere('telephone_prescripteur', 'like', "%{$search}%");
-                      });
-                });
+            // Utiliser relations pour le détail (plus complet)
+            $relations = $id ? $this->relations : $this->relations2;
+            $data = Reception::with($relations);
+            
+            if ($id) {
+                return $data->findOrFail($id);
             }
-
-            // Filtre par statut de prescription
-            if ($statut) {
-                $query->whereHas('prescriptions_examens', function ($q) use ($statut) {
-                    $q->where('statut', $statut);
-                });
-            }
-
-            // Filtre par date
-            if ($dateFrom) {
-                $query->whereDate('date_reception', '>=', $dateFrom);
-            }
-            if ($dateTo) {
-                $query->whereDate('date_reception', '<=', $dateTo);
-            }
-
+            
             // Filtrer par département de l'utilisateur connecté
             $departmentId = $this->getDepartmentId();
-            $query->where('department_id', $departmentId);
-
-            return $query->orderBy('created_at', 'desc')->paginate($perPage);
-
-        } catch (Exception $e) {
-            throw $e;
-        }
-    }
-
-    /**
-     * Récupérer une réception spécifique avec ses prescriptions
-     *
-     * @param int $id
-     * @return Reception
-     * @throws Exception
-     */
-    public function getReceptionById(int $id): Reception
-    {
-        try {
-            // Utiliser relations complètes pour le détail
-            $reception = Reception::with($this->relations)->find($id);
-
-            if (!$reception) {
-                throw new Exception('Réception non trouvée');
-            }
-
-            // Vérifier que la réception appartient au département de l'utilisateur
-            $departmentId = $this->getDepartmentId();
-            if ($reception->department_id !== $departmentId) {
-                throw new Exception('Accès non autorisé à cette réception');
-            }
-
-            return $reception;
-
+            $data->where('department_id', $departmentId);
+            
+            return $data->orderBy('created_at', 'desc')->get();
+            
         } catch (Exception $e) {
             throw $e;
         }

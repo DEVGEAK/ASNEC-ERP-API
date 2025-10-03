@@ -159,16 +159,11 @@ Le système crée automatiquement les factures selon le type de patient :
 ### GET `/api/v1/laboratoires/receptions-labo/`
 Récupérer toutes les réceptions avec leurs prescriptions
 
-**Paramètres de requête (optionnels) :**
-- `per_page` : Nombre d'éléments par page (défaut: 15)
-- `search` : Recherche dans numéro ticket, NEP, nom patient, prescripteur
-- `statut` : Filtre par statut de prescription
-- `date_from` : Date de début (format: YYYY-MM-DD)
-- `date_to` : Date de fin (format: YYYY-MM-DD)
+**Réponse :** Liste de toutes les réceptions du département de l'utilisateur connecté
 
 **Exemple :**
 ```
-GET /api/v1/laboratoires/receptions-labo/?search=Dr%20Martin&statut=ENREGISTREE&per_page=20
+GET /api/v1/laboratoires/receptions-labo/
 ```
 
 ### GET `/api/v1/laboratoires/receptions-labo/search`
