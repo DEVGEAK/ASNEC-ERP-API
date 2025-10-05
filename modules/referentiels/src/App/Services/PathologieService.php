@@ -13,7 +13,7 @@ class PathologieService implements PathologieInterface
 {
     use AuthUserTrait;
 
-    public array $relations = ['departments'];
+    public array $relations = ['departments', 'categoriePathologie'];
 
     public function getAllPathologies(int $id = null)
     {
@@ -50,6 +50,9 @@ class PathologieService implements PathologieInterface
                 'description' => $data['description'] ?? null,
                 'slug' => Str::slug($data['name']),
                 'status' => $data['status'] ?? true,
+                'gravite' => $data['gravite'] ?? false,
+                'categorie_pathologie_id' => $data['categorie_pathologie_id'] ?? null,
+                'seuil_alerte_epidemique' => $data['seuil_alerte_epidemique'] ?? null,
                 'created_by' => $this->getAuthenticatedUserId()
             ]);
 
@@ -118,6 +121,9 @@ class PathologieService implements PathologieInterface
                 'description' => $data['description'] ?? $pathologie->description,
                 'slug' => Str::slug($data['name']),
                 'status' => $data['status'] ?? $pathologie->status,
+                'gravite' => $data['gravite'] ?? $pathologie->gravite,
+                'categorie_pathologie_id' => $data['categorie_pathologie_id'] ?? $pathologie->categorie_pathologie_id,
+                'seuil_alerte_epidemique' => $data['seuil_alerte_epidemique'] ?? $pathologie->seuil_alerte_epidemique,
                 'updated_by' => $this->getAuthenticatedUserId()
             ]);
 

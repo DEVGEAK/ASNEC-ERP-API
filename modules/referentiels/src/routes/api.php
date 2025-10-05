@@ -44,6 +44,9 @@ use Asnec\Referentiels\App\Http\Controllers\CategorieExamenController;
 use Asnec\Referentiels\App\Http\Controllers\TypeResultatController;
 use Asnec\Referentiels\App\Http\Controllers\ExamenController;
 use Asnec\Referentiels\App\Http\Controllers\ExamenTexteLibreController;
+use Asnec\Referentiels\App\Http\Controllers\CategorieSymptomeController;
+use Asnec\Referentiels\App\Http\Controllers\CategoriePathologieController;
+use Asnec\Referentiels\App\Http\Controllers\CategoriePlainteController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -217,6 +220,36 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::post("", "createPlainte");
                 Route::put("/{id}", "updatePlainte");
                 Route::delete("/{id}", "deletePlainte");
+            });
+        });
+
+        Route::prefix("categorie-plaintes")->group(function(){
+            Route::controller(CategoriePlainteController::class)->group(function(){
+                Route::get("/", "getAllCategoriePlaintes");
+                Route::get("/{id}", "getCategoriePlainteById");
+                Route::post("", "createCategoriePlainte");
+                Route::put("/{id}", "updateCategoriePlainte");
+                Route::delete("/{id}", "deleteCategoriePlainte");
+            });
+        });
+
+        Route::prefix("categorie-symptomes")->group(function(){
+            Route::controller(CategorieSymptomeController::class)->group(function(){
+                Route::get("/", "getAllCategorieSymptomes");
+                Route::get("/{id}", "getCategorieSymptomeById");
+                Route::post("", "createCategorieSymptome");
+                Route::put("/{id}", "updateCategorieSymptome");
+                Route::delete("/{id}", "deleteCategorieSymptome");
+            });
+        });
+
+        Route::prefix("categorie-pathologies")->group(function(){
+            Route::controller(CategoriePathologieController::class)->group(function(){
+                Route::get("/", "getAllCategoriePathologies");
+                Route::get("/{id}", "getCategoriePathologieById");
+                Route::post("", "createCategoriePathologie");
+                Route::put("/{id}", "updateCategoriePathologie");
+                Route::delete("/{id}", "deleteCategoriePathologie");
             });
         });
 

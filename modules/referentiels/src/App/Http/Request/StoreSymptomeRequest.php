@@ -18,6 +18,7 @@ class StoreSymptomeRequest extends FormRequest
             'description' => 'nullable|string',
             'status' => 'nullable|boolean',
             'departments' => 'nullable|array',
+            'categorie_symptome_id' => 'nullable|exists:categorie_symptomes,id',
             'departments.*' => 'exists:departments,id'
         ];
     }
@@ -31,6 +32,7 @@ class StoreSymptomeRequest extends FormRequest
             'description.string' => 'La description doit être une chaîne de caractères',
             'status.boolean' => 'Le statut doit être vrai ou faux',
             'departments.array' => 'Les départements doivent être fournis sous forme de tableau',
+            'categorie_symptome_id.exists' => 'La catégorie de symptôme sélectionnée n\'existe pas',
             'departments.*.exists' => 'Un ou plusieurs départements sélectionnés n\'existent pas'
         ];
     }

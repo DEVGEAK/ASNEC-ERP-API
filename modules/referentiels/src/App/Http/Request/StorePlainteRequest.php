@@ -17,6 +17,7 @@ class StorePlainteRequest extends FormRequest
             'name' => 'required|string|unique:plaintes,name',
             'description' => 'nullable|string',
             'status' => 'nullable|boolean',
+            'categorie_plainte_id' => 'nullable|exists:categorie_plaintes,id',
             'departments' => 'nullable|array',
             'departments.*' => 'exists:departments,id'
         ];
@@ -30,6 +31,7 @@ class StorePlainteRequest extends FormRequest
             'name.unique' => 'Une plainte avec ce nom existe déjà',
             'description.string' => 'La description doit être une chaîne de caractères',
             'status.boolean' => 'Le statut doit être vrai ou faux',
+            'categorie_plainte_id.exists' => 'La catégorie de plainte sélectionnée n\'existe pas',
             'departments.array' => 'Les départements doivent être fournis sous forme de tableau',
             'departments.*.exists' => 'Un ou plusieurs départements sélectionnés n\'existent pas'
         ];

@@ -13,7 +13,7 @@ class PlainteService implements PlainteInterface
 {
     use AuthUserTrait;
 
-    public array $relations = ['departments'];
+    public array $relations = ['departments', 'categoriePlainte'];
 
     public function getAllPlaintes(int $id = null)
     {
@@ -42,6 +42,7 @@ class PlainteService implements PlainteInterface
                 'description' => $data['description'] ?? null,
                 'slug' => Str::slug($data['name']),
                 'status' => $data['status'] ?? true,
+                'categorie_plainte_id' => $data['categorie_plainte_id'] ?? null,
                 'created_by' => $this->getAuthenticatedUserId()
             ]);
 
@@ -78,6 +79,7 @@ class PlainteService implements PlainteInterface
                 'description' => $data['description'] ?? $plainte->description,
                 'slug' => Str::slug($data['name']),
                 'status' => $data['status'] ?? $plainte->status,
+                'categorie_plainte_id' => $data['categorie_plainte_id'] ?? $plainte->categorie_plainte_id,
                 'updated_by' => $this->getAuthenticatedUserId()
             ]);
 

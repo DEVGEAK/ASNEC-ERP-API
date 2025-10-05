@@ -13,7 +13,7 @@ class SymptomeService implements SymptomeInterface
 {
     use AuthUserTrait;
 
-    public array $relations = ['departments'];
+    public array $relations = ['departments', 'categorieSymptome'];
 
     public function getAllSymptomes(int $id = null)
     {
@@ -42,6 +42,7 @@ class SymptomeService implements SymptomeInterface
                 'description' => $data['description'] ?? null,
                 'slug' => Str::slug($data['name']),
                 'status' => $data['status'] ?? true,
+                'categorie_symptome_id' => $data['categorie_symptome_id'] ?? null,
                 'created_by' => $this->getAuthenticatedUserId()
             ]);
 
@@ -78,6 +79,7 @@ class SymptomeService implements SymptomeInterface
                 'description' => $data['description'] ?? $symptome->description,
                 'slug' => Str::slug($data['name']),
                 'status' => $data['status'] ?? $symptome->status,
+                'categorie_symptome_id' => $data['categorie_symptome_id'] ?? $symptome->categorie_symptome_id,
                 'updated_by' => $this->getAuthenticatedUserId()
             ]);
 

@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger("symptome_id")->nullable();
             $table->unsignedBigInteger("consultation_id")->nullable();
+            $table->integer('nombre_jours')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
 

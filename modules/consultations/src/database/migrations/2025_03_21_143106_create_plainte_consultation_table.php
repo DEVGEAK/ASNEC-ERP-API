@@ -15,9 +15,9 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger("plainte_id")->nullable();
             $table->unsignedBigInteger("consultation_id")->nullable();
+            $table->integer('nombre_jours')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
-
             $table->foreign('plainte_id')->references('id')->on('plaintes')->onDelete('cascade');
             $table->foreign('consultation_id')->references('id')->on('consultations')->onDelete('cascade');
             $table->foreign("updated_by")->references("id")->on("users")->cascadeOnDelete();
