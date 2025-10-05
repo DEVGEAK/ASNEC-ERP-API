@@ -85,11 +85,7 @@ class ContenantService
 
             // Associer les types de prélèvement
             if (!empty($data['types']) && is_array($data['types'])) {
-                $syncData = [];
-                foreach ($data['types'] as $typeId) {
-                    $syncData[$typeId] = ['is_active' => true];
-                }
-                $contenant->typePrelevements()->sync($syncData);
+                $contenant->typePrelevements()->sync($data['types']);
             }
 
             return $contenant->load(['typePrelevements']);
@@ -119,11 +115,7 @@ class ContenantService
             // Mettre à jour les types de prélèvement
             if (isset($data['types'])) {
                 if (is_array($data['types']) && !empty($data['types'])) {
-                    $syncData = [];
-                    foreach ($data['types'] as $typeId) {
-                        $syncData[$typeId] = ['is_active' => true];
-                    }
-                    $contenant->typePrelevements()->sync($syncData);
+                    $contenant->typePrelevements()->sync($data['types']);
                 } else {
                     // Si le tableau est vide, détacher tous les types
                     $contenant->typePrelevements()->detach();
@@ -218,8 +210,7 @@ class ContenantService
     public function getContenantsByTypePrelevement(int $typePrelevementId): Collection
     {
         return Contenant::whereHas('typePrelevements', function ($query) use ($typePrelevementId) {
-            $query->where('id_type_prelevement', $typePrelevementId)
-                  ->where('is_active', true);
+            $query->where('type_prelevements.id', $typePrelevementId);
         })->actif()->orderBy('libelle')->get();
     }
 
@@ -255,12 +246,7 @@ class ContenantService
     {
         $contenant = $this->getContenantById($contenantId);
 
-        $syncData = [];
-        foreach ($typePrelevementIds as $typeId) {
-            $syncData[$typeId] = ['is_active' => true];
-        }
-
-        $contenant->typePrelevements()->sync($syncData);
+        $contenant->typePrelevements()->sync($typePrelevementIds);
 
         return $contenant->load(['typePrelevements']);
     }

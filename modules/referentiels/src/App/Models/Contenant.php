@@ -35,14 +35,16 @@ class Contenant extends Model
         return $this->belongsToMany(
             TypePrelevement::class,
             'type_prelevement_contenant',
+            'contenant_id',
+            'type_prelevement_id',
             'id_contenant',
-            'id_type_prelevement'
-        )->withPivot(['is_active'])->withTimestamps();
+            'id'
+        )->withTimestamps();
     }
 
     public function typePrelevementsActifs(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->typePrelevements()->wherePivot('is_active', true);
+        return $this->typePrelevements();
     }
 
     public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo

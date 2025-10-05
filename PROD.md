@@ -70,3 +70,6 @@
 
   Pour une solution rapide maintenant : Utilisez screen
   Pour la production long terme : Configurez le service systemd
+
+
+  git add --all :!nul

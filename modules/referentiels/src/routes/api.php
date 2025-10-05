@@ -47,6 +47,7 @@ use Asnec\Referentiels\App\Http\Controllers\ExamenTexteLibreController;
 use Asnec\Referentiels\App\Http\Controllers\CategorieSymptomeController;
 use Asnec\Referentiels\App\Http\Controllers\CategoriePathologieController;
 use Asnec\Referentiels\App\Http\Controllers\CategoriePlainteController;
+use Asnec\Referentiels\App\Http\Controllers\PropositionHypotheseController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -250,6 +251,16 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::post("", "createCategoriePathologie");
                 Route::put("/{id}", "updateCategoriePathologie");
                 Route::delete("/{id}", "deleteCategoriePathologie");
+            });
+        });
+
+        Route::prefix("proposition-hypotheses")->group(function(){
+            Route::controller(PropositionHypotheseController::class)->group(function(){
+                Route::get("/", "getAllPropositionHypotheses");
+                Route::get("/{id}", "getPropositionHypotheseById");
+                Route::post("", "createPropositionHypothese");
+                Route::put("/{id}", "updatePropositionHypothese");
+                Route::delete("/{id}", "deletePropositionHypothese");
             });
         });
 
