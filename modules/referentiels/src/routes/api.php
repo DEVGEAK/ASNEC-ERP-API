@@ -48,6 +48,9 @@ use Asnec\Referentiels\App\Http\Controllers\CategorieSymptomeController;
 use Asnec\Referentiels\App\Http\Controllers\CategoriePathologieController;
 use Asnec\Referentiels\App\Http\Controllers\CategoriePlainteController;
 use Asnec\Referentiels\App\Http\Controllers\PropositionHypotheseController;
+use Asnec\Referentiels\App\Http\Controllers\SourceProtocoleController;
+use Asnec\Referentiels\App\Http\Controllers\VersionProtocoleController;
+use Asnec\Referentiels\App\Http\Controllers\ProtocoleController;
 
 
 Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
@@ -261,6 +264,36 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::post("", "createPropositionHypothese");
                 Route::put("/{id}", "updatePropositionHypothese");
                 Route::delete("/{id}", "deletePropositionHypothese");
+            });
+        });
+
+        Route::prefix("sources-protocole")->group(function(){
+            Route::controller(SourceProtocoleController::class)->group(function(){
+                Route::get("/", "index");
+                Route::get("/{id}", "show");
+                Route::post("", "store");
+                Route::put("/{id}", "update");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
+        Route::prefix("versions-protocole")->group(function(){
+            Route::controller(VersionProtocoleController::class)->group(function(){
+                Route::get("/", "index");
+                Route::get("/{id}", "show");
+                Route::post("", "store");
+                Route::put("/{id}", "update");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
+        Route::prefix("protocoles")->group(function(){
+            Route::controller(ProtocoleController::class)->group(function(){
+                Route::get("/", "index");
+                Route::get("/{id}", "show");
+                Route::post("", "store");
+                Route::put("/{id}", "update");
+                Route::delete("/{id}", "destroy");
             });
         });
 
