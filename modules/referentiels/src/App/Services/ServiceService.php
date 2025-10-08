@@ -46,7 +46,7 @@ class ServiceService implements ServiceInterface
                     'description' => $data['description'] ?? null,
                     'designation_commerciale' => $data['designation_commerciale'] ?? null,
                     'type' => 'SERVICE',
-                    'tag' => $data['tag'] ?? 'PRESTATION',
+                    'tag' => $data['tag'] ?? $categoryBienService->tag,
                     'is_active' => $data['is_active'] ?? true,
                     'destine_vente' => $data['destine_vente'] ?? false,
                     'acompte_autorise' => $data['acompte_autorise'] ?? true,

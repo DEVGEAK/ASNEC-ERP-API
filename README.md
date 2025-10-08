@@ -31,6 +31,43 @@ php artisan categories-prestations:generate --categories=100 --categories-biens=
 
 php artisan departments:generate --departments=200
 
+php artisan medical:generate --categories-symptomes=200 --categories-plaintes=200 --categories-pathologies=200 --batch=100
+
+# Génération par défaut (1 proposition par pathologie)
+php artisan hypotheses:generate
+
+  # Générer plusieurs propositions par pathologie
+php artisan hypotheses:generate --propositions-per-pathology=3
+
+  # Personnaliser le nombre de symptômes
+php artisan hypotheses:generate --symptomes-min=5 --symptomes-max=12
+
+  # Génération complète personnalisée
+php artisan hypotheses:generate --propositions-per-pathology=2 --symptomes-min=4 --symptomes-max=10 --batch=100
+
+  # Forcer la génération
+php artisan hypotheses:generate --force
+
+ # Génération par défaut (50 articles + 30 services)
+  php artisan articles-services:generate
+
+  # Génération personnalisée
+  php artisan articles-services:generate --articles=100 --services=50
+
+  # Ne générer que des articles
+  php artisan articles-services:generate --articles=50 --services=0
+
+  # Ne générer que des services
+  php artisan articles-services:generate --articles=0 --services=30
+
+  # Sans tarifications
+  php artisan articles-services:generate --no-tarifications
+
+  # Forcer la génération
+  php artisan articles-services:generate --force
+
+  php artisan articles-services:generate
+
 php artisan create-module.php nomModule
 
 php create-module-structure.php nomdumodule
