@@ -509,7 +509,7 @@ class MassArticleServiceSeeder extends Seeder
         if (str_contains($articleNameLower, 'paracétamol') ||
             str_contains($articleNameLower, 'amoxicilline') ||
             str_contains($articleNameLower, 'médicament')) {
-            return 'MEDICAMENT';
+            return 'INTRANT';
         }
 
         if (str_contains($articleNameLower, 'seringue') ||

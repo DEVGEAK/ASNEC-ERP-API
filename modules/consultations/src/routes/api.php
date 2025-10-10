@@ -3,6 +3,7 @@ use Illuminate\Support\Facades\Route;
 use Asnec\Consultations\App\Http\Controllers\ConsultationController;
 use Asnec\Consultations\App\Http\Controllers\ReferenceController;
 use Asnec\Consultations\App\Http\Controllers\DashboardController;
+use Asnec\Consultations\App\Http\Controllers\AssistantConsultationController;
 
 Route::prefix("api/v1/consultations")->middleware(['cors'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
@@ -16,6 +17,13 @@ Route::prefix("api/v1/consultations")->middleware(['cors'])->group(function(){
         Route::post('/', [ConsultationController::class, 'createConsultation']);
         Route::put('/{id}', [ConsultationController::class, 'updateConsultation']);
         Route::delete('/{id}', [ConsultationController::class, 'deleteConsultation']);
+
+        // Routes pour l'assistant intelligent de consultation
+        Route::prefix('assistant')->controller(AssistantConsultationController::class)->group(function () {
+            Route::post('/suggest-hypotheses', 'suggestHypotheses');
+            Route::post('/suggest-protocoles', 'suggestProtocoles');
+            Route::post('/calculate-imc', 'calculateIMC');
+        });
 
         Route::prefix('references')->controller(ReferenceController::class)->group(function () {
             Route::get('/', 'getAllReferences');

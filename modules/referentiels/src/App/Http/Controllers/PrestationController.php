@@ -17,7 +17,7 @@ class PrestationController extends ApiResponse
     {
         $this->prestationService = $prestationService;
     }
-    public function getAllPrestations(): \Illuminate\Http\JsonResponse
+    public function getAllPrestations(\Illuminate\Http\Request $request): \Illuminate\Http\JsonResponse
     {
         try {
             $prestations = $this->prestationService->getAllPrestations();

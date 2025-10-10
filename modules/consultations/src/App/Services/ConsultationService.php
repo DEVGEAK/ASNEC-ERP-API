@@ -7,7 +7,12 @@ use Asnec\Consultations\App\Interfaces\ConsultationInterface;
 use Asnec\Consultations\App\Models\Consultation;
 use Asnec\Consultations\App\Models\PlainteConsultation;
 use Asnec\Consultations\App\Models\SymptomeConsultation;
-use Asnec\Consultations\App\Models\OrdonanceConsultation;
+use Asnec\Consultations\App\Models\PrescriptionExamen;
+use Asnec\Consultations\App\Models\ExamenPrescrit;
+use Asnec\Consultations\App\Models\PrescriptionSoin;
+use Asnec\Consultations\App\Models\SoinPrescrit;
+use Asnec\Consultations\App\Models\Ordonnance;
+use Asnec\Consultations\App\Models\MedicamentPrescrit;
 use Asnec\Raa\App\Models\Admission;
 use Asnec\Raa\App\Models\Reception;
 use Illuminate\Support\Facades\DB;
@@ -20,13 +25,13 @@ class ConsultationService implements ConsultationInterface
 
     public array $relations = [
         'parametreVitaux',
-        'prescriptionSoins.soin',
-        'prescriptionExamens.examen',
+        'prescriptionSoins.soins.prestation',
+        'prescriptionExamens.examens.prestation',
         'diagnostiques.pathologie',
         'hypotheses.pathologie',
         'plaintes.plainte',
         'symptomes.symptome',
-        'ordonnances.prestation',
+        'ordonnances.medicaments.prestation',
         'references'=>[
             "department_destination",
             "department_actuel"
@@ -278,23 +283,54 @@ class ConsultationService implements ConsultationInterface
                 }
             }
 
-            // Créer les prescriptions de soins
-            if (isset($data['prescription_soins']) && is_array($data['prescription_soins'])) {
-                foreach ($data['prescription_soins'] as $soin) {
-                    $consultation->prescriptionSoins()->create([
-                        'prestation_id' => $soin['prestation_id'],
-                        'created_by' => $this->getAuthenticatedUserId()
-                    ]);
+            // Créer la prescription de soins (structure parent-enfant)
+            if (isset($data['prescription_soins']) && !empty($data['prescription_soins'])) {
+                $prescriptionSoin = $consultation->prescriptionSoins()->create([
+                    'code' => 'PS-' . time() . '-' . $consultation->id,
+                    'prescripteur_id' => $data['agent_id'],
+                    'reception_id' => $data['reception_id'] ?? null,
+                    'date_prescription' => now(),
+                    'instructions' => $data['prescription_soins']['instructions'] ?? null,
+                    'niveau_priorite' => $data['prescription_soins']['niveau_priorite'] ?? 'NORMAL',
+                    'created_by' => $this->getAuthenticatedUserId()
+                ]);
+
+                // Créer les soins prescrits
+                if (isset($data['prescription_soins']['soins']) && is_array($data['prescription_soins']['soins'])) {
+                    foreach ($data['prescription_soins']['soins'] as $soin) {
+                        $prescriptionSoin->soins()->create([
+                            'prestation_id' => $soin['prestation_id'],
+                            'instruction_specifique' => $soin['instruction_specifique'] ?? null,
+                            'frequence_par_jour' => $soin['frequence_par_jour'] ?? null,
+                            'duree_jours' => $soin['duree_jours'] ?? null,
+                            'created_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    }
                 }
             }
 
-            // Créer les prescriptions d'examens
-            if (isset($data['prescription_examens']) && is_array($data['prescription_examens'])) {
-                foreach ($data['prescription_examens'] as $examen) {
-                    $consultation->prescriptionExamens()->create([
-                        'prestation_id' => $examen['prestation_id'],
-                        'created_by' => $this->getAuthenticatedUserId()
-                    ]);
+            // Créer la prescription d'examens (structure parent-enfant)
+            if (isset($data['prescription_examens']) && !empty($data['prescription_examens'])) {
+                $prescriptionExamen = $consultation->prescriptionExamens()->create([
+                    'code' => 'PE-' . time() . '-' . $consultation->id,
+                    'prescripteur_id' => $data['agent_id'],
+                    'reception_id' => $data['reception_id'] ?? null,
+                    'date_prescription' => now(),
+                    'renseignements_cliniques' => $data['prescription_examens']['renseignements_cliniques'] ?? null,
+                    'diagnostic_provisoire' => $data['prescription_examens']['diagnostic_provisoire'] ?? null,
+                    'traitement_en_cours' => $data['prescription_examens']['traitement_en_cours'] ?? null,
+                    'niveau_priorite' => $data['prescription_examens']['niveau_priorite'] ?? 'NORMAL',
+                    'created_by' => $this->getAuthenticatedUserId()
+                ]);
+
+                // Créer les examens prescrits
+                if (isset($data['prescription_examens']['examens']) && is_array($data['prescription_examens']['examens'])) {
+                    foreach ($data['prescription_examens']['examens'] as $examen) {
+                        $prescriptionExamen->examens()->create([
+                            'prestation_id' => $examen['prestation_id'],
+                            'created_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    }
                 }
             }
 
@@ -318,16 +354,33 @@ class ConsultationService implements ConsultationInterface
                 }
             }
 
-            // Créer les ordonnances
-            if (isset($data['ordonnances']) && is_array($data['ordonnances'])) {
-                foreach ($data['ordonnances'] as $ordonnance) {
-                    OrdonanceConsultation::create([
-                        'consultation_id' => $consultation->id,
-                        'prestation_id' => $ordonnance['prestation_id'],
-                        'posologie' => $ordonnance['posologie'],
-                        'quantite' => $ordonnance['quantite'],
-                        'created_by' => $this->getAuthenticatedUserId()
-                    ]);
+            // Créer les ordonnances (structure parent-enfant)
+            if (isset($data['ordonnances']) && !empty($data['ordonnances'])) {
+                $ordonnance = $consultation->ordonnances()->create([
+                    'code' => 'ORD-' . time() . '-' . $consultation->id,
+                    'prescripteur_id' => $data['agent_id'],
+                    'reception_id' => $data['reception_id'] ?? null,
+                    'date_prescription' => now(),
+                    'recommandations' => $data['ordonnances']['recommandations'] ?? null,
+                    'type_ordonnance' => $data['ordonnances']['type_ordonnance'] ?? 'STANDARD',
+                    'duree_validite_jours' => $data['ordonnances']['duree_validite_jours'] ?? 30,
+                    'created_by' => $this->getAuthenticatedUserId()
+                ]);
+
+                // Créer les médicaments prescrits
+                if (isset($data['ordonnances']['medicaments']) && is_array($data['ordonnances']['medicaments'])) {
+                    foreach ($data['ordonnances']['medicaments'] as $medicament) {
+                        $ordonnance->medicaments()->create([
+                            'prestation_id' => $medicament['prestation_id'],
+                            'posologie' => $medicament['posologie'],
+                            'quantite' => $medicament['quantite'],
+                            'duree_jours' => $medicament['duree_jours'] ?? null,
+                            'voie_administration' => $medicament['voie_administration'] ?? 'ORALE',
+                            'instruction_particuliere' => $medicament['instruction_particuliere'] ?? null,
+                            'substitution_autorisee' => $medicament['substitution_autorisee'] ?? true,
+                            'created_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    }
                 }
             }
 
@@ -473,21 +526,40 @@ class ConsultationService implements ConsultationInterface
                 }
             }
 
-            // Mettre à jour les ordonnances
+            // Mettre à jour les ordonnances (structure parent-enfant)
             if (isset($data['ordonnances'])) {
                 // Supprimer les anciennes ordonnances
-                OrdonanceConsultation::where('consultation_id', $consultation->id)->delete();
+                $consultation->ordonnances()->delete();
 
-                // Créer les nouvelles ordonnances
-                foreach ($data['ordonnances'] as $ordonnance) {
-                    OrdonanceConsultation::create([
-                        'consultation_id' => $consultation->id,
-                        'prestation_id' => $ordonnance['prestation_id'],
-                        'posologie' => $ordonnance['posologie'],
-                        'quantite' => $ordonnance['quantite'],
+                // Créer la nouvelle ordonnance si des données sont fournies
+                if (!empty($data['ordonnances'])) {
+                    $ordonnance = $consultation->ordonnances()->create([
+                        'code' => 'ORD-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'] ?? $consultation->agent_id,
+                        'reception_id' => $consultation->reception_id,
+                        'date_prescription' => now(),
+                        'recommandations' => $data['ordonnances']['recommandations'] ?? null,
+                        'type_ordonnance' => $data['ordonnances']['type_ordonnance'] ?? 'STANDARD',
+                        'duree_validite_jours' => $data['ordonnances']['duree_validite_jours'] ?? 30,
                         'created_by' => $this->getAuthenticatedUserId(),
                         'updated_by' => $this->getAuthenticatedUserId()
                     ]);
+
+                    // Créer les médicaments prescrits
+                    if (isset($data['ordonnances']['medicaments']) && is_array($data['ordonnances']['medicaments'])) {
+                        foreach ($data['ordonnances']['medicaments'] as $medicament) {
+                            $ordonnance->medicaments()->create([
+                                'prestation_id' => $medicament['prestation_id'],
+                                'posologie' => $medicament['posologie'],
+                                'quantite' => $medicament['quantite'],
+                                'duree_jours' => $medicament['duree_jours'] ?? null,
+                                'voie_administration' => $medicament['voie_administration'] ?? 'ORALE',
+                                'instruction_particuliere' => $medicament['instruction_particuliere'] ?? null,
+                                'substitution_autorisee' => $medicament['substitution_autorisee'] ?? true,
+                                'created_by' => $this->getAuthenticatedUserId()
+                            ]);
+                        }
+                    }
                 }
             }
 

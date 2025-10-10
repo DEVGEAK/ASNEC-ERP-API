@@ -86,7 +86,7 @@ class Consultation extends Model
 
     public function ordonnances(): HasMany
     {
-        return $this->hasMany(OrdonanceConsultation::class);
+        return $this->hasMany(Ordonnance::class);
     }
 
     public function references(): HasMany
@@ -102,11 +102,6 @@ class Consultation extends Model
     public function symptomes(): HasMany
     {
         return $this->hasMany(SymptomeConsultation::class);
-    }
-
-    public function ordonance_consultations(): HasMany
-    {
-        return $this->hasMany(OrdonanceConsultation::class);
     }
 
     public function files(): BelongsToMany

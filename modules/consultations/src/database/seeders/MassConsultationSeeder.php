@@ -8,8 +8,11 @@ use Asnec\Consultations\App\Models\PlainteConsultation;
 use Asnec\Consultations\App\Models\SymptomeConsultation;
 use Asnec\Consultations\App\Models\DiagnostiqueConsultation;
 use Asnec\Consultations\App\Models\PrescriptionSoin;
+use Asnec\Consultations\App\Models\SoinPrescrit;
 use Asnec\Consultations\App\Models\PrescriptionExamen;
-use Asnec\Consultations\App\Models\OrdonanceConsultation;
+use Asnec\Consultations\App\Models\ExamenPrescrit;
+use Asnec\Consultations\App\Models\Ordonnance;
+use Asnec\Consultations\App\Models\MedicamentPrescrit;
 use Asnec\Raa\App\Models\Patient;
 use Asnec\Raa\App\Models\Reception;
 use Asnec\Referentiels\App\Models\Department;
@@ -338,26 +341,45 @@ class MassConsultationSeeder extends Seeder
     }
     
     /**
-     * Créer les ordonnances
+     * Créer les ordonnances (nouvelle structure parent-enfant)
      */
     private function createOrdonnances(Consultation $consultation): void
     {
-        // Créer 1 à 4 ordonnances par consultation
-        $nombreOrdonnances = rand(1, 4);
-        
-        for ($i = 0; $i < $nombreOrdonnances; $i++) {
-            OrdonanceConsultation::create([
-                'consultation_id' => $consultation->id,
-                'medicament' => $this->faker->randomElement([
-                    'Paracétamol', 'Ibuprofène', 'Amoxicilline', 'Oméprazole',
-                    'Aspirine', 'Metformine', 'Atorvastatine', 'Lisinopril'
-                ]),
+        // Créer une ordonnance par consultation avec 1 à 4 médicaments
+        $ordonnance = Ordonnance::create([
+            'code' => 'ORD-' . time() . '-' . $consultation->id . '-' . rand(1000, 9999),
+            'consultation_id' => $consultation->id,
+            'prescripteur_id' => $consultation->agent_id,
+            'reception_id' => $consultation->reception_id,
+            'date_prescription' => $consultation->date_cons,
+            'recommandations' => $this->faker->optional()->sentence(),
+            'type_ordonnance' => $this->faker->randomElement(['STANDARD', 'RENOUVELABLE', 'EXCEPTION']),
+            'duree_validite_jours' => $this->faker->randomElement([30, 60, 90]),
+            'created_by' => $consultation->created_by,
+        ]);
+
+        // Créer 1 à 4 médicaments prescrits
+        $nombreMedicaments = rand(1, 4);
+
+        // Récupérer des prestations de type INTRANT (médicaments)
+        $prestationsMedicaments = \Asnec\Referentiels\App\Models\Prestation::where('tag', 'INTRANT')
+            ->inRandomOrder()
+            ->limit($nombreMedicaments)
+            ->pluck('id');
+
+        foreach ($prestationsMedicaments as $prestationId) {
+            MedicamentPrescrit::create([
+                'ordonnance_id' => $ordonnance->id,
+                'prestation_id' => $prestationId,
                 'posologie' => $this->faker->randomElement([
                     '1 comprimé 3 fois par jour', '2 comprimés matin et soir',
                     '1 gélule au coucher', '1 cuillère à café 2 fois par jour',
-                    '1 comprimé si nécessaire'
+                    '1 comprimé si nécessaire', '1 comprimé avant chaque repas'
                 ]),
                 'quantite' => $this->faker->numberBetween(1, 30),
+                'duree_jours' => $this->faker->randomElement([7, 14, 21, 30]),
+                'voie_administration' => $this->faker->randomElement(['ORALE', 'IV', 'IM', 'TOPICALE']),
+                'substitution_autorisee' => $this->faker->boolean(70),
                 'created_by' => $consultation->created_by,
             ]);
         }
@@ -416,7 +438,8 @@ class MassConsultationSeeder extends Seeder
         $totalPlaintes = PlainteConsultation::count();
         $totalSymptomes = SymptomeConsultation::count();
         $totalDiagnostiques = DiagnostiqueConsultation::count();
-        $totalOrdonnances = OrdonanceConsultation::count();
+        $totalOrdonnances = Ordonnance::count();
+        $totalMedicaments = MedicamentPrescrit::count();
         
         $this->command->line("   • Données associées créées:");
         $this->command->line("     - Paramètres vitaux: {$totalParametres}");
@@ -424,6 +447,7 @@ class MassConsultationSeeder extends Seeder
         $this->command->line("     - Symptômes: {$totalSymptomes}");
         $this->command->line("     - Diagnostics: {$totalDiagnostiques}");
         $this->command->line("     - Ordonnances: {$totalOrdonnances}");
+        $this->command->line("     - Médicaments prescrits: {$totalMedicaments}");
     }
     
     /**

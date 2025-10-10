@@ -2,7 +2,8 @@
 
 namespace Asnec\Consultations\App\Models;
 
-use Asnec\Referentiels\App\Models\Prestation;
+use Asnec\Referentiels\App\Models\Agent;
+use Asnec\Reception\App\Models\Reception;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,23 +17,37 @@ class PrescriptionSoin extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'date_prescription' => 'datetime',
+    ];
+
     public function consultation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(Consultation::class, "consultation_id");
+        return $this->belongsTo(Consultation::class, 'consultation_id');
+    }
+
+    public function reception(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Reception::class, 'reception_id');
+    }
+
+    public function prescripteur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Agent::class, 'prescripteur_id');
+    }
+
+    public function soins(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SoinPrescrit::class, 'prescription_soin_id');
     }
 
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(User::class, "created_by");
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function updated_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(User::class, "updated_by");
-    }
-
-    public function soin(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(Prestation::class, "prestation_id");
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }

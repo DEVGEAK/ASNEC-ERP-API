@@ -42,11 +42,44 @@ class StoreConsultationRequest extends FormRequest
             'symptomes' => 'nullable|array',
             'symptomes.*' => 'exists:symptomes,id',
 
-            'prescription_soins' => 'nullable|array',
-            'prescription_soins.*.prestation_id' => 'required|exists:prestations,id',
-
+            // Prescription d'examens
             'prescription_examens' => 'nullable|array',
-            'prescription_examens.*.prestation_id' => 'required|exists:prestations,id',
+            'prescription_examens.prescripteur_id' => 'nullable|exists:agents,id',
+            'prescription_examens.date_prescription' => 'nullable|date',
+            'prescription_examens.renseignements_cliniques' => 'nullable|string',
+            'prescription_examens.diagnostic_provisoire' => 'nullable|string',
+            'prescription_examens.traitement_en_cours' => 'nullable|string',
+            'prescription_examens.niveau_priorite' => 'nullable|in:NORMAL,URGENT,TRES_URGENT',
+            'prescription_examens.examens' => 'nullable|array',
+            'prescription_examens.examens.*.prestation_id' => 'required|exists:prestations,id',
+
+            // Prescription de soins
+            'prescription_soins' => 'nullable|array',
+            'prescription_soins.prescripteur_id' => 'nullable|exists:agents,id',
+            'prescription_soins.date_prescription' => 'nullable|date',
+            'prescription_soins.instructions' => 'nullable|string',
+            'prescription_soins.niveau_priorite' => 'nullable|in:NORMAL,URGENT,TRES_URGENT',
+            'prescription_soins.soins' => 'nullable|array',
+            'prescription_soins.soins.*.prestation_id' => 'required|exists:prestations,id',
+            'prescription_soins.soins.*.instruction_specifique' => 'nullable|string',
+            'prescription_soins.soins.*.frequence_par_jour' => 'nullable|integer',
+            'prescription_soins.soins.*.duree_jours' => 'nullable|integer',
+
+            // Ordonnances
+            'ordonnances' => 'nullable|array',
+            'ordonnances.prescripteur_id' => 'nullable|exists:agents,id',
+            'ordonnances.date_prescription' => 'nullable|date',
+            'ordonnances.recommandations' => 'nullable|string',
+            'ordonnances.type_ordonnance' => 'nullable|in:STANDARD,RENOUVELABLE,EXCEPTION',
+            'ordonnances.duree_validite_jours' => 'nullable|integer',
+            'ordonnances.medicaments' => 'nullable|array',
+            'ordonnances.medicaments.*.prestation_id' => 'required|exists:prestations,id',
+            'ordonnances.medicaments.*.posologie' => 'required|string',
+            'ordonnances.medicaments.*.quantite' => 'required|integer',
+            'ordonnances.medicaments.*.duree_jours' => 'nullable|integer',
+            'ordonnances.medicaments.*.voie_administration' => 'nullable|in:ORALE,IV,IM,SC,TOPICALE,RECTALE,AUTRE',
+            'ordonnances.medicaments.*.instruction_particuliere' => 'nullable|string',
+            'ordonnances.medicaments.*.substitution_autorisee' => 'nullable|boolean',
 
             'diagnostiques' => 'nullable|array',
             'diagnostiques.*.pathologie_id' => 'required|exists:pathologies,id',
@@ -54,10 +87,6 @@ class StoreConsultationRequest extends FormRequest
             'hypotheses' => 'nullable|array',
             'hypotheses.*.pathologie_id' => 'required|exists:pathologies,id',
 
-            'ordonnances' => 'nullable|array',
-            'ordonnances.*.prestation_id' => 'required|exists:prestations,id',
-            'ordonnances.*.posologie' => 'required|string',
-            'ordonnances.*.quantite' => 'required|integer',
             'conclusion' => 'nullable|string',
             'files' => 'nullable|array',
             'files.*' => 'file'
@@ -100,15 +129,42 @@ class StoreConsultationRequest extends FormRequest
             'symptomes.array' => 'Les symptômes doivent être un tableau.',
             'symptomes.*.exists' => 'Un ou plusieurs symptômes sélectionnés n\'existent pas.',
 
-            // Prescriptions de soins
-            'prescription_soins.array' => 'Les prescriptions de soins doivent être un tableau.',
-            'prescription_soins.*.prestation_id.required' => 'La prestation est obligatoire pour chaque prescription de soin.',
-            'prescription_soins.*.prestation_id.exists' => 'Une ou plusieurs prestations de soins n\'existent pas.',
-
             // Prescriptions d'examens
-            'prescription_examens.array' => 'Les prescriptions d\'examens doivent être un tableau.',
-            'prescription_examens.*.prestation_id.required' => 'La prestation est obligatoire pour chaque prescription d\'examen.',
-            'prescription_examens.*.prestation_id.exists' => 'Une ou plusieurs prestations d\'examens n\'existent pas.',
+            'prescription_examens.array' => 'La prescription d\'examens doit être un tableau.',
+            'prescription_examens.prescripteur_id.exists' => 'Le prescripteur sélectionné n\'existe pas.',
+            'prescription_examens.date_prescription.date' => 'La date de prescription doit être une date valide.',
+            'prescription_examens.niveau_priorite.in' => 'Le niveau de priorité doit être NORMAL, URGENT ou TRES_URGENT.',
+            'prescription_examens.examens.array' => 'Les examens doivent être un tableau.',
+            'prescription_examens.examens.*.prestation_id.required' => 'La prestation est obligatoire pour chaque examen.',
+            'prescription_examens.examens.*.prestation_id.exists' => 'Une ou plusieurs prestations d\'examens n\'existent pas.',
+
+            // Prescriptions de soins
+            'prescription_soins.array' => 'La prescription de soins doit être un tableau.',
+            'prescription_soins.prescripteur_id.exists' => 'Le prescripteur sélectionné n\'existe pas.',
+            'prescription_soins.date_prescription.date' => 'La date de prescription doit être une date valide.',
+            'prescription_soins.niveau_priorite.in' => 'Le niveau de priorité doit être NORMAL, URGENT ou TRES_URGENT.',
+            'prescription_soins.soins.array' => 'Les soins doivent être un tableau.',
+            'prescription_soins.soins.*.prestation_id.required' => 'La prestation est obligatoire pour chaque soin.',
+            'prescription_soins.soins.*.prestation_id.exists' => 'Une ou plusieurs prestations de soins n\'existent pas.',
+            'prescription_soins.soins.*.frequence_par_jour.integer' => 'La fréquence par jour doit être un nombre entier.',
+            'prescription_soins.soins.*.duree_jours.integer' => 'La durée en jours doit être un nombre entier.',
+
+            // Ordonnances
+            'ordonnances.array' => 'L\'ordonnance doit être un tableau.',
+            'ordonnances.prescripteur_id.exists' => 'Le prescripteur sélectionné n\'existe pas.',
+            'ordonnances.date_prescription.date' => 'La date de prescription doit être une date valide.',
+            'ordonnances.type_ordonnance.in' => 'Le type d\'ordonnance doit être STANDARD, RENOUVELABLE ou EXCEPTION.',
+            'ordonnances.duree_validite_jours.integer' => 'La durée de validité doit être un nombre entier.',
+            'ordonnances.medicaments.array' => 'Les médicaments doivent être un tableau.',
+            'ordonnances.medicaments.*.prestation_id.required' => 'La prestation est obligatoire pour chaque médicament.',
+            'ordonnances.medicaments.*.prestation_id.exists' => 'Une ou plusieurs prestations de médicaments n\'existent pas.',
+            'ordonnances.medicaments.*.posologie.required' => 'La posologie est obligatoire pour chaque médicament.',
+            'ordonnances.medicaments.*.posologie.string' => 'La posologie doit être une chaîne de caractères.',
+            'ordonnances.medicaments.*.quantite.required' => 'La quantité est obligatoire pour chaque médicament.',
+            'ordonnances.medicaments.*.quantite.integer' => 'La quantité doit être un nombre entier.',
+            'ordonnances.medicaments.*.duree_jours.integer' => 'La durée en jours doit être un nombre entier.',
+            'ordonnances.medicaments.*.voie_administration.in' => 'La voie d\'administration doit être ORALE, IV, IM, SC, TOPICALE, RECTALE ou AUTRE.',
+            'ordonnances.medicaments.*.substitution_autorisee.boolean' => 'La substitution autorisée doit être vrai ou faux.',
 
             // Diagnostiques
             'diagnostiques.array' => 'Les diagnostiques doivent être un tableau.',
@@ -119,15 +175,6 @@ class StoreConsultationRequest extends FormRequest
             'hypotheses.array' => 'Les hypothèses doivent être un tableau.',
             'hypotheses.*.pathologie_id.required' => 'La pathologie est obligatoire pour chaque hypothèse.',
             'hypotheses.*.pathologie_id.exists' => 'Une ou plusieurs pathologies d\'hypothèse n\'existent pas.',
-
-            // Ordonnances
-            'ordonnances.array' => 'Les ordonnances doivent être un tableau.',
-            'ordonnances.*.prestation_id.required' => 'La prestation est obligatoire pour chaque ordonnance.',
-            'ordonnances.*.prestation_id.exists' => 'Une ou plusieurs prestations d\'ordonnance n\'existent pas.',
-            'ordonnances.*.posologie.required' => 'La posologie est obligatoire pour chaque ordonnance.',
-            'ordonnances.*.posologie.string' => 'La posologie doit être une chaîne de caractères.',
-            'ordonnances.*.quantite.required' => 'La quantité est obligatoire pour chaque ordonnance.',
-            'ordonnances.*.quantite.integer' => 'La quantité doit être un nombre entier.',
 
             // Autres champs
             'conclusion.string' => 'La conclusion doit être une chaîne de caractères.',

@@ -142,12 +142,12 @@ class PrestationService implements PrestationInterface
     }
 
     /**
-     * Récupère toutes les prestations de type médicament
+     * Récupère toutes les prestations de type médicament (tag INTRANT)
      * @return \Illuminate\Database\Eloquent\Collection
      */
     public function getAllPrestationMedicaments(): \Illuminate\Database\Eloquent\Collection
     {
-        return Prestation::where('type', 'MEDICAMENT')
+        return Prestation::where('tag', 'INTRANT')
             ->with($this->relations)
             ->get();
     }
