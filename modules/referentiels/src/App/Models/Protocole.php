@@ -51,6 +51,21 @@ class Protocole extends Model
         )->withTimestamps();
     }
 
+    public function assistantConsultation(): BelongsTo
+    {
+        return $this->belongsTo(AssistantConsultation::class, 'assistant_consultation_id');
+    }
+
+    public function examens(): HasMany
+    {
+        return $this->hasMany(ExamenProtocole::class, 'protocole_id');
+    }
+
+    public function soins(): HasMany
+    {
+        return $this->hasMany(SoinProtocole::class, 'protocole_id');
+    }
+
     /**
      * Scopes
      */

@@ -297,6 +297,20 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             });
         });
 
+        // Routes pour les assistants de consultation
+        Route::prefix("assistants-consultation")->group(function(){
+            Route::controller(\Asnec\Referentiels\App\Http\Controllers\AssistantConsultationController::class)->group(function(){
+                Route::get("/", "index");
+                Route::get("/active", "getActive");
+                Route::get("/search", "search");
+                Route::get("/{id}", "show");
+                Route::post("", "store");
+                Route::put("/{id}", "update");
+                Route::post("/{id}/toggle-actif", "toggleActif");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
         // Routes pour les catégories de ressources
         Route::prefix('categories-ressources')->group(function () {
             Route::get('/', [CategorieRessourceController::class, 'index']);

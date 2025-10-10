@@ -26,6 +26,11 @@ class PropositionHypothese extends Model
         return $this->belongsTo(Pathologie::class, 'pathologie_id');
     }
 
+    public function assistantConsultation(): BelongsTo
+    {
+        return $this->belongsTo(AssistantConsultation::class, 'assistant_consultation_id');
+    }
+
     public function symptomes(): BelongsToMany
     {
         return $this->belongsToMany(Symptome::class, 'proposition_hypothese_symptome', 'proposition_hypothese_id', 'symptome_id')

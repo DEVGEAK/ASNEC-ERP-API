@@ -1,0 +1,420 @@
+{
+  "description": "Payloads de test pour l'API AssistantConsultation",
+  "base_url": "http://localhost/api/v1/referentiels/assistants-consultation",
+  "note": "Remplacez les IDs (pathologie_id, symptome_id, prestation_id) par des valeurs existantes dans votre base de données",
+  
+  "exemples": {
+    
+    "1_creation_simple": {
+      "methode": "POST",
+      "url": "/api/v1/referentiels/assistants-consultation",
+      "description": "Création d'un assistant minimal avec seulement les champs obligatoires",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer YOUR_TOKEN"
+      },
+      "body": {
+        "nom": "Assistant Paludisme Simple",
+        "description": "Assistant pour le diagnostic du paludisme simple",
+        "actif": true,
+        "pathologie_id": 1,
+        "symptomes": [
+          {
+            "symptome_id": 1,
+            "poids": 3.00,
+            "presence_obligatoire": true,
+            "ordre_importance": 1,
+            "commentaire": "Fièvre élevée caractéristique"
+          },
+          {
+            "symptome_id": 2,
+            "poids": 1.50,
+            "presence_obligatoire": false,
+            "ordre_importance": 2,
+            "commentaire": "Céphalées fréquentes"
+          }
+        ]
+      }
+    },
+    
+    "2_creation_complete": {
+      "methode": "POST",
+      "url": "/api/v1/referentiels/assistants-consultation",
+      "description": "Création d'un assistant complet avec tous les éléments possibles",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer YOUR_TOKEN"
+      },
+      "body": {
+        "nom": "Assistant Paludisme Complet",
+        "description": "Assistant complet pour le diagnostic et traitement du paludisme avec protocole thérapeutique complet",
+        "actif": true,
+        "pathologie_id": 1,
+        "type_presomption": "MOYENNE",
+        "score_seuil": 2.50,
+        "symptomes": [
+          {
+            "symptome_id": 1,
+            "poids": 3.00,
+            "presence_obligatoire": true,
+            "ordre_importance": 1,
+            "commentaire": "Fièvre supérieure à 38.5°C"
+          },
+          {
+            "symptome_id": 2,
+            "poids": 1.50,
+            "presence_obligatoire": false,
+            "ordre_importance": 2,
+            "commentaire": "Céphalées intenses"
+          },
+          {
+            "symptome_id": 3,
+            "poids": 2.00,
+            "presence_obligatoire": false,
+            "ordre_importance": 3,
+            "commentaire": "Frissons caractéristiques"
+          },
+          {
+            "symptome_id": 4,
+            "poids": 1.00,
+            "presence_obligatoire": false,
+            "ordre_importance": 4,
+            "commentaire": "Courbatures généralisées"
+          },
+          {
+            "symptome_id": 5,
+            "poids": 1.20,
+            "presence_obligatoire": false,
+            "ordre_importance": 5,
+            "commentaire": "Fatigue intense"
+          }
+        ],
+        "source_id": 1,
+        "version_protocole_id": 1,
+        "medicaments": [
+          {
+            "prestation_id": 10,
+            "posologie": "4 comprimés en 1 prise, puis 4 comprimés après 8h, puis 4 comprimés matin et soir pendant 2 jours",
+            "duree_jours": 3,
+            "voie_administration": "ORALE",
+            "condition_prescription": "Si poids supérieur à 35kg"
+          },
+          {
+            "prestation_id": 11,
+            "posologie": "1000mg toutes les 6 heures en cas de fièvre",
+            "duree_jours": 5,
+            "voie_administration": "ORALE",
+            "condition_prescription": "En cas de fièvre supérieure à 38°C"
+          },
+          {
+            "prestation_id": 12,
+            "posologie": "500mg 3 fois par jour",
+            "duree_jours": 7,
+            "voie_administration": "ORALE",
+            "condition_prescription": "En prévention secondaire"
+          }
+        ],
+        "examens": [
+          {
+            "prestation_id": 20,
+            "renseignements_cliniques": "Fièvre intermittente depuis 3 jours, frissons",
+            "indication": "Confirmation du diagnostic de paludisme",
+            "niveau_priorite": "URGENT",
+            "ordre": 1
+          },
+          {
+            "prestation_id": 21,
+            "renseignements_cliniques": "Suspicion de paludisme, patient fébrile",
+            "indication": "Évaluation de l'anémie et numération des plaquettes",
+            "niveau_priorite": "NORMAL",
+            "ordre": 2
+          },
+          {
+            "prestation_id": 22,
+            "renseignements_cliniques": "Confirmation parasitologique",
+            "indication": "Test de diagnostic rapide du paludisme",
+            "niveau_priorite": "URGENT",
+            "ordre": 3
+          }
+        ],
+        "soins": [
+          {
+            "prestation_id": 30,
+            "instruction_specifique": "Prendre la température toutes les 4 heures et noter les valeurs",
+            "frequence_par_jour": 6,
+            "duree_jours": 3,
+            "niveau_priorite": "NORMAL",
+            "ordre": 1
+          },
+          {
+            "prestation_id": 31,
+            "instruction_specifique": "Assurer une hydratation adéquate: minimum 2 litres par jour",
+            "frequence_par_jour": 1,
+            "duree_jours": 5,
+            "niveau_priorite": "NORMAL",
+            "ordre": 2
+          },
+          {
+            "prestation_id": 32,
+            "instruction_specifique": "Repos au lit strict pendant les 48 premières heures",
+            "frequence_par_jour": 1,
+            "duree_jours": 2,
+            "niveau_priorite": "NORMAL",
+            "ordre": 3
+          },
+          {
+            "prestation_id": 33,
+            "instruction_specifique": "Application de compresses froides si fièvre > 39°C",
+            "frequence_par_jour": 3,
+            "duree_jours": 3,
+            "niveau_priorite": "NORMAL",
+            "ordre": 4
+          }
+        ],
+        "medicaments_alternatifs": [15, 16, 17]
+      }
+    },
+    
+    "3_creation_avec_presomption_forte": {
+      "methode": "POST",
+      "url": "/api/v1/referentiels/assistants-consultation",
+      "description": "Assistant avec présomption forte et symptômes obligatoires multiples",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer YOUR_TOKEN"
+      },
+      "body": {
+        "nom": "Assistant COVID-19",
+        "description": "Assistant pour le diagnostic de la COVID-19",
+        "actif": true,
+        "pathologie_id": 5,
+        "type_presomption": "FORTE",
+        "score_seuil": 4.00,
+        "symptomes": [
+          {
+            "symptome_id": 10,
+            "poids": 3.50,
+            "presence_obligatoire": true,
+            "ordre_importance": 1,
+            "commentaire": "Fièvre persistante"
+          },
+          {
+            "symptome_id": 11,
+            "poids": 3.00,
+            "presence_obligatoire": true,
+            "ordre_importance": 2,
+            "commentaire": "Toux sèche persistante"
+          },
+          {
+            "symptome_id": 12,
+            "poids": 2.50,
+            "presence_obligatoire": false,
+            "ordre_importance": 3,
+            "commentaire": "Perte de goût et d'odorat"
+          }
+        ],
+        "source_id": 2,
+        "version_protocole_id": 2,
+        "examens": [
+          {
+            "prestation_id": 50,
+            "renseignements_cliniques": "Symptômes évocateurs de COVID-19",
+            "indication": "Test RT-PCR COVID-19",
+            "niveau_priorite": "TRES_URGENT",
+            "ordre": 1
+          }
+        ]
+      }
+    },
+    
+    "4_mise_a_jour_complete": {
+      "methode": "PUT",
+      "url": "/api/v1/referentiels/assistants-consultation/{id}",
+      "description": "Mise à jour complète d'un assistant existant",
+      "note": "Remplacez {id} par l'ID de l'assistant à modifier",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer YOUR_TOKEN"
+      },
+      "body": {
+        "nom": "Assistant Paludisme Complet - Version 2024",
+        "description": "Assistant mis à jour selon les nouvelles directives OMS 2024",
+        "actif": true,
+        "pathologie_id": 1,
+        "type_presomption": "FORTE",
+        "score_seuil": 3.00,
+        "symptomes": [
+          {
+            "symptome_id": 1,
+            "poids": 3.50,
+            "presence_obligatoire": true,
+            "ordre_importance": 1,
+            "commentaire": "Fièvre caractéristique mise à jour"
+          },
+          {
+            "symptome_id": 2,
+            "poids": 2.00,
+            "presence_obligatoire": true,
+            "ordre_importance": 2,
+            "commentaire": "Maintenant obligatoire"
+          },
+          {
+            "symptome_id": 6,
+            "poids": 1.50,
+            "presence_obligatoire": false,
+            "ordre_importance": 3,
+            "commentaire": "Nouveau symptôme ajouté"
+          }
+        ],
+        "source_id": 1,
+        "version_protocole_id": 2,
+        "medicaments": [
+          {
+            "prestation_id": 10,
+            "posologie": "Nouvelle posologie: 6 comprimés en 1 prise",
+            "duree_jours": 3,
+            "voie_administration": "ORALE",
+            "condition_prescription": "Si poids > 40kg"
+          }
+        ],
+        "examens": [
+          {
+            "prestation_id": 20,
+            "renseignements_cliniques": "Mis à jour",
+            "indication": "Nouvelle indication",
+            "niveau_priorite": "TRES_URGENT",
+            "ordre": 1
+          }
+        ]
+      }
+    },
+    
+    "5_mise_a_jour_partielle": {
+      "methode": "PUT",
+      "url": "/api/v1/referentiels/assistants-consultation/{id}",
+      "description": "Mise à jour partielle (seulement nom et description)",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer YOUR_TOKEN"
+      },
+      "body": {
+        "nom": "Assistant Paludisme - Nouveau nom",
+        "description": "Description mise à jour uniquement"
+      }
+    },
+    
+    "6_liste_tous": {
+      "methode": "GET",
+      "url": "/api/v1/referentiels/assistants-consultation",
+      "description": "Récupérer tous les assistants de consultation",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    },
+    
+    "7_liste_actifs": {
+      "methode": "GET",
+      "url": "/api/v1/referentiels/assistants-consultation/active",
+      "description": "Récupérer uniquement les assistants actifs",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    },
+    
+    "8_recherche": {
+      "methode": "GET",
+      "url": "/api/v1/referentiels/assistants-consultation/search?q=paludisme",
+      "description": "Rechercher des assistants par nom ou description",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    },
+    
+    "9_details": {
+      "methode": "GET",
+      "url": "/api/v1/referentiels/assistants-consultation/{id}",
+      "description": "Récupérer les détails d'un assistant spécifique avec toutes ses relations",
+      "note": "Remplacez {id} par l'ID de l'assistant",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    },
+    
+    "10_toggle_actif": {
+      "methode": "POST",
+      "url": "/api/v1/referentiels/assistants-consultation/{id}/toggle-actif",
+      "description": "Activer/désactiver un assistant",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    },
+    
+    "11_suppression": {
+      "methode": "DELETE",
+      "url": "/api/v1/referentiels/assistants-consultation/{id}",
+      "description": "Supprimer un assistant (soft delete)",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    }
+  },
+  
+  "valeurs_enums": {
+    "type_presomption": ["FAIBLE", "MOYENNE", "FORTE", "CONFIRMEE"],
+    "voie_administration": ["ORALE", "IV", "IM", "SC", "TOPICALE"],
+    "niveau_priorite": ["NORMAL", "URGENT", "TRES_URGENT"]
+  },
+  
+  "validation_rules": {
+    "champs_obligatoires_creation": [
+      "nom (string, max 255)",
+      "pathologie_id (integer, exists)",
+      "symptomes (array, min 1)",
+      "symptomes[].symptome_id (integer, exists)",
+      "symptomes[].poids (decimal 0-9.99)"
+    ],
+    "champs_optionnels": [
+      "description",
+      "actif (boolean)",
+      "type_presomption (enum)",
+      "score_seuil (decimal 0-99.99)",
+      "source_id",
+      "version_protocole_id",
+      "medicaments (array)",
+      "examens (array)",
+      "soins (array)",
+      "medicaments_alternatifs (array of IDs)"
+    ]
+  },
+  
+  "reponses_attendues": {
+    "succes_creation": {
+      "status": "success",
+      "message": "Assistant de consultation créé avec succès",
+      "data": {
+        "id": 1,
+        "nom": "...",
+        "description": "...",
+        "actif": true,
+        "created_at": "2025-10-10T...",
+        "updated_at": "2025-10-10T...",
+        "proposition_hypotheses": [],
+        "protocoles": []
+      }
+    },
+    "erreur_validation": {
+      "message": "The given data was invalid.",
+      "errors": {
+        "nom": ["Le nom de l'assistant de consultation est obligatoire"],
+        "pathologie_id": ["La pathologie est obligatoire"],
+        "symptomes": ["Au moins un symptôme est obligatoire"]
+      }
+    },
+    "erreur_not_found": {
+      "status": "error",
+      "message": "No query results for model...",
+      "error": "..."
+    }
+  }
+}
+

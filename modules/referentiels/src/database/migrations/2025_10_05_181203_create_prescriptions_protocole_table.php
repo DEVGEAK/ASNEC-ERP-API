@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('protocole_id');
             $table->unsignedBigInteger('prestation_id');
-            $table->string('posologie', 200);
+            $table->string('posologie', 200)->nullable();
             $table->integer('duree_jours')->nullable();
             $table->enum('voie_administration', ['ORALE', 'IV', 'IM', 'SC', 'TOPICALE'])->default('ORALE');
             $table->string('condition_prescription', 500)->nullable();
