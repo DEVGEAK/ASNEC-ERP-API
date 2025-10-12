@@ -2,8 +2,9 @@
 
 namespace Asnec\Referentiels\App\Models;
 
-use Asnec\Consultations\App\Models\OrdonanceConsultation;
-use Asnec\Consultations\App\Models\PrescriptionSoin;
+use Asnec\Consultations\App\Models\MedicamentPrescrit;
+use Asnec\Consultations\App\Models\SoinPrescrit;
+use Asnec\Consultations\App\Models\ExamenPrescrit;
 use Asnec\Raa\App\Models\AssurancePrestation;
 use Asnec\Raa\App\Models\InfosSanitairePatient\Antecedent;
 use Asnec\Raa\App\Models\InfosSanitairePatient\AntOrdonnance;
@@ -119,14 +120,19 @@ class Prestation extends Model
         return $this->hasMany(PaiementPrestation::class);
     }
 
-    public function prescription_soins(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function soinPrescrits(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(PrescriptionSoin::class, "prestation_id");
+        return $this->hasMany(SoinPrescrit::class, "prestation_id");
     }
 
-    public function ordonance(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function medicamentPrescrits(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(OrdonanceConsultation::class, "prestation_id");
+        return $this->hasMany(MedicamentPrescrit::class, "prestation_id");
+    }
+
+    public function examenPrescrits(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ExamenPrescrit::class, "prestation_id");
     }
 
     /**

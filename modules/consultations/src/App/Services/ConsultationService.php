@@ -23,28 +23,148 @@ class ConsultationService implements ConsultationInterface
 {
     use AuthUserTrait;
 
+    public array $relations3 = [
+        // Paramètres vitaux
+        'parametreVitaux',
+
+        // Prescriptions de soins avec leurs enfants
+        'prescriptionSoins.soins.prestation',
+        'prescriptionSoins.prescripteur.personne',
+        'prescriptionSoins.reception',
+        'prescriptionSoins.created_by',
+        'prescriptionSoins.updated_by',
+
+        // Prescriptions d'examens avec leurs enfants
+        'prescriptionExamens.examens.prestation',
+        'prescriptionExamens.prescripteur.personne',
+        'prescriptionExamens.reception',
+        'prescriptionExamens.created_by',
+        'prescriptionExamens.updated_by',
+
+        // Ordonnances avec leurs médicaments
+        'ordonnances.medicaments.prestation',
+        'ordonnances.prescripteur.personne',
+        'ordonnances.reception',
+        'ordonnances.created_by',
+        'ordonnances.updated_by',
+
+        // Diagnostiques et hypothèses
+        'diagnostiques.pathologie.categoriePathologie',
+        'diagnostiques.created_by',
+        'diagnostiques.updated_by',
+        'hypotheses.pathologie.categoriePathologie',
+        'hypotheses.created_by',
+        'hypotheses.updated_by',
+
+        // Plaintes et symptômes
+        'plaintes.plainte.categoriePlainte',
+        'plaintes.created_by',
+        'plaintes.updated_by',
+        'symptomes.symptome.categorieSymptome',
+        'symptomes.created_by',
+        'symptomes.updated_by',
+
+        // Références
+        'references.department_destination',
+        'references.department_actuel',
+        'references.created_by',
+        'references.updated_by',
+
+        // Fichiers
+        'files',
+
+        // Relations principales
+        'department',
+        'agent.personne',
+        'patient.personne',
+        'reception',
+        'conclusionPatient',
+        'created_by',
+        'updated_by',
+
+        // Relations parent/enfants avec leurs paramètres vitaux
+        'parent.parametreVitaux',
+        'parent.agent.personne',
+        'parent.patient.personne',
+        'children.parametreVitaux',
+        'children.prescriptionSoins.soins.prestation',
+        'children.prescriptionExamens.examens.prestation',
+        'children.ordonnances.medicaments.prestation',
+        'children.diagnostiques.pathologie',
+        'children.hypotheses.pathologie',
+        'children.plaintes.plainte',
+        'children.symptomes.symptome'
+    ];
+
     public array $relations = [
+        // Paramètres vitaux
         'parametreVitaux',
         'prescriptionSoins.soins.prestation',
+        'prescriptionSoins.prescripteur.personne',
+        'prescriptionSoins.created_by',
+        'prescriptionSoins.updated_by',
+
         'prescriptionExamens.examens.prestation',
-        'diagnostiques.pathologie',
-        'hypotheses.pathologie',
-        'plaintes.plainte',
-        'symptomes.symptome',
+        'prescriptionExamens.prescripteur.personne',
+        'prescriptionExamens.created_by',
+        'prescriptionExamens.updated_by',
+
         'ordonnances.medicaments.prestation',
-        'references'=>[
-            "department_destination",
-            "department_actuel"
-        ],
+        'ordonnances.prescripteur.personne',
+        'ordonnances.created_by',
+        'ordonnances.updated_by',
+
+        'diagnostiques.pathologie.categoriePathologie',
+        'diagnostiques.created_by',
+        'diagnostiques.updated_by',
+        'hypotheses.pathologie.categoriePathologie',
+        'hypotheses.created_by',
+        'hypotheses.updated_by',
+        
+        'plaintes.plainte.categoriePlainte',
+        'plaintes.created_by',
+        'plaintes.updated_by',
+        'symptomes.symptome.categorieSymptome',
+        'symptomes.created_by',
+        'symptomes.updated_by',
+        
+        'references.department_destination',
+        'references.department_actuel',
+        'references.created_by',
+        'references.updated_by',
+
         'files',
+        
         'department',
         'agent.personne',
         'patient.personne',
         'reception',
         'created_by',
         'updated_by',
-        'parent',
-        'children.parametreVitaux'
+        
+        'parent.parametreVitaux',
+        'parent.agent.personne',
+        'parent.patient.personne',
+        'children.parametreVitaux',
+        'children.prescriptionSoins.soins.prestation',
+        'children.prescriptionExamens.examens.prestation',
+        'children.ordonnances.medicaments.prestation',
+        'children.diagnostiques.pathologie',
+        'children.hypotheses.pathologie',
+        'children.plaintes.plainte',
+        'children.symptomes.symptome',
+
+        'children.prescriptionSoins.soins.prestation',
+        'children.prescriptionSoins.prescripteur.personne',
+        'children.prescriptionSoins.reception',
+        'children.prescriptionSoins.created_by',
+        'children.prescriptionSoins.updated_by',
+        
+        'children.prescriptionExamens.examens.prestation',
+        'children.prescriptionExamens.prescripteur.personne',
+        'children.prescriptionExamens.reception',
+        'children.prescriptionExamens.created_by',
+        'children.prescriptionExamens.updated_by',
     ];
 
     public array $relations2 = [
@@ -74,126 +194,297 @@ class ConsultationService implements ConsultationInterface
     {
         try {
             $consultation = Consultation::with($this->relations)->findOrFail($id);
-            // Construction des listes all (parent + enfants)
-            $parametres_vitaux = [];
-            $diagnostiques = [];
-            $hypotheses = [];
-            $ordonnances = [];
-            $plaintes = [];
-            $symptomes = [];
-            $prescription_soins = [];
-            $prescription_examens = [];
 
-            // Parent
+            // Construction des listes agrégées (consultation actuelle + parent + enfants)
+            $parametres_vitaux_all = [];
+            $diagnostiques_all = [];
+            $hypotheses_all = [];
+            $ordonnances_all = [];
+            $plaintes_all = [];
+            $symptomes_all = [];
+            $prescription_soins_all = [];
+            $prescription_examens_all = [];
+            $references_all = [];
+
+            // Si c'est une consultation de suivi, ajouter les données du parent
+            if ($consultation->parent) {
+                if ($consultation->parent->parametreVitaux) {
+                    $parametres_vitaux_all[] = [
+                        'consultation_id' => $consultation->parent->id,
+                        'type' => 'parent',
+                        'date' => $consultation->parent->date_cons,
+                        'parametre_vitaux' => $consultation->parent->parametreVitaux
+                    ];
+                }
+
+                foreach ($consultation->parent->diagnostiques ?? [] as $diag) {
+                    $diagnostiques_all[] = [
+                        'consultation_id' => $consultation->parent->id,
+                        'type' => 'parent',
+                        'date' => $consultation->parent->date_cons,
+                        'diagnostique' => $diag
+                    ];
+                }
+
+                foreach ($consultation->parent->hypotheses ?? [] as $hyp) {
+                    $hypotheses_all[] = [
+                        'consultation_id' => $consultation->parent->id,
+                        'type' => 'parent',
+                        'date' => $consultation->parent->date_cons,
+                        'hypothese' => $hyp
+                    ];
+                }
+
+                foreach ($consultation->parent->ordonnances ?? [] as $ord) {
+                    foreach ($ord->medicaments ?? [] as $med) {
+                        $ordonnances_all[] = [
+                            'consultation_id' => $consultation->parent->id,
+                            'type' => 'parent',
+                            'date' => $consultation->parent->date_cons,
+                            'ordonnance' => $med
+                        ];
+                    }
+                }
+
+                foreach ($consultation->parent->plaintes ?? [] as $plainte) {
+                    $plaintes_all[] = [
+                        'consultation_id' => $consultation->parent->id,
+                        'type' => 'parent',
+                        'date' => $consultation->parent->date_cons,
+                        'plainte' => $plainte
+                    ];
+                }
+
+                foreach ($consultation->parent->symptomes ?? [] as $symptome) {
+                    $symptomes_all[] = [
+                        'consultation_id' => $consultation->parent->id,
+                        'type' => 'parent',
+                        'date' => $consultation->parent->date_cons,
+                        'symptome' => $symptome
+                    ];
+                }
+
+                foreach ($consultation->parent->prescriptionSoins ?? [] as $ps) {
+                    foreach ($ps->soins ?? [] as $soin) {
+                        $prescription_soins_all[] = [
+                            'consultation_id' => $consultation->parent->id,
+                            'type' => 'parent',
+                            'date' => $consultation->parent->date_cons,
+                            'prescription_soin' => $soin
+                        ];
+                    }
+                }
+
+                foreach ($consultation->parent->prescriptionExamens ?? [] as $pe) {
+                    foreach ($pe->examens ?? [] as $examen) {
+                        $prescription_examens_all[] = [
+                            'consultation_id' => $consultation->parent->id,
+                            'type' => 'parent',
+                            'date' => $consultation->parent->date_cons,
+                            'prescription_examen' => $examen
+                        ];
+                    }
+                }
+
+                foreach ($consultation->parent->references ?? [] as $ref) {
+                    $references_all[] = [
+                        'consultation_id' => $consultation->parent->id,
+                        'type' => 'parent',
+                        'date' => $consultation->parent->date_cons,
+                        'reference' => $ref
+                    ];
+                }
+            }
+
+            // Données de la consultation actuelle
             if ($consultation->parametreVitaux) {
-                $parametres_vitaux[] = [
+                $parametres_vitaux_all[] = [
                     'consultation_id' => $consultation->id,
+                    'type' => 'current',
+                    'date' => $consultation->date_cons,
                     'parametre_vitaux' => $consultation->parametreVitaux
                 ];
             }
-            foreach ($consultation->diagnostiques as $item) {
-                $diagnostiques[] = [
+
+            foreach ($consultation->diagnostiques as $diag) {
+                $diagnostiques_all[] = [
                     'consultation_id' => $consultation->id,
-                    'diagnostique' => $item
-                ];
-            }
-            foreach ($consultation->hypotheses as $item) {
-                $hypotheses[] = [
-                    'consultation_id' => $consultation->id,
-                    'hypothese' => $item
-                ];
-            }
-            foreach ($consultation->ordonnances as $item) {
-                $ordonnances[] = [
-                    'consultation_id' => $consultation->id,
-                    'ordonnance' => $item
-                ];
-            }
-            foreach ($consultation->plaintes as $item) {
-                $plaintes[] = [
-                    'consultation_id' => $consultation->id,
-                    'plainte' => $item
-                ];
-            }
-            foreach ($consultation->symptomes as $item) {
-                $symptomes[] = [
-                    'consultation_id' => $consultation->id,
-                    'symptome' => $item
-                ];
-            }
-            foreach ($consultation->prescriptionSoins as $item) {
-                $prescription_soins[] = [
-                    'consultation_id' => $consultation->id,
-                    'prescription_soin' => $item
-                ];
-            }
-            foreach ($consultation->prescriptionExamens as $item) {
-                $prescription_examens[] = [
-                    'consultation_id' => $consultation->id,
-                    'prescription_examen' => $item
+                    'type' => 'current',
+                    'date' => $consultation->date_cons,
+                    'diagnostique' => $diag
                 ];
             }
 
-            // Children
-            foreach ($consultation->children as $child) {
-                if ($child->parametreVitaux) {
-                    $parametres_vitaux[] = [
-                        'consultation_id' => $child->id,
-                        'parametre_vitaux' => $child->parametreVitaux
-                    ];
-                }
-                foreach ($child->diagnostiques as $item) {
-                    $diagnostiques[] = [
-                        'consultation_id' => $child->id,
-                        'diagnostique' => $item
-                    ];
-                }
-                foreach ($child->hypotheses as $item) {
-                    $hypotheses[] = [
-                        'consultation_id' => $child->id,
-                        'hypothese' => $item
-                    ];
-                }
-                foreach ($child->ordonnances as $item) {
-                    $ordonnances[] = [
-                        'consultation_id' => $child->id,
-                        'ordonnance' => $item
-                    ];
-                }
-                foreach ($child->plaintes as $item) {
-                    $plaintes[] = [
-                        'consultation_id' => $child->id,
-                        'plainte' => $item
-                    ];
-                }
-                foreach ($child->symptomes as $item) {
-                    $symptomes[] = [
-                        'consultation_id' => $child->id,
-                        'symptome' => $item
-                    ];
-                }
-                foreach ($child->prescriptionSoins as $item) {
-                    $prescription_soins[] = [
-                        'consultation_id' => $child->id,
-                        'prescription_soin' => $item
-                    ];
-                }
-                foreach ($child->prescriptionExamens as $item) {
-                    $prescription_examens[] = [
-                        'consultation_id' => $child->id,
-                        'prescription_examen' => $item
+            foreach ($consultation->hypotheses as $hyp) {
+                $hypotheses_all[] = [
+                    'consultation_id' => $consultation->id,
+                    'type' => 'current',
+                    'date' => $consultation->date_cons,
+                    'hypothese' => $hyp
+                ];
+            }
+
+            foreach ($consultation->ordonnances as $ord) {
+                foreach ($ord->medicaments as $med) {
+                    $ordonnances_all[] = [
+                        'consultation_id' => $consultation->id,
+                        'type' => 'current',
+                        'date' => $consultation->date_cons,
+                        'ordonnance' => $med
                     ];
                 }
             }
-            // Ajoute les listes au retour
-            $consultation->parametres_vitaux_all = $parametres_vitaux;
-            $consultation->diagnostiques_all = $diagnostiques;
-            $consultation->hypotheses_all = $hypotheses;
-            $consultation->ordonnances_all = $ordonnances;
-            $consultation->plaintes_all = $plaintes;
-            $consultation->symptomes_all = $symptomes;
-            $consultation->prescription_soins_all = $prescription_soins;
-            $consultation->prescription_examens_all = $prescription_examens;
+
+            foreach ($consultation->plaintes as $plainte) {
+                $plaintes_all[] = [
+                    'consultation_id' => $consultation->id,
+                    'type' => 'current',
+                    'date' => $consultation->date_cons,
+                    'plainte' => $plainte
+                ];
+            }
+
+            foreach ($consultation->symptomes as $symptome) {
+                $symptomes_all[] = [
+                    'consultation_id' => $consultation->id,
+                    'type' => 'current',
+                    'date' => $consultation->date_cons,
+                    'symptome' => $symptome
+                ];
+            }
+
+            foreach ($consultation->prescriptionSoins as $ps) {
+                foreach ($ps->soins as $soin) {
+                    $prescription_soins_all[] = [
+                        'consultation_id' => $consultation->id,
+                        'type' => 'current',
+                        'date' => $consultation->date_cons,
+                        'prescription_soin' => $soin
+                    ];
+                }
+            }
+
+            foreach ($consultation->prescriptionExamens as $pe) {
+                foreach ($pe->examens as $examen) {
+                    $prescription_examens_all[] = [
+                        'consultation_id' => $consultation->id,
+                        'type' => 'current',
+                        'date' => $consultation->date_cons,
+                        'prescription_examen' => $examen
+                    ];
+                }
+            }
+
+            foreach ($consultation->references as $ref) {
+                $references_all[] = [
+                    'consultation_id' => $consultation->id,
+                    'type' => 'current',
+                    'date' => $consultation->date_cons,
+                    'reference' => $ref
+                ];
+            }
+
+            // Données des consultations de suivi (enfants)
+            foreach ($consultation->children as $child) {
+                if ($child->parametreVitaux) {
+                    $parametres_vitaux_all[] = [
+                        'consultation_id' => $child->id,
+                        'type' => 'child',
+                        'date' => $child->date_cons,
+                        'parametre_vitaux' => $child->parametreVitaux
+                    ];
+                }
+
+                foreach ($child->diagnostiques ?? [] as $diag) {
+                    $diagnostiques_all[] = [
+                        'consultation_id' => $child->id,
+                        'type' => 'child',
+                        'date' => $child->date_cons,
+                        'diagnostique' => $diag
+                    ];
+                }
+
+                foreach ($child->hypotheses ?? [] as $hyp) {
+                    $hypotheses_all[] = [
+                        'consultation_id' => $child->id,
+                        'type' => 'child',
+                        'date' => $child->date_cons,
+                        'hypothese' => $hyp
+                    ];
+                }
+
+                foreach ($child->ordonnances ?? [] as $ord) {
+                    foreach ($ord->medicaments ?? [] as $med) {
+                        $ordonnances_all[] = [
+                            'consultation_id' => $child->id,
+                            'type' => 'child',
+                            'date' => $child->date_cons,
+                            'ordonnance' => $med
+                        ];
+                    }
+                }
+
+                foreach ($child->plaintes ?? [] as $plainte) {
+                    $plaintes_all[] = [
+                        'consultation_id' => $child->id,
+                        'type' => 'child',
+                        'date' => $child->date_cons,
+                        'plainte' => $plainte
+                    ];
+                }
+
+                foreach ($child->symptomes ?? [] as $symptome) {
+                    $symptomes_all[] = [
+                        'consultation_id' => $child->id,
+                        'type' => 'child',
+                        'date' => $child->date_cons,
+                        'symptome' => $symptome
+                    ];
+                }
+
+                foreach ($child->prescriptionSoins ?? [] as $ps) {
+                    foreach ($ps->soins ?? [] as $soin) {
+                        $prescription_soins_all[] = [
+                            'consultation_id' => $child->id,
+                            'type' => 'child',
+                            'date' => $child->date_cons,
+                            'prescription_soin' => $soin
+                        ];
+                    }
+                }
+
+                foreach ($child->prescriptionExamens ?? [] as $pe) {
+                    foreach ($pe->examens ?? [] as $examen) {
+                        $prescription_examens_all[] = [
+                            'consultation_id' => $child->id,
+                            'type' => 'child',
+                            'date' => $child->date_cons,
+                            'prescription_examen' => $examen
+                        ];
+                    }
+                }
+
+                foreach ($child->references ?? [] as $ref) {
+                    $references_all[] = [
+                        'consultation_id' => $child->id,
+                        'type' => 'child',
+                        'date' => $child->date_cons,
+                        'reference' => $ref
+                    ];
+                }
+            }
+
+            // Ajouter les listes agrégées au retour
+            $consultation->parametres_vitaux_all = $parametres_vitaux_all;
+            $consultation->diagnostiques_all = $diagnostiques_all;
+            $consultation->hypotheses_all = $hypotheses_all;
+            $consultation->ordonnances_all = $ordonnances_all;
+            $consultation->plaintes_all = $plaintes_all;
+            $consultation->symptomes_all = $symptomes_all;
+            $consultation->prescription_soins_all = $prescription_soins_all;
+            $consultation->prescription_examens_all = $prescription_examens_all;
+            $consultation->references_all = $references_all;
+
             return $consultation;
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
@@ -404,6 +695,12 @@ class ConsultationService implements ConsultationInterface
 
             $consultation = Consultation::findOrFail($id);
 
+            // Récupérer la réception si un reception_id est fourni
+            $reception = null;
+            if (isset($data['reception_id'])) {
+                $reception = Reception::find($data['reception_id']);
+            }
+
             $consultation->update([
                 'date_cons' => $data['date_cons'],
                 'observations' => $data['observations'] ?? $consultation->observations,
@@ -414,7 +711,7 @@ class ConsultationService implements ConsultationInterface
                 'reception_id' => $data['reception_id'] ?? $consultation->reception_id,
                 'updated_by' => $this->getAuthenticatedUserId(),
                 'conclusion' => $data['conclusion'] ?? $consultation->conclusion,
-                'parent_id' => $reception->admission->consultation_id ?? null,
+                'parent_id' => $reception?->admission?->consultation_id ?? $consultation->parent_id,
                 'conclusion_patient_id' => $data['conclusion_patient_id'] ?? $consultation->conclusion_patient_id
             ]);
 

@@ -2,8 +2,8 @@
 
 namespace Asnec\Consultations\App\Models;
 
-use Asnec\Referentiels\App\Models\Agent;
-use Asnec\Reception\App\Models\Reception;
+use App\Models\Agent;
+use Asnec\Raa\App\Models\Reception;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

@@ -48,6 +48,7 @@ use Asnec\Referentiels\App\Http\Controllers\CategorieSymptomeController;
 use Asnec\Referentiels\App\Http\Controllers\CategoriePathologieController;
 use Asnec\Referentiels\App\Http\Controllers\CategoriePlainteController;
 use Asnec\Referentiels\App\Http\Controllers\PropositionHypotheseController;
+use Asnec\Referentiels\App\Controllers\SymptomeAnalysisController;
 use Asnec\Referentiels\App\Http\Controllers\SourceProtocoleController;
 use Asnec\Referentiels\App\Http\Controllers\VersionProtocoleController;
 use Asnec\Referentiels\App\Http\Controllers\ProtocoleController;
@@ -299,12 +300,20 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
 
         // Routes pour les assistants de consultation
         Route::prefix("assistants-consultation")->group(function(){
+            // Routes spécifiques pour l'analyse de symptômes (EN PREMIER)
+            Route::post('hypotheses-probables', [SymptomeAnalysisController::class, 'getHypothesesProbables']);
+            Route::get('par-pathologie/{pathologieId}', [SymptomeAnalysisController::class, 'getAssistantConsultationByPathologie']);
+
             Route::controller(\Asnec\Referentiels\App\Http\Controllers\AssistantConsultationController::class)->group(function(){
                 Route::get("/", "index");
+                Route::post("", "store");
+
+                // Routes spécifiques AVANT les routes avec {id}
                 Route::get("/active", "getActive");
                 Route::get("/search", "search");
+
+                // Routes avec {id} en dernier
                 Route::get("/{id}", "show");
-                Route::post("", "store");
                 Route::put("/{id}", "update");
                 Route::post("/{id}/toggle-actif", "toggleActif");
                 Route::delete("/{id}", "destroy");
