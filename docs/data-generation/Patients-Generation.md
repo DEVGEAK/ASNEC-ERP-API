@@ -51,9 +51,17 @@ echo "yes" | php artisan patients:generate --count=100
 
 ### Données d'assurance
 Pour les patients assurés :
-- **Assurance active** : Statut actif par défaut
-- **Taux de couverture** : Global ou par prestation
-- **Dates de validité** : Début et fin de couverture
+- **Assurance active** : Statut déterminé par probabilité (85% actives)
+- **Taux de couverture** : Global (60% des cas) ou par prestation (40% des cas)
+- **Liaisons patient-assurance** : Table `patient_assurances` remplie
+- **Taux par prestation** : Table `assurance_prestations` avec taux variables selon le type :
+  - Consultations : 70-90%
+  - Hospitalisation : 85-100%
+  - Chirurgie : 80-95%
+  - Examens/Laboratoire : 60-85%
+  - Médicaments : 40-80%
+  - Urgences : 90-100%
+  - Prévention : 50-70%
 
 ## 📊 Statistiques générées
 
@@ -72,7 +80,12 @@ La commande affiche un résumé détaillé :
      - indigene: 16 (5.2%)
    • Données d'assurance:
      - Total assurances: 68
-     - Assurances actives: 68
+     - Assurances actives: 65
+     - Assurances inactives: 3
+     - Assurances à taux global: 41
+     - Assurances à taux par prestation: 27
+     - Total liaisons patient-assurance: 68
+     - Total taux par prestation: 324
    • Répartition par religion:
      - Christianisme: 51 (16.6%)
      - Islam: 40 (13%)
@@ -89,6 +102,7 @@ La commande affiche un résumé détaillé :
 ### Pré-requis
 - **Utilisateurs** : Au moins 1 utilisateur existant
 - **Professions** : Au moins 1 profession existante
+- **Prestations** : Optionnel - pour générer les taux par prestation
 - **Base de données** : Connexion active
 
 ### Taille des lots
@@ -100,6 +114,7 @@ La commande vérifie automatiquement :
 - ✅ Présence d'utilisateurs
 - ✅ Présence de professions
 - ✅ Connexion à la base de données
+- ⚠️ Présence de prestations (optionnel - pour les taux par prestation)
 
 ## 🚨 Résolution de problèmes
 
@@ -127,6 +142,17 @@ php artisan db:seed --class=UserSeeder
 **Solution** :
 ```bash
 php artisan db:seed --class=ProfessionSeeder
+```
+
+### Table `assurance_prestations` vide
+**Cause** : Aucune prestation dans la base de données
+
+**Solution** :
+```bash
+# Générer des prestations pour avoir des taux par prestation
+php artisan categories-prestations:generate --prestations=100
+
+# Ou utiliser seulement des taux globaux (pas de prestations nécessaires)
 ```
 
 ## 📁 Fichiers impliqués

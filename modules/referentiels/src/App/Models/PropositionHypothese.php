@@ -35,7 +35,6 @@ class PropositionHypothese extends Model
     {
         return $this->belongsToMany(Symptome::class, 'proposition_hypothese_symptome', 'proposition_hypothese_id', 'symptome_id')
             ->withPivot('poids', 'presence_obligatoire', 'ordre_importance', 'commentaire')
-            ->withTimestamps()
-            ->using(PropositionHypotheseSymptome::class);
+            ->withTimestamps();
     }
 }

@@ -31,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
                 \App\Console\Commands\GenerateMedicalDataCommand::class,
                 \App\Console\Commands\GeneratePropositionHypotheseCommand::class,
                 \App\Console\Commands\GenerateArticleServiceCommand::class,
+                \App\Console\Commands\GenerateAssistantConsultationCommand::class,
+                \App\Console\Commands\GenerateConsultationCommand::class,
             ]);
         }
     }

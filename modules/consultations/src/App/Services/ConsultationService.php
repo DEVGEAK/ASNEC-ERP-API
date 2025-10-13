@@ -576,51 +576,106 @@ class ConsultationService implements ConsultationInterface
 
             // Créer la prescription de soins (structure parent-enfant)
             if (isset($data['prescription_soins']) && !empty($data['prescription_soins'])) {
-                $prescriptionSoin = $consultation->prescriptionSoins()->create([
-                    'code' => 'PS-' . time() . '-' . $consultation->id,
-                    'prescripteur_id' => $data['agent_id'],
-                    'reception_id' => $data['reception_id'] ?? null,
-                    'date_prescription' => now(),
-                    'instructions' => $data['prescription_soins']['instructions'] ?? null,
-                    'niveau_priorite' => $data['prescription_soins']['niveau_priorite'] ?? 'NORMAL',
-                    'created_by' => $this->getAuthenticatedUserId()
-                ]);
+                // Détecter si c'est le format simplifié (tableau direct) ou le format complet (objet)
+                $isSimpleFormat = isset($data['prescription_soins'][0]) && isset($data['prescription_soins'][0]['prestation_id']);
 
-                // Créer les soins prescrits
-                if (isset($data['prescription_soins']['soins']) && is_array($data['prescription_soins']['soins'])) {
-                    foreach ($data['prescription_soins']['soins'] as $soin) {
+                if ($isSimpleFormat) {
+                    // Format simplifié: tableau direct de soins
+                    $prescriptionSoin = $consultation->prescriptionSoins()->create([
+                        'code' => 'PS-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'],
+                        'reception_id' => $data['reception_id'] ?? null,
+                        'date_prescription' => now(),
+                        'instructions' => null,
+                        'niveau_priorite' => 'NORMAL',
+                        'created_by' => $this->getAuthenticatedUserId()
+                    ]);
+
+                    // Créer les soins prescrits
+                    foreach ($data['prescription_soins'] as $soin) {
                         $prescriptionSoin->soins()->create([
                             'prestation_id' => $soin['prestation_id'],
-                            'instruction_specifique' => $soin['instruction_specifique'] ?? null,
-                            'frequence_par_jour' => $soin['frequence_par_jour'] ?? null,
-                            'duree_jours' => $soin['duree_jours'] ?? null,
+                            'instruction_specifique' => null,
+                            'frequence_par_jour' => null,
+                            'duree_jours' => null,
                             'created_by' => $this->getAuthenticatedUserId()
                         ]);
+                    }
+                } else {
+                    // Format complet: objet avec métadonnées
+                    $prescriptionSoin = $consultation->prescriptionSoins()->create([
+                        'code' => 'PS-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'],
+                        'reception_id' => $data['reception_id'] ?? null,
+                        'date_prescription' => now(),
+                        'instructions' => $data['prescription_soins']['instructions'] ?? null,
+                        'niveau_priorite' => $data['prescription_soins']['niveau_priorite'] ?? 'NORMAL',
+                        'created_by' => $this->getAuthenticatedUserId()
+                    ]);
+
+                    // Créer les soins prescrits
+                    if (isset($data['prescription_soins']['soins']) && is_array($data['prescription_soins']['soins'])) {
+                        foreach ($data['prescription_soins']['soins'] as $soin) {
+                            $prescriptionSoin->soins()->create([
+                                'prestation_id' => $soin['prestation_id'],
+                                'instruction_specifique' => $soin['instruction_specifique'] ?? null,
+                                'frequence_par_jour' => $soin['frequence_par_jour'] ?? null,
+                                'duree_jours' => $soin['duree_jours'] ?? null,
+                                'created_by' => $this->getAuthenticatedUserId()
+                            ]);
+                        }
                     }
                 }
             }
 
             // Créer la prescription d'examens (structure parent-enfant)
             if (isset($data['prescription_examens']) && !empty($data['prescription_examens'])) {
-                $prescriptionExamen = $consultation->prescriptionExamens()->create([
-                    'code' => 'PE-' . time() . '-' . $consultation->id,
-                    'prescripteur_id' => $data['agent_id'],
-                    'reception_id' => $data['reception_id'] ?? null,
-                    'date_prescription' => now(),
-                    'renseignements_cliniques' => $data['prescription_examens']['renseignements_cliniques'] ?? null,
-                    'diagnostic_provisoire' => $data['prescription_examens']['diagnostic_provisoire'] ?? null,
-                    'traitement_en_cours' => $data['prescription_examens']['traitement_en_cours'] ?? null,
-                    'niveau_priorite' => $data['prescription_examens']['niveau_priorite'] ?? 'NORMAL',
-                    'created_by' => $this->getAuthenticatedUserId()
-                ]);
+                // Détecter si c'est le format simplifié (tableau direct) ou le format complet (objet)
+                $isSimpleFormat = isset($data['prescription_examens'][0]) && isset($data['prescription_examens'][0]['prestation_id']);
 
-                // Créer les examens prescrits
-                if (isset($data['prescription_examens']['examens']) && is_array($data['prescription_examens']['examens'])) {
-                    foreach ($data['prescription_examens']['examens'] as $examen) {
+                if ($isSimpleFormat) {
+                    // Format simplifié: tableau direct d'examens
+                    $prescriptionExamen = $consultation->prescriptionExamens()->create([
+                        'code' => 'PE-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'],
+                        'reception_id' => $data['reception_id'] ?? null,
+                        'date_prescription' => now(),
+                        'renseignements_cliniques' => null,
+                        'diagnostic_provisoire' => null,
+                        'traitement_en_cours' => null,
+                        'niveau_priorite' => 'NORMAL',
+                        'created_by' => $this->getAuthenticatedUserId()
+                    ]);
+
+                    // Créer les examens prescrits
+                    foreach ($data['prescription_examens'] as $examen) {
                         $prescriptionExamen->examens()->create([
                             'prestation_id' => $examen['prestation_id'],
                             'created_by' => $this->getAuthenticatedUserId()
                         ]);
+                    }
+                } else {
+                    // Format complet: objet avec métadonnées
+                    $prescriptionExamen = $consultation->prescriptionExamens()->create([
+                        'code' => 'PE-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'],
+                        'reception_id' => $data['reception_id'] ?? null,
+                        'date_prescription' => now(),
+                        'renseignements_cliniques' => $data['prescription_examens']['renseignements_cliniques'] ?? null,
+                        'diagnostic_provisoire' => $data['prescription_examens']['diagnostic_provisoire'] ?? null,
+                        'traitement_en_cours' => $data['prescription_examens']['traitement_en_cours'] ?? null,
+                        'niveau_priorite' => $data['prescription_examens']['niveau_priorite'] ?? 'NORMAL',
+                        'created_by' => $this->getAuthenticatedUserId()
+                    ]);
+
+                    // Créer les examens prescrits
+                    if (isset($data['prescription_examens']['examens']) && is_array($data['prescription_examens']['examens'])) {
+                        foreach ($data['prescription_examens']['examens'] as $examen) {
+                            $prescriptionExamen->examens()->create([
+                                'prestation_id' => $examen['prestation_id'],
+                                'created_by' => $this->getAuthenticatedUserId()
+                            ]);
+                        }
                     }
                 }
             }
@@ -647,30 +702,62 @@ class ConsultationService implements ConsultationInterface
 
             // Créer les ordonnances (structure parent-enfant)
             if (isset($data['ordonnances']) && !empty($data['ordonnances'])) {
-                $ordonnance = $consultation->ordonnances()->create([
-                    'code' => 'ORD-' . time() . '-' . $consultation->id,
-                    'prescripteur_id' => $data['agent_id'],
-                    'reception_id' => $data['reception_id'] ?? null,
-                    'date_prescription' => now(),
-                    'recommandations' => $data['ordonnances']['recommandations'] ?? null,
-                    'type_ordonnance' => $data['ordonnances']['type_ordonnance'] ?? 'STANDARD',
-                    'duree_validite_jours' => $data['ordonnances']['duree_validite_jours'] ?? 30,
-                    'created_by' => $this->getAuthenticatedUserId()
-                ]);
+                // Détecter si c'est le format simplifié (tableau direct) ou le format complet (objet)
+                $isSimpleFormat = isset($data['ordonnances'][0]) && isset($data['ordonnances'][0]['prestation_id']);
 
-                // Créer les médicaments prescrits
-                if (isset($data['ordonnances']['medicaments']) && is_array($data['ordonnances']['medicaments'])) {
-                    foreach ($data['ordonnances']['medicaments'] as $medicament) {
+                if ($isSimpleFormat) {
+                    // Format simplifié: tableau direct de médicaments
+                    $ordonnance = $consultation->ordonnances()->create([
+                        'code' => 'ORD-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'],
+                        'reception_id' => $data['reception_id'] ?? null,
+                        'date_prescription' => now(),
+                        'recommandations' => null,
+                        'type_ordonnance' => 'STANDARD',
+                        'duree_validite_jours' => 30,
+                        'created_by' => $this->getAuthenticatedUserId()
+                    ]);
+
+                    // Créer les médicaments prescrits
+                    foreach ($data['ordonnances'] as $medicament) {
                         $ordonnance->medicaments()->create([
                             'prestation_id' => $medicament['prestation_id'],
-                            'posologie' => $medicament['posologie'],
-                            'quantite' => $medicament['quantite'],
+                            'posologie' => $medicament['posologie'] ?? 'À définir',
+                            'quantite' => $medicament['quantite'] ?? 1,
                             'duree_jours' => $medicament['duree_jours'] ?? null,
                             'voie_administration' => $medicament['voie_administration'] ?? 'ORALE',
                             'instruction_particuliere' => $medicament['instruction_particuliere'] ?? null,
                             'substitution_autorisee' => $medicament['substitution_autorisee'] ?? true,
                             'created_by' => $this->getAuthenticatedUserId()
                         ]);
+                    }
+                } else {
+                    // Format complet: objet avec métadonnées
+                    $ordonnance = $consultation->ordonnances()->create([
+                        'code' => 'ORD-' . time() . '-' . $consultation->id,
+                        'prescripteur_id' => $data['agent_id'],
+                        'reception_id' => $data['reception_id'] ?? null,
+                        'date_prescription' => now(),
+                        'recommandations' => $data['ordonnances']['recommandations'] ?? null,
+                        'type_ordonnance' => $data['ordonnances']['type_ordonnance'] ?? 'STANDARD',
+                        'duree_validite_jours' => $data['ordonnances']['duree_validite_jours'] ?? 30,
+                        'created_by' => $this->getAuthenticatedUserId()
+                    ]);
+
+                    // Créer les médicaments prescrits
+                    if (isset($data['ordonnances']['medicaments']) && is_array($data['ordonnances']['medicaments'])) {
+                        foreach ($data['ordonnances']['medicaments'] as $medicament) {
+                            $ordonnance->medicaments()->create([
+                                'prestation_id' => $medicament['prestation_id'],
+                                'posologie' => $medicament['posologie'],
+                                'quantite' => $medicament['quantite'],
+                                'duree_jours' => $medicament['duree_jours'] ?? null,
+                                'voie_administration' => $medicament['voie_administration'] ?? 'ORALE',
+                                'instruction_particuliere' => $medicament['instruction_particuliere'] ?? null,
+                                'substitution_autorisee' => $medicament['substitution_autorisee'] ?? true,
+                                'created_by' => $this->getAuthenticatedUserId()
+                            ]);
+                        }
                     }
                 }
             }

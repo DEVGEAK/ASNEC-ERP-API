@@ -13,7 +13,7 @@ class StoreConsultationRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
+        $rules = [
             'date_cons' => 'required|date',
             'observations' => 'nullable|string',
             'type' => 'required|in:consultation,suivi',
@@ -42,45 +42,6 @@ class StoreConsultationRequest extends FormRequest
             'symptomes' => 'nullable|array',
             'symptomes.*' => 'exists:symptomes,id',
 
-            // Prescription d'examens
-            'prescription_examens' => 'nullable|array',
-            'prescription_examens.prescripteur_id' => 'nullable|exists:agents,id',
-            'prescription_examens.date_prescription' => 'nullable|date',
-            'prescription_examens.renseignements_cliniques' => 'nullable|string',
-            'prescription_examens.diagnostic_provisoire' => 'nullable|string',
-            'prescription_examens.traitement_en_cours' => 'nullable|string',
-            'prescription_examens.niveau_priorite' => 'nullable|in:NORMAL,URGENT,TRES_URGENT',
-            'prescription_examens.examens' => 'nullable|array',
-            'prescription_examens.examens.*.prestation_id' => 'required|exists:prestations,id',
-
-            // Prescription de soins
-            'prescription_soins' => 'nullable|array',
-            'prescription_soins.prescripteur_id' => 'nullable|exists:agents,id',
-            'prescription_soins.date_prescription' => 'nullable|date',
-            'prescription_soins.instructions' => 'nullable|string',
-            'prescription_soins.niveau_priorite' => 'nullable|in:NORMAL,URGENT,TRES_URGENT',
-            'prescription_soins.soins' => 'nullable|array',
-            'prescription_soins.soins.*.prestation_id' => 'required|exists:prestations,id',
-            'prescription_soins.soins.*.instruction_specifique' => 'nullable|string',
-            'prescription_soins.soins.*.frequence_par_jour' => 'nullable|integer',
-            'prescription_soins.soins.*.duree_jours' => 'nullable|integer',
-
-            // Ordonnances
-            'ordonnances' => 'nullable|array',
-            'ordonnances.prescripteur_id' => 'nullable|exists:agents,id',
-            'ordonnances.date_prescription' => 'nullable|date',
-            'ordonnances.recommandations' => 'nullable|string',
-            'ordonnances.type_ordonnance' => 'nullable|in:STANDARD,RENOUVELABLE,EXCEPTION',
-            'ordonnances.duree_validite_jours' => 'nullable|integer',
-            'ordonnances.medicaments' => 'nullable|array',
-            'ordonnances.medicaments.*.prestation_id' => 'required|exists:prestations,id',
-            'ordonnances.medicaments.*.posologie' => 'required|string',
-            'ordonnances.medicaments.*.quantite' => 'required|integer',
-            'ordonnances.medicaments.*.duree_jours' => 'nullable|integer',
-            'ordonnances.medicaments.*.voie_administration' => 'nullable|in:ORALE,IV,IM,SC,TOPICALE,RECTALE,AUTRE',
-            'ordonnances.medicaments.*.instruction_particuliere' => 'nullable|string',
-            'ordonnances.medicaments.*.substitution_autorisee' => 'nullable|boolean',
-
             'diagnostiques' => 'nullable|array',
             'diagnostiques.*.pathologie_id' => 'required|exists:pathologies,id',
 
@@ -91,6 +52,83 @@ class StoreConsultationRequest extends FormRequest
             'files' => 'nullable|array',
             'files.*' => 'file'
         ];
+
+        // Validation dynamique pour prescription_examens (format simplifié ou complet)
+        if ($this->has('prescription_examens') && is_array($this->prescription_examens)) {
+            $rules['prescription_examens'] = 'nullable|array';
+
+            // Détecter le format simplifié
+            if (isset($this->prescription_examens[0]) && isset($this->prescription_examens[0]['prestation_id'])) {
+                // Format simplifié: tableau direct
+                $rules['prescription_examens.*.prestation_id'] = 'required|exists:prestations,id';
+            } else {
+                // Format complet: objet avec métadonnées
+                $rules['prescription_examens.prescripteur_id'] = 'nullable|exists:agents,id';
+                $rules['prescription_examens.date_prescription'] = 'nullable|date';
+                $rules['prescription_examens.renseignements_cliniques'] = 'nullable|string';
+                $rules['prescription_examens.diagnostic_provisoire'] = 'nullable|string';
+                $rules['prescription_examens.traitement_en_cours'] = 'nullable|string';
+                $rules['prescription_examens.niveau_priorite'] = 'nullable|in:NORMAL,URGENT,TRES_URGENT';
+                $rules['prescription_examens.examens'] = 'nullable|array';
+                $rules['prescription_examens.examens.*.prestation_id'] = 'required|exists:prestations,id';
+            }
+        }
+
+        // Validation dynamique pour prescription_soins (format simplifié ou complet)
+        if ($this->has('prescription_soins') && is_array($this->prescription_soins)) {
+            $rules['prescription_soins'] = 'nullable|array';
+
+            // Détecter le format simplifié
+            if (isset($this->prescription_soins[0]) && isset($this->prescription_soins[0]['prestation_id'])) {
+                // Format simplifié: tableau direct
+                $rules['prescription_soins.*.prestation_id'] = 'required|exists:prestations,id';
+            } else {
+                // Format complet: objet avec métadonnées
+                $rules['prescription_soins.prescripteur_id'] = 'nullable|exists:agents,id';
+                $rules['prescription_soins.date_prescription'] = 'nullable|date';
+                $rules['prescription_soins.instructions'] = 'nullable|string';
+                $rules['prescription_soins.niveau_priorite'] = 'nullable|in:NORMAL,URGENT,TRES_URGENT';
+                $rules['prescription_soins.soins'] = 'nullable|array';
+                $rules['prescription_soins.soins.*.prestation_id'] = 'required|exists:prestations,id';
+                $rules['prescription_soins.soins.*.instruction_specifique'] = 'nullable|string';
+                $rules['prescription_soins.soins.*.frequence_par_jour'] = 'nullable|integer';
+                $rules['prescription_soins.soins.*.duree_jours'] = 'nullable|integer';
+            }
+        }
+
+        // Validation dynamique pour ordonnances (format simplifié ou complet)
+        if ($this->has('ordonnances') && is_array($this->ordonnances)) {
+            $rules['ordonnances'] = 'nullable|array';
+
+            // Détecter le format simplifié
+            if (isset($this->ordonnances[0]) && isset($this->ordonnances[0]['prestation_id'])) {
+                // Format simplifié: tableau direct
+                $rules['ordonnances.*.prestation_id'] = 'required|exists:prestations,id';
+                $rules['ordonnances.*.posologie'] = 'nullable|string';
+                $rules['ordonnances.*.quantite'] = 'nullable|integer';
+                $rules['ordonnances.*.duree_jours'] = 'nullable|integer';
+                $rules['ordonnances.*.voie_administration'] = 'nullable|in:ORALE,IV,IM,SC,TOPICALE,RECTALE,AUTRE';
+                $rules['ordonnances.*.instruction_particuliere'] = 'nullable|string';
+                $rules['ordonnances.*.substitution_autorisee'] = 'nullable|boolean';
+            } else {
+                // Format complet: objet avec métadonnées
+                $rules['ordonnances.prescripteur_id'] = 'nullable|exists:agents,id';
+                $rules['ordonnances.date_prescription'] = 'nullable|date';
+                $rules['ordonnances.recommandations'] = 'nullable|string';
+                $rules['ordonnances.type_ordonnance'] = 'nullable|in:STANDARD,RENOUVELABLE,EXCEPTION';
+                $rules['ordonnances.duree_validite_jours'] = 'nullable|integer';
+                $rules['ordonnances.medicaments'] = 'nullable|array';
+                $rules['ordonnances.medicaments.*.prestation_id'] = 'required|exists:prestations,id';
+                $rules['ordonnances.medicaments.*.posologie'] = 'required|string';
+                $rules['ordonnances.medicaments.*.quantite'] = 'required|integer';
+                $rules['ordonnances.medicaments.*.duree_jours'] = 'nullable|integer';
+                $rules['ordonnances.medicaments.*.voie_administration'] = 'nullable|in:ORALE,IV,IM,SC,TOPICALE,RECTALE,AUTRE';
+                $rules['ordonnances.medicaments.*.instruction_particuliere'] = 'nullable|string';
+                $rules['ordonnances.medicaments.*.substitution_autorisee'] = 'nullable|boolean';
+            }
+        }
+
+        return $rules;
     }
 
     public function messages(): array

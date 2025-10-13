@@ -4,31 +4,35 @@ namespace Asnec\Consultations\Database\Seeders;
 
 use Asnec\Consultations\App\Models\Consultation;
 use Asnec\Consultations\App\Models\ParametreVitaux;
-use Asnec\Consultations\App\Models\PlainteConsultation;
-use Asnec\Consultations\App\Models\SymptomeConsultation;
-use Asnec\Consultations\App\Models\DiagnostiqueConsultation;
 use Asnec\Consultations\App\Models\PrescriptionSoin;
-use Asnec\Consultations\App\Models\SoinPrescrit;
 use Asnec\Consultations\App\Models\PrescriptionExamen;
-use Asnec\Consultations\App\Models\ExamenPrescrit;
 use Asnec\Consultations\App\Models\Ordonnance;
 use Asnec\Consultations\App\Models\MedicamentPrescrit;
+use Asnec\Consultations\App\Models\SoinPrescrit;
+use Asnec\Consultations\App\Models\ExamenPrescrit;
+use Asnec\Consultations\App\Models\DiagnostiqueConsultation;
+use Asnec\Consultations\App\Models\HypotheseConsultation;
+use Asnec\Consultations\App\Models\PlainteConsultation;
+use Asnec\Consultations\App\Models\SymptomeConsultation;
 use Asnec\Raa\App\Models\Patient;
 use Asnec\Raa\App\Models\Reception;
 use Asnec\Referentiels\App\Models\Department;
-use Asnec\Referentiels\App\Models\Plainte;
-use Asnec\Referentiels\App\Models\Symptome;
 use Asnec\Referentiels\App\Models\Pathologie;
-use Asnec\Users\App\Models\User;
+use Asnec\Referentiels\App\Models\Symptome;
+use Asnec\Referentiels\App\Models\Plainte;
+use Asnec\Referentiels\App\Models\Prestation;
 use App\Models\Agent;
+use Asnec\Users\App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Faker\Factory as Faker;
 
 class MassConsultationSeeder extends Seeder
 {
-    protected $count = 3000;
-    protected $batchSize = 50;
+    protected $count = 100;
+    protected $batchSize = 20;
+    protected $faker;
     
     public function setCount($count): void
     {
@@ -45,24 +49,30 @@ class MassConsultationSeeder extends Seeder
      */
     public function run(): void
     {
-        // Vérifier qu'il y a des patients, réceptions, agents et départements
-        if (Patient::count() === 0) {
-            $this->command->error('Aucun patient trouvé. Veuillez d\'abord générer des patients.');
+        // Initialiser Faker
+        $this->faker = Faker::create('fr_FR');
+        
+        // Vérifier qu'il y a des utilisateurs
+        if (\Asnec\Users\App\Models\User::count() === 0) {
+            $this->command->error('Aucun utilisateur trouvé. Veuillez d\'abord exécuter UserSeeder.');
             return;
         }
 
-        if (Reception::count() === 0) {
-            $this->command->error('Aucune réception trouvée. Veuillez d\'abord générer des réceptions.');
-            return;
-        }
-
-        if (Agent::count() === 0) {
+        // Vérifier qu'il y a des agents
+        if (\App\Models\Agent::count() === 0) {
             $this->command->error('Aucun agent trouvé. Veuillez d\'abord créer des agents.');
             return;
         }
 
-        if (Department::count() === 0) {
-            $this->command->error('Aucun département trouvé. Veuillez d\'abord exécuter DepartmentSeeder.');
+        // Vérifier qu'il y a des patients
+        if (\Asnec\Raa\App\Models\Patient::count() === 0) {
+            $this->command->error('Aucun patient trouvé. Veuillez d\'abord générer des patients.');
+            return;
+        }
+
+        // Vérifier qu'il y a des réceptions
+        if (\Asnec\Raa\App\Models\Reception::count() === 0) {
+            $this->command->error('Aucune réception trouvée. Veuillez d\'abord générer des réceptions.');
             return;
         }
 
@@ -78,18 +88,14 @@ class MassConsultationSeeder extends Seeder
             for ($i = 0; $i < $totalConsultations; $i += $batchSize) {
                 $currentBatchSize = min($batchSize, $totalConsultations - $i);
                 
-                // Générer les consultations par lot avec différents types
-                $consultations = $this->generateConsultationBatch($currentBatchSize);
-                
-                // Pour chaque consultation, créer les données associées
-                foreach ($consultations as $consultation) {
-                    $this->createAssociatedData($consultation);
+                // Générer les consultations par lot
+                for ($j = 0; $j < $currentBatchSize; $j++) {
+                    $this->createConsultationWithData();
+                    $progressBar->advance();
                 }
                 
-                $progressBar->advance($currentBatchSize);
-                
                 // Log de progression
-                if (($i + $batchSize) % 1000 === 0) {
+                if (($i + $batchSize) % 50 === 0) {
                     Log::channel('asnec-health')->info("Progression génération consultations: " . ($i + $batchSize) . "/" . $totalConsultations);
                 }
             }
@@ -118,135 +124,77 @@ class MassConsultationSeeder extends Seeder
     }
     
     /**
-     * Générer un lot de consultations avec différents types
+     * Créer une consultation complète avec toutes ses données
      */
-    private function generateConsultationBatch($batchSize): array
+    private function createConsultationWithData(): void
     {
-        $consultations = [];
+        // 1. Récupérer des données aléatoires
+        $agent = Agent::inRandomOrder()->first();
+        $patient = Patient::inRandomOrder()->first();
+        $reception = Reception::inRandomOrder()->first();
+        $department = Department::inRandomOrder()->first();
         
-        for ($i = 0; $i < $batchSize; $i++) {
-            // Répartition réaliste des types de consultation
-            $consultationType = $this->getConsultationType();
-            
-            switch ($consultationType) {
-                case 'consultation_complete':
-                    $consultations[] = Consultation::factory()->complete()->create();
-                    break;
-                case 'consultation_urgente':
-                    $consultations[] = Consultation::factory()->urgente()->create();
-                    break;
-                case 'suivi':
-                    $consultations[] = Consultation::factory()->suivi()->create();
-                    break;
-                case 'en_cours':
-                    $consultations[] = Consultation::factory()->enCours()->create();
-                    break;
-                case 'aujourd_hui':
-                    $consultations[] = Consultation::factory()->aujourdhui()->create();
-                    break;
-                default:
-                    $consultations[] = Consultation::factory()->create();
-            }
-        }
-        
-        return $consultations;
-    }
-    
-    /**
-     * Obtenir un type de consultation aléatoire avec distribution réaliste
-     */
-    private function getConsultationType(): string
-    {
-        $types = [
-            'consultation_complete' => 40,    // 40% de consultations complètes
-            'consultation_urgente' => 10,     // 10% de consultations urgentes
-            'suivi' => 20,                    // 20% de suivis
-            'en_cours' => 15,                 // 15% en cours
-            'aujourd_hui' => 10,              // 10% d'aujourd'hui
-            'normal' => 5,                    // 5% normales
-        ];
-        
-        $random = rand(1, 100);
-        $cumulative = 0;
-        
-        foreach ($types as $type => $percentage) {
-            $cumulative += $percentage;
-            if ($random <= $cumulative) {
-                return $type;
-            }
-        }
-        
-        return 'normal'; // Par défaut
-    }
-    
-    /**
-     * Créer les données associées à une consultation
-     */
-    private function createAssociatedData(Consultation $consultation): void
-    {
-        // Créer les paramètres vitaux (80% de chance)
-        if (rand(1, 100) <= 80) {
-            $this->createParametreVitaux($consultation);
-        }
-        
-        // Créer les plaintes (90% de chance)
-        if (rand(1, 100) <= 90) {
-            $this->createPlaintes($consultation);
-        }
-        
-        // TODO: Créer les symptômes (85% de chance) - En attente de correction de la migration
-        // if (rand(1, 100) <= 85) {
-        //     $this->createSymptomes($consultation);
-        // }
-        
-        // Créer les diagnostics (70% de chance)
-        if (rand(1, 100) <= 70) {
-            $this->createDiagnostiques($consultation);
-        }
-        
-        // TODO: Créer les prescriptions de soins (60% de chance) - En attente de vérification de la structure
-        // if (rand(1, 100) <= 60) {
-        //     $this->createPrescriptionSoins($consultation);
-        // }
-        
-        // TODO: Créer les prescriptions d'examens (50% de chance) - En attente de vérification de la structure
-        // if (rand(1, 100) <= 50) {
-        //     $this->createPrescriptionExamens($consultation);
-        // }
-        
-        // TODO: Créer les ordonnances (75% de chance) - En attente de vérification de la structure
-        // if (rand(1, 100) <= 75) {
-        //     $this->createOrdonnances($consultation);
-        // }
-        
-        // Marquer certaines consultations comme traitées (60%)
-        if (rand(1, 100) <= 60) {
-            $consultation->update([
-                'statut_reference' => 'traite',
-                'updated_by' => User::inRandomOrder()->first()?->id,
-            ]);
-        }
+        // 2. Créer la consultation
+        $consultation = Consultation::create([
+            'date_cons' => $this->faker->dateTimeBetween('-30 days', 'now'),
+            'observations' => $this->faker->optional(0.8)->paragraph(3),
+            'type' => $this->faker->randomElement(['consultation', 'suivi']),
+            'department_id' => $department->id,
+            'agent_id' => $agent->id,
+            'patient_id' => $patient->id,
+            'reception_id' => $reception->id,
+            'created_by' => User::inRandomOrder()->first()->id,
+            'conclusion' => $this->faker->optional(0.7)->paragraph(2),
+            'parent_id' => null, // Pour l'instant, pas de consultations de suivi
+            'conclusion_patient_id' => null,
+        ]);
+
+        // 3. Créer les paramètres vitaux
+        $this->createParametresVitaux($consultation);
+
+        // 4. Créer les plaintes
+        $this->createPlaintes($consultation);
+
+        // 5. Créer les symptômes
+        $this->createSymptomes($consultation);
+
+        // 6. Créer les diagnostiques
+        $this->createDiagnostiques($consultation);
+
+        // 7. Créer les hypothèses
+        $this->createHypotheses($consultation);
+
+        // 8. Créer les prescriptions de soins
+        $this->createPrescriptionSoins($consultation, $agent, $reception);
+
+        // 9. Créer les prescriptions d'examens
+        $this->createPrescriptionExamens($consultation, $agent, $reception);
+
+        // 10. Créer les ordonnances
+        $this->createOrdonnances($consultation, $agent, $reception);
     }
     
     /**
      * Créer les paramètres vitaux
      */
-    private function createParametreVitaux(Consultation $consultation): void
+    private function createParametresVitaux(Consultation $consultation): void
     {
-        ParametreVitaux::create([
-            'consultation_id' => $consultation->id,
-            'tension_arterielle' => $this->faker->randomFloat(1, 8.0, 18.0),
-            'frequence_cardiaque' => $this->faker->numberBetween(60, 120),
-            'temperature' => $this->faker->randomFloat(1, 36.0, 40.0),
-            'poids' => $this->faker->randomFloat(1, 40.0, 120.0),
-            'taille' => $this->faker->randomFloat(1, 150.0, 200.0),
-            'respiration' => $this->faker->numberBetween(12, 25),
-            'perimetre_cranien' => $this->faker->optional(0.3)->numerify('## cm'),
-            'perimetre_thoracique' => $this->faker->optional(0.3)->numerify('## cm'),
-            'perimetre_brachial' => $this->faker->optional(0.3)->numerify('## cm'),
-            'perimetre_abdominal' => $this->faker->optional(0.3)->numerify('## cm'),
-            'created_by' => $consultation->created_by,
-        ]);
+        if ($this->faker->boolean(85)) { // 85% de chance d'avoir des paramètres vitaux
+            ParametreVitaux::create([
+                'consultation_id' => $consultation->id,
+                'temperature' => $this->faker->randomFloat(1, 36.0, 39.5),
+                'tension_arterielle' => $this->faker->randomFloat(1, 90.0, 180.0),
+                'frequence_cardiaque' => $this->faker->randomFloat(1, 60.0, 120.0),
+                'respiration' => $this->faker->randomFloat(1, 12.0, 25.0),
+                'poids' => $this->faker->randomFloat(1, 40.0, 120.0),
+                'taille' => $this->faker->randomFloat(1, 140.0, 200.0),
+                'perimetre_cranien' => $this->faker->optional(0.3)->randomFloat(1, 50.0, 60.0),
+                'perimetre_thoracique' => $this->faker->optional(0.3)->randomFloat(1, 80.0, 120.0),
+                'perimetre_brachial' => $this->faker->optional(0.3)->randomFloat(1, 20.0, 35.0),
+                'perimetre_abdominal' => $this->faker->optional(0.3)->randomFloat(1, 70.0, 110.0),
+                'created_by' => $consultation->created_by,
+            ]);
+        }
     }
     
     /**
@@ -254,13 +202,12 @@ class MassConsultationSeeder extends Seeder
      */
     private function createPlaintes(Consultation $consultation): void
     {
-        // Créer 1 à 3 plaintes par consultation
-        $nombrePlaintes = rand(1, 3);
+        $plaintes = Plainte::inRandomOrder()->limit(rand(1, 3))->get();
         
-        for ($i = 0; $i < $nombrePlaintes; $i++) {
+        foreach ($plaintes as $plainte) {
             PlainteConsultation::create([
                 'consultation_id' => $consultation->id,
-                'plainte_id' => Plainte::inRandomOrder()->first()?->id,
+                'plainte_id' => $plainte->id,
                 'created_by' => $consultation->created_by,
             ]);
         }
@@ -271,30 +218,44 @@ class MassConsultationSeeder extends Seeder
      */
     private function createSymptomes(Consultation $consultation): void
     {
-        // Créer 1 à 4 symptômes par consultation
-        $nombreSymptomes = rand(1, 4);
+        $symptomes = Symptome::inRandomOrder()->limit(rand(1, 4))->get();
         
-        for ($i = 0; $i < $nombreSymptomes; $i++) {
+        foreach ($symptomes as $symptome) {
             SymptomeConsultation::create([
                 'consultation_id' => $consultation->id,
-                'symptome_id' => Symptome::inRandomOrder()->first()?->id,
+                'symptome_id' => $symptome->id,
                 'created_by' => $consultation->created_by,
             ]);
         }
     }
     
     /**
-     * Créer les diagnostics
+     * Créer les diagnostiques
      */
     private function createDiagnostiques(Consultation $consultation): void
     {
-        // Créer 1 à 2 diagnostics par consultation
-        $nombreDiagnostiques = rand(1, 2);
+        $pathologies = Pathologie::inRandomOrder()->limit(rand(1, 2))->get();
         
-        for ($i = 0; $i < $nombreDiagnostiques; $i++) {
+        foreach ($pathologies as $pathologie) {
             DiagnostiqueConsultation::create([
                 'consultation_id' => $consultation->id,
-                'pathologie_id' => Pathologie::inRandomOrder()->first()?->id,
+                'pathologie_id' => $pathologie->id,
+                'created_by' => $consultation->created_by,
+            ]);
+        }
+    }
+    
+    /**
+     * Créer les hypothèses
+     */
+    private function createHypotheses(Consultation $consultation): void
+    {
+        $pathologies = Pathologie::inRandomOrder()->limit(rand(1, 3))->get();
+        
+        foreach ($pathologies as $pathologie) {
+            HypotheseConsultation::create([
+                'consultation_id' => $consultation->id,
+                'pathologie_id' => $pathologie->id,
                 'created_by' => $consultation->created_by,
             ]);
         }
@@ -303,160 +264,170 @@ class MassConsultationSeeder extends Seeder
     /**
      * Créer les prescriptions de soins
      */
-    private function createPrescriptionSoins(Consultation $consultation): void
+    private function createPrescriptionSoins(Consultation $consultation, Agent $agent, Reception $reception): void
     {
-        // Créer 1 à 3 prescriptions de soins par consultation
-        $nombrePrescriptions = rand(1, 3);
-        
-        for ($i = 0; $i < $nombrePrescriptions; $i++) {
-            PrescriptionSoin::create([
+        if ($this->faker->boolean(70)) { // 70% de chance d'avoir des prescriptions de soins
+            $prescriptionSoin = PrescriptionSoin::create([
                 'consultation_id' => $consultation->id,
-                'libelle' => $this->faker->randomElement([
-                    'Pansement', 'Injection', 'Perfusion', 'Massage', 'Kinésithérapie',
-                    'Repos au lit', 'Surveillance', 'Soins de plaie'
-                ]),
+                'code' => 'PS-' . time() . '-' . $consultation->id,
+                'prescripteur_id' => $agent->id,
+                'reception_id' => $reception->id,
+                'date_prescription' => $consultation->date_cons,
+                'instructions' => $this->faker->optional(0.8)->paragraph(2),
+                'niveau_priorite' => $this->faker->randomElement(['NORMAL', 'URGENT', 'TRES_URGENT']),
                 'created_by' => $consultation->created_by,
             ]);
+
+            // Créer les soins prescrits
+            $prestations = Prestation::inRandomOrder()->limit(rand(1, 3))->get();
+            foreach ($prestations as $prestation) {
+                SoinPrescrit::create([
+                    'prescription_soin_id' => $prescriptionSoin->id,
+                    'prestation_id' => $prestation->id,
+                    'instruction_specifique' => $this->faker->optional(0.6)->sentence(),
+                    'frequence_par_jour' => $this->faker->optional(0.7)->numberBetween(1, 4),
+                    'duree_jours' => $this->faker->optional(0.8)->numberBetween(3, 14),
+                    'created_by' => $consultation->created_by,
+                ]);
+            }
         }
     }
     
     /**
      * Créer les prescriptions d'examens
      */
-    private function createPrescriptionExamens(Consultation $consultation): void
+    private function createPrescriptionExamens(Consultation $consultation, Agent $agent, Reception $reception): void
     {
-        // Créer 1 à 2 prescriptions d'examens par consultation
-        $nombrePrescriptions = rand(1, 2);
-        
-        for ($i = 0; $i < $nombrePrescriptions; $i++) {
-            PrescriptionExamen::create([
+        if ($this->faker->boolean(60)) { // 60% de chance d'avoir des prescriptions d'examens
+            $prescriptionExamen = PrescriptionExamen::create([
                 'consultation_id' => $consultation->id,
-                'libelle' => $this->faker->randomElement([
-                    'Radiographie', 'Échographie', 'Scanner', 'IRM', 'Prise de sang',
-                    'Analyse d\'urine', 'ECG', 'Mammographie'
-                ]),
+                'code' => 'PE-' . time() . '-' . $consultation->id,
+                'prescripteur_id' => $agent->id,
+                'reception_id' => $reception->id,
+                'date_prescription' => $consultation->date_cons,
+                'renseignements_cliniques' => $this->faker->optional(0.7)->paragraph(2),
+                'diagnostic_provisoire' => $this->faker->optional(0.6)->sentence(),
+                'traitement_en_cours' => $this->faker->optional(0.5)->sentence(),
+                'niveau_priorite' => $this->faker->randomElement(['NORMAL', 'URGENT', 'TRES_URGENT']),
                 'created_by' => $consultation->created_by,
             ]);
+
+            // Créer les examens prescrits
+            $prestations = Prestation::inRandomOrder()->limit(rand(1, 4))->get();
+            foreach ($prestations as $prestation) {
+                ExamenPrescrit::create([
+                    'prescription_examen_id' => $prescriptionExamen->id,
+                    'prestation_id' => $prestation->id,
+                    'created_by' => $consultation->created_by,
+                ]);
+            }
         }
     }
     
     /**
-     * Créer les ordonnances (nouvelle structure parent-enfant)
+     * Créer les ordonnances
      */
-    private function createOrdonnances(Consultation $consultation): void
+    private function createOrdonnances(Consultation $consultation, Agent $agent, Reception $reception): void
     {
-        // Créer une ordonnance par consultation avec 1 à 4 médicaments
-        $ordonnance = Ordonnance::create([
-            'code' => 'ORD-' . time() . '-' . $consultation->id . '-' . rand(1000, 9999),
-            'consultation_id' => $consultation->id,
-            'prescripteur_id' => $consultation->agent_id,
-            'reception_id' => $consultation->reception_id,
-            'date_prescription' => $consultation->date_cons,
-            'recommandations' => $this->faker->optional()->sentence(),
-            'type_ordonnance' => $this->faker->randomElement(['STANDARD', 'RENOUVELABLE', 'EXCEPTION']),
-            'duree_validite_jours' => $this->faker->randomElement([30, 60, 90]),
-            'created_by' => $consultation->created_by,
-        ]);
-
-        // Créer 1 à 4 médicaments prescrits
-        $nombreMedicaments = rand(1, 4);
-
-        // Récupérer des prestations de type INTRANT (médicaments)
-        $prestationsMedicaments = \Asnec\Referentiels\App\Models\Prestation::where('tag', 'INTRANT')
-            ->inRandomOrder()
-            ->limit($nombreMedicaments)
-            ->pluck('id');
-
-        foreach ($prestationsMedicaments as $prestationId) {
-            MedicamentPrescrit::create([
-                'ordonnance_id' => $ordonnance->id,
-                'prestation_id' => $prestationId,
-                'posologie' => $this->faker->randomElement([
-                    '1 comprimé 3 fois par jour', '2 comprimés matin et soir',
-                    '1 gélule au coucher', '1 cuillère à café 2 fois par jour',
-                    '1 comprimé si nécessaire', '1 comprimé avant chaque repas'
-                ]),
-                'quantite' => $this->faker->numberBetween(1, 30),
-                'duree_jours' => $this->faker->randomElement([7, 14, 21, 30]),
-                'voie_administration' => $this->faker->randomElement(['ORALE', 'IV', 'IM', 'TOPICALE']),
-                'substitution_autorisee' => $this->faker->boolean(70),
+        if ($this->faker->boolean(80)) { // 80% de chance d'avoir des ordonnances
+            $ordonnance = Ordonnance::create([
+                'consultation_id' => $consultation->id,
+                'code' => 'ORD-' . time() . '-' . $consultation->id,
+                'prescripteur_id' => $agent->id,
+                'reception_id' => $reception->id,
+                'date_prescription' => $consultation->date_cons,
+                'recommandations' => $this->faker->optional(0.7)->paragraph(2),
+                'type_ordonnance' => $this->faker->randomElement(['STANDARD', 'RENOUVELABLE', 'EXCEPTION']),
+                'duree_validite_jours' => $this->faker->numberBetween(7, 30),
                 'created_by' => $consultation->created_by,
             ]);
+
+            // Créer les médicaments prescrits
+            $prestations = Prestation::inRandomOrder()->limit(rand(1, 5))->get();
+            foreach ($prestations as $prestation) {
+                MedicamentPrescrit::create([
+                    'ordonnance_id' => $ordonnance->id,
+                    'prestation_id' => $prestation->id,
+                    'posologie' => $this->faker->sentence(),
+                    'quantite' => $this->faker->numberBetween(1, 10),
+                    'duree_jours' => $this->faker->optional(0.8)->numberBetween(5, 21),
+                    'voie_administration' => $this->faker->randomElement(['ORALE', 'IV', 'IM', 'SC', 'TOPICALE']),
+                    'instruction_particuliere' => $this->faker->optional(0.4)->sentence(),
+                    'substitution_autorisee' => $this->faker->boolean(80),
+                    'created_by' => $consultation->created_by,
+                ]);
+            }
         }
     }
-    
+
     /**
      * Afficher les statistiques de génération
      */
     private function displayStatistics(): void
     {
         $this->command->newLine();
-        $this->command->info('📊 Statistiques de génération des consultations:');
+        $this->command->info('📊 Statistiques de génération:');
         
         $totalConsultations = Consultation::count();
-        $consultationsUrgentes = Consultation::whereHas('reception', function($q) {
-            $q->where('urgence', true);
-        })->count();
-        $consultationsTraitees = Consultation::where('statut_reference', 'traite')->count();
-        $consultationsNonTraitees = Consultation::where('statut_reference', 'non_traite')->count();
-        $consultationsSuivi = Consultation::where('type', 'suivi')->count();
-        $consultationsComplete = Consultation::whereNotNull('conclusion')->count();
+        $consultationsAvecParametres = ParametreVitaux::count();
+        $totalPrescriptionsSoins = PrescriptionSoin::count();
+        $totalPrescriptionsExamens = PrescriptionExamen::count();
+        $totalOrdonnances = Ordonnance::count();
+        $totalMedicaments = MedicamentPrescrit::count();
+        $totalSoins = SoinPrescrit::count();
+        $totalExamens = ExamenPrescrit::count();
+        $totalDiagnostiques = DiagnostiqueConsultation::count();
+        $totalHypotheses = HypotheseConsultation::count();
+        $totalPlaintes = PlainteConsultation::count();
+        $totalSymptomes = SymptomeConsultation::count();
         
         $this->command->line("   • Total consultations: {$totalConsultations}");
-        $this->command->line("   • Consultations urgentes: {$consultationsUrgentes}");
-        $this->command->line("   • Consultations traitées: {$consultationsTraitees}");
-        $this->command->line("   • Consultations non traitées: {$consultationsNonTraitees}");
-        $this->command->line("   • Consultations de suivi: {$consultationsSuivi}");
-        $this->command->line("   • Consultations avec conclusion: {$consultationsComplete}");
+        $this->command->line("   • Consultations avec paramètres vitaux: {$consultationsAvecParametres}");
+        $this->command->line("   • Total prescriptions de soins: {$totalPrescriptionsSoins}");
+        $this->command->line("   • Total prescriptions d'examens: {$totalPrescriptionsExamens}");
+        $this->command->line("   • Total ordonnances: {$totalOrdonnances}");
+        $this->command->line("   • Total médicaments prescrits: {$totalMedicaments}");
+        $this->command->line("   • Total soins prescrits: {$totalSoins}");
+        $this->command->line("   • Total examens prescrits: {$totalExamens}");
+        $this->command->line("   • Total diagnostiques: {$totalDiagnostiques}");
+        $this->command->line("   • Total hypothèses: {$totalHypotheses}");
+        $this->command->line("   • Total plaintes: {$totalPlaintes}");
+        $this->command->line("   • Total symptômes: {$totalSymptomes}");
         
-        // Répartition par type
-        $types = Consultation::selectRaw('type, COUNT(*) as count')
+        // Statistiques des types de consultations
+        $typesConsultations = Consultation::selectRaw('type, COUNT(*) as count')
             ->groupBy('type')
             ->orderBy('count', 'desc')
             ->get();
             
-        $this->command->line("   • Répartition par type:");
-        foreach ($types as $type) {
+        $this->command->line("   • Répartition par type de consultation:");
+        foreach ($typesConsultations as $type) {
             $percentage = round(($type->count / $totalConsultations) * 100, 1);
             $this->command->line("     - {$type->type}: {$type->count} ({$percentage}%)");
         }
         
-        // Répartition par statut
-        $statuts = Consultation::selectRaw('statut_reference, COUNT(*) as count')
-            ->groupBy('statut_reference')
+        // Statistiques des niveaux de priorité
+        $prioritesSoins = PrescriptionSoin::selectRaw('niveau_priorite, COUNT(*) as count')
+            ->groupBy('niveau_priorite')
             ->orderBy('count', 'desc')
             ->get();
             
-        $this->command->line("   • Répartition par statut:");
-        foreach ($statuts as $statut) {
-            $percentage = round(($statut->count / $totalConsultations) * 100, 1);
-            $this->command->line("     - {$statut->statut_reference}: {$statut->count} ({$percentage}%)");
+        $this->command->line("   • Répartition par niveau de priorité (soins):");
+        foreach ($prioritesSoins as $priorite) {
+            $percentage = round(($priorite->count / $totalPrescriptionsSoins) * 100, 1);
+            $this->command->line("     - {$priorite->niveau_priorite}: {$priorite->count} ({$percentage}%)");
         }
         
-        // Statistiques des données associées
-        $totalParametres = ParametreVitaux::count();
-        $totalPlaintes = PlainteConsultation::count();
-        $totalSymptomes = SymptomeConsultation::count();
-        $totalDiagnostiques = DiagnostiqueConsultation::count();
-        $totalOrdonnances = Ordonnance::count();
-        $totalMedicaments = MedicamentPrescrit::count();
-        
-        $this->command->line("   • Données associées créées:");
-        $this->command->line("     - Paramètres vitaux: {$totalParametres}");
-        $this->command->line("     - Plaintes: {$totalPlaintes}");
-        $this->command->line("     - Symptômes: {$totalSymptomes}");
-        $this->command->line("     - Diagnostics: {$totalDiagnostiques}");
-        $this->command->line("     - Ordonnances: {$totalOrdonnances}");
-        $this->command->line("     - Médicaments prescrits: {$totalMedicaments}");
-    }
-    
-    /**
-     * Propriété faker pour les méthodes privées
-     */
-    private $faker;
-    
-    public function __construct()
-    {
-        $this->faker = \Faker\Factory::create('fr_FR');
+        // Statistiques des voies d'administration
+        $voiesAdmin = MedicamentPrescrit::selectRaw('voie_administration, COUNT(*) as count')
+            ->groupBy('voie_administration')
+            ->orderBy('count', 'desc')
+            ->get();
+            
+        $this->command->line("   • Répartition par voie d'administration:");
+        foreach ($voiesAdmin as $voie) {
+            $percentage = round(($voie->count / $totalMedicaments) * 100, 1);
+            $this->command->line("     - {$voie->voie_administration}: {$voie->count} ({$percentage}%)");
+        }
     }
 }

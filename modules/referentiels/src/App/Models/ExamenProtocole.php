@@ -8,11 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ExamenProtocole extends Model
 {
     protected $table = 'examen_protocole';
+    
     protected $guarded = [];
-
-    protected $casts = [
-        'ordre' => 'integer',
-    ];
 
     public function protocole(): BelongsTo
     {

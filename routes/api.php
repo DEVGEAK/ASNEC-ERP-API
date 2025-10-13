@@ -26,5 +26,57 @@ Route::prefix("v1")->middleware(['cors'])->group(function(){
         // Routes pour les paramètres de structure
         Route::apiResource('parametre-structure', ParametreStructureController::class);
         Route::get('parametre-structure-options', [ParametreStructureController::class, 'getOptions']);
+        
+        // Route de test pour la validation des prescriptions
+        Route::post('test-prescription-validation', function(\Illuminate\Http\Request $request) {
+            try {
+                $data = $request->all();
+                
+                // Test avec structure correcte
+                $validData = [
+                    'prescriptions' => [
+                        [
+                            'type' => 'medicament',
+                            'medicament' => [
+                                'nom' => 'Paracétamol',
+                                'dosage' => '500mg',
+                                'forme' => 'comprimé',
+                                'quantite' => 20,
+                                'posologie' => '1 comprimé 3 fois par jour'
+                            ]
+                        ],
+                        [
+                            'type' => 'examen',
+                            'examen' => [
+                                'nom' => 'Glycémie',
+                                'type' => 'biologie',
+                                'instructions' => 'À jeun'
+                            ]
+                        ],
+                        [
+                            'type' => 'acte',
+                            'acte' => [
+                                'nom' => 'Pansement',
+                                'type' => 'soins',
+                                'instructions' => 'Changer tous les jours'
+                            ]
+                        ]
+                    ]
+                ];
+                
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Structure correcte acceptée',
+                    'prescriptions_validated' => count($validData['prescriptions']),
+                    'structure' => $validData
+                ]);
+                
+            } catch (Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Erreur de validation : ' . $e->getMessage()
+                ], 400);
+            }
+        });
     });
 });

@@ -21,17 +21,31 @@ php artisan passport:client --personal
 
 php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose
 
+
+php artisan categories-prestations:generate --categories=100 --categories-biens=200 --prestations=100
+
+php artisan articles-services:generate --articles=100 --services=100
+
 php artisan patients:generate --count=300 --batch=100
 
 php artisan receptions:generate --count=300 --batch=100
 
 php artisan rendezvous:generate --count=700 --batch=100
 
-php artisan categories-prestations:generate --categories=100 --categories-biens=200 --prestations=100
-
 php artisan departments:generate --departments=200
 
+//Génération categorie plainte, symptome... et plainte et symptome
 php artisan medical:generate --categories-symptomes=200 --categories-plaintes=200 --categories-pathologies=200 --batch=100
+
+
+php artisan assistant-consultations:generate --count=100 --batch=20
+
+php artisan consultations:generate --count=100 --batch=20 --force
+
+
+
+
+
 
 # Génération par défaut (1 proposition par pathologie)
 php artisan hypotheses:generate
@@ -52,7 +66,11 @@ php artisan hypotheses:generate --force
   php artisan articles-services:generate
 
   # Génération personnalisée
-  php artisan articles-services:generate --articles=100 --services=50
+  php artisan articles-services:generate --articles=100 --services=100
+
+
+
+
 
   # Ne générer que des articles
   php artisan articles-services:generate --articles=50 --services=0

@@ -2,37 +2,17 @@
 
 namespace Asnec\Referentiels\App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class VersionProtocole extends Model
 {
-    use HasFactory;
-
+    protected $table = 'version_protocoles';
+    
     protected $guarded = [];
 
-    protected $casts = [
-        'actif' => 'boolean',
-    ];
-
-    /**
-     * Scopes
-     */
-    public function scopeActif($query)
+    public function protocoles(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $query->where('actif', true);
-    }
-
-    public function scopeInactif($query)
-    {
-        return $query->where('actif', false);
-    }
-
-    public function scopeSearch($query, $search)
-    {
-        return $query->where(function ($q) use ($search) {
-            $q->where('nom', 'like', "%{$search}%")
-              ->orWhere('code', 'like', "%{$search}%");
-        });
+        return $this->hasMany(Protocole::class, 'version_protocole_id');
     }
 }

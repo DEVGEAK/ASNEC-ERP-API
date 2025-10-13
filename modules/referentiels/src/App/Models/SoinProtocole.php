@@ -8,13 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SoinProtocole extends Model
 {
     protected $table = 'soin_protocole';
+    
     protected $guarded = [];
-
-    protected $casts = [
-        'frequence_par_jour' => 'integer',
-        'duree_jours' => 'integer',
-        'ordre' => 'integer',
-    ];
 
     public function protocole(): BelongsTo
     {

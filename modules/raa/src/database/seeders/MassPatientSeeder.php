@@ -53,6 +53,15 @@ class MassPatientSeeder extends Seeder
             return;
         }
 
+        // Vérifier les prestations
+        $prestationsCount = \Asnec\Referentiels\App\Models\Prestation::count();
+        if ($prestationsCount === 0) {
+            $this->command->warn('⚠️  Aucune prestation trouvée. Les taux par prestation ne seront pas générés.');
+            $this->command->info('   💡 Pour générer des prestations : php artisan categories-prestations:generate --prestations=100');
+        } else {
+            $this->command->info("   ✅ {$prestationsCount} prestations trouvées");
+        }
+
         $this->command->info("Début de la génération de {$this->count} patients...");
         
         $batchSize = $this->batchSize;
@@ -139,15 +148,21 @@ class MassPatientSeeder extends Seeder
      */
     private function createAssuranceData(Patient $patient, TypePatient $typePatient): void
     {
+        // Déterminer si l'assurance a un taux global ou par prestation
+        $hasTauxGlobal = $this->faker->boolean(60); // 60% de chance d'avoir un taux global
+        
+        // Déterminer si l'assurance est active (simulation basée sur une probabilité)
+        $isActive = $this->faker->boolean(85); // 85% de chance d'être active
+        
         // Créer l'assurance
         $assurance = Assurance::create([
             'name' => $this->getRandomAssuranceName(),
             'numero_assurance' => $this->generateAssuranceNumber(),
             'assureur_id' => Department::inRandomOrder()->first()?->id,
             'patient_id' => $patient->id,
-            'taux' => $this->faker->randomFloat(2, 50, 90),
-            'is_active' => true,
-            'taux_globale' => $this->faker->boolean(60), // 60% de chance d'avoir un taux global
+            'taux' => $hasTauxGlobal ? $this->faker->randomFloat(2, 50, 90) : null,
+            'is_active' => $isActive,
+            'taux_globale' => $hasTauxGlobal,
             'created_by' => $typePatient->created_by,
             'type_patient_id' => $typePatient->id,
         ]);
@@ -159,7 +174,7 @@ class MassPatientSeeder extends Seeder
         ]);
         
         // Si l'assurance n'a pas de taux global, créer les taux par prestation
-        if (!$assurance->taux_globale) {
+        if (!$hasTauxGlobal) {
             $this->createAssurancePrestations($assurance);
         }
     }
@@ -169,8 +184,13 @@ class MassPatientSeeder extends Seeder
      */
     private function createAssurancePrestations(Assurance $assurance): void
     {
-        // Récupérer quelques prestations aléatoires
+        // Récupérer quelques prestations aléatoires (entre 5 et 15 prestations)
         $prestations = Prestation::inRandomOrder()->limit(rand(5, 15))->get();
+        
+        // Si aucune prestation n'est disponible, ne pas créer de taux par prestation
+        if ($prestations->isEmpty()) {
+            return;
+        }
         
         foreach ($prestations as $prestation) {
             AssurancePrestation::create([
@@ -205,24 +225,30 @@ class MassPatientSeeder extends Seeder
     
     /**
      * Obtenir un taux aléatoire selon le type de prestation
+     * Inspiré de la logique métier réelle des assurances
      */
     private function getRandomTauxByPrestationType($prestation): float
     {
         // Taux selon le type de prestation (simulation basée sur le nom)
         $prestationName = strtolower($prestation->name ?? 'consultation');
         
-        if (str_contains($prestationName, 'consultation')) {
-            return $this->faker->randomFloat(2, 70, 90);
-        } elseif (str_contains($prestationName, 'hospitalisation')) {
-            return $this->faker->randomFloat(2, 85, 100);
-        } elseif (str_contains($prestationName, 'chirurgie')) {
-            return $this->faker->randomFloat(2, 80, 95);
-        } elseif (str_contains($prestationName, 'examen')) {
-            return $this->faker->randomFloat(2, 60, 85);
-        } elseif (str_contains($prestationName, 'medicament')) {
-            return $this->faker->randomFloat(2, 40, 80);
+        // Logique inspirée du PatientService : taux variables selon le type de prestation
+        if (str_contains($prestationName, 'consultation') || str_contains($prestationName, 'consultation')) {
+            return $this->faker->randomFloat(2, 70, 90); // Consultations bien couvertes
+        } elseif (str_contains($prestationName, 'hospitalisation') || str_contains($prestationName, 'hospitalisation')) {
+            return $this->faker->randomFloat(2, 85, 100); // Hospitalisation très bien couverte
+        } elseif (str_contains($prestationName, 'chirurgie') || str_contains($prestationName, 'chirurgie')) {
+            return $this->faker->randomFloat(2, 80, 95); // Chirurgie bien couverte
+        } elseif (str_contains($prestationName, 'examen') || str_contains($prestationName, 'examen') || str_contains($prestationName, 'laboratoire')) {
+            return $this->faker->randomFloat(2, 60, 85); // Examens moyennement couverts
+        } elseif (str_contains($prestationName, 'medicament') || str_contains($prestationName, 'pharmacie') || str_contains($prestationName, 'médicament')) {
+            return $this->faker->randomFloat(2, 40, 80); // Médicaments moins bien couverts
+        } elseif (str_contains($prestationName, 'urgence') || str_contains($prestationName, 'urgent')) {
+            return $this->faker->randomFloat(2, 90, 100); // Urgences très bien couvertes
+        } elseif (str_contains($prestationName, 'prevention') || str_contains($prestationName, 'prévention')) {
+            return $this->faker->randomFloat(2, 50, 70); // Prévention moyennement couverte
         } else {
-            return $this->faker->randomFloat(2, 50, 80);
+            return $this->faker->randomFloat(2, 50, 80); // Taux par défaut
         }
     }
     
@@ -306,14 +332,20 @@ class MassPatientSeeder extends Seeder
         // Statistiques des assurances
         $totalAssurances = Assurance::count();
         $assurancesActives = Assurance::where('is_active', true)->count();
+        $assurancesInactives = Assurance::where('is_active', false)->count();
         $assurancesTauxGlobal = Assurance::where('taux_globale', true)->count();
+        $assurancesTauxPrestation = Assurance::where('taux_globale', false)->count();
         $totalAssurancePrestations = AssurancePrestation::count();
+        $totalPatientAssurances = PatientAssurance::count();
         
         $this->command->line("   • Données d'assurance:");
         $this->command->line("     - Total assurances: {$totalAssurances}");
         $this->command->line("     - Assurances actives: {$assurancesActives}");
+        $this->command->line("     - Assurances inactives: {$assurancesInactives}");
         $this->command->line("     - Assurances à taux global: {$assurancesTauxGlobal}");
-        $this->command->line("     - Taux par prestation: {$totalAssurancePrestations}");
+        $this->command->line("     - Assurances à taux par prestation: {$assurancesTauxPrestation}");
+        $this->command->line("     - Total liaisons patient-assurance: {$totalPatientAssurances}");
+        $this->command->line("     - Total taux par prestation: {$totalAssurancePrestations}");
         
         // Statistiques de l'historique
         $totalHistorique = HistoriqueCreateEdit::count();
