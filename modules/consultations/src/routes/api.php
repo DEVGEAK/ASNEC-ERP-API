@@ -1,6 +1,7 @@
 <?php
 use Illuminate\Support\Facades\Route;
 use Asnec\Consultations\App\Http\Controllers\ConsultationController;
+use Asnec\Consultations\App\Http\Controllers\DiagnostiqueConsultationController;
 use Asnec\Consultations\App\Http\Controllers\ReferenceController;
 use Asnec\Consultations\App\Http\Controllers\DashboardController;
 use Asnec\Consultations\App\Http\Controllers\AssistantConsultationController;
@@ -17,6 +18,15 @@ Route::prefix("api/v1/consultations")->middleware(['cors'])->group(function(){
         Route::post('/', [ConsultationController::class, 'createConsultation']);
         Route::put('/{id}', [ConsultationController::class, 'updateConsultation']);
         Route::delete('/{id}', [ConsultationController::class, 'deleteConsultation']);
+
+        // Routes pour les diagnostics de consultation
+        Route::prefix('diagnostiques')->group(function () {
+            Route::get('/', [DiagnostiqueConsultationController::class, 'getAllDiagnostiques']);
+            Route::get('/{id}', [DiagnostiqueConsultationController::class, 'getDiagnostiqueById']);
+            Route::post('/', [DiagnostiqueConsultationController::class, 'createDiagnostique']);
+            Route::put('/{id}', [DiagnostiqueConsultationController::class, 'updateDiagnostique']);
+            Route::delete('/{id}', [DiagnostiqueConsultationController::class, 'deleteDiagnostique']);
+        });
 
         // Routes pour l'assistant intelligent de consultation
         Route::prefix('assistant')->controller(AssistantConsultationController::class)->group(function () {
