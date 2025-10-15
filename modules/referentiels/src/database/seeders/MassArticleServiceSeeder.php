@@ -258,7 +258,7 @@ class MassArticleServiceSeeder extends Seeder
             $prestation = Prestation::create([
                 'name' => $serviceData['name'] . ' #' . $uniqueIndex,
                 'type' => 'SERVICE',
-                'tag' => $this->getTagForService($serviceData['name']),
+                'tag' => $this->getRealisticServiceTag($serviceData['name']),
                 'categories_bien_service_id' => $category->id,
                 'is_active' => true,
                 'destine_vente' => $serviceData['destine_vente'],
@@ -496,6 +496,83 @@ class MassArticleServiceSeeder extends Seeder
                 'is_free' => false,
                 'price_range' => ['min' => 5000, 'max' => 15000],
             ],
+            [
+                'name' => 'Vaccination',
+                'description' => 'Administration de vaccin',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 3000, 'max' => 8000],
+            ],
+            [
+                'name' => 'Perfusion intraveineuse',
+                'description' => 'Pose de perfusion IV',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 4000, 'max' => 10000],
+            ],
+            [
+                'name' => 'Bandage compressif',
+                'description' => 'Pose de bandage compressif',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 2000, 'max' => 5000],
+            ],
+            [
+                'name' => 'Désinfection de plaie',
+                'description' => 'Nettoyage et désinfection de plaie',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 1500, 'max' => 4000],
+            ],
+            [
+                'name' => 'Scanner cérébral',
+                'description' => 'Tomodensitométrie du cerveau',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 50000, 'max' => 100000],
+            ],
+            [
+                'name' => 'IRM articulaire',
+                'description' => 'Imagerie par résonance magnétique articulaire',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 60000, 'max' => 120000],
+            ],
+            [
+                'name' => 'Analyse sanguine complète',
+                'description' => 'Bilan biologique complet',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 8000, 'max' => 20000],
+            ],
+            [
+                'name' => 'Examen clinique',
+                'description' => 'Examen physique complet',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 3000, 'max' => 8000],
+            ],
+            [
+                'name' => 'Visite de contrôle',
+                'description' => 'Rendez-vous de suivi médical',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 2000, 'max' => 6000],
+            ],
+            [
+                'name' => 'Prescription médicamenteuse',
+                'description' => 'Établissement d\'ordonnance',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 1000, 'max' => 3000],
+            ],
+            [
+                'name' => 'Traitement antibiotique',
+                'description' => 'Administration d\'antibiotiques',
+                'destine_vente' => true,
+                'is_free' => false,
+                'price_range' => ['min' => 5000, 'max' => 15000],
+            ],
         ];
     }
 
@@ -522,6 +599,36 @@ class MassArticleServiceSeeder extends Seeder
         }
 
         return 'ARTICLE';
+    }
+
+    /**
+     * Obtenir un tag réaliste pour un service basé sur son nom
+     */
+    private function getRealisticServiceTag(string $serviceName): string
+    {
+        $serviceNameLower = strtolower($serviceName);
+        
+        // Définir les mots-clés pour chaque type de tag
+        $tagKeywords = [
+            'SOIN' => ['pansement', 'injection', 'suture', 'prise de sang', 'perfusion', 'soin', 'traitement', 'piqure', 'vaccin', 'bandage', 'désinfection'],
+            'EXAMEN' => ['radiographie', 'échographie', 'électrocardiogramme', 'ecg', 'scanner', 'irm', 'examen', 'analyse', 'bilan', 'radio', 'imagerie'],
+            'CONSULTATION' => ['consultation', 'visite', 'rendez-vous', 'rdv', 'examen clinique', 'diagnostic'],
+            'INTRANT' => ['médicament', 'pharmacie', 'prescription', 'ordonnance', 'traitement médicamenteux'],
+            'PRESTATION' => ['prestation', 'service', 'acte', 'intervention']
+        ];
+        
+        // Vérifier chaque tag et ses mots-clés
+        foreach ($tagKeywords as $tag => $keywords) {
+            foreach ($keywords as $keyword) {
+                if (str_contains($serviceNameLower, $keyword)) {
+                    return $tag;
+                }
+            }
+        }
+        
+        // Si aucun mot-clé n'est trouvé, choisir aléatoirement parmi les tags appropriés pour les services médicaux
+        $appropriateTags = ['SOIN', 'EXAMEN', 'CONSULTATION', 'PRESTATION'];
+        return $appropriateTags[array_rand($appropriateTags)];
     }
 
     /**

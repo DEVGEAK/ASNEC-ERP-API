@@ -45,8 +45,6 @@ php artisan consultations:generate --count=100 --batch=20 --force
 
 
 
-
-
 # Génération par défaut (1 proposition par pathologie)
 php artisan hypotheses:generate
 

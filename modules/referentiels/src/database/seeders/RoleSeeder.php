@@ -24,7 +24,7 @@ class RoleSeeder extends Seeder
             ['name' => 'Logisticien', 'description' => 'Responsable Logistique', 'code_role_sys' => 'LOG-RES'], // 8
             ['name' => 'Receptionniste-Health', 'description' => 'Réceptionniste Santé', 'code_role_sys' => 'REC-HLT'], // 9
             ['name' => 'Receptionniste-Labo', 'description' => 'Réceptionniste Laboratoire', 'code_role_sys' => 'REC-LAB'], // 10
-            ['name' => 'Medecin-Generaliste', 'description' => 'Médecin Généraliste', 'code_role_sys' => 'MED-GEN'], // 11
+            ['name' => 'Consultation-Generale', 'description' => 'Consultation Générale', 'code_role_sys' => 'CON-GEN'], // 11
             ['name' => 'Admin-Comptable', 'description' => 'Administrateur Comptable', 'code_role_sys' => 'ADM-CPT'], // 12
         ];
 

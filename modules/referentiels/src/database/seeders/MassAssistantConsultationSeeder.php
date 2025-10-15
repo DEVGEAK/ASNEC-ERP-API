@@ -135,7 +135,7 @@ class MassAssistantConsultationSeeder extends Seeder
     }
     
     /**
-     * Créer une proposition hypothèse avec symptômes
+     * Créer une proposition hypothèse avec symptômes cohérents
      */
     private function createPropositionHypothese(AssistantConsultation $assistant, Pathologie $pathologie): void
     {
@@ -148,8 +148,8 @@ class MassAssistantConsultationSeeder extends Seeder
             'actif' => true,
         ]);
 
-        // Attacher des symptômes aléatoires (entre 3 et 8 symptômes)
-        $symptomes = Symptome::inRandomOrder()->limit(rand(3, 8))->get();
+        // Obtenir des symptômes cohérents avec la pathologie
+        $symptomes = $this->getRelevantSymptomsForPathology($pathologie);
         
         foreach ($symptomes as $index => $symptome) {
             $proposition->symptomes()->attach($symptome->id, [
@@ -162,7 +162,7 @@ class MassAssistantConsultationSeeder extends Seeder
     }
     
     /**
-     * Créer un protocole avec examens, soins et prescriptions
+     * Créer un protocole avec examens, soins et prescriptions cohérents
      */
     private function createProtocole(AssistantConsultation $assistant, Pathologie $pathologie): void
     {
@@ -175,8 +175,9 @@ class MassAssistantConsultationSeeder extends Seeder
             'actif' => true,
         ]);
 
-        // Créer des examens si des prestations existent
-        $prestations = Prestation::inRandomOrder()->limit(rand(2, 5))->get();
+        // Obtenir des prestations cohérentes avec la pathologie
+        $prestations = $this->getRelevantPrestationsForPathology($pathologie);
+        
         if ($prestations->isNotEmpty()) {
             $this->createExamens($protocole, $prestations);
             $this->createSoins($protocole, $prestations);
@@ -292,6 +293,203 @@ class MassAssistantConsultationSeeder extends Seeder
         }
     }
     
+    /**
+     * Obtenir des symptômes pertinents pour une pathologie donnée
+     */
+    private function getRelevantSymptomsForPathology(Pathologie $pathologie): \Illuminate\Support\Collection
+    {
+        $pathologieName = strtolower($pathologie->name);
+        
+        // Mapping des pathologies avec leurs symptômes typiques
+        $pathologySymptomsMap = [
+            // Maladies ophtalmologiques
+            'glaucome' => ['Vision floue', 'Douleur oculaire', 'Maux de tête', 'Nausées', 'Vomissements'],
+            'cataracte' => ['Vision floue', 'Éblouissement', 'Vision double', 'Difficulté à voir la nuit'],
+            'conjonctivite' => ['Rougeur oculaire', 'Démangeaisons', 'Larmoiement', 'Sensation de brûlure'],
+            'rétinopathie' => ['Vision floue', 'Perte de vision', 'Taches dans le champ visuel'],
+            
+            // Maladies cardiovasculaires
+            'hypertension' => ['Maux de tête', 'Vertiges', 'Fatigue', 'Palpitations'],
+            'infarctus' => ['Douleur thoracique', 'Essoufflement', 'Nausées', 'Sueurs', 'Fatigue'],
+            'insuffisance cardiaque' => ['Essoufflement', 'Fatigue', 'Œdème des membres', 'Palpitations'],
+            'angine' => ['Douleur thoracique', 'Essoufflement', 'Fatigue', 'Nausées'],
+            
+            // Maladies respiratoires
+            'asthme' => ['Essoufflement', 'Toux', 'Sifflement respiratoire', 'Oppression thoracique'],
+            'bronchite' => ['Toux', 'Expectorations', 'Essoufflement', 'Fatigue', 'Fièvre'],
+            'pneumonie' => ['Toux', 'Fièvre', 'Essoufflement', 'Douleur thoracique', 'Fatigue'],
+            'bpco' => ['Toux chronique', 'Essoufflement', 'Expectorations', 'Fatigue'],
+            
+            // Maladies digestives
+            'ulcère' => ['Douleur abdominale', 'Brûlures d\'estomac', 'Nausées', 'Vomissements'],
+            'gastrite' => ['Douleur abdominale', 'Nausées', 'Vomissements', 'Perte d\'appétit'],
+            'appendicite' => ['Douleur abdominale', 'Nausées', 'Vomissements', 'Fièvre', 'Perte d\'appétit'],
+            'cirrhose' => ['Fatigue', 'Perte d\'appétit', 'Nausées', 'Douleur abdominale', 'Jaunisse'],
+            
+            // Maladies neurologiques
+            'migraine' => ['Céphalées', 'Nausées', 'Vomissements', 'Sensibilité à la lumière'],
+            'épilepsie' => ['Convulsions', 'Perte de conscience', 'Confusion', 'Tremblements'],
+            'avc' => ['Paralysie', 'Troubles de la parole', 'Confusion', 'Céphalées', 'Vertiges'],
+            'parkinson' => ['Tremblements', 'Raideur', 'Lenteur des mouvements', 'Troubles de l\'équilibre'],
+            
+            // Maladies infectieuses
+            'paludisme' => ['Fièvre', 'Frissons', 'Maux de tête', 'Fatigue', 'Nausées'],
+            'tuberculose' => ['Toux persistante', 'Fièvre', 'Fatigue', 'Perte de poids', 'Sueurs nocturnes'],
+            'méningite' => ['Céphalées', 'Fièvre', 'Raideur de la nuque', 'Nausées', 'Vomissements'],
+            'hépatite' => ['Fatigue', 'Nausées', 'Douleur abdominale', 'Jaunisse', 'Perte d\'appétit'],
+            
+            // Maladies endocriniennes
+            'diabète' => ['Soif excessive', 'Mictions fréquentes', 'Fatigue', 'Perte de poids', 'Vision floue'],
+            'hypothyroïdie' => ['Fatigue', 'Prise de poids', 'Dépression', 'Constipation', 'Sensibilité au froid'],
+            'hyperthyroïdie' => ['Perte de poids', 'Palpitations', 'Anxiété', 'Tremblements', 'Sueurs'],
+            
+            // Maladies dermatologiques
+            'eczéma' => ['Démangeaisons', 'Rougeur', 'Desquamation', 'Sécheresse cutanée'],
+            'psoriasis' => ['Plaques rouges', 'Desquamation', 'Démangeaisons', 'Douleur articulaire'],
+            'urticaire' => ['Démangeaisons', 'Plaques rouges', 'Gonflement', 'Brûlure'],
+            
+            // Maladies urologiques
+            'infection urinaire' => ['Douleur à la miction', 'Urgence urinaire', 'Mictions fréquentes', 'Douleur abdominale'],
+            'lithiase' => ['Douleur abdominale', 'Douleur à la miction', 'Nausées', 'Vomissements'],
+            'prostatite' => ['Douleur pelvienne', 'Douleur à la miction', 'Fièvre', 'Fatigue'],
+            
+            // Maladies gynécologiques
+            'endométriose' => ['Douleur pelvienne', 'Dysménorrhée', 'Douleur lors des rapports', 'Fatigue'],
+            'fibrome' => ['Ménorragies', 'Douleur pelvienne', 'Pression pelvienne', 'Mictions fréquentes'],
+            
+            // Maladies ORL
+            'otite' => ['Douleur d\'oreille', 'Fièvre', 'Irritabilité', 'Perte d\'audition'],
+            'sinusite' => ['Douleur faciale', 'Congestion nasale', 'Maux de tête', 'Fatigue'],
+            'pharyngite' => ['Douleur de gorge', 'Difficulté à avaler', 'Fièvre', 'Fatigue'],
+            
+            // Maladies psychiatriques
+            'dépression' => ['Tristesse', 'Perte d\'intérêt', 'Fatigue', 'Troubles du sommeil', 'Anxiété'],
+            'anxiété' => ['Inquiétude excessive', 'Agitation', 'Fatigue', 'Troubles du sommeil', 'Irritabilité'],
+        ];
+        
+        // Chercher des symptômes correspondants dans la base de données
+        $relevantSymptoms = collect();
+        
+        foreach ($pathologySymptomsMap as $pathologyKey => $symptomNames) {
+            if (str_contains($pathologieName, $pathologyKey)) {
+                foreach ($symptomNames as $symptomName) {
+                    $symptom = Symptome::where('name', 'LIKE', '%' . $symptomName . '%')->first();
+                    if ($symptom) {
+                        $relevantSymptoms->push($symptom);
+                    }
+                }
+                break;
+            }
+        }
+        
+        // Si aucun symptôme spécifique n'est trouvé, prendre des symptômes généraux
+        if ($relevantSymptoms->isEmpty()) {
+            $relevantSymptoms = Symptome::whereHas('categorieSymptome', function($query) {
+                $query->where('code', 'SYM_GEN');
+            })->inRandomOrder()->limit(rand(3, 6))->get();
+        }
+        
+        // Limiter le nombre de symptômes (entre 3 et 8)
+        return $relevantSymptoms->take(rand(3, min(8, $relevantSymptoms->count())));
+    }
+
+    /**
+     * Obtenir des prestations pertinentes pour une pathologie donnée
+     */
+    private function getRelevantPrestationsForPathology(Pathologie $pathologie): \Illuminate\Support\Collection
+    {
+        $pathologieName = strtolower($pathologie->name);
+        
+        // Mapping des pathologies avec leurs prestations typiques
+        $pathologyPrestationsMap = [
+            // Maladies ophtalmologiques
+            'glaucome' => ['EXAMEN', 'CONSULTATION'],
+            'cataracte' => ['EXAMEN', 'CONSULTATION'],
+            'conjonctivite' => ['EXAMEN', 'SOIN'],
+            'rétinopathie' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies cardiovasculaires
+            'hypertension' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'infarctus' => ['EXAMEN', 'SOIN', 'CONSULTATION'],
+            'insuffisance cardiaque' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'angine' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies respiratoires
+            'asthme' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'bronchite' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'pneumonie' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'bpco' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies digestives
+            'ulcère' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'gastrite' => ['EXAMEN', 'CONSULTATION'],
+            'appendicite' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'cirrhose' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies neurologiques
+            'migraine' => ['EXAMEN', 'CONSULTATION'],
+            'épilepsie' => ['EXAMEN', 'CONSULTATION'],
+            'avc' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'parkinson' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies infectieuses
+            'paludisme' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'tuberculose' => ['EXAMEN', 'CONSULTATION'],
+            'méningite' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'hépatite' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies endocriniennes
+            'diabète' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'hypothyroïdie' => ['EXAMEN', 'CONSULTATION'],
+            'hyperthyroïdie' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies dermatologiques
+            'eczéma' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'psoriasis' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'urticaire' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies urologiques
+            'infection urinaire' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'lithiase' => ['EXAMEN', 'CONSULTATION'],
+            'prostatite' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies gynécologiques
+            'endométriose' => ['EXAMEN', 'CONSULTATION'],
+            'fibrome' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies ORL
+            'otite' => ['EXAMEN', 'CONSULTATION', 'SOIN'],
+            'sinusite' => ['EXAMEN', 'CONSULTATION'],
+            'pharyngite' => ['EXAMEN', 'CONSULTATION'],
+            
+            // Maladies psychiatriques
+            'dépression' => ['CONSULTATION'],
+            'anxiété' => ['CONSULTATION'],
+        ];
+        
+        // Chercher des prestations correspondantes dans la base de données
+        $relevantPrestations = collect();
+        
+        foreach ($pathologyPrestationsMap as $pathologyKey => $tags) {
+            if (str_contains($pathologieName, $pathologyKey)) {
+                foreach ($tags as $tag) {
+                    $prestations = Prestation::where('tag', $tag)->inRandomOrder()->limit(2)->get();
+                    $relevantPrestations = $relevantPrestations->merge($prestations);
+                }
+                break;
+            }
+        }
+        
+        // Si aucune prestation spécifique n'est trouvée, prendre des prestations générales
+        if ($relevantPrestations->isEmpty()) {
+            $relevantPrestations = Prestation::inRandomOrder()->limit(rand(2, 5))->get();
+        }
+        
+        // Limiter le nombre de prestations (entre 2 et 5)
+        $limitedCount = rand(2, min(5, $relevantPrestations->count()));
+        return $relevantPrestations->take($limitedCount)->values();
+    }
+
     /**
      * Générer un nom d'assistant consultation réaliste
      */
