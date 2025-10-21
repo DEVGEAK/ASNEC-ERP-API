@@ -26,7 +26,10 @@ class Consultation extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'date_cons' => 'date'
+        'date_cons' => 'date',
+        'date_fin' => 'datetime',
+        'date_debut' => 'datetime',
+        'duree_secondes' => 'integer'
     ];
 
     public function agent(): BelongsTo
@@ -122,6 +125,11 @@ class Consultation extends Model
     public function conclusionPatient(): BelongsTo
     {
         return $this->belongsTo(ConclusionPatient::class, 'conclusion_patient_id');
+    }
+
+    public function plainte(): BelongsTo
+    {
+        return $this->belongsTo(Plainte::class, 'plainte_id');
     }
 
     /**

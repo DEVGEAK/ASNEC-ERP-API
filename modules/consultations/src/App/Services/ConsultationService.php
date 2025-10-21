@@ -79,6 +79,7 @@ class ConsultationService implements ConsultationInterface
         'patient.personne',
         'reception',
         'conclusionPatient',
+        'plainte',
         'created_by',
         'updated_by',
 
@@ -139,6 +140,7 @@ class ConsultationService implements ConsultationInterface
         'agent.personne',
         'patient.personne',
         'reception',
+        'plainte',
         'created_by',
         'updated_by',
         
@@ -171,6 +173,7 @@ class ConsultationService implements ConsultationInterface
         'agent.personne',
         'patient.personne',
         'reception',
+        'plainte',
         'created_by',
         'updated_by'
     ];
@@ -180,8 +183,8 @@ class ConsultationService implements ConsultationInterface
         try {
             $today = now()->toDateString();
             $consultations = Consultation::with($this->relations2)
-                ->whereDate('created_at', $today)
-                ->orderByDesc('created_at')
+                ->whereDate('date_cons', $today)
+                ->orderByDesc('date_cons')
                 ->get();
             return $consultations;
         } catch (\Exception $e) {
@@ -518,7 +521,14 @@ class ConsultationService implements ConsultationInterface
                 'created_by' => $this->getAuthenticatedUserId(),
                 'conclusion' => $data['conclusion'] ?? null,
                 'parent_id' => $parentId,
-                'conclusion_patient_id' => $data['conclusion_patient_id'] ?? null
+                'conclusion_patient_id' => $data['conclusion_patient_id'] ?? null,
+                
+                // Nouveaux champs ajoutés
+                'date_fin' => $data['date_fin'] ?? null,
+                'duree_secondes' => $data['duree_secondes'] ?? null,
+                'date_debut' => $data['date_debut'] ?? null,
+                'plainte_id' => $data['plainte_id'] ?? null,
+                'plainte_autre' => $data['plainte_autre'] ?? null
             ]);
 
             // Gestion des fichiers
@@ -565,12 +575,24 @@ class ConsultationService implements ConsultationInterface
 
             // Créer les symptômes
             if (isset($data['symptomes']) && is_array($data['symptomes'])) {
-                foreach ($data['symptomes'] as $symptomeId) {
-                    SymptomeConsultation::create([
-                        'consultation_id' => $consultation->id,
-                        'symptome_id' => $symptomeId,
-                        'created_by' => $this->getAuthenticatedUserId()
-                    ]);
+                foreach ($data['symptomes'] as $symptomeData) {
+                    // Gérer les deux formats : simple ID ou objet avec symptome_id et nombre_jours
+                    if (is_array($symptomeData) && isset($symptomeData['symptome_id'])) {
+                        // Format objet avec symptome_id et nombre_jours
+                        SymptomeConsultation::create([
+                            'consultation_id' => $consultation->id,
+                            'symptome_id' => $symptomeData['symptome_id'],
+                            'nombre_jours' => $symptomeData['nombre_jours'] ?? null,
+                            'created_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    } else {
+                        // Format simple ID (rétrocompatibilité)
+                        SymptomeConsultation::create([
+                            'consultation_id' => $consultation->id,
+                            'symptome_id' => $symptomeData,
+                            'created_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    }
                 }
             }
 
@@ -799,7 +821,14 @@ class ConsultationService implements ConsultationInterface
                 'updated_by' => $this->getAuthenticatedUserId(),
                 'conclusion' => $data['conclusion'] ?? $consultation->conclusion,
                 'parent_id' => $reception?->admission?->consultation_id ?? $consultation->parent_id,
-                'conclusion_patient_id' => $data['conclusion_patient_id'] ?? $consultation->conclusion_patient_id
+                'conclusion_patient_id' => $data['conclusion_patient_id'] ?? $consultation->conclusion_patient_id,
+                
+                // Nouveaux champs ajoutés
+                'date_fin' => $data['date_fin'] ?? $consultation->date_fin,
+                'duree_secondes' => $data['duree_secondes'] ?? $consultation->duree_secondes,
+                'date_debut' => $data['date_debut'] ?? $consultation->date_debut,
+                'plainte_id' => $data['plainte_id'] ?? $consultation->plainte_id,
+                'plainte_autre' => $data['plainte_autre'] ?? $consultation->plainte_autre
             ]);
 
             // Gestion des fichiers
@@ -856,13 +885,26 @@ class ConsultationService implements ConsultationInterface
                 SymptomeConsultation::where('consultation_id', $consultation->id)->delete();
 
                 // Créer les nouvelles relations
-                foreach ($data['symptomes'] as $symptomeId) {
-                    SymptomeConsultation::create([
-                        'consultation_id' => $consultation->id,
-                        'symptome_id' => $symptomeId,
-                        'created_by' => $this->getAuthenticatedUserId(),
-                        'updated_by' => $this->getAuthenticatedUserId()
-                    ]);
+                foreach ($data['symptomes'] as $symptomeData) {
+                    // Gérer les deux formats : simple ID ou objet avec symptome_id et nombre_jours
+                    if (is_array($symptomeData) && isset($symptomeData['symptome_id'])) {
+                        // Format objet avec symptome_id et nombre_jours
+                        SymptomeConsultation::create([
+                            'consultation_id' => $consultation->id,
+                            'symptome_id' => $symptomeData['symptome_id'],
+                            'nombre_jours' => $symptomeData['nombre_jours'] ?? null,
+                            'created_by' => $this->getAuthenticatedUserId(),
+                            'updated_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    } else {
+                        // Format simple ID (rétrocompatibilité)
+                        SymptomeConsultation::create([
+                            'consultation_id' => $consultation->id,
+                            'symptome_id' => $symptomeData,
+                            'created_by' => $this->getAuthenticatedUserId(),
+                            'updated_by' => $this->getAuthenticatedUserId()
+                        ]);
+                    }
                 }
             }
 

@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
 use App\Http\Controllers\Api\TypePrestationComptableController;
 use App\Http\Controllers\Authentification\AuthController;
+use Asnec\Consultations\App\Http\Controllers\ConsultationController;
+use Asnec\Consultations\App\Http\Controllers\PrescriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("v1")->middleware(['cors'])->group(function(){
@@ -26,6 +28,17 @@ Route::prefix("v1")->middleware(['cors'])->group(function(){
         // Routes pour les paramètres de structure
         Route::apiResource('parametre-structure', ParametreStructureController::class);
         Route::get('parametre-structure-options', [ParametreStructureController::class, 'getOptions']);
+        
+        // Routes pour les consultations
+        Route::apiResource('consultations', ConsultationController::class);
+        
+        // Routes pour les prescriptions des consultations
+        Route::prefix('consultations/{consultationId}')->group(function () {
+            Route::get('prescriptions', [PrescriptionController::class, 'getAllPrescriptions']);
+            Route::get('ordonnances', [PrescriptionController::class, 'getOrdonnances']);
+            Route::get('prescription-examens', [PrescriptionController::class, 'getPrescriptionExamens']);
+            Route::get('prescription-soins', [PrescriptionController::class, 'getPrescriptionSoins']);
+        });
         
         // Route de test pour la validation des prescriptions
         Route::post('test-prescription-validation', function(\Illuminate\Http\Request $request) {

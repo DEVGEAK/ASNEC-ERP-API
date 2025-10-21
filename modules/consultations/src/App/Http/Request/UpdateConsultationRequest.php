@@ -21,6 +21,13 @@ class UpdateConsultationRequest extends FormRequest
             'agent_id' => 'required|exists:agents,id',
             'patient_id' => 'required|exists:patients,id',
             'reception_id' => 'nullable|exists:receptions,id',
+            
+            // Nouveaux champs ajoutés
+            'date_fin' => 'nullable|date',
+            'duree_secondes' => 'nullable|integer|min:0',
+            'date_debut' => 'nullable|date',
+            'plainte_id' => 'nullable|exists:plaintes,id',
+            'plainte_autre' => 'nullable|string|max:255',
 
             'parametre_vitaux' => 'nullable|array',
             'parametre_vitaux.temperature' => 'nullable|numeric',
@@ -38,7 +45,8 @@ class UpdateConsultationRequest extends FormRequest
             'plaintes.*' => 'exists:plaintes,id',
 
             'symptomes' => 'nullable|array',
-            'symptomes.*' => 'exists:symptomes,id',
+            'symptomes.*.symptome_id' => 'required|exists:symptomes,id',
+            'symptomes.*.nombre_jours' => 'nullable|integer|min:0',
 
             'prescription_soins' => 'nullable|array',
             'prescription_soins.*.prestation_id' => 'required|exists:prestations,id',

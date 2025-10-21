@@ -19,6 +19,14 @@ return new class extends Migration
             $table->enum("type", ["consultation", "suivi"])->default("consultation");
             $table->enum("statut_reference", ["non_traite", "traite", "NA"])->default("NA");
 
+            $table->dateTime('date_fin')->nullable();
+            $table->integer('duree_secondes')->nullable();
+            $table->dateTime('date_debut')->nullable();
+            //plainte_id
+            $table->unsignedBigInteger('plainte_id')->nullable();
+            $table->foreign('plainte_id')->references('id')->on('plaintes')->onDelete('cascade');
+            $table->string('plainte_autre')->nullable();
+
             $table->unsignedBigInteger('department_id')->nullable();
             $table->unsignedBigInteger('conclusion_patient_id')->nullable();
             $table->unsignedBigInteger('agent_id');

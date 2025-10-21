@@ -25,7 +25,9 @@ class RoleSeeder extends Seeder
             ['name' => 'Receptionniste-Health', 'description' => 'Réceptionniste Santé', 'code_role_sys' => 'REC-HLT'], // 9
             ['name' => 'Receptionniste-Labo', 'description' => 'Réceptionniste Laboratoire', 'code_role_sys' => 'REC-LAB'], // 10
             ['name' => 'Consultation-Generale', 'description' => 'Consultation Générale', 'code_role_sys' => 'CON-GEN'], // 11
-            ['name' => 'Admin-Comptable', 'description' => 'Administrateur Comptable', 'code_role_sys' => 'ADM-CPT'], // 12
+            ['name' => 'Admin-Comptable', 'description' => 'Administrateur Comptable', 'code_role_sys' => 'ADM-CPT'], // 12,
+            ['name' => 'Gestionnaire-Caisse-Health', 'description' => 'Gestionnaire de Caisse Santé', 'code_role_sys' => 'GCT-HLT'], // 13,
+
         ];
 
         foreach ($roles as $role) {

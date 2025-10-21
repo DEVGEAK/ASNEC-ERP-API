@@ -26,6 +26,11 @@ class ExamenPrescrit extends Model
         return $this->belongsTo(Prestation::class, 'prestation_id');
     }
 
+    public function examen(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Prestation::class, 'prestation_id');
+    }
+
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

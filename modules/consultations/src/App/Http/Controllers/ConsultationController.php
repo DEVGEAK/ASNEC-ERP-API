@@ -17,7 +17,10 @@ class ConsultationController extends ApiResponse
         $this->consultationService = $consultationService;
     }
 
-    public function getAllConsultations()
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
     {
         try {
             $consultations = $this->consultationService->getAllConsultations();
@@ -27,17 +30,10 @@ class ConsultationController extends ApiResponse
         }
     }
 
-    public function getConsultationById($id): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $consultation = $this->consultationService->getConsultationById($id);
-            return $this->sendSuccessResponse("Consultation trouvée", $consultation);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
-        }
-    }
-
-    public function createConsultation(StoreConsultationRequest $request)
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(StoreConsultationRequest $request)
     {
         try {
             $data = $request->validated();
@@ -51,7 +47,23 @@ class ConsultationController extends ApiResponse
         }
     }
 
-    public function updateConsultation(UpdateConsultationRequest $request, $id)
+    /**
+     * Display the specified resource.
+     */
+    public function show($id)
+    {
+        try {
+            $consultation = $this->consultationService->getConsultationById($id);
+            return $this->sendSuccessResponse("Consultation trouvée", $consultation);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(UpdateConsultationRequest $request, $id)
     {
         try {
             $data = $request->validated();
@@ -68,7 +80,10 @@ class ConsultationController extends ApiResponse
         }
     }
 
-    public function deleteConsultation($id)
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy($id)
     {
         try {
             $this->consultationService->deleteConsultation($id);
@@ -76,5 +91,31 @@ class ConsultationController extends ApiResponse
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
+    }
+
+    // Méthodes supplémentaires pour compatibilité
+    public function getAllConsultations()
+    {
+        return $this->index();
+    }
+
+    public function getConsultationById($id): \Illuminate\Http\JsonResponse
+    {
+        return $this->show($id);
+    }
+
+    public function createConsultation(StoreConsultationRequest $request)
+    {
+        return $this->store($request);
+    }
+
+    public function updateConsultation(UpdateConsultationRequest $request, $id)
+    {
+        return $this->update($request, $id);
+    }
+
+    public function deleteConsultation($id)
+    {
+        return $this->destroy($id);
     }
 }

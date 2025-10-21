@@ -41,6 +41,11 @@ class PrescriptionSoin extends Model
         return $this->hasMany(SoinPrescrit::class, 'prescription_soin_id');
     }
 
+    public function soin(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(SoinPrescrit::class, 'prescription_soin_id');
+    }
+
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

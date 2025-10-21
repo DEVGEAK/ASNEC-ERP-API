@@ -41,6 +41,11 @@ class Ordonnance extends Model
         return $this->hasMany(MedicamentPrescrit::class, 'ordonnance_id');
     }
 
+    public function prestation(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(MedicamentPrescrit::class, 'ordonnance_id');
+    }
+
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

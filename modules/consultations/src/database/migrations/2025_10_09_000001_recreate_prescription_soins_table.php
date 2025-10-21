@@ -23,7 +23,6 @@ return new class extends Migration
             $table->unsignedBigInteger('reception_id')->nullable();
             $table->dateTime('date_prescription');
             $table->text('instructions')->nullable()->comment('Instructions générales pour les soins');
-            $table->enum('niveau_priorite', ['NORMAL', 'URGENT', 'TRES_URGENT'])->default('NORMAL');
             $table->enum('statut_paiement', ['NON_PAYE', 'PARTIEL', 'PAYE', 'GRATUIT'])->default('NON_PAYE');
             $table->enum('statut', [
                 'PRESCRIT',

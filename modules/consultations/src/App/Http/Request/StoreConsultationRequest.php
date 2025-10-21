@@ -23,6 +23,13 @@ class StoreConsultationRequest extends FormRequest
             'reception_id' => 'nullable|exists:receptions,id',
             'parent_id' => 'nullable|exists:consultations,id',
             'conclusion_patient_id' => 'nullable|exists:conclusion_patients,id',
+            
+            // Nouveaux champs ajoutés
+            'date_fin' => 'nullable|date',
+            'duree_secondes' => 'nullable|integer|min:0',
+            'date_debut' => 'nullable|date',
+            'plainte_id' => 'nullable|exists:plaintes,id',
+            'plainte_autre' => 'nullable|string|max:255',
 
             'parametre_vitaux' => 'nullable|array',
             'parametre_vitaux.temperature' => 'nullable|numeric',
@@ -40,7 +47,8 @@ class StoreConsultationRequest extends FormRequest
             'plaintes.*' => 'exists:plaintes,id',
 
             'symptomes' => 'nullable|array',
-            'symptomes.*' => 'exists:symptomes,id',
+            'symptomes.*.symptome_id' => 'required|exists:symptomes,id',
+            'symptomes.*.nombre_jours' => 'nullable|integer|min:0',
 
             'diagnostiques' => 'nullable|array',
             'diagnostiques.*.pathologie_id' => 'required|exists:pathologies,id',
@@ -147,6 +155,15 @@ class StoreConsultationRequest extends FormRequest
             'reception_id.exists' => 'La réception sélectionnée n\'existe pas.',
             'parent_id.exists' => 'La consultation parent sélectionnée n\'existe pas.',
             'conclusion_patient_id.exists' => 'La conclusion patient sélectionnée n\'existe pas.',
+            
+            // Nouveaux champs
+            'date_fin.date' => 'La date de fin doit être une date valide.',
+            'duree_secondes.integer' => 'La durée en secondes doit être un nombre entier.',
+            'duree_secondes.min' => 'La durée en secondes doit être positive.',
+            'date_debut.date' => 'La date de début doit être une date valide.',
+            'plainte_id.exists' => 'La plainte sélectionnée n\'existe pas.',
+            'plainte_autre.string' => 'La plainte autre doit être une chaîne de caractères.',
+            'plainte_autre.max' => 'La plainte autre ne peut pas dépasser 255 caractères.',
 
             // Paramètres vitaux
             'parametre_vitaux.array' => 'Les paramètres vitaux doivent être un tableau.',
@@ -165,7 +182,10 @@ class StoreConsultationRequest extends FormRequest
             'plaintes.array' => 'Les plaintes doivent être un tableau.',
             'plaintes.*.exists' => 'Une ou plusieurs plaintes sélectionnées n\'existent pas.',
             'symptomes.array' => 'Les symptômes doivent être un tableau.',
-            'symptomes.*.exists' => 'Un ou plusieurs symptômes sélectionnés n\'existent pas.',
+            'symptomes.*.symptome_id.required' => 'L\'ID du symptôme est obligatoire.',
+            'symptomes.*.symptome_id.exists' => 'Un ou plusieurs symptômes sélectionnés n\'existent pas.',
+            'symptomes.*.nombre_jours.integer' => 'Le nombre de jours doit être un nombre entier.',
+            'symptomes.*.nombre_jours.min' => 'Le nombre de jours doit être positif.',
 
             // Prescriptions d'examens
             'prescription_examens.array' => 'La prescription d\'examens doit être un tableau.',
