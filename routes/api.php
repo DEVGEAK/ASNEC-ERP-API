@@ -31,7 +31,10 @@ Route::prefix("v1")->middleware(['cors'])->group(function(){
         
         // Routes pour les consultations
         Route::apiResource('consultations', ConsultationController::class);
-        
+
+        // Route pour le chat IA sur les consultations
+        Route::post('consultations/chat', [ConsultationController::class, 'chat']);
+
         // Routes pour les prescriptions des consultations
         Route::prefix('consultations/{consultationId}')->group(function () {
             Route::get('prescriptions', [PrescriptionController::class, 'getAllPrescriptions']);
