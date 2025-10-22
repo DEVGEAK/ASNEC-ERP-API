@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\Api\CompteBancaireController;
 use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
@@ -28,6 +29,15 @@ Route::prefix("v1")->middleware(['cors'])->group(function(){
         // Routes pour les paramètres de structure
         Route::apiResource('parametre-structure', ParametreStructureController::class);
         Route::get('parametre-structure-options', [ParametreStructureController::class, 'getOptions']);
+        
+        // Routes pour les agents
+        Route::prefix('agents')->group(function () {
+            Route::get('/', [AgentController::class, 'getAllAgents']);
+            Route::get('/{id}', [AgentController::class, 'getAgent']);
+            Route::post('/', [AgentController::class, 'createAgent']);
+            Route::put('/{id}', [AgentController::class, 'updateAgent']);
+            Route::delete('/{id}', [AgentController::class, 'deleteAgent']);
+        });
         
         // Routes pour les consultations
         Route::apiResource('consultations', ConsultationController::class);

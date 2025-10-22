@@ -29,6 +29,22 @@ class SuiviRelanceTiers extends Model
     }
 
     /**
+     * Relation avec le lead
+     */
+    public function lead(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Lead::class, 'lead_id');
+    }
+
+    /**
+     * Relation avec l'opportunité
+     */
+    public function opportunite(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Opportunite::class, 'opportunite_id');
+    }
+
+    /**
      * Relation avec l'objet de relance
      */
     public function objetRelance(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -58,6 +74,22 @@ class SuiviRelanceTiers extends Model
     public function scopeByTiers($query, $tiersId)
     {
         return $query->where('tiers_id', $tiersId);
+    }
+
+    /**
+     * Scope pour récupérer les relances d'un lead
+     */
+    public function scopeByLead($query, $leadId)
+    {
+        return $query->where('lead_id', $leadId);
+    }
+
+    /**
+     * Scope pour récupérer les relances d'une opportunité
+     */
+    public function scopeByOpportunite($query, $opportuniteId)
+    {
+        return $query->where('opportunite_id', $opportuniteId);
     }
 
     /**

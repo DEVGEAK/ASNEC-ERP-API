@@ -50,7 +50,10 @@
             "Asnec\\Setup\\Database\\Factories\\": "modules/setup/src/database/factories/",
             "Asnec\\Laboratoires\\": "modules/laboratoires/src",
             "Asnec\\Laboratoires\\Database\\Seeders\\": "modules/laboratoires/src/database/seeders/",
-            "Asnec\\Laboratoires\\Database\\Factories\\": "modules/laboratoires/src/database/factories/"
+            "Asnec\\Laboratoires\\Database\\Factories\\": "modules/laboratoires/src/database/factories/",
+            "Asnec\\Crm\\": "modules/crm/src",
+            "Asnec\\Crm\\Database\\Seeders\\": "modules/crm/src/database/seeders/",
+            "Asnec\\Crm\\Database\\Factories\\": "modules/crm/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -75,7 +78,9 @@
             "Asnec\\Setup\\": "modules/setup/src",
             "Asnec\\Setup\\App\\Models\\": "modules/setup/src/App/Models/",
             "Asnec\\Laboratoires\\": "modules/laboratoires/src",
-            "Asnec\\Laboratoires\\App\\Models\\": "modules/laboratoires/src/App/Models/"
+            "Asnec\\Laboratoires\\App\\Models\\": "modules/laboratoires/src/App/Models/",
+            "Asnec\\Crm\\": "modules/crm/src",
+            "Asnec\\Crm\\App\\Models\\": "modules/crm/src/App/Models/"
         }
     },
     "scripts": {

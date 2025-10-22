@@ -3,315 +3,295 @@
 namespace Asnec\Referentiels\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
-use Asnec\Referentiels\App\Models\SuiviRelanceTiers;
-use Asnec\Referentiels\App\Models\Tiers;
+use Asnec\Referentiels\App\Services\SuiviRelanceTiersService;
 use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Validator;
 
 class SuiviRelanceTiersController extends ApiResponse
 {
-    /**
-     * Charger les relations de manière sécurisée
-     */
-    private function loadSuiviRelanceRelations(SuiviRelanceTiers $suivi): void
+    protected $suiviRelanceService;
+
+    public function __construct(SuiviRelanceTiersService $suiviRelanceService)
     {
-        $suivi->load(['tiers', 'objetRelance']);
-
-        /*if (!is_null($suivi->getAttribute('created_by'))) {
-            $suivi->load(['created_by']);
-        }
-
-        if (!is_null($suivi->getAttribute('updated_by'))) {
-            $suivi->load(['updated_by']);
-        }*/
+        $this->suiviRelanceService = $suiviRelanceService;
     }
 
-    /**
-     * Récupérer tous les suivis de relance d'un tiers
-     */
-    public function index($tiersId): \Illuminate\Http\JsonResponse
+    public function getAllSuiviRelances(): \Illuminate\Http\JsonResponse
     {
         try {
-            $suivis = SuiviRelanceTiers::with(['objetRelance', 'created_by', 'updated_by'])
-                                    ->byTiers($tiersId)
-                                    ->orderBy('date_prevue', 'desc')
-                                    ->get();
-
-            return $this->sendSuccessResponse("Suivis de relance du tiers", $suivis);
+            $relances = $this->suiviRelanceService->getAllSuiviRelances();
+            return $this->sendSuccessResponse("Liste des relances", $relances);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
+            return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Récupérer un suivi de relance spécifique
-     */
-    public function show($tiersId, $suiviId): \Illuminate\Http\JsonResponse
+    public function getSuiviRelance($id): \Illuminate\Http\JsonResponse
     {
         try {
-            $suivi = SuiviRelanceTiers::byTiers($tiersId)->findOrFail($suiviId);
-            $this->loadSuiviRelanceRelations($suivi);
-
-            return $this->sendSuccessResponse("Suivi de relance trouvé", $suivi);
+            $relance = $this->suiviRelanceService->getSuiviRelance($id);
+            return $this->sendSuccessResponse("Relance trouvée", $relance);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
+            return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Créer un nouveau suivi de relance
-     */
-    public function store(Request $request, $tiersId): \Illuminate\Http\JsonResponse
+    public function createSuiviRelance(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            // Vérifier que le tiers existe
-            $tiers = Tiers::findOrFail($tiersId);
-
-            // Validation
-            $validatedData = $request->validate([
-                'objet_relance_id' => 'required|exists:objet_relances,id',
-                'priorite' => 'required|in:BASSE,NORMALE,HAUTE,URGENTE',
-                'statut' => 'nullable|in:PLANIFIE,REALISE,REPORTE,ANNULE',
-                'date_prevue' => 'required|date',
-                'date_realisee' => 'nullable|date',
-                'prochaine_relance' => 'nullable|date|after:date_prevue',
-                'canal_communication' => 'required|in:TEL,EMAIL,SMS,COURRIER,VISITE',
-                'contenu_echange' => 'nullable|string',
-                'resultat_obtenu' => 'nullable|string',
-                'actions_suivre' => 'nullable|string'
-            ]);
-
-            $suivi = SuiviRelanceTiers::create([
-                'tiers_id' => $tiersId,
-                'objet_relance_id' => $validatedData['objet_relance_id'],
-                'priorite' => $validatedData['priorite'],
-                'statut' => $validatedData['statut'] ?? 'PLANIFIE',
-                'date_prevue' => $validatedData['date_prevue'],
-                'date_realisee' => $validatedData['date_realisee'] ?? null,
-                'prochaine_relance' => $validatedData['prochaine_relance'] ?? null,
-                'canal_communication' => $validatedData['canal_communication'],
-                'contenu_echange' => $validatedData['contenu_echange'] ?? null,
-                'resultat_obtenu' => $validatedData['resultat_obtenu'] ?? null,
-                'actions_suivre' => $validatedData['actions_suivre'] ?? null,
-                'created_by' => auth()->id(),
-            ]);
-
-            $this->loadSuiviRelanceRelations($suivi);
-
-            return $this->sendSuccessResponse("Suivi de relance créé avec succès", $suivi);
-        } catch (ValidationException $e) {
-            return $this->sendErrorResponse("Erreur de validation", $e->errors(), 422);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
-        }
-    }
-
-    /**
-     * Mettre à jour un suivi de relance
-     */
-    public function update(Request $request, $tiersId, $suiviId): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $suivi = SuiviRelanceTiers::byTiers($tiersId)->findOrFail($suiviId);
-
-            // Validation
-            $validatedData = $request->validate([
+            $validator = Validator::make($request->all(), [
+                'tiers_id' => 'nullable|exists:tiers,id',
+                'lead_id' => 'nullable|exists:leads,id',
+                'opportunite_id' => 'nullable|exists:opportunites,id',
                 'objet_relance_id' => 'required|exists:objet_relances,id',
                 'priorite' => 'required|in:BASSE,NORMALE,HAUTE,URGENTE',
                 'statut' => 'required|in:PLANIFIE,REALISE,REPORTE,ANNULE',
                 'date_prevue' => 'required|date',
                 'date_realisee' => 'nullable|date',
-                'prochaine_relance' => 'nullable|date|after:date_prevue',
+                'prochaine_relance' => 'nullable|date',
                 'canal_communication' => 'required|in:TEL,EMAIL,SMS,COURRIER,VISITE',
                 'contenu_echange' => 'nullable|string',
                 'resultat_obtenu' => 'nullable|string',
-                'actions_suivre' => 'nullable|string'
+                'actions_suivre' => 'nullable|string',
             ]);
 
-            $suivi->update([
-                'objet_relance_id' => $validatedData['objet_relance_id'],
-                'priorite' => $validatedData['priorite'],
-                'statut' => $validatedData['statut'],
-                'date_prevue' => $validatedData['date_prevue'],
-                'date_realisee' => $validatedData['date_realisee'] ?? null,
-                'prochaine_relance' => $validatedData['prochaine_relance'] ?? null,
-                'canal_communication' => $validatedData['canal_communication'],
-                'contenu_echange' => $validatedData['contenu_echange'] ?? null,
-                'resultat_obtenu' => $validatedData['resultat_obtenu'] ?? null,
-                'actions_suivre' => $validatedData['actions_suivre'] ?? null,
-                'updated_by' => auth()->id(),
+            if ($validator->fails()) {
+                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
+            }
+
+            // Vérifier qu'au moins un ID est fourni (tiers, lead ou opportunité)
+            $entityIds = array_filter([
+                $request->input('tiers_id'),
+                $request->input('lead_id'),
+                $request->input('opportunite_id')
             ]);
 
-            $this->loadSuiviRelanceRelations($suivi);
+            if (count($entityIds) === 0) {
+                return $this->sendErrorResponse("Une relance doit être associée à un tiers, un lead ou une opportunité.", [], 422);
+            }
 
-            return $this->sendSuccessResponse("Suivi de relance mis à jour avec succès", $suivi);
-        } catch (ValidationException $e) {
-            return $this->sendErrorResponse("Erreur de validation", $e->errors(), 422);
+            $relance = $this->suiviRelanceService->createSuiviRelance($request->all());
+
+            return $this->sendSuccessResponse("Relance créée avec succès", $relance, 201);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
+            return $this->sendExceptionResponse($e);
         }
     }
 
-    /**
-     * Supprimer un suivi de relance
-     */
+    public function updateSuiviRelance($id, Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'tiers_id' => 'nullable|exists:tiers,id',
+                'lead_id' => 'nullable|exists:leads,id',
+                'opportunite_id' => 'nullable|exists:opportunites,id',
+                'objet_relance_id' => 'required|exists:objet_relances,id',
+                'priorite' => 'required|in:BASSE,NORMALE,HAUTE,URGENTE',
+                'statut' => 'required|in:PLANIFIE,REALISE,REPORTE,ANNULE',
+                'date_prevue' => 'required|date',
+                'date_realisee' => 'nullable|date',
+                'prochaine_relance' => 'nullable|date',
+                'canal_communication' => 'required|in:TEL,EMAIL,SMS,COURRIER,VISITE',
+                'contenu_echange' => 'nullable|string',
+                'resultat_obtenu' => 'nullable|string',
+                'actions_suivre' => 'nullable|string',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
+            }
+
+            // Vérifier qu'au moins un ID est fourni
+            $entityIds = array_filter([
+                $request->input('tiers_id'),
+                $request->input('lead_id'),
+                $request->input('opportunite_id')
+            ]);
+
+            if (count($entityIds) === 0) {
+                return $this->sendErrorResponse("Une relance doit être associée à un tiers, un lead ou une opportunité.", [], 422);
+            }
+
+            $relance = $this->suiviRelanceService->updateSuiviRelance($request->all(), $id);
+
+            return $this->sendSuccessResponse("Relance mise à jour avec succès", $relance, 200);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function deleteSuiviRelance($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $this->suiviRelanceService->deleteSuiviRelance($id);
+            return $this->sendSuccessResponse("Relance supprimée", null);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getRelancesByTiers($tiersId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $relances = $this->suiviRelanceService->getRelancesByTiers($tiersId);
+            return $this->sendSuccessResponse("Relances du tiers", $relances);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getRelancesByLead($leadId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $relances = $this->suiviRelanceService->getRelancesByLead($leadId);
+            return $this->sendSuccessResponse("Relances du lead", $relances);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getRelancesByOpportunite($opportuniteId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $relances = $this->suiviRelanceService->getRelancesByOpportunite($opportuniteId);
+            return $this->sendSuccessResponse("Relances de l'opportunité", $relances);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    // Méthodes pour le contexte des routes REST imbriquées (tiers/{tiersId}/relances)
+    public function index($tiersId = null): \Illuminate\Http\JsonResponse
+    {
+        try {
+            if ($tiersId) {
+                return $this->getRelancesByTiers($tiersId);
+            }
+            return $this->getAllSuiviRelances();
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function store(Request $request, $tiersId = null): \Illuminate\Http\JsonResponse
+    {
+        try {
+            // Si un tiersId est fourni dans l'URL, l'ajouter à la requête
+            if ($tiersId) {
+                $request->merge(['tiers_id' => $tiersId]);
+            }
+
+            return $this->createSuiviRelance($request);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function show($tiersId, $suiviId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            return $this->getSuiviRelance($suiviId);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function update(Request $request, $tiersId, $suiviId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            // Si un tiersId est fourni dans l'URL, l'ajouter à la requête
+            if ($tiersId) {
+                $request->merge(['tiers_id' => $tiersId]);
+            }
+
+            return $this->updateSuiviRelance($suiviId, $request);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
     public function destroy($tiersId, $suiviId): \Illuminate\Http\JsonResponse
     {
         try {
-            $suivi = SuiviRelanceTiers::byTiers($tiersId)->findOrFail($suiviId);
-            $suivi->delete();
-
-            return $this->sendSuccessResponse("Suivi de relance supprimé avec succès", null);
+            return $this->deleteSuiviRelance($suiviId);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
+            return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Marquer une relance comme réalisée
-     */
-    public function marquerRealise(Request $request, $tiersId, $suiviId): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $suivi = SuiviRelanceTiers::byTiers($tiersId)->findOrFail($suiviId);
-
-            $validatedData = $request->validate([
-                'date_realisee' => 'nullable|date',
-                'resultat_obtenu' => 'nullable|string',
-                'actions_suivre' => 'nullable|string',
-                'prochaine_relance' => 'nullable|date|after:today'
-            ]);
-
-            $suivi->update([
-                'statut' => 'REALISE',
-                'date_realisee' => $validatedData['date_realisee'] ?? now()->toDateString(),
-                'resultat_obtenu' => $validatedData['resultat_obtenu'] ?? $suivi->resultat_obtenu,
-                'actions_suivre' => $validatedData['actions_suivre'] ?? $suivi->actions_suivre,
-                'prochaine_relance' => $validatedData['prochaine_relance'] ?? $suivi->prochaine_relance,
-                'updated_by' => auth()->id(),
-            ]);
-
-            $this->loadSuiviRelanceRelations($suivi);
-
-            return $this->sendSuccessResponse("Relance marquée comme réalisée", $suivi);
-        } catch (ValidationException $e) {
-            return $this->sendErrorResponse("Erreur de validation", $e->errors(), 422);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
-        }
-    }
-
-    /**
-     * Reporter une relance
-     */
-    public function reporter(Request $request, $tiersId, $suiviId): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $suivi = SuiviRelanceTiers::byTiers($tiersId)->findOrFail($suiviId);
-
-            $validatedData = $request->validate([
-                'nouvelle_date' => 'required|date|after:today',
-                'motif_report' => 'nullable|string'
-            ]);
-
-            $suivi->update([
-                'statut' => 'REPORTE',
-                'date_prevue' => $validatedData['nouvelle_date'],
-                'contenu_echange' => $suivi->contenu_echange .
-                    "\n[REPORTÉ] " . ($validatedData['motif_report'] ?? 'Report sans motif') .
-                    " - " . now()->format('d/m/Y H:i'),
-                'updated_by' => auth()->id(),
-            ]);
-
-            $this->loadSuiviRelanceRelations($suivi);
-
-            return $this->sendSuccessResponse("Relance reportée avec succès", $suivi);
-        } catch (ValidationException $e) {
-            return $this->sendErrorResponse("Erreur de validation", $e->errors(), 422);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
-        }
-    }
-
-    /**
-     * Obtenir les suivis par statut pour un tiers
-     */
-    public function getByStatut($tiersId, $statut): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $suivis = SuiviRelanceTiers::with(['objetRelance'])
-                                    ->byTiers($tiersId)
-                                    ->byStatut($statut)
-                                    ->orderBy('date_prevue', 'desc')
-                                    ->get();
-
-            return $this->sendSuccessResponse("Suivis de relance par statut", $suivis);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
-        }
-    }
-
-    /**
-     * Obtenir les statistiques des relances d'un tiers
-     */
-    public function getStatistics($tiersId): \Illuminate\Http\JsonResponse
-    {
-        try {
-            $stats = [
-                'total' => SuiviRelanceTiers::byTiers($tiersId)->count(),
-                'planifies' => SuiviRelanceTiers::byTiers($tiersId)->byStatut('PLANIFIE')->count(),
-                'realises' => SuiviRelanceTiers::byTiers($tiersId)->byStatut('REALISE')->count(),
-                'reportes' => SuiviRelanceTiers::byTiers($tiersId)->byStatut('REPORTE')->count(),
-                'annules' => SuiviRelanceTiers::byTiers($tiersId)->byStatut('ANNULE')->count(),
-                'en_retard' => SuiviRelanceTiers::byTiers($tiersId)->enRetard()->count(),
-                'a_venir' => SuiviRelanceTiers::byTiers($tiersId)->aVenir()->count(),
-                'prochaine_relance' => SuiviRelanceTiers::byTiers($tiersId)
-                    ->aVenir()
-                    ->orderBy('date_prevue')
-                    ->first(['date_prevue', 'priorite'])
-            ];
-
-            return $this->sendSuccessResponse("Statistiques des relances", $stats);
-        } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
-        }
-    }
-
-    /**
-     * Rechercher des suivis de relance
-     */
     public function search(Request $request, $tiersId): \Illuminate\Http\JsonResponse
     {
         try {
-            $query = SuiviRelanceTiers::with(['objetRelance'])
-                                   ->byTiers($tiersId);
-
-            if ($request->has('objet_relance_id') && !empty($request->objet_relance_id)) {
-                $query->where('objet_relance_id', $request->objet_relance_id);
-            }
-
-            if ($request->has('priorite') && !empty($request->priorite)) {
-                $query->byPriorite($request->priorite);
-            }
-
-            if ($request->has('statut') && !empty($request->statut)) {
-                $query->byStatut($request->statut);
-            }
-
-            if ($request->has('date_debut') && !empty($request->date_debut)) {
-                $query->where('date_prevue', '>=', $request->date_debut);
-            }
-
-            if ($request->has('date_fin') && !empty($request->date_fin)) {
-                $query->where('date_prevue', '<=', $request->date_fin);
-            }
-
-            $suivis = $query->orderBy('date_prevue', 'desc')->get();
-
-            return $this->sendSuccessResponse("Résultats de recherche", $suivis);
+            $relances = $this->suiviRelanceService->searchRelancesByTiers($tiersId, $request->all());
+            return $this->sendSuccessResponse("Résultats de recherche", $relances);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e->getMessage(), [], 500);
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getStatistics($tiersId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $stats = $this->suiviRelanceService->getStatisticsByTiers($tiersId);
+            return $this->sendSuccessResponse("Statistiques des relances", $stats);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function getByStatut($tiersId, $statut): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $relances = $this->suiviRelanceService->getRelancesByTiersAndStatut($tiersId, $statut);
+            return $this->sendSuccessResponse("Relances par statut", $relances);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function marquerRealise(Request $request, $tiersId, $suiviId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'date_realisee' => 'required|date',
+                'contenu_echange' => 'nullable|string',
+                'resultat_obtenu' => 'nullable|string',
+                'actions_suivre' => 'nullable|string',
+                'prochaine_relance' => 'nullable|date',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
+            }
+
+            $data = array_merge($request->all(), ['statut' => 'REALISE']);
+            $relance = $this->suiviRelanceService->updateSuiviRelance($data, $suiviId);
+
+            return $this->sendSuccessResponse("Relance marquée comme réalisée", $relance);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    public function reporter(Request $request, $tiersId, $suiviId): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'date_prevue' => 'required|date',
+                'motif_report' => 'nullable|string',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
+            }
+
+            $data = array_merge($request->all(), ['statut' => 'REPORTE']);
+            $relance = $this->suiviRelanceService->updateSuiviRelance($data, $suiviId);
+
+            return $this->sendSuccessResponse("Relance reportée", $relance);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
         }
     }
 }
