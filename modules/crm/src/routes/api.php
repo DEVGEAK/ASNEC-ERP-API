@@ -20,6 +20,7 @@ use Asnec\Crm\App\Http\Controllers\ObjetRelanceController;
 use Asnec\Crm\App\Http\Controllers\SuiviRelanceTiersController;
 use Asnec\Crm\App\Http\Controllers\ActiviteCrmController;
 use Asnec\Crm\App\Http\Controllers\HistoriqueLeadController;
+use Asnec\Crm\App\Http\Controllers\LeadStatistiqueController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -87,6 +88,14 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/', [VilleController::class, 'createVille']);
             Route::put('/{id}', [VilleController::class, 'updateVille']);
             Route::delete('/{id}', [VilleController::class, 'deleteVille']);
+        });
+
+        // Routes pour les statistiques des leads
+        Route::prefix('leads/statistiques')->group(function () {
+            Route::get('/', [LeadStatistiqueController::class, 'getStatistiques']);
+            Route::get('/par-etat', [LeadStatistiqueController::class, 'getStatistiquesParEtat']);
+            Route::get('/par-source', [LeadStatistiqueController::class, 'getStatistiquesParSource']);
+            Route::get('/taux-conversion', [LeadStatistiqueController::class, 'getTauxConversion']);
         });
 
         // Routes pour les leads

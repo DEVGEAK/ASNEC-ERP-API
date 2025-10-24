@@ -8,6 +8,7 @@ use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\LeadAgent;
 use Asnec\Crm\App\Models\HistoriqueLead;
 use Asnec\Facades\ASNEC;
+use App\Models\Agent;
 use Illuminate\Support\Str;
 
 class LeadService implements LeadInterface
@@ -187,17 +188,41 @@ class LeadService implements LeadInterface
             ]);
         }
 
-        // Créer l'historique de synchronisation
+        // Créer l'historique de synchronisation avec les noms des agents
         $added = array_diff($agentIds, $oldAgentIds);
         $removed = array_diff($oldAgentIds, $agentIds);
 
         if (count($added) > 0 || count($removed) > 0) {
             $description = 'Agents synchronisés';
+            
+            // Récupérer les noms des agents ajoutés
             if (count($added) > 0) {
-                $description .= ' - ' . count($added) . ' agent(s) ajouté(s)';
+                $addedAgents = Agent::with('personne')
+                    ->whereIn('id', $added)
+                    ->get()
+                    ->map(function($agent) {
+                        $prenom = $agent->personne->prenom ?? '';
+                        $nom = $agent->personne->nom ?? '';
+                        return trim("$prenom $nom") ?: "Agent #{$agent->id}";
+                    })
+                    ->toArray();
+                
+                $description .= ' - Ajoutés : ' . implode(', ', $addedAgents);
             }
+            
+            // Récupérer les noms des agents retirés
             if (count($removed) > 0) {
-                $description .= ' - ' . count($removed) . ' agent(s) retiré(s)';
+                $removedAgents = Agent::with('personne')
+                    ->whereIn('id', $removed)
+                    ->get()
+                    ->map(function($agent) {
+                        $prenom = $agent->personne->prenom ?? '';
+                        $nom = $agent->personne->nom ?? '';
+                        return trim("$prenom $nom") ?: "Agent #{$agent->id}";
+                    })
+                    ->toArray();
+                
+                $description .= ' - Retirés : ' . implode(', ', $removedAgents);
             }
 
             HistoriqueLead::log(
@@ -205,8 +230,8 @@ class LeadService implements LeadInterface
                 'agents_synced',
                 $description,
                 [
-                    'added' => count($added),
-                    'removed' => count($removed)
+                    'added' => $added,
+                    'removed' => $removed
                 ]
             );
         }
@@ -220,7 +245,27 @@ class LeadService implements LeadInterface
                               ->where('agent_id', $agentId)
                               ->firstOrFail();
 
+        // Récupérer le nom de l'agent avant de le retirer
+        $agent = Agent::with('personne')->find($agentId);
+        $agentName = 'Agent inconnu';
+        if ($agent && $agent->personne) {
+            $prenom = $agent->personne->prenom ?? '';
+            $nom = $agent->personne->nom ?? '';
+            $agentName = trim("$prenom $nom") ?: "Agent #{$agentId}";
+        }
+
         $leadAgent->delete();
+
+        // Créer l'historique avec le nom de l'agent
+        HistoriqueLead::log(
+            $leadId,
+            'agent_removed',
+            "Agent retiré : {$agentName}",
+            [
+                'agent_id' => $agentId,
+                'agent_name' => $agentName
+            ]
+        );
 
         return ['message' => 'Agent retiré avec succès'];
     }
