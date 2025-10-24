@@ -4,6 +4,52 @@ namespace Asnec\Crm;
 
 use Illuminate\Support\ServiceProvider;
 
+// Interfaces
+use Asnec\Crm\App\Interfaces\LeadInterface;
+use Asnec\Crm\App\Interfaces\LeadAgentInterface;
+use Asnec\Crm\App\Interfaces\SourceLeadInterface;
+use Asnec\Crm\App\Interfaces\OpportuniteInterface;
+use Asnec\Crm\App\Interfaces\NoteInterface;
+use Asnec\Crm\App\Interfaces\TiersInterface;
+use Asnec\Crm\App\Interfaces\TypeActiviteTiersInterface;
+use Asnec\Crm\App\Interfaces\SecteurActiviteTiersInterface;
+use Asnec\Crm\App\Interfaces\TypeRelanceTiersInterface;
+use Asnec\Crm\App\Interfaces\TypeNoteTiersInterface;
+use Asnec\Crm\App\Interfaces\PaysInterface;
+use Asnec\Crm\App\Interfaces\VilleInterface;
+use Asnec\Crm\App\Interfaces\SuiviRelanceTiersInterface;
+use Asnec\Crm\App\Interfaces\ActiviteCrmInterface;
+use Asnec\Crm\App\Interfaces\ObjetRelanceInterface;
+
+// Services
+use Asnec\Crm\App\Services\LeadService;
+use Asnec\Crm\App\Services\LeadAgentService;
+use Asnec\Crm\App\Services\SourceLeadService;
+use Asnec\Crm\App\Services\OpportuniteService;
+use Asnec\Crm\App\Services\NoteService;
+use Asnec\Crm\App\Services\TiersService;
+use Asnec\Crm\App\Services\TypeActiviteTiersService;
+use Asnec\Crm\App\Services\SecteurActiviteTiersService;
+use Asnec\Crm\App\Services\TypeRelanceTiersService;
+use Asnec\Crm\App\Services\TypeNoteTiersService;
+use Asnec\Crm\App\Services\PaysService;
+use Asnec\Crm\App\Services\VilleService;
+use Asnec\Crm\App\Services\SuiviRelanceTiersService;
+use Asnec\Crm\App\Services\ActiviteCrmService;
+use Asnec\Crm\App\Services\ObjetRelanceService;
+
+// Observers
+use Asnec\Crm\App\Observers\NoteObserver;
+use Asnec\Crm\App\Observers\ActiviteCrmObserver;
+use Asnec\Crm\App\Observers\SuiviRelanceTiersObserver;
+use Asnec\Crm\App\Observers\LeadContactObserver;
+
+// Models
+use Asnec\Crm\App\Models\Note;
+use Asnec\Crm\App\Models\ActiviteCrm;
+use Asnec\Crm\App\Models\SuiviRelanceTiers;
+use Asnec\Crm\App\Models\LeadContact;
+
 class CrmServiceProvider extends ServiceProvider
 {
     /**
@@ -11,8 +57,28 @@ class CrmServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Enregistrer les routes
         $this->loadRoutesFrom(__DIR__."/routes/api.php");
+        
+        // Enregistrer les migrations
         $this->loadMigrationsFrom(__DIR__."/database/migrations");
+
+        // Enregistrer les bindings Interface -> Service
+        $this->app->bind(LeadInterface::class, LeadService::class);
+        $this->app->bind(LeadAgentInterface::class, LeadAgentService::class);
+        $this->app->bind(SourceLeadInterface::class, SourceLeadService::class);
+        $this->app->bind(OpportuniteInterface::class, OpportuniteService::class);
+        $this->app->bind(NoteInterface::class, NoteService::class);
+        $this->app->bind(TiersInterface::class, TiersService::class);
+        $this->app->bind(TypeActiviteTiersInterface::class, TypeActiviteTiersService::class);
+        $this->app->bind(SecteurActiviteTiersInterface::class, SecteurActiviteTiersService::class);
+        $this->app->bind(TypeRelanceTiersInterface::class, TypeRelanceTiersService::class);
+        $this->app->bind(TypeNoteTiersInterface::class, TypeNoteTiersService::class);
+        $this->app->bind(PaysInterface::class, PaysService::class);
+        $this->app->bind(VilleInterface::class, VilleService::class);
+        $this->app->bind(SuiviRelanceTiersInterface::class, SuiviRelanceTiersService::class);
+        $this->app->bind(ActiviteCrmInterface::class, ActiviteCrmService::class);
+        $this->app->bind(ObjetRelanceInterface::class, ObjetRelanceService::class);
     }
 
     /**
@@ -20,6 +86,10 @@ class CrmServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Enregistrer les observers pour l'historique
+        Note::observe(NoteObserver::class);
+        ActiviteCrm::observe(ActiviteCrmObserver::class);
+        SuiviRelanceTiers::observe(SuiviRelanceTiersObserver::class);
+        LeadContact::observe(LeadContactObserver::class);
     }
 }

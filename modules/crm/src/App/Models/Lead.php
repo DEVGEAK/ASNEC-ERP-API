@@ -1,0 +1,105 @@
+<?php
+
+namespace Asnec\Crm\App\Models;
+
+use App\Models\Agent;
+use Asnec\Users\app\Models\User;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Lead extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'leads';
+    protected $guarded = [];
+
+    protected $casts = [
+        'date_derniere_interaction' => 'datetime',
+        'score' => 'integer',
+    ];
+
+    /**
+     * Relation avec SourceLead
+     */
+    public function sourceLead()
+    {
+        return $this->belongsTo(SourceLead::class, 'source_leads_id');
+    }
+
+    /**
+     * Relation avec SecteurActiviteTiers
+     */
+    public function secteurActivite()
+    {
+        return $this->belongsTo(SecteurActiviteTiers::class, 'secteur_activite_id');
+    }
+
+    /**
+     * Relation avec les agents assignés (via table pivot)
+     */
+    public function agents()
+    {
+        return $this->belongsToMany(Agent::class, 'leads_agents', 'lead_id', 'agent_id')
+                    ->withPivot('date_assignation', 'actif', 'note')
+                    ->withTimestamps();
+    }
+
+    /**
+     * Relation avec LeadAgent directement
+     */
+    public function leadsAgents()
+    {
+        return $this->hasMany(LeadAgent::class, 'lead_id');
+    }
+
+    /**
+     * Relation avec les relances
+     */
+    public function relances()
+    {
+        return $this->hasMany(SuiviRelanceTiers::class, 'lead_id');
+    }
+
+    /**
+     * Relation avec les contacts du lead
+     */
+    public function contacts()
+    {
+        return $this->hasMany(LeadContact::class, 'lead_id');
+    }
+
+    /**
+     * Relation avec l'historique du lead
+     */
+    public function historiques()
+    {
+        return $this->hasMany(HistoriqueLead::class, 'lead_id')->orderBy('created_at', 'desc');
+    }
+
+    /**
+     * Audit - Créé par
+     */
+    public function created_by()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Audit - Modifié par
+     */
+    public function updated_by()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Audit - Supprimé par
+     */
+    public function delete_by()
+    {
+        return $this->belongsTo(User::class, 'delete_by');
+    }
+}
+

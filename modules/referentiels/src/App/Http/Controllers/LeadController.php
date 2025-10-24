@@ -4,11 +4,12 @@ namespace Asnec\Referentiels\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
 use App\Traits\AuthUserTrait;
+use Asnec\Referentiels\App\Http\Requests\StoreLeadRequest;
+use Asnec\Referentiels\App\Http\Requests\UpdateLeadRequest;
 use Asnec\Referentiels\App\Services\LeadService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
 
 class LeadController extends ApiResponse
 {
@@ -21,6 +22,9 @@ class LeadController extends ApiResponse
         $this->leadService = $leadService;
     }
 
+    /**
+     * Récupérer tous les leads
+     */
     public function getAllLeads(): \Illuminate\Http\JsonResponse
     {
         try {
@@ -37,6 +41,9 @@ class LeadController extends ApiResponse
         }
     }
 
+    /**
+     * Récupérer un lead spécifique
+     */
     public function getLead($id): \Illuminate\Http\JsonResponse
     {
         try {
@@ -47,104 +54,75 @@ class LeadController extends ApiResponse
         }
     }
 
-    public function createLead(Request $request): \Illuminate\Http\JsonResponse
+    /**
+     * Créer un nouveau lead
+     */
+    public function createLead(StoreLeadRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'nom' => 'required|string|max:255',
-                'prenom' => 'required|string|max:255',
-                'entreprise' => 'nullable|string|max:255',
-                'email' => 'required|email|unique:leads,email',
-                'telephone' => 'nullable|string|max:20',
-                'fonction' => 'nullable|string|max:255',
-                'source_leads_id' => 'nullable|exists:source_leads,id',
-                'secteur_activite_id' => 'nullable|exists:secteur_activites_tiers,id',
-                'taille' => 'nullable|string|max:50',
-                'interet' => 'nullable|string|max:50',
-                'etat_lead' => 'nullable|in:Nouveau,Contacté,Qualifié,Non intéressé',
-                'score' => 'nullable|integer|min:0|max:100',
-                'note_interne' => 'nullable|string',
-                'date_derniere_interaction' => 'nullable|date',
-                'agent_ids' => 'nullable|array',
-                'agent_ids.*' => 'exists:agents,id',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
-            }
-
-            $lead = $this->leadService->createLead($request->all());
-
+            $lead = $this->leadService->createLead($request->validated());
             return $this->sendSuccessResponse("Lead créé avec succès", $lead, 201);
         } catch (Exception $e) {
+            Log::error("LeadController::createLead - Erreur", [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
             return $this->sendExceptionResponse($e);
         }
     }
 
-    public function updateLead($id, Request $request): \Illuminate\Http\JsonResponse
+    /**
+     * Mettre à jour un lead
+     */
+    public function updateLead($id, UpdateLeadRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
-                'nom' => 'required|string|max:255',
-                'prenom' => 'required|string|max:255',
-                'entreprise' => 'nullable|string|max:255',
-                'email' => 'required|email|unique:leads,email,' . $id,
-                'telephone' => 'nullable|string|max:20',
-                'fonction' => 'nullable|string|max:255',
-                'source_leads_id' => 'nullable|exists:source_leads,id',
-                'secteur_activite_id' => 'nullable|exists:secteur_activites_tiers,id',
-                'taille' => 'nullable|string|max:50',
-                'interet' => 'nullable|string|max:50',
-                'etat_lead' => 'nullable|in:Nouveau,Contacté,Qualifié,Non intéressé',
-                'score' => 'nullable|integer|min:0|max:100',
-                'note_interne' => 'nullable|string',
-                'date_derniere_interaction' => 'nullable|date',
-                'agent_ids' => 'nullable|array',
-                'agent_ids.*' => 'exists:agents,id',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
-            }
-
-            $lead = $this->leadService->updateLead($request->all(), $id);
-
+            $lead = $this->leadService->updateLead($request->validated(), $id);
             return $this->sendSuccessResponse("Lead mis à jour avec succès", $lead, 200);
         } catch (Exception $e) {
+            Log::error("LeadController::updateLead - Erreur", [
+                'error' => $e->getMessage(),
+                'id' => $id,
+                'trace' => $e->getTraceAsString()
+            ]);
             return $this->sendErrorResponse($e);
         }
     }
 
+    /**
+     * Supprimer un lead
+     */
     public function deleteLead($id): \Illuminate\Http\JsonResponse
     {
         try {
             $this->leadService->deleteLead($id);
-            return $this->sendSuccessResponse("Lead supprimé", null);
+            return $this->sendSuccessResponse("Lead supprimé avec succès", null);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
+    /**
+     * Assigner des agents à un lead
+     */
     public function assignAgents($id, Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
+            $request->validate([
                 'agent_ids' => 'required|array',
-                'agent_ids.*' => 'exists:users,id',
+                'agent_ids.*' => 'exists:agents,id',
             ]);
 
-            if ($validator->fails()) {
-                return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
-            }
-
             $lead = $this->leadService->assignAgents($id, $request->agent_ids);
-
             return $this->sendSuccessResponse("Agents assignés avec succès", $lead, 200);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
+    /**
+     * Retirer un agent d'un lead
+     */
     public function removeAgent($leadId, $agentId): \Illuminate\Http\JsonResponse
     {
         try {
@@ -155,6 +133,9 @@ class LeadController extends ApiResponse
         }
     }
 
+    /**
+     * Récupérer les agents d'un lead
+     */
     public function getLeadAgents($id): \Illuminate\Http\JsonResponse
     {
         try {
@@ -165,4 +146,3 @@ class LeadController extends ApiResponse
         }
     }
 }
-

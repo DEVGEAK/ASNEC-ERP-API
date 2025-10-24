@@ -14,8 +14,7 @@ return new class extends Migration
         Schema::create('leads', function (Blueprint $table) {
             $table->id();
             $table->string('code_lead_sys')->unique()->nullable();
-            $table->string('nom');
-            $table->string('prenom');
+            $table->string('nom_complet')->nullable();
             $table->string('entreprise')->nullable();
             $table->string('email')->unique();
             $table->string('telephone')->nullable();
@@ -27,8 +26,8 @@ return new class extends Migration
             
             // Informations du lead
             $table->string('taille')->nullable(); // Taille de l'entreprise (TPE, PME, ETI, GE)
-            $table->string('interet')->nullable(); // Niveau d'intérêt (Faible, Moyen, Élevé)
-            $table->enum('etat_lead', ['Nouveau', 'Contacté', 'Qualifié', 'Non intéressé'])->default('Nouveau');
+            $table->enum('interet', ['FAIBLE', 'MOYEN', 'ELEVE'])->default('FAIBLE');
+            $table->enum('etat_lead', ['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'GAGNE','PERDU','STANDBY'])->default('NOUVEAU');
             $table->integer('score')->default(0); // Score du lead (0-100)
             $table->text('note_interne')->nullable();
             $table->timestamp('date_derniere_interaction')->nullable();
