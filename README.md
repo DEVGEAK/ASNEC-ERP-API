@@ -87,3 +87,10 @@ php artisan hypotheses:generate --force
 php artisan create-module.php nomModule
 
 php create-module-structure.php nomdumodule
+
+
+# Réinitialisation complète
+php artisan crm:seed --fresh
+
+# Ajout de données
+php artisan crm:seed

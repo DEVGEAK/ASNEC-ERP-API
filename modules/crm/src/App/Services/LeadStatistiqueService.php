@@ -138,6 +138,29 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
     }
 
     /**
+     * Obtenir les statistiques par secteur d'activité
+     */
+    public function getStatistiquesBySecteur(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+
+        $stats = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
+            ->select('secteur_activite_id', DB::raw('count(*) as total'))
+            ->with('secteurActivite:id,name')
+            ->groupBy('secteur_activite_id')
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'secteur_id' => $item->secteur_activite_id,
+                    'secteur_nom' => $item->secteurActivite->name ?? 'Non défini',
+                    'total' => $item->total
+                ];
+            });
+
+        return $stats->toArray();
+    }
+
+    /**
      * Obtenir le taux de conversion
      */
     public function getTauxConversion(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array

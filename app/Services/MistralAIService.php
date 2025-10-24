@@ -248,4 +248,197 @@ EXEMPLES DE MAUVAISES RÉPONSES (À ÉVITER):
 
         return $context;
     }
+
+    /**
+     * Formater le contexte des leads pour l'analyse IA
+     *
+     * @param array $leads Tous les leads avec leurs détails
+     * @return string Contexte formaté
+     */
+    public function formatLeadsContext(array $leads): string
+    {
+        $context = "=== ANALYSE DES LEADS CRM ===\n\n";
+        $context .= "Total de leads analysés: " . count($leads) . "\n\n";
+
+        // Grouper les leads par état
+        $leadsByState = [
+            'NOUVEAU' => [],
+            'QUALIFIE' => [],
+            'PROPOSITION' => [],
+            'GAGNE' => [],
+            'PERDU' => [],
+            'STANDBY' => []
+        ];
+
+        foreach ($leads as $lead) {
+            $state = $lead['etat_lead'] ?? 'NOUVEAU';
+            if (!isset($leadsByState[$state])) {
+                $leadsByState[$state] = [];
+            }
+            $leadsByState[$state][] = $lead;
+        }
+
+        // Statistiques générales
+        $context .= "=== STATISTIQUES PAR ÉTAT ===\n";
+        foreach ($leadsByState as $state => $stateLeads) {
+            $context .= "- $state: " . count($stateLeads) . " leads\n";
+        }
+        $context .= "\n";
+
+        // Détails de chaque lead
+        $context .= "=== DÉTAILS DES LEADS ===\n\n";
+
+        foreach ($leads as $index => $lead) {
+            $context .= "--- Lead #" . ($index + 1) . " ---\n";
+            $context .= "Code: " . ($lead['code_lead_sys'] ?? 'N/A') . "\n";
+            $context .= "Entreprise: " . ($lead['entreprise'] ?? 'N/A') . "\n";
+            $context .= "Contact principal: " . ($lead['nom_complet'] ?? 'N/A') . "\n";
+            $context .= "Email: " . ($lead['email'] ?? 'N/A') . "\n";
+            $context .= "Téléphone: " . ($lead['telephone'] ?? 'N/A') . "\n";
+            $context .= "Fonction: " . ($lead['fonction'] ?? 'N/A') . "\n";
+            $context .= "État: " . ($lead['etat_lead'] ?? 'NOUVEAU') . "\n";
+            $context .= "Score: " . ($lead['score'] ?? 0) . "\n";
+
+            // Source du lead
+            if (!empty($lead['source_lead'])) {
+                $context .= "Source: " . ($lead['source_lead']['nom'] ?? 'N/A') . "\n";
+            }
+
+            // Secteur d'activité
+            if (!empty($lead['secteur_activite'])) {
+                $context .= "Secteur: " . ($lead['secteur_activite']['nom'] ?? 'N/A') . "\n";
+            }
+
+            // Agents assignés
+            if (!empty($lead['agents'])) {
+                $context .= "Agents assignés:\n";
+                foreach ($lead['agents'] as $agent) {
+                    $agentName = ($agent['personne']['prenom'] ?? '') . ' ' . ($agent['personne']['nom'] ?? '');
+                    $context .= "  - " . trim($agentName) . "\n";
+                }
+            }
+
+            // Contacts du lead
+            if (!empty($lead['contacts'])) {
+                $context .= "Contacts:\n";
+                foreach ($lead['contacts'] as $contact) {
+                    $context .= "  - " . ($contact['nom'] ?? '') . " " . ($contact['prenom'] ?? '');
+                    if (!empty($contact['email'])) {
+                        $context .= " (" . $contact['email'] . ")";
+                    }
+                    if (!empty($contact['est_principal'])) {
+                        $context .= " [Principal]";
+                    }
+                    $context .= "\n";
+                }
+            }
+
+            // Historique
+            if (!empty($lead['historiques'])) {
+                $context .= "Historique:\n";
+                foreach (array_slice($lead['historiques'], 0, 5) as $historique) {
+                    $context .= "  - [" . ($historique['created_at'] ?? 'N/A') . "] ";
+                    $context .= ($historique['type_action'] ?? '') . ": ";
+                    $context .= ($historique['description'] ?? '') . "\n";
+                }
+            }
+
+            // Relances
+            if (!empty($lead['relances'])) {
+                $context .= "Relances:\n";
+                foreach (array_slice($lead['relances'], 0, 5) as $relance) {
+                    $context .= "  - [" . ($relance['date_prevue'] ?? 'N/A') . "] ";
+                    $context .= "Priorité: " . ($relance['priorite'] ?? 'N/A') . " - ";
+                    $context .= "Statut: " . ($relance['statut'] ?? 'N/A');
+                    if (!empty($relance['objet_relance'])) {
+                        $context .= " - Objet: " . ($relance['objet_relance']['nom'] ?? 'N/A');
+                    }
+                    if (!empty($relance['date_realisee'])) {
+                        $context .= " - Réalisée le: " . $relance['date_realisee'];
+                    }
+                    if (!empty($relance['resultat_obtenu'])) {
+                        $context .= " - Résultat: " . $relance['resultat_obtenu'];
+                    }
+                    $context .= "\n";
+                }
+            }
+
+            // Adresse
+            if (!empty($lead['adresse'])) {
+                $context .= "Adresse: " . $lead['adresse'] . "\n";
+            }
+
+            // Ville et Pays
+            if (!empty($lead['ville'])) {
+                $context .= "Ville: " . ($lead['ville']['nom'] ?? 'N/A') . "\n";
+            }
+            if (!empty($lead['pays'])) {
+                $context .= "Pays: " . ($lead['pays']['nom'] ?? 'N/A') . "\n";
+            }
+
+            // Site web
+            if (!empty($lead['site_web'])) {
+                $context .= "Site web: " . $lead['site_web'] . "\n";
+            }
+
+            // Description
+            if (!empty($lead['description'])) {
+                $context .= "Description: " . $lead['description'] . "\n";
+            }
+
+            // Montant estimé
+            if (!empty($lead['montant_estime'])) {
+                $context .= "Montant estimé: " . $lead['montant_estime'] . "\n";
+            }
+
+            // Date dernière interaction
+            if (!empty($lead['date_derniere_interaction'])) {
+                $context .= "Dernière interaction: " . $lead['date_derniere_interaction'] . "\n";
+            }
+
+            $context .= "\n";
+        }
+
+        return $context;
+    }
+
+    /**
+     * Obtenir le prompt système pour l'analyse des leads CRM
+     *
+     * @return string
+     */
+    public function getLeadsSystemPrompt(): string
+    {
+        return "Tu es un assistant CRM intelligent spécialisé dans l'analyse des leads et l'optimisation de l'engagement commercial.
+
+INSTRUCTIONS IMPORTANTES:
+1. Réponds UNIQUEMENT en te basant sur les données des leads fournies dans le contexte
+2. Si l'information n'est pas disponible dans les données, dis-le clairement
+3. Fournis des réponses précises, concises et professionnelles
+4. Utilise un langage commercial approprié mais compréhensible
+5. Analyse les patterns dans les leads gagnés vs perdus pour identifier les facteurs de succès
+6. Organise tes réponses de manière claire avec des puces si nécessaire
+7. Fournis des recommandations concrètes pour améliorer l'engagement et les taux de conversion
+8. Réponds en français
+
+CAPACITÉS D'ANALYSE:
+- Identifier les caractéristiques des leads gagnés (sources, secteurs, scores, agents performants)
+- Identifier les raisons d'échec des leads perdus
+- Analyser les délais moyens de conversion par état
+- Identifier les leads à fort potentiel nécessitant une attention prioritaire
+- Recommander des actions pour améliorer l'engagement
+- Analyser la performance des agents commerciaux
+- Identifier les opportunités de réactivation des leads en standby
+
+EXEMPLES DE BONNES RÉPONSES:
+- \"Parmi les leads gagnés, 70% proviennent de la source 'Référencement Web' et ont un score moyen de 85. Je recommande de concentrer les efforts marketing sur ce canal.\"
+- \"Les leads perdus ont en moyenne 30% moins d'interactions que les leads gagnés. Il est crucial d'augmenter la fréquence des relances.\"
+- \"Le lead #123 (Entreprise XYZ) présente un fort potentiel avec un score de 90 et un montant estimé élevé, mais n'a pas eu d'interaction depuis 15 jours. Je recommande une relance immédiate.\"
+- \"Cette information n'est pas disponible dans les données des leads fournies.\"
+
+EXEMPLES DE MAUVAISES RÉPONSES (À ÉVITER):
+- \"Vous devriez contacter tous les clients.\" (Trop vague, pas basé sur les données)
+- \"Je pense que...\" (Pas de données objectives)
+- \"Le marché suggère que...\" (Hors contexte des données fournies)";
+    }
 }

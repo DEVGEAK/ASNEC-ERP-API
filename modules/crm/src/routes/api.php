@@ -101,8 +101,12 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
         // Routes pour les leads
         Route::prefix('leads')->group(function () {
             Route::get('/', [LeadController::class, 'getAllLeads']);
-            Route::get('/{id}', [LeadController::class, 'getLead']);
+
+            // Route pour le chat IA d'analyse des leads (AVANT les routes avec {id})
+            Route::post('chat', [LeadController::class, 'chat']);
+
             Route::post('/', [LeadController::class, 'createLead']);
+            Route::get('/{id}', [LeadController::class, 'getLead']);
             Route::put('/{id}', [LeadController::class, 'updateLead']);
             Route::delete('/{id}', [LeadController::class, 'deleteLead']);
 

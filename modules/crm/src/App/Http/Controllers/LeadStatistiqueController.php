@@ -37,12 +37,14 @@ class LeadStatistiqueController extends ApiResponse
             $statistiquesGenerales = $this->statistiqueService->getStatistiquesByPeriode($periode, $dateDebut, $dateFin);
             $statistiquesParEtat = $this->statistiqueService->getStatistiquesByEtat($periode, $dateDebut, $dateFin);
             $statistiquesParSource = $this->statistiqueService->getStatistiquesBySource($periode, $dateDebut, $dateFin);
+            $statistiquesParSecteur = $this->statistiqueService->getStatistiquesBySecteur($periode, $dateDebut, $dateFin);
             $tauxConversion = $this->statistiqueService->getTauxConversion($periode, $dateDebut, $dateFin);
 
             $data = [
                 'generales' => $statistiquesGenerales,
                 'par_etat' => $statistiquesParEtat,
                 'par_source' => $statistiquesParSource,
+                'par_secteur' => $statistiquesParSecteur,
                 'conversion' => $tauxConversion,
             ];
 

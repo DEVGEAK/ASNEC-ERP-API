@@ -79,6 +79,13 @@ class CrmServiceProvider extends ServiceProvider
         $this->app->bind(SuiviRelanceTiersInterface::class, SuiviRelanceTiersService::class);
         $this->app->bind(ActiviteCrmInterface::class, ActiviteCrmService::class);
         $this->app->bind(ObjetRelanceInterface::class, ObjetRelanceService::class);
+
+        // Enregistrer les commandes
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                \Asnec\Crm\App\Console\Commands\SeedCrmCommand::class,
+            ]);
+        }
     }
 
     /**
