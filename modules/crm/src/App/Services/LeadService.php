@@ -25,7 +25,9 @@ class LeadService implements LeadInterface
             'created_by',
             'updated_by',
             'delete_by'
-        ])->get();
+        ])
+        ->orderBy('created_at', 'desc')
+        ->get();
     }
 
     public function getLead(int $id)
@@ -104,6 +106,13 @@ class LeadService implements LeadInterface
     {
         $lead = Lead::findOrFail($id);
         
+        // Sauvegarder les valeurs avant modification pour l'historique
+        $oldValues = $lead->only([
+            'nom_complet', 'entreprise', 'email', 'telephone', 'fonction',
+            'etat_lead', 'interet', 'taille', 'score', 'source_leads_id',
+            'secteur_activite_id', 'note_interne'
+        ]);
+        
         // Extraire agent_ids avant de mettre à jour le lead
         $agentIds = $data['agent_ids'] ?? null;
         unset($data['agent_ids']);
@@ -124,6 +133,33 @@ class LeadService implements LeadInterface
             }
         }
 
+        // Créer l'historique avec les changements
+        $changes = [];
+        foreach ($data as $key => $newValue) {
+            if (isset($oldValues[$key]) && $oldValues[$key] != $newValue) {
+                $changes[$key] = [
+                    'old' => $oldValues[$key],
+                    'new' => $newValue
+                ];
+            }
+        }
+
+        if (!empty($changes)) {
+            $description = "Lead modifié";
+            if (isset($changes['etat_lead'])) {
+                $description = "État changé de {$changes['etat_lead']['old']} à {$changes['etat_lead']['new']}";
+            } elseif (isset($changes['nom_complet']) || isset($changes['entreprise'])) {
+                $description = "Informations du lead mises à jour";
+            }
+
+            HistoriqueLead::log(
+                $id,
+                'updated',
+                $description,
+                ['changes' => $changes]
+            );
+        }
+
         return $lead->fresh([
             'sourceLead',
             'secteurActivite',
@@ -139,6 +175,18 @@ class LeadService implements LeadInterface
     {
         $lead = Lead::findOrFail($id);
         $lead->update(['delete_by' => $this->getAuthenticatedUserId()]);
+        
+        // Créer l'historique avant suppression
+        HistoriqueLead::log(
+            $id,
+            'deleted',
+            "Lead supprimé : {$lead->nom_complet} ({$lead->entreprise})",
+            [
+                'email' => $lead->email,
+                'etat' => $lead->etat_lead
+            ]
+        );
+        
         $lead->delete();
 
         return $lead;
@@ -149,8 +197,9 @@ class LeadService implements LeadInterface
         $lead = Lead::findOrFail($leadId);
         $userId = $this->getAuthenticatedUserId();
 
+        $newAssignments = [];
         foreach ($agentIds as $agentId) {
-            LeadAgent::updateOrCreate(
+            $result = LeadAgent::updateOrCreate(
                 [
                     'lead_id' => $leadId,
                     'agent_id' => $agentId
@@ -160,6 +209,34 @@ class LeadService implements LeadInterface
                     'actif' => true,
                     'created_by' => $userId,
                 ]
+            );
+            
+            if ($result->wasRecentlyCreated) {
+                $newAssignments[] = $agentId;
+            }
+        }
+
+        // Créer l'historique si de nouveaux agents ont été assignés
+        if (!empty($newAssignments)) {
+            $agents = Agent::with('personne')
+                ->whereIn('id', $newAssignments)
+                ->get()
+                ->map(function($agent) {
+                    $prenom = $agent->personne->prenom ?? '';
+                    $nom = $agent->personne->nom ?? '';
+                    return trim("$prenom $nom") ?: "Agent #{$agent->id}";
+                })
+                ->toArray();
+            
+            $description = count($newAssignments) === 1 
+                ? "Agent assigné : " . implode(', ', $agents)
+                : count($newAssignments) . " agents assignés : " . implode(', ', $agents);
+
+            HistoriqueLead::log(
+                $leadId,
+                'agents_assigned',
+                $description,
+                ['agent_ids' => $newAssignments]
             );
         }
 
