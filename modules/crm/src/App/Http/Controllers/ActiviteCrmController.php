@@ -192,18 +192,29 @@ class ActiviteCrmController extends ApiResponse
         }
     }
 
-    public function show($tiersId, $activiteId): \Illuminate\Http\JsonResponse
+    public function show($tiersId = null, $activiteId = null): \Illuminate\Http\JsonResponse
     {
         try {
+            // Si activiteId n'est pas fourni, alors tiersId est en fait l'ID de l'activité
+            if ($activiteId === null) {
+                $activiteId = $tiersId;
+            }
+            
             return $this->getActivite($activiteId);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    public function update(Request $request, $tiersId, $activiteId): \Illuminate\Http\JsonResponse
+    public function update(Request $request, $tiersId = null, $activiteId = null): \Illuminate\Http\JsonResponse
     {
         try {
+            // Si activiteId n'est pas fourni, alors tiersId est en fait l'ID de l'activité
+            if ($activiteId === null) {
+                $activiteId = $tiersId;
+                $tiersId = null;
+            }
+            
             // Si un tiersId est fourni dans l'URL, l'ajouter à la requête
             if ($tiersId) {
                 $request->merge(['tiers_id' => $tiersId]);
@@ -215,9 +226,14 @@ class ActiviteCrmController extends ApiResponse
         }
     }
 
-    public function destroy($tiersId, $activiteId): \Illuminate\Http\JsonResponse
+    public function destroy($tiersId = null, $activiteId = null): \Illuminate\Http\JsonResponse
     {
         try {
+            // Si activiteId n'est pas fourni, alors tiersId est en fait l'ID de l'activité
+            if ($activiteId === null) {
+                $activiteId = $tiersId;
+            }
+            
             return $this->deleteActivite($activiteId);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);

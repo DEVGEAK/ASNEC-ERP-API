@@ -53,7 +53,19 @@
             "Asnec\\Laboratoires\\Database\\Factories\\": "modules/laboratoires/src/database/factories/",
             "Asnec\\Crm\\": "modules/crm/src",
             "Asnec\\Crm\\Database\\Seeders\\": "modules/crm/src/database/seeders/",
-            "Asnec\\Crm\\Database\\Factories\\": "modules/crm/src/database/factories/"
+            "Asnec\\Crm\\Database\\Factories\\": "modules/crm/src/database/factories/",
+            "Asnec\\Agenda\\": "modules/agenda/src/",
+            "Asnec\\Agenda\\Database\\Seeders\\": "modules/agenda/src/database/seeders/",
+            "Asnec\\Agenda\\Database\\Factories\\": "modules/agenda/src/database/factories/",
+            "Asnec\\Marketing\\": "modules/marketing/src/",
+            "Asnec\\Marketing\\Database\\Seeders\\": "modules/marketing/src/database/seeders/",
+            "Asnec\\Marketing\\Database\\Factories\\": "modules/marketing/src/database/factories/",
+            "Asnec\\Comptabilite\\": "modules/comptabilite/src/",
+            "Asnec\\Comptabilite\\Database\\Seeders\\": "modules/comptabilite/src/database/seeders/",
+            "Asnec\\Comptabilite\\Database\\Factories\\": "modules/comptabilite/src/database/factories/",
+            "Asnec\\Plannification\\": "modules/plannification/src/",
+            "Asnec\\Plannification\\Database\\Seeders\\": "modules/plannification/src/database/seeders/",
+            "Asnec\\Plannification\\Database\\Factories\\": "modules/plannification/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -80,7 +92,11 @@
             "Asnec\\Laboratoires\\": "modules/laboratoires/src",
             "Asnec\\Laboratoires\\App\\Models\\": "modules/laboratoires/src/App/Models/",
             "Asnec\\Crm\\": "modules/crm/src",
-            "Asnec\\Crm\\App\\Models\\": "modules/crm/src/App/Models/"
+            "Asnec\\Crm\\App\\Models\\": "modules/crm/src/App/Models/",
+            "Asnec\\Agenda\\": "modules/agenda/src/",
+            "Asnec\\Marketing\\": "modules/marketing/src/",
+            "Asnec\\Comptabilite\\": "modules/comptabilite/src/",
+            "Asnec\\Plannification\\": "modules/plannification/src/"
         }
     },
     "scripts": {

@@ -16,4 +16,8 @@ return [
     \Asnec\Setup\SetupServiceProvider::class,
     \Asnec\Laboratoires\LaboratoiresServiceProvider::class,
     \Asnec\Crm\CrmServiceProvider::class,
+    \Asnec\Agenda\AgendaServiceProvider::class,
+    \Asnec\Marketing\MarketingServiceProvider::class,
+    \Asnec\Comptabilite\ComptabiliteServiceProvider::class,
+    \Asnec\Plannification\PlannificationServiceProvider::class,
 ];

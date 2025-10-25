@@ -4,10 +4,11 @@ namespace Asnec\Crm\App\Http\Controllers;
 
 use Asnec\Crm\App\Models\HistoriqueLead;
 use Asnec\Crm\App\Models\Lead;
+use App\Http\Controllers\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-class HistoriqueLeadController extends Controller
+class HistoriqueLeadController extends ApiResponse
 {
     /**
      * Récupérer l'historique d'un lead

@@ -3,12 +3,13 @@
 namespace Asnec\Crm\App\Models;
 
 use Asnec\Users\App\Models\User;
+use Asnec\Agenda\App\Traits\HasEvenementsAgenda;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class SuiviRelanceTiers extends Model
 {
-    use HasFactory;
+    use HasFactory, HasEvenementsAgenda;
 
     protected $table = 'suivi_relances_tiers';
 
@@ -208,6 +209,14 @@ class SuiviRelanceTiers extends Model
                 $suivi->date_realisee = null;
             }
         });
+    }
+
+    /**
+     * Obtenir le module source pour l'agenda
+     */
+    protected function getModuleSource(): string
+    {
+        return 'crm';
     }
 }
 
