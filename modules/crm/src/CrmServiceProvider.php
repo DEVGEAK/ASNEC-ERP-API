@@ -20,6 +20,8 @@ use Asnec\Crm\App\Interfaces\VilleInterface;
 use Asnec\Crm\App\Interfaces\SuiviRelanceTiersInterface;
 use Asnec\Crm\App\Interfaces\ActiviteCrmInterface;
 use Asnec\Crm\App\Interfaces\ObjetRelanceInterface;
+use Asnec\Crm\App\Interfaces\IOpportuniteService;
+use Asnec\Crm\App\Interfaces\ICompetitorService;
 
 // Services
 use Asnec\Crm\App\Services\LeadService;
@@ -37,6 +39,7 @@ use Asnec\Crm\App\Services\VilleService;
 use Asnec\Crm\App\Services\SuiviRelanceTiersService;
 use Asnec\Crm\App\Services\ActiviteCrmService;
 use Asnec\Crm\App\Services\ObjetRelanceService;
+use Asnec\Crm\App\Services\CompetitorService;
 
 // Observers
 use Asnec\Crm\App\Observers\NoteObserver;
@@ -45,12 +48,14 @@ use Asnec\Crm\App\Observers\SuiviRelanceTiersObserver;
 use Asnec\Crm\App\Observers\LeadContactObserver;
 use Asnec\Crm\App\Observers\ActiviteCrmAgendaObserver;
 use Asnec\Crm\App\Observers\SuiviRelanceTiersAgendaObserver;
+use Asnec\Crm\App\Observers\OpportuniteObserver;
 
 // Models
 use Asnec\Crm\App\Models\Note;
 use Asnec\Crm\App\Models\ActiviteCrm;
 use Asnec\Crm\App\Models\SuiviRelanceTiers;
 use Asnec\Crm\App\Models\LeadContact;
+use Asnec\Crm\App\Models\Opportunite;
 
 class CrmServiceProvider extends ServiceProvider
 {
@@ -81,6 +86,8 @@ class CrmServiceProvider extends ServiceProvider
         $this->app->bind(SuiviRelanceTiersInterface::class, SuiviRelanceTiersService::class);
         $this->app->bind(ActiviteCrmInterface::class, ActiviteCrmService::class);
         $this->app->bind(ObjetRelanceInterface::class, ObjetRelanceService::class);
+        $this->app->bind(IOpportuniteService::class, OpportuniteService::class);
+        $this->app->bind(ICompetitorService::class, CompetitorService::class);
 
         // Enregistrer les commandes
         if ($this->app->runningInConsole()) {
@@ -100,6 +107,7 @@ class CrmServiceProvider extends ServiceProvider
         ActiviteCrm::observe(ActiviteCrmObserver::class);
         SuiviRelanceTiers::observe(SuiviRelanceTiersObserver::class);
         LeadContact::observe(LeadContactObserver::class);
+        Opportunite::observe(OpportuniteObserver::class);
         
         // Enregistrer les observers pour la synchronisation avec l'agenda
         ActiviteCrm::observe(ActiviteCrmAgendaObserver::class);

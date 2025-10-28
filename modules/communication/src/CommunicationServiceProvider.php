@@ -19,6 +19,13 @@ class CommunicationServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__."/routes/api.php");
         $this->loadMigrationsFrom(__DIR__."/database/migrations");
 
+        // Enregistrer les services
+        $this->app->singleton(\Asnec\Communication\App\Services\EmailManager::class);
+        $this->app->singleton(\Asnec\Communication\App\Services\SmsManager::class);
+        $this->app->singleton(\Asnec\Communication\App\Services\TemplateService::class);
+        $this->app->singleton(\Asnec\Communication\App\Services\EmailService::class);
+        $this->app->singleton(\Asnec\Communication\App\Services\SmsService::class);
+
         // Enregistrer les services de test
         $this->app->register(\Asnec\Communication\App\Providers\TestServiceProvider::class);
     }

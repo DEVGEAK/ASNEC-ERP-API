@@ -18,6 +18,8 @@ class Lead extends Model
     protected $casts = [
         'date_derniere_interaction' => 'datetime',
         'score' => 'integer',
+        'montant_previsionnel' => 'decimal:2',
+        'montant_final' => 'decimal:2',
     ];
 
     /**
@@ -100,6 +102,14 @@ class Lead extends Model
     public function delete_by()
     {
         return $this->belongsTo(User::class, 'delete_by');
+    }
+
+    /**
+     * Relation avec les opportunités créées depuis ce lead
+     */
+    public function opportunites()
+    {
+        return $this->hasMany(Opportunite::class, 'lead_id');
     }
 }
 

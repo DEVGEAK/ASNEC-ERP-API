@@ -12,30 +12,22 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('suivi_relances_tiers', function (Blueprint $table) {
-            // Supprimer la contrainte de clé étrangère existante sur tiers_id
-            $table->dropForeign(['tiers_id']);
-            $table->dropIndex(['tiers_id']);
+            // Vérifier et ajouter lead_id si elle n'existe pas
+            if (!Schema::hasColumn('suivi_relances_tiers', 'lead_id')) {
+                $table->unsignedBigInteger('lead_id')->nullable()->after('tiers_id');
+                $table->foreign('lead_id')->references('id')->on('leads')->onDelete('cascade');
+            }
 
-            // Modifier tiers_id pour qu'il soit nullable
+            // Vérifier et ajouter opportunite_id si elle n'existe pas
+            if (!Schema::hasColumn('suivi_relances_tiers', 'opportunite_id')) {
+                $table->unsignedBigInteger('opportunite_id')->nullable()->after('lead_id');
+                $table->foreign('opportunite_id')->references('id')->on('opportunites')->onDelete('cascade');
+            }
+        });
+
+        // Modifier tiers_id pour qu'il soit nullable
+        Schema::table('suivi_relances_tiers', function (Blueprint $table) {
             $table->unsignedBigInteger('tiers_id')->nullable()->change();
-
-            // Ajouter les colonnes lead_id et opportunite_id
-            $table->unsignedBigInteger('lead_id')->nullable()->after('tiers_id');
-            $table->unsignedBigInteger('opportunite_id')->nullable()->after('lead_id');
-
-            // Recréer la clé étrangère sur tiers_id (nullable maintenant)
-            $table->foreign('tiers_id')->references('id')->on('tiers')->onDelete('cascade');
-
-            // Ajouter les clés étrangères pour lead_id et opportunite_id
-            $table->foreign('lead_id')->references('id')->on('leads')->onDelete('cascade');
-            $table->foreign('opportunite_id')->references('id')->on('opportunites')->onDelete('cascade');
-
-            // Ajouter les index pour optimiser les recherches
-            $table->index('tiers_id');
-            $table->index('lead_id');
-            $table->index('opportunite_id');
-            $table->index(['lead_id', 'statut']);
-            $table->index(['opportunite_id', 'statut']);
         });
     }
 

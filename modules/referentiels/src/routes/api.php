@@ -32,7 +32,7 @@ use Asnec\Referentiels\App\Http\Controllers\PaysController;
 use Asnec\Referentiels\App\Http\Controllers\VilleController;
 use Asnec\Referentiels\App\Http\Controllers\LeadController;
 use Asnec\Referentiels\App\Http\Controllers\LeadAgentController;
-use Asnec\Referentiels\App\Http\Controllers\OpportuniteController;
+// use Asnec\Referentiels\App\Http\Controllers\OpportuniteController; // Migré vers CRM
 use Asnec\Referentiels\App\Http\Controllers\NoteController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryArticleController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryBienServiceController;
@@ -465,14 +465,15 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/', [LeadAgentController::class, 'getAllLeadAgents']);
         });
 
-        // Routes pour les opportunités
-        Route::prefix('opportunites')->group(function () {
-            Route::get('/', [OpportuniteController::class, 'getAllOpportunites']);
-            Route::get('/{id}', [OpportuniteController::class, 'getOpportunite']);
-            Route::post('/', [OpportuniteController::class, 'createOpportunite']);
-            Route::put('/{id}', [OpportuniteController::class, 'updateOpportunite']);
-            Route::delete('/{id}', [OpportuniteController::class, 'deleteOpportunite']);
-        });
+        // Routes pour les opportunités - DÉSACTIVÉES - Utiliser les routes du module CRM
+        // Les anciennes routes ont été migrées vers le module CRM avec plus de fonctionnalités
+        // Route::prefix('opportunites')->group(function () {
+        //     Route::get('/', [OpportuniteController::class, 'getAllOpportunites']);
+        //     Route::get('/{id}', [OpportuniteController::class, 'getOpportunite']);
+        //     Route::post('/', [OpportuniteController::class, 'createOpportunite']);
+        //     Route::put('/{id}', [OpportuniteController::class, 'updateOpportunite']);
+        //     Route::delete('/{id}', [OpportuniteController::class, 'deleteOpportunite']);
+        // });
 
         // Routes pour les notes
         Route::prefix('notes')->group(function () {

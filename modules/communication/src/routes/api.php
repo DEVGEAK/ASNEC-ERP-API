@@ -6,7 +6,23 @@ use Asnec\Communication\App\Http\Controllers\WirepickTestController;
 
 
 Route::prefix("api/v1/communication")->middleware(['cors'])->group(function(){
-    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){});
+    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
+        // Routes Email
+        Route::post('/email/send', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendEmail']);
+        Route::post('/email/send-template', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendTemplateEmail']);
+        Route::get('/email/logs', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getEmailLogs']);
+        Route::get('/email/{id}/status', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getEmailStatus']);
+        Route::get('/email/templates', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getTemplates']);
+        Route::get('/email/test-connection', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'testConnection']);
+
+        // Routes SMS
+        Route::post('/sms/send', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'sendSms']);
+        Route::get('/sms/logs', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'getSmsLogs']);
+        Route::get('/sms/{id}/status', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'getSmsStatus']);
+        Route::get('/sms/test-connection', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'testConnection']);
+        Route::get('/sms/limits', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'getSmsLimits']);
+        Route::post('/sms/calculate', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'calculateSmsCount']);
+    });
 
     Route::get("communication", [\Asnec\Communication\App\Http\Controllers\SmsExampleController::class, "index"]);
     Route::get('campaign', [\Asnec\Communication\App\Http\Controllers\CampaignExampleController::class, 'index']);

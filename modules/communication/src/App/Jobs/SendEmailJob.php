@@ -40,27 +40,38 @@ class SendEmailJob implements ShouldQueue
      */
     public int $timeout = 300; // 5 minutes pour les gros emails avec PJ
 
+    protected ?int $leadId;
+
     /**
      * Créer une nouvelle instance du job
      */
-    public function __construct(
-        string $email,
-        ?string $subject = null,
-        ?string $message = null,
-        ?string $templateCode = null,
-        array $templateVariables = [],
-        array $options = [],
-        ?int $logId = null,
-        ?int $userId = null
-    ) {
-        $this->email = $email;
-        $this->subject = $subject;
-        $this->message = $message;
-        $this->templateCode = $templateCode;
-        $this->templateVariables = $templateVariables;
-        $this->options = $options;
-        $this->logId = $logId;
-        $this->userId = $userId;
+    public function __construct($data)
+    {
+        // Support pour l'ancien format (paramètres individuels)
+        if (is_string($data)) {
+            $this->email = $data;
+            $args = func_get_args();
+            $this->subject = $args[1] ?? null;
+            $this->message = $args[2] ?? null;
+            $this->templateCode = $args[3] ?? null;
+            $this->templateVariables = $args[4] ?? [];
+            $this->options = $args[5] ?? [];
+            $this->logId = $args[6] ?? null;
+            $this->userId = $args[7] ?? null;
+            $this->leadId = null;
+        }
+        // Support pour le nouveau format (array)
+        else if (is_array($data)) {
+            $this->email = $data['email'];
+            $this->subject = $data['subject'] ?? null;
+            $this->message = $data['message'] ?? null;
+            $this->templateCode = $data['template_code'] ?? null;
+            $this->templateVariables = $data['template_variables'] ?? [];
+            $this->options = $data['options'] ?? [];
+            $this->logId = $data['log_id'] ?? null;
+            $this->userId = $data['user_id'] ?? null;
+            $this->leadId = $data['lead_id'] ?? null;
+        }
 
         // Configuration de la queue
         $this->onQueue($this->getQueueName());
@@ -304,11 +315,55 @@ class SendEmailJob implements ShouldQueue
         // Mise à jour du log en base
         $this->updateLogStatus('sent', null, $result);
 
+        // Créer une activité CRM si lead_id est fourni
+        if ($this->leadId) {
+            $this->createCrmActivity();
+        }
+
         // Nettoyage des fichiers temporaires si nécessaire
         $this->cleanupTempFiles();
 
         // Callback de succès si configuré
         $this->executeSuccessCallback($result);
+    }
+
+    /**
+     * Créer une activité CRM pour l'envoi d'email
+     */
+    private function createCrmActivity(): void
+    {
+        try {
+            // Vérifier si le modèle ActiviteCrm existe
+            if (!class_exists(\Asnec\Crm\App\Models\ActiviteCrm::class)) {
+                Log::warning('ActiviteCrm model not found, skipping activity creation');
+                return;
+            }
+
+            $description = "Email envoyé à " . $this->maskEmail($this->email);
+            if ($this->subject) {
+                $description .= "\nSujet: " . $this->subject;
+            }
+
+            \Asnec\Crm\App\Models\ActiviteCrm::create([
+                'type_activite' => 'email',
+                'sujet' => 'Email envoyé - ' . ($this->subject ?? 'Sans sujet'),
+                'description' => $description,
+                'date_activite' => now(),
+                'statut' => 'termine',
+                'lead_id' => $this->leadId,
+                'user_id' => $this->userId ?? \Illuminate\Support\Facades\Auth::id(),
+            ]);
+
+            Log::info('CRM activity created for email', [
+                'lead_id' => $this->leadId,
+                'email' => $this->maskEmail($this->email)
+            ]);
+        } catch (Exception $e) {
+            Log::error('Failed to create CRM activity for email', [
+                'lead_id' => $this->leadId,
+                'error' => $e->getMessage()
+            ]);
+        }
     }
 
     /**

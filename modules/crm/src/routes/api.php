@@ -21,6 +21,7 @@ use Asnec\Crm\App\Http\Controllers\SuiviRelanceTiersController;
 use Asnec\Crm\App\Http\Controllers\ActiviteCrmController;
 use Asnec\Crm\App\Http\Controllers\HistoriqueLeadController;
 use Asnec\Crm\App\Http\Controllers\LeadStatistiqueController;
+use Asnec\Crm\App\Http\Controllers\CompetitorController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -139,28 +140,7 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::get('/', [LeadAgentController::class, 'getAllLeadAgents']);
         });
 
-        // Routes pour les opportunités
-        Route::prefix('opportunites')->group(function () {
-            Route::get('/', [OpportuniteController::class, 'getAllOpportunites']);
-            Route::get('/{id}', [OpportuniteController::class, 'getOpportunite']);
-            Route::post('/', [OpportuniteController::class, 'createOpportunite']);
-            Route::put('/{id}', [OpportuniteController::class, 'updateOpportunite']);
-            Route::delete('/{id}', [OpportuniteController::class, 'deleteOpportunite']);
-            
-            // Routes spécifiques pour la gestion des agents
-            Route::post('/{id}/agents', [OpportuniteController::class, 'assignAgents']);
-            Route::delete('/{opportuniteId}/agents/{agentId}', [OpportuniteController::class, 'removeAgent']);
-            Route::get('/{id}/agents', [OpportuniteController::class, 'getOpportuniteAgents']);
-            
-            // Routes pour les contacts d'opportunités
-            Route::get('/{opportuniteId}/contacts', [OpportuniteContactController::class, 'index']);
-            Route::post('/{opportuniteId}/contacts', [OpportuniteContactController::class, 'store']);
-            Route::get('/{opportuniteId}/contacts/principal', [OpportuniteContactController::class, 'getPrincipal']);
-            Route::get('/{opportuniteId}/contacts/{contactId}', [OpportuniteContactController::class, 'show']);
-            Route::put('/{opportuniteId}/contacts/{contactId}', [OpportuniteContactController::class, 'update']);
-            Route::delete('/{opportuniteId}/contacts/{contactId}', [OpportuniteContactController::class, 'destroy']);
-            Route::post('/{opportuniteId}/contacts/{contactId}/set-principal', [OpportuniteContactController::class, 'setPrincipal']);
-        });
+        // Routes pour les opportunités - GROUPE SUPPRIMÉ (fusionné avec le groupe ligne 252)
 
         // Routes pour les notes
         Route::prefix('notes')->group(function () {
@@ -246,6 +226,64 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::get('/tiers/{tiersId}', [ActiviteCrmController::class, 'getActivitesByTiers']);
             Route::get('/lead/{leadId}', [ActiviteCrmController::class, 'getActivitesByLead']);
             Route::get('/opportunite/{opportuniteId}', [ActiviteCrmController::class, 'getActivitesByOpportunite']);
+        });
+
+        // Routes pour les opportunités (GROUPE FUSIONNÉ)
+        Route::prefix('opportunites')->group(function () {
+            // Routes spécifiques AVANT les routes dynamiques
+            Route::get('/stats', [OpportuniteController::class, 'statistiques']);
+            Route::get('/lead/{leadId}', [OpportuniteController::class, 'parLead']);
+            Route::post('/from-lead/{leadId}', [OpportuniteController::class, 'createFromLead']);
+
+            // Routes CRUD de base
+            Route::get('/', [OpportuniteController::class, 'index']);
+            Route::post('/', [OpportuniteController::class, 'store']);
+            Route::get('/{id}', [OpportuniteController::class, 'show']);
+            Route::put('/{id}', [OpportuniteController::class, 'update']);
+            Route::delete('/{id}', [OpportuniteController::class, 'destroy']);
+
+            // Routes spécifiques avec ID pour le pipeline
+            Route::put('/{id}/etape', [OpportuniteController::class, 'changerEtape']);
+            Route::put('/{id}/gagner', [OpportuniteController::class, 'gagner']);
+            Route::put('/{id}/perdre', [OpportuniteController::class, 'perdre']);
+            Route::get('/{id}/historique', [OpportuniteController::class, 'historique']);
+
+            // Gestion des agents
+            Route::post('/{id}/agents', [OpportuniteController::class, 'assignAgents']);
+            Route::delete('/{opportuniteId}/agents/{agentId}', [OpportuniteController::class, 'removeAgent']);
+            Route::get('/{id}/agents', [OpportuniteController::class, 'getOpportuniteAgents']);
+
+            // Gestion des concurrents
+            Route::post('/{id}/competitors', [OpportuniteController::class, 'ajouterCompetitor']);
+            Route::delete('/{id}/competitors/{competitorId}', [OpportuniteController::class, 'retirerCompetitor']);
+
+            // Gestion des contacts d'opportunité
+            Route::get('/{opportuniteId}/contacts', [OpportuniteContactController::class, 'index']);
+            Route::post('/{opportuniteId}/contacts', [OpportuniteContactController::class, 'store']);
+            Route::get('/{opportuniteId}/contacts/principal', [OpportuniteContactController::class, 'getPrincipal']);
+            Route::get('/{opportuniteId}/contacts/{contactId}', [OpportuniteContactController::class, 'show']);
+            Route::put('/{opportuniteId}/contacts/{contactId}', [OpportuniteContactController::class, 'update']);
+            Route::delete('/{opportuniteId}/contacts/{contactId}', [OpportuniteContactController::class, 'destroy']);
+            Route::post('/{opportuniteId}/contacts/{contactId}/set-principal', [OpportuniteContactController::class, 'setPrincipal']);
+        });
+
+        // Routes pour les concurrents
+        Route::prefix('competitors')->group(function () {
+            // Routes spécifiques AVANT les routes dynamiques
+            Route::get('/actifs', [CompetitorController::class, 'actifs']);
+            Route::get('/benchmark', [CompetitorController::class, 'benchmark']);
+            
+            // Routes CRUD de base
+            Route::get('/', [CompetitorController::class, 'index']);
+            Route::post('/', [CompetitorController::class, 'store']);
+            Route::get('/{id}', [CompetitorController::class, 'show']);
+            Route::put('/{id}', [CompetitorController::class, 'update']);
+            Route::delete('/{id}', [CompetitorController::class, 'destroy']);
+            
+            // Routes spécifiques avec ID
+            Route::get('/{id}/opportunites', [CompetitorController::class, 'opportunites']);
+            Route::get('/{id}/stats', [CompetitorController::class, 'statistiques']);
+            Route::post('/{id}/update-stats', [CompetitorController::class, 'updateStatistiques']);
         });
 
     });

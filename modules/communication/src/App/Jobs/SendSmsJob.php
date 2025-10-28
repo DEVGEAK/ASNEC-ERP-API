@@ -98,8 +98,11 @@ class SendSmsJob implements ShouldQueue
                     'recipient' => $this->maskPhone($this->recipient),
                     'cost' => $result['data']['cost'] ?? null,
                     'provider' => $result['data']['provider'] ?? null,
-                    'log_id' => $result['data']['log_id'] ?? null
+                    'log_id' => $enrichedOptions['log_id'] ?? null
                 ]);
+
+                // Mettre à jour le log de communication
+                $this->updateCommunicationLog($enrichedOptions['log_id'] ?? null, 'sent', $result);
 
                 // Marquer le job comme réussi
                 $this->delete();
@@ -150,6 +153,12 @@ class SendSmsJob implements ShouldQueue
             'exception' => $exception?->getMessage(),
             'attempts_made' => $this->attempts(),
             'user_id' => $this->userId
+        ]);
+
+        // Mettre à jour le log de communication
+        $logId = $this->options['log_id'] ?? null;
+        $this->updateCommunicationLog($logId, 'failed', [
+            'error' => $exception?->getMessage() ?? 'Échec après tous les essais'
         ]);
 
         // Optionnel : Créer une notification pour l'utilisateur
@@ -269,5 +278,44 @@ class SendSmsJob implements ShouldQueue
         ?int $userId = null
     ): string {
         return self::sendLater($recipient, $message, ['priority' => 'urgent'], $userId, 'urgent');
+    }
+
+    /**
+     * Mettre à jour le log de communication
+     */
+    private function updateCommunicationLog(?int $logId, string $status, array $result = []): void
+    {
+        if (!$logId) {
+            return;
+        }
+
+        try {
+            $log = \Asnec\Communication\App\Models\CommunicationLog::find($logId);
+
+            if ($log) {
+                $log->status = $status;
+                $log->sent_at = now();
+
+                if ($status === 'failed') {
+                    $log->error_message = $result['error'] ?? 'Erreur inconnue';
+                    $log->failed_at = now();
+                }
+
+                if (!empty($result['data']['external_id'])) {
+                    $log->external_id = $result['data']['external_id'];
+                }
+
+                if (!empty($result['data'])) {
+                    $log->provider_response = json_encode($result['data']);
+                }
+
+                $log->save();
+            }
+        } catch (Exception $e) {
+            Log::error('Erreur mise à jour log communication', [
+                'log_id' => $logId,
+                'error' => $e->getMessage()
+            ]);
+        }
     }
 }
