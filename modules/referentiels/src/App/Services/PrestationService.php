@@ -16,6 +16,12 @@ class PrestationService implements PrestationInterface
         'departments',
         'tarifications',
         'current_tarification',
+        'categoriePrestation'=>[
+            'comptePlanComptableVente',
+            'comptePlanComptableAchat',
+            'tauxTvaVente',
+            'tauxTvaAchat',
+        ],
         'article' => [
             'categoryBienService',
             'createdBy',
@@ -27,6 +33,7 @@ class PrestationService implements PrestationInterface
             'updatedBy'
         ]
     ];
+    
     public function getAllPrestations(int $id = null): \Illuminate\Database\Eloquent\Collection
     {
         $prestations = Prestation::with($this->relations);
@@ -111,7 +118,7 @@ class PrestationService implements PrestationInterface
 
             DB::commit();
 
-            return $prestation->load(['departments', 'tarifications', 'categorie_prestation', 'article.categoryBienService', 'service.categoryBienService']);
+            return $prestation->load(['departments', 'tarifications', 'categoriePrestation', 'article.categoryBienService', 'service.categoryBienService']);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
@@ -126,7 +133,7 @@ class PrestationService implements PrestationInterface
     {
         return Prestation::with([
             'tarifications',
-            'categorie_prestation',
+            'categoriePrestation',
             'current_tarification',
             'article' => [
                 'categoryBienService',

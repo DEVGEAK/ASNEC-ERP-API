@@ -3,6 +3,10 @@
 namespace Asnec\Crm\App\Services;
 
 use Asnec\Crm\App\Interfaces\IPropositionCommercialeService;
+use Asnec\Crm\App\Models\Opportunite;
+use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\HistoriqueOpportunite;
+use Asnec\Crm\App\Models\HistoriqueLead;
 use Asnec\Raa\App\Models\Facture;
 use Asnec\Raa\App\Models\FacturePrestation;
 use Illuminate\Support\Facades\DB;
@@ -131,6 +135,63 @@ class PropositionCommercialeService implements IPropositionCommercialeService
                     'montant_restant' => $montantAPayer,
                     'part_client' => $montantAPayer
                 ]);
+            }
+
+            // Mettre à jour l'opportunité si elle existe
+            if ($facture->opportunite_id) {
+                $opportunite = Opportunite::find($facture->opportunite_id);
+                if ($opportunite && $opportunite->etape_pipeline !== 'PROPOSITION') {
+                    $ancienneEtape = $opportunite->etape_pipeline;
+                    $opportunite->update([
+                        'etape_pipeline' => 'PROPOSITION'
+                    ]);
+                    
+                    // Créer l'historique de l'opportunité
+                    HistoriqueOpportunite::log(
+                        $opportunite->id,
+                        'etape_changed',
+                        'etape_pipeline',
+                        $ancienneEtape,
+                        'PROPOSITION',
+                        [
+                            'raison' => 'Proposition commerciale créée',
+                            'facture_id' => $facture->id,
+                            'montant_total' => $facture->montant_total
+                        ]
+                    );
+                }
+            }
+
+            // Mettre à jour le lead si il existe
+            if ($facture->lead_id) {
+                $lead = Lead::find($facture->lead_id);
+                if ($lead && $lead->etat_lead !== 'PROPOSITION') {
+                    $ancienEtat = $lead->etat_lead;
+                    $lead->update([
+                        'etat_lead' => 'PROPOSITION',
+                        'updated_by' => Auth::id(),
+                        'date_derniere_interaction' => now()
+                    ]);
+                    
+                    // Créer l'historique du lead avec raison
+                    $raison = "Proposition commerciale créée (Facture #{$facture->id})";
+                    $description = "État changé de {$ancienEtat} à PROPOSITION - {$raison}";
+                    
+                    HistoriqueLead::log(
+                        $lead->id,
+                        'status_changed',
+                        $description,
+                        [
+                            'old_status' => $ancienEtat,
+                            'new_status' => 'PROPOSITION',
+                            'raison' => $raison,
+                            'entity_type' => 'Facture',
+                            'entity_id' => $facture->id,
+                            'opportunite_id' => $facture->opportunite_id,
+                            'montant_total' => $facture->montant_total
+                        ]
+                    );
+                }
             }
 
             DB::commit();

@@ -3,6 +3,8 @@
 namespace Asnec\Referentiels\App\Models;
 
 use Asnec\Users\App\Models\User;
+use Asnec\Comptabilite\App\Models\TauxTva;
+use Asnec\Budget\App\Models\PlanComptable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -12,7 +14,30 @@ class CategoriePrestation extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $guarded = [];
+    protected $fillable = [
+        'code_categorie_prestation_sys',
+        'code_categorie_prestation',
+        'name',
+        'slug',
+        'taux_tva_vente_id',
+        'taux_tva_achat_id',
+        'compte_plan_comptable_vente_id',
+        'compte_plan_comptable_achat_id',
+        'created_by',
+        'updated_by',
+    ];
+
+    /**
+     * Les attributs qui doivent être castés
+     */
+    protected $casts = [
+        'taux_tva_vente_id' => 'integer',
+        'taux_tva_achat_id' => 'integer',
+        'compte_plan_comptable_vente_id' => 'integer',
+        'compte_plan_comptable_achat_id' => 'integer',
+        'created_by' => 'integer',
+        'updated_by' => 'integer',
+    ];
 
     /**
      * Create a new factory instance for the model.
@@ -67,5 +92,37 @@ class CategoriePrestation extends Model
     public function updatedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Relation avec le taux de TVA pour les ventes
+     */
+    public function tauxTvaVente(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(TauxTva::class, 'taux_tva_vente_id');
+    }
+
+    /**
+     * Relation avec le taux de TVA pour les achats
+     */
+    public function tauxTvaAchat(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(TauxTva::class, 'taux_tva_achat_id');
+    }
+
+    /**
+     * Relation avec le compte comptable pour les ventes
+     */
+    public function comptePlanComptableVente(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptable::class, 'compte_plan_comptable_vente_id');
+    }
+
+    /**
+     * Relation avec le compte comptable pour les achats
+     */
+    public function comptePlanComptableAchat(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptable::class, 'compte_plan_comptable_achat_id');
     }
 }

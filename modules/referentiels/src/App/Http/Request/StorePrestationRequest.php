@@ -29,6 +29,7 @@ class StorePrestationRequest extends FormRequest
             "type" => "nullable|in:MEDICAMENT,SOIN,EXAMEN,PRESTATION",
             "duree_estimee" => "nullable|string",
             "categories_bien_service_id" => "nullable|exists:categories_bien_services,id",
+            "categorie_prestation_id" => "nullable|integer|exists:categorie_prestations,id",
             "type_prestation_comptable_id" => "nullable|exists:types_prestations_comptables,id",
             "is_active" => "required|boolean",
             "is_free" => "required|boolean",

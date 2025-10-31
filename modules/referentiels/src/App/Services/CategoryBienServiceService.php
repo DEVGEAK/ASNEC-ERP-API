@@ -12,7 +12,14 @@ class CategoryBienServiceService implements CategoryBienServiceInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['parent', 'children', 'categoriePrestation', 'articles', 'createdBy', 'updatedBy'];
+    public $relations = ['parent', 'children',
+     'categoriePrestation'=>[
+        'comptePlanComptableVente',
+        'comptePlanComptableAchat',
+        'tauxTvaVente',
+        'tauxTvaAchat',
+     ], 
+    'articles', 'createdBy', 'updatedBy'];
 
     /**
      * @param int|null $id

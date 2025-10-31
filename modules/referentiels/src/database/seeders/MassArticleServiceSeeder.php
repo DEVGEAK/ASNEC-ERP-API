@@ -192,6 +192,13 @@ class MassArticleServiceSeeder extends Seeder
             $category = $categories->random();
             $uniqueIndex = $startIndex + $i;
 
+            // Générer les prix
+            $prixVente = rand($articleData['price_range']['min'], $articleData['price_range']['max']);
+            $prixAchat = rand((int)($prixVente * 0.6), (int)($prixVente * 0.85)); // Prix d'achat entre 60% et 85% du prix de vente
+            
+            // Générer une description longue
+            $descriptionLongue = $this->generateLongDescription($articleData['name'], $articleData['description'], $articleData);
+
             // Créer la prestation de type BIEN (Article)
             $prestation = Prestation::create([
                 'name' => $articleData['name'] . ' #' . $uniqueIndex,
@@ -201,6 +208,9 @@ class MassArticleServiceSeeder extends Seeder
                 'is_active' => true,
                 'destine_vente' => $articleData['destine_vente'],
                 'acompte_autorise' => true,
+                'prix' => $prixVente,
+                'prix_achat' => $prixAchat,
+                'description' => $descriptionLongue,
             ]);
 
             // Créer l'article
@@ -254,6 +264,13 @@ class MassArticleServiceSeeder extends Seeder
             $category = $categories->random();
             $uniqueIndex = $startIndex + $i;
 
+            // Générer les prix
+            $prixVente = $serviceData['is_free'] ? 0 : rand($serviceData['price_range']['min'], $serviceData['price_range']['max']);
+            $prixAchat = null; // Les services n'ont généralement pas de prix d'achat
+            
+            // Générer une description longue
+            $descriptionLongue = $this->generateLongDescriptionForService($serviceData['name'], $serviceData['description']);
+
             // Créer la prestation de type SERVICE
             $prestation = Prestation::create([
                 'name' => $serviceData['name'] . ' #' . $uniqueIndex,
@@ -263,6 +280,9 @@ class MassArticleServiceSeeder extends Seeder
                 'is_active' => true,
                 'destine_vente' => $serviceData['destine_vente'],
                 'acompte_autorise' => true,
+                'prix' => $prixVente,
+                'prix_achat' => $prixAchat,
+                'description' => $descriptionLongue,
             ]);
 
             // Créer le service
@@ -741,5 +761,102 @@ class MassArticleServiceSeeder extends Seeder
         $totalPrestations = Prestation::count();
         $this->command->newLine();
         $this->command->info("   🎯 Total prestations créées: {$totalPrestations}");
+    }
+
+    /**
+     * Génère une description longue pour un article
+     */
+    private function generateLongDescription(string $name, string $shortDescription, array $articleData): string
+    {
+        $description = $shortDescription . "\n\n";
+        
+        // Ajouter des détails selon le type d'article
+        if (isset($articleData['marque']) && $articleData['marque']) {
+            $description .= "Marque : " . $articleData['marque'] . ".\n";
+        }
+        
+        if (isset($articleData['modele']) && $articleData['modele']) {
+            $description .= "Modèle : " . $articleData['modele'] . ".\n";
+        }
+        
+        if (isset($articleData['conditionnement']) && $articleData['conditionnement']) {
+            $description .= "Conditionnement : " . $articleData['conditionnement'] . " unités.\n";
+        }
+        
+        if (isset($articleData['unite_mesure']) && $articleData['unite_mesure']) {
+            $description .= "Unité de mesure : " . $articleData['unite_mesure'] . ".\n";
+        }
+        
+        // Ajouter des informations complémentaires selon le type
+        $nameLower = strtolower($name);
+        
+        if (str_contains($nameLower, 'médicament') || str_contains($nameLower, 'paracétamol') || str_contains($nameLower, 'amoxicilline')) {
+            $description .= "\nCe produit pharmaceutique est destiné à un usage médical professionnel. ";
+            $description .= "Il est important de respecter les prescriptions médicales et les dosages recommandés. ";
+            $description .= "Conserver dans un endroit frais et sec, à l'abri de la lumière et hors de portée des enfants. ";
+            $description .= "Vérifier la date de péremption avant utilisation. En cas de doute, consulter un professionnel de santé.";
+        } elseif (str_contains($nameLower, 'stérile') || str_contains($nameLower, 'seringue') || str_contains($nameLower, 'compresse') || str_contains($nameLower, 'gant')) {
+            $description .= "\nProduit à usage unique, conforme aux normes de stérilité en vigueur. ";
+            $description .= "Emballage individuel scellé. Utilisation unique pour éviter tout risque de contamination. ";
+            $description .= "Disposer selon les normes environnementales applicables après utilisation.";
+        } elseif (str_contains($nameLower, 'sérum') || str_contains($nameLower, 'alcool')) {
+            $description .= "\nSolution pharmaceutique de qualité médicale. ";
+            $description .= "Conserver dans son emballage d'origine, à température ambiante. ";
+            $description .= "Ne pas utiliser si l'emballage est endommagé ou si le produit présente une apparence anormale.";
+        } else {
+            $description .= "\nProduit médical professionnel répondant aux normes de qualité en vigueur. ";
+            $description .= "Consulter la documentation technique pour toute information complémentaire sur l'utilisation, ";
+            $description .= "la conservation et les précautions d'emploi.";
+        }
+        
+        return trim($description);
+    }
+
+    /**
+     * Génère une description longue pour un service
+     */
+    private function generateLongDescriptionForService(string $name, string $shortDescription): string
+    {
+        $description = $shortDescription . "\n\n";
+        
+        $nameLower = strtolower($name);
+        
+        // Ajouter des détails selon le type de service
+        if (str_contains($nameLower, 'consultation')) {
+            $description .= "Cette consultation médicale comprend l'anamnèse du patient, l'examen clinique complet ";
+            $description .= "et l'établissement d'un diagnostic avec prescription thérapeutique si nécessaire. ";
+            $description .= "La durée moyenne d'une consultation est d'environ 15 à 30 minutes. ";
+            $description .= "Rendez-vous recommandé, présentation d'une pièce d'identité et du carnet de santé si disponible.";
+        } elseif (str_contains($nameLower, 'radiographie') || str_contains($nameLower, 'échographie') || str_contains($nameLower, 'scanner') || str_contains($nameLower, 'irm')) {
+            $description .= "Examen d'imagerie médicale réalisé par un technicien qualifié utilisant un équipement de dernière génération. ";
+            $description .= "Les résultats sont interprétés par un radiologue expérimenté. ";
+            $description .= "Durée de l'examen : variable selon le type (15 à 45 minutes). ";
+            $description .= "Préparation spécifique peut être requise selon l'examen (jeûne, injection de contraste, etc.). ";
+            $description .= "Les résultats sont généralement disponibles sous 24 à 48 heures.";
+        } elseif (str_contains($nameLower, 'injection') || str_contains($nameLower, 'perfusion') || str_contains($nameLower, 'pansement') || str_contains($nameLower, 'suture')) {
+            $description .= "Acte de soin réalisé par un professionnel de santé qualifié dans le respect des règles d'hygiène et d'asepsie. ";
+            $description .= "Matériel stérile à usage unique. ";
+            $description .= "Suivi post-intervention recommandé selon la nature de l'acte. ";
+            $description .= "Durée de l'intervention : variable selon la complexité (10 à 30 minutes).";
+        } elseif (str_contains($nameLower, 'analyse') || str_contains($nameLower, 'prise de sang')) {
+            $description .= "Prestation de biologie médicale réalisée par un technicien de laboratoire qualifié. ";
+            $description .= "Prélèvement effectué dans le respect des normes d'hygiène. ";
+            $description .= "Les échantillons sont analysés dans un laboratoire certifié. ";
+            $description .= "Les résultats sont généralement disponibles sous 24 à 72 heures selon le type d'analyse. ";
+            $description .= "Conditions de prélèvement spécifiques peuvent s'appliquer (jeûne, heure, etc.).";
+        } elseif (str_contains($nameLower, 'vaccination')) {
+            $description .= "Administration d'un vaccin par un professionnel de santé autorisé. ";
+            $description .= "Vaccin conservé selon la chaîne du froid. ";
+            $description .= "Information pré-vaccinale fournie au patient sur les effets secondaires possibles. ";
+            $description .= "Carnet de vaccination mis à jour. ";
+            $description .= "Surveillance post-vaccinale recommandée pendant 15 à 30 minutes.";
+        } else {
+            $description .= "Prestation médicale professionnelle réalisée par un personnel qualifié. ";
+            $description .= "Respect des protocoles médicaux en vigueur et des normes de qualité. ";
+            $description .= "Durée et modalités spécifiques selon la nature de la prestation. ";
+            $description .= "Documentation médicale fournie selon les besoins.";
+        }
+        
+        return trim($description);
     }
 }

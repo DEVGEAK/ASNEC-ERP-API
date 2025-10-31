@@ -85,7 +85,12 @@ class Prestation extends Model
         return $this->belongsTo(CategoryBienService::class);
     }
 
-    public function categoriePrestation(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
+    public function categoriePrestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(CategoriePrestation::class, 'categorie_prestation_id');
+    }
+
+    public function categoriePrestationViaCategory(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
     {
         return $this->hasOneThrough(CategoriePrestation::class, CategoryBienService::class, 'id', 'id', 'categories_bien_service_id', 'categorie_prestation_id');
     }
