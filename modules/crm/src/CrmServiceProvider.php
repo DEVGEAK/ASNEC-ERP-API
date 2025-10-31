@@ -22,6 +22,7 @@ use Asnec\Crm\App\Interfaces\ActiviteCrmInterface;
 use Asnec\Crm\App\Interfaces\ObjetRelanceInterface;
 use Asnec\Crm\App\Interfaces\IOpportuniteService;
 use Asnec\Crm\App\Interfaces\ICompetitorService;
+use Asnec\Crm\App\Interfaces\IPropositionCommercialeService;
 
 // Services
 use Asnec\Crm\App\Services\LeadService;
@@ -40,6 +41,7 @@ use Asnec\Crm\App\Services\SuiviRelanceTiersService;
 use Asnec\Crm\App\Services\ActiviteCrmService;
 use Asnec\Crm\App\Services\ObjetRelanceService;
 use Asnec\Crm\App\Services\CompetitorService;
+use Asnec\Crm\App\Services\PropositionCommercialeService;
 
 // Observers
 use Asnec\Crm\App\Observers\NoteObserver;
@@ -88,6 +90,7 @@ class CrmServiceProvider extends ServiceProvider
         $this->app->bind(ObjetRelanceInterface::class, ObjetRelanceService::class);
         $this->app->bind(IOpportuniteService::class, OpportuniteService::class);
         $this->app->bind(ICompetitorService::class, CompetitorService::class);
+        $this->app->bind(IPropositionCommercialeService::class, PropositionCommercialeService::class);
 
         // Enregistrer les commandes
         if ($this->app->runningInConsole()) {

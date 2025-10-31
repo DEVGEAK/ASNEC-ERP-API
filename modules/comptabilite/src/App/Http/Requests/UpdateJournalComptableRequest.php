@@ -1,0 +1,50 @@
+<?php
+
+namespace Asnec\Comptabilite\App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateJournalComptableRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        $journalId = $this->route('id');
+        
+        return [
+            'entreprise_id' => 'sometimes|exists:entreprises,id',
+            'code' => 'sometimes|string|max:10|unique:journaux_comptables,code,' . $journalId . ',id,entreprise_id,' . $this->entreprise_id,
+            'libelle' => 'sometimes|string|max:100',
+            'type_journal' => 'sometimes|in:vente,achat,banque,caisse,operations_diverses,a_nouveaux,situation,extourne',
+            'compte_contrepartie_id' => 'nullable|exists:plan_comptable,id',
+            'compte_banque_id' => 'nullable|exists:comptes_bancaires,id',
+            'prefixe_piece' => 'nullable|string|max:10',
+            'numero_piece_actuel' => 'nullable|integer|min:1',
+            'format_numero' => 'nullable|string|max:50',
+            'autoriser_saisie_manuelle' => 'boolean',
+            'obliger_equilibre' => 'boolean',
+            'obliger_piece_justificative' => 'boolean',
+            'exercice_id' => 'nullable|exists:exercices_comptables,id',
+            'ordre_affichage' => 'nullable|integer',
+            'couleur' => 'nullable|string|size:7|regex:/^#[0-9A-Fa-f]{6}$/',
+            'icone' => 'nullable|string|max:50',
+            'actif' => 'boolean',
+            'cloture' => 'boolean',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'entreprise_id.exists' => 'L\'entreprise sélectionnée n\'existe pas',
+            'code.unique' => 'Ce code existe déjà pour cette entreprise',
+            'type_journal.in' => 'Le type de journal sélectionné est invalide',
+            'couleur.regex' => 'La couleur doit être au format hexadécimal (ex: #FF5733)',
+        ];
+    }
+}
+

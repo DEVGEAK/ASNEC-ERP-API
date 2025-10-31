@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\AgentController;
-use App\Http\Controllers\Api\CompteBancaireController;
 use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
 use App\Http\Controllers\Api\TypePrestationComptableController;
@@ -17,10 +16,6 @@ Route::prefix("v1")->middleware(['cors'])->group(function(){
 
         // Routes pour les types de comptes bancaires
         Route::apiResource('type-compte-bancaires', TypeCompteBancaireController::class);
-
-        // Routes pour les comptes bancaires
-        Route::apiResource('compte-bancaires', CompteBancaireController::class);
-        Route::get('compte-bancaires-types', [CompteBancaireController::class, 'getTypes']);
 
         // Routes pour les types de prestations comptables
         Route::apiResource('types-prestations-comptables', TypePrestationComptableController::class);

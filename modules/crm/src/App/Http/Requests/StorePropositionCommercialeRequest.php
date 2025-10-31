@@ -1,0 +1,65 @@
+<?php
+
+namespace Asnec\Crm\App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StorePropositionCommercialeRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'opportunite_id' => ['required', 'integer', 'exists:opportunites,id'],
+            'lead_id' => ['nullable', 'integer', 'exists:leads,id'],
+            'tiers_id' => ['nullable', 'integer', 'exists:tiers,id'],
+            'date_proposition' => ['nullable', 'date'],
+            'duree_validite' => ['nullable', 'integer', 'min:1'],
+            'mode_reglement_id' => ['nullable', 'integer', 'exists:modes_reglement,id'],
+            'date_expedition' => ['nullable', 'date'],
+            'date_livraison' => ['nullable', 'date'],
+            'taux_assurance' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'montant_reduction' => ['nullable', 'numeric', 'min:0'],
+            'note_public' => ['nullable', 'string'],
+            'note_privee' => ['nullable', 'string'],
+            'prestations' => ['nullable', 'array'],
+            'prestations.*.prestation_id' => ['required', 'integer', 'exists:prestations,id'],
+            'prestations.*.quantity' => ['required', 'integer', 'min:1'],
+            'prestations.*.montant_prestation' => ['required', 'numeric', 'min:0'],
+            'prestations.*.taux_applicable' => ['nullable', 'numeric', 'min:0'],
+            'prestations.*.contenu' => ['nullable', 'string']
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     */
+    public function messages(): array
+    {
+        return [
+            'opportunite_id.required' => 'L\'opportunité est obligatoire',
+            'opportunite_id.exists' => 'L\'opportunité sélectionnée n\'existe pas',
+            'lead_id.exists' => 'Le lead sélectionné n\'existe pas',
+            'tiers_id.exists' => 'Le tiers sélectionné n\'existe pas',
+            'prestations.*.prestation_id.required' => 'La prestation est obligatoire',
+            'prestations.*.prestation_id.exists' => 'La prestation sélectionnée n\'existe pas',
+            'prestations.*.quantity.required' => 'La quantité est obligatoire',
+            'prestations.*.quantity.min' => 'La quantité doit être au moins 1',
+            'prestations.*.montant_prestation.required' => 'Le montant de la prestation est obligatoire',
+            'prestations.*.montant_prestation.min' => 'Le montant doit être positif'
+        ];
+    }
+}
+

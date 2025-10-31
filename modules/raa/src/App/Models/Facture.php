@@ -13,6 +13,34 @@ class Facture extends Model
 
     protected $table = 'factures';
 
+    protected $fillable = [
+        'reception_id',
+        'opportunite_id',
+        'tiers_id',
+        'lead_id',
+        'patient_id',
+        'montant_total',
+        'montant_a_payer',
+        'montant_paye',
+        'montant_reduction',
+        'montant_restant',
+        'part_assureur',
+        'part_client',
+        'taux_assurance',
+        'created_by',
+        'updated_by',
+        'status',
+        'type',
+        'taux_applicable',
+        'date_proposition',
+        'duree_validite',
+        'mode_reglement_id',
+        'date_expedition',
+        'date_livraison',
+        'note_public',
+        'note_privee',
+    ];
+
     public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Patient::class, 'patient_id');
@@ -43,5 +71,50 @@ class Facture extends Model
     public function paiments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Paiement::class, "facture_id");
+    }
+
+    /**
+     * Relation avec l'opportunité CRM
+     */
+    public function opportunite(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Opportunite::class, 'opportunite_id');
+    }
+
+    /**
+     * Relation avec le tiers CRM
+     */
+    public function tiers(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Tiers::class, 'tiers_id');
+    }
+
+    /**
+     * Relation avec le lead CRM
+     */
+    public function lead(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Lead::class, 'lead_id');
+    }
+
+    public function modeReglement(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Budget\App\Models\ModesReglement::class, 'mode_reglement_id');
+    }
+
+    /**
+     * Relation avec l'utilisateur qui a créé la facture
+     */
+    public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Users\App\Models\User::class, 'created_by');
+    }
+
+    /**
+     * Relation avec l'utilisateur qui a mis à jour la facture
+     */
+    public function updatedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Users\App\Models\User::class, 'updated_by');
     }
 }

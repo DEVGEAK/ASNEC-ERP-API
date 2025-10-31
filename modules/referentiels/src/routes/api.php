@@ -6,6 +6,7 @@ use Asnec\Referentiels\App\Http\Controllers\CategoriePrestationController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryDepartmentController;
 use Asnec\Referentiels\App\Http\Controllers\DepartmentController;
 use Asnec\Referentiels\App\Http\Controllers\GroupController;
+use Asnec\Referentiels\App\Http\Controllers\ParametreStructureController;
 use Asnec\Referentiels\App\Http\Controllers\PathologieController;
 use Asnec\Referentiels\App\Http\Controllers\PermissionController;
 use Asnec\Referentiels\App\Http\Controllers\PlainteController;
@@ -923,6 +924,21 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/{id}', [ExamenTexteLibreController::class, 'show']);
             Route::put('/{id}', [ExamenTexteLibreController::class, 'update']);
             Route::delete('/{id}', [ExamenTexteLibreController::class, 'destroy']);
+        });
+
+        // Routes CRUD pour les paramètres de structure
+        Route::prefix('parametre-structure')->group(function () {
+            // Routes spécifiques
+            Route::get('/options', [ParametreStructureController::class, 'getOptions']);
+            Route::get('/principale', [ParametreStructureController::class, 'getPrincipale']);
+            
+            // Routes CRUD de base
+            Route::get('/', [ParametreStructureController::class, 'index']);
+            Route::post('/', [ParametreStructureController::class, 'store']);
+            Route::get('/{id}', [ParametreStructureController::class, 'show']);
+            Route::put('/{id}', [ParametreStructureController::class, 'update']);
+            Route::post('/{id}', [ParametreStructureController::class, 'update']); // Pour FormData avec _method
+            Route::delete('/{id}', [ParametreStructureController::class, 'destroy']);
         });
 
     });

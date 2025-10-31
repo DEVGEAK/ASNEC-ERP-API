@@ -66,10 +66,6 @@ php artisan hypotheses:generate --force
   # Génération personnalisée
   php artisan articles-services:generate --articles=100 --services=100
 
-
-
-
-
   # Ne générer que des articles
   php artisan articles-services:generate --articles=50 --services=0
 
@@ -87,6 +83,8 @@ php artisan hypotheses:generate --force
 php artisan create-module.php nomModule
 
 php create-module-structure.php nomdumodule
+
+php artisan db:seed --class="Asnec\Comptabilite\Database\Seeders\EntrepriseSeeder"
 
 
 # Réinitialisation complète

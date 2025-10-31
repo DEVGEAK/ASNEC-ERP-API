@@ -1,0 +1,125 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    AJOUT DU CHAMP DEVISE - ENTREPRISES                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📌 RÉSUMÉ :
+   Ajout d'un champ "devise" (ENUM) à la table entreprises avec les devises :
+   XAF, USD, EUR, GBP, CHF, CAD
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📁 FICHIERS MODIFIÉS :
+
+BACKEND (API) :
+  ✅ modules/comptabilite/src/database/migrations/
+     └─ 2025_10_30_000006_add_devise_to_entreprises_table.php (NOUVEAU)
+
+  ✅ modules/comptabilite/src/App/Models/Entreprise.php
+     └─ Ajout 'devise' dans $fillable
+
+  ✅ modules/comptabilite/src/App/Http/Requests/StoreEntrepriseRequest.php
+     └─ Règle de validation : required|string|in:XAF,USD,EUR,GBP,CHF,CAD
+
+  ✅ modules/comptabilite/src/App/Http/Requests/UpdateEntrepriseRequest.php
+     └─ Règle de validation : required|string|in:XAF,USD,EUR,GBP,CHF,CAD
+
+FRONTEND (Backoffice) :
+  ✅ app/comptabilite/utils/models/entreprise.ts
+     └─ Ajout type devise dans interface Entreprise
+     └─ Valeur par défaut : 'XAF'
+
+  ✅ app/comptabilite/pages/comptabilite/entreprises/create.vue
+     └─ Ajout sélecteur devise
+     └─ Options avec 6 devises
+
+  ✅ app/comptabilite/pages/comptabilite/entreprises/edit/[id].vue
+     └─ Ajout sélecteur devise
+     └─ Chargement de la devise existante
+
+  ✅ app/comptabilite/pages/comptabilite/entreprises/index.vue
+     └─ Nouvelle colonne "Devise" dans le tableau
+     └─ Badge bleu pour affichage
+     └─ Skeleton loader mis à jour (8 colonnes au lieu de 7)
+     └─ Recherche inclut la devise
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🚀 COMMANDES À EXÉCUTER :
+
+1. Se positionner dans le dossier API :
+   cd ASNEC-ERP-API
+
+2. Exécuter la migration :
+   php artisan migrate
+   
+   OU spécifiquement pour le module :
+   php artisan module:migrate Comptabilite
+
+3. (Optionnel) Vérifier la structure de la table :
+   php artisan tinker
+   >>> Schema::getColumnType('entreprises', 'devise');
+   >>> exit
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+💡 DEVISES DISPONIBLES :
+
+  Code  │ Libellé             │ Symbole
+  ──────┼────────────────────┼─────────
+  XAF   │ Franc CFA          │ FCFA
+  USD   │ Dollar américain   │ $
+  EUR   │ Euro               │ €
+  GBP   │ Livre sterling     │ £
+  CHF   │ Franc suisse       │ CHF
+  CAD   │ Dollar canadien    │ CAD
+
+  ⚠️  Devise par défaut : XAF (Franc CFA)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 COMPORTEMENT :
+
+  • Lors de la CRÉATION d'une entreprise :
+    → Le champ devise est OBLIGATOIRE
+    → Valeur par défaut pré-remplie : XAF
+
+  • Lors de la MODIFICATION d'une entreprise :
+    → Le champ devise est OBLIGATOIRE
+    → La devise actuelle est chargée depuis la BDD
+
+  • Dans la LISTE des entreprises :
+    → Une nouvelle colonne "Devise" s'affiche après "Raison sociale"
+    → Badge bleu avec police monospace
+    → La recherche fonctionne sur les codes de devise (ex: "USD", "EUR")
+
+  • Entreprises EXISTANTES :
+    → Reçoivent automatiquement la devise "XAF" après migration
+    → Peuvent être modifiées via l'interface
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ TESTS RÉALISÉS :
+
+  [✓] Migration créée et conforme
+  [✓] Modèle PHP mis à jour
+  [✓] Validation backend ajoutée
+  [✓] Interface TypeScript mise à jour
+  [✓] Formulaire de création mis à jour
+  [✓] Formulaire d'édition mis à jour
+  [✓] Liste avec nouvelle colonne
+  [✓] Skeleton loader avec 8 colonnes
+  [✓] Recherche incluant la devise
+  [✓] Aucune erreur de linter
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📖 DOCUMENTATION COMPLÈTE :
+   Voir le fichier : AJOUT_DEVISE_ENTREPRISES.md
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Date : 30 Octobre 2025
+Statut : ✅ PRÊT POUR PRODUCTION
+
+╚══════════════════════════════════════════════════════════════════════════════╝
+

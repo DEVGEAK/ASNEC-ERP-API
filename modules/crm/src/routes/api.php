@@ -22,6 +22,7 @@ use Asnec\Crm\App\Http\Controllers\ActiviteCrmController;
 use Asnec\Crm\App\Http\Controllers\HistoriqueLeadController;
 use Asnec\Crm\App\Http\Controllers\LeadStatistiqueController;
 use Asnec\Crm\App\Http\Controllers\CompetitorController;
+use Asnec\Crm\App\Http\Controllers\PropositionCommercialeController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -284,6 +285,27 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::get('/{id}/opportunites', [CompetitorController::class, 'opportunites']);
             Route::get('/{id}/stats', [CompetitorController::class, 'statistiques']);
             Route::post('/{id}/update-stats', [CompetitorController::class, 'updateStatistiques']);
+        });
+
+        // Routes pour les propositions commerciales (factures pro-forma)
+        Route::prefix('propositions-commerciales')->group(function () {
+            // Routes spécifiques AVANT les routes dynamiques
+            Route::get('/opportunite/{opportuniteId}', [PropositionCommercialeController::class, 'getByOpportunite']);
+            
+            // Routes CRUD de base
+            Route::get('/', [PropositionCommercialeController::class, 'index']);
+            Route::post('/', [PropositionCommercialeController::class, 'store']);
+            Route::get('/{id}', [PropositionCommercialeController::class, 'show']);
+            Route::put('/{id}', [PropositionCommercialeController::class, 'update']);
+            Route::delete('/{id}', [PropositionCommercialeController::class, 'destroy']);
+            
+            // Routes spécifiques avec ID
+            Route::post('/{id}/convert-to-facture', [PropositionCommercialeController::class, 'convertToFacture']);
+            
+            // Gestion des prestations
+            Route::post('/{propositionId}/prestations', [PropositionCommercialeController::class, 'addPrestation']);
+            Route::put('/prestations/{prestationId}', [PropositionCommercialeController::class, 'updatePrestation']);
+            Route::delete('/prestations/{prestationId}', [PropositionCommercialeController::class, 'deletePrestation']);
         });
 
     });

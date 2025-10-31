@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Authentification;
 
 use App\Http\Controllers\ApiResponse;
+use Asnec\Comptabilite\App\Models\Entreprise;
 use Asnec\Users\App\Models\TokenConfigurationLastAction;
 use Asnec\Users\App\Models\User;
 use Asnec\Users\App\Models\UserToken;
@@ -82,6 +83,9 @@ class AuthController extends ApiResponse
                 'last_action_at' => now(),
             ]);
 
+            // Récupérer l'entreprise active
+            $entreprise = Entreprise::where('actif', true)->first();
+
             return response()->json([
                 "status" => true,
                 "msg" => "Connexion réussie",
@@ -89,6 +93,7 @@ class AuthController extends ApiResponse
                     "user" => $user->load("agent.personne", "agent.departments",
                         "agent.departments", "agent.departments"),
                     "current_department" => $user->agent ? $user->agent->currentDepartment() : null,
+                    "entreprise" => $entreprise,
                     "permissions" => $user->permissionsList(),
                     "token" => $token->token
                 ]

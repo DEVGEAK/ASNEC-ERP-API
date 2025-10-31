@@ -11,6 +11,8 @@ use Asnec\Referentiels\App\Interfaces\ProtocoleInterface;
 use Asnec\Referentiels\App\Services\ProtocoleService;
 use Asnec\Referentiels\App\Interfaces\SymptomeAnalysisInterface;
 use Asnec\Referentiels\App\Services\SymptomeAnalysisService;
+use Asnec\Referentiels\App\Interfaces\IParametreStructureService;
+use Asnec\Referentiels\App\Services\ParametreStructureService;
 use Illuminate\Support\ServiceProvider;
 
 class ReferentielServiceProvider extends ServiceProvider
@@ -29,6 +31,7 @@ class ReferentielServiceProvider extends ServiceProvider
         $this->app->bind(VersionProtocoleInterface::class, VersionProtocoleService::class);
         $this->app->bind(ProtocoleInterface::class, ProtocoleService::class);
         $this->app->bind(SymptomeAnalysisInterface::class, SymptomeAnalysisService::class);
+        $this->app->bind(IParametreStructureService::class, ParametreStructureService::class);
     }
 
     /**

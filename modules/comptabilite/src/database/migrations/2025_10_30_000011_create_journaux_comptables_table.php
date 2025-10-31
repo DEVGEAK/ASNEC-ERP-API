@@ -1,0 +1,88 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('journaux_comptables', function (Blueprint $table) {
+            $table->id();
+            $table->string('identifiant', 20)->unique();
+            
+            // Références
+            $table->foreignId('entreprise_id')->constrained('entreprises')->onDelete('cascade');
+            
+            // Informations de base
+            $table->string('code', 10);
+            $table->string('libelle', 100);
+            $table->enum('type_journal', [
+                'vente',
+                'achat',
+                'banque',
+                'caisse',
+                'operations_diverses',
+                'a_nouveaux',
+                'situation',
+                'extourne'
+            ]);
+            
+            // Comptes de contrepartie
+            $table->unsignedBigInteger('compte_contrepartie_id')->nullable();
+            $table->unsignedBigInteger('compte_banque_id')->nullable();
+            
+            // Paramètres de numérotation
+            $table->string('prefixe_piece', 10)->nullable();
+            $table->integer('numero_piece_actuel')->default(1);
+            $table->string('format_numero', 50)->nullable();
+            
+            // Restrictions et validations
+            $table->boolean('autoriser_saisie_manuelle')->default(true);
+            $table->boolean('obliger_equilibre')->default(true);
+            $table->boolean('obliger_piece_justificative')->default(false);
+            
+            // Gestion des exercices
+            $table->foreignId('exercice_id')->nullable()->constrained('exercices_comptables')->onDelete('set null');
+            
+            // Paramètres d'affichage (VERSION COMPLÈTE)
+            $table->integer('ordre_affichage')->default(0);
+            $table->string('couleur', 7)->nullable();
+            $table->string('icone', 50)->nullable();
+            
+            // État
+            $table->boolean('actif')->default(true);
+            $table->boolean('cloture')->default(false);
+            
+            // Audit
+            $table->datetime('date_creation')->useCurrent();
+            $table->foreignId('cree_par')->nullable()->constrained('users')->onDelete('set null');
+            $table->datetime('date_modification')->nullable();
+            $table->foreignId('modifie_par')->nullable()->constrained('users')->onDelete('set null');
+            $table->datetime('date_cloture')->nullable();
+            $table->foreignId('cloture_par')->nullable()->constrained('users')->onDelete('set null');
+            
+            $table->timestamps();
+            
+            // Index
+            $table->unique(['entreprise_id', 'code']);
+            $table->index('entreprise_id');
+            $table->index('type_journal');
+            $table->index('actif');
+            $table->index('code');
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('journaux_comptables');
+    }
+};
+
