@@ -135,7 +135,31 @@ class SuiviRelanceTiersController extends ApiResponse
     {
         try {
             $relances = $this->suiviRelanceService->getRelancesByTiers($tiersId);
-            return $this->sendSuccessResponse("Relances du tiers", $relances);
+            
+            // S'assurer que la relation objetRelance est bien chargée et sérialisée
+            $relances->loadMissing(['objetRelance']);
+            
+            // Convertir en array pour garantir la sérialisation des relations
+            $relancesArray = $relances->map(function ($relance) {
+                $relanceArray = $relance->toArray();
+                // S'assurer que objetRelance est bien présent
+                if ($relance->objetRelance) {
+                    $relanceArray['objetRelance'] = $relance->objetRelance->toArray();
+                }
+                // Formater les dates datetime au format Y-m-d H:i:s pour éviter la conversion UTC
+                if (isset($relanceArray['date_prevue'])) {
+                    $relanceArray['date_prevue'] = $relance->date_prevue ? $relance->date_prevue->format('Y-m-d H:i:s') : null;
+                }
+                if (isset($relanceArray['date_realisee'])) {
+                    $relanceArray['date_realisee'] = $relance->date_realisee ? $relance->date_realisee->format('Y-m-d H:i:s') : null;
+                }
+                if (isset($relanceArray['prochaine_relance'])) {
+                    $relanceArray['prochaine_relance'] = $relance->prochaine_relance ? $relance->prochaine_relance->format('Y-m-d H:i:s') : null;
+                }
+                return $relanceArray;
+            });
+            
+            return $this->sendSuccessResponse("Relances du tiers", $relancesArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
@@ -145,7 +169,31 @@ class SuiviRelanceTiersController extends ApiResponse
     {
         try {
             $relances = $this->suiviRelanceService->getRelancesByLead($leadId);
-            return $this->sendSuccessResponse("Relances du lead", $relances);
+            
+            // S'assurer que la relation objetRelance est bien chargée et sérialisée
+            $relances->loadMissing(['objetRelance']);
+            
+            // Convertir en array pour garantir la sérialisation des relations
+            $relancesArray = $relances->map(function ($relance) {
+                $relanceArray = $relance->toArray();
+                // S'assurer que objetRelance est bien présent
+                if ($relance->objetRelance) {
+                    $relanceArray['objetRelance'] = $relance->objetRelance->toArray();
+                }
+                // Formater les dates datetime au format Y-m-d H:i:s pour éviter la conversion UTC
+                if (isset($relanceArray['date_prevue'])) {
+                    $relanceArray['date_prevue'] = $relance->date_prevue ? $relance->date_prevue->format('Y-m-d H:i:s') : null;
+                }
+                if (isset($relanceArray['date_realisee'])) {
+                    $relanceArray['date_realisee'] = $relance->date_realisee ? $relance->date_realisee->format('Y-m-d H:i:s') : null;
+                }
+                if (isset($relanceArray['prochaine_relance'])) {
+                    $relanceArray['prochaine_relance'] = $relance->prochaine_relance ? $relance->prochaine_relance->format('Y-m-d H:i:s') : null;
+                }
+                return $relanceArray;
+            });
+            
+            return $this->sendSuccessResponse("Relances du lead", $relancesArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
@@ -155,7 +203,31 @@ class SuiviRelanceTiersController extends ApiResponse
     {
         try {
             $relances = $this->suiviRelanceService->getRelancesByOpportunite($opportuniteId);
-            return $this->sendSuccessResponse("Relances de l'opportunité", $relances);
+            
+            // S'assurer que la relation objetRelance est bien chargée et sérialisée
+            $relances->loadMissing(['objetRelance']);
+            
+            // Convertir en array pour garantir la sérialisation des relations
+            $relancesArray = $relances->map(function ($relance) {
+                $relanceArray = $relance->toArray();
+                // S'assurer que objetRelance est bien présent
+                if ($relance->objetRelance) {
+                    $relanceArray['objetRelance'] = $relance->objetRelance->toArray();
+                }
+                // Formater les dates datetime au format Y-m-d H:i:s pour éviter la conversion UTC
+                if (isset($relanceArray['date_prevue'])) {
+                    $relanceArray['date_prevue'] = $relance->date_prevue ? $relance->date_prevue->format('Y-m-d H:i:s') : null;
+                }
+                if (isset($relanceArray['date_realisee'])) {
+                    $relanceArray['date_realisee'] = $relance->date_realisee ? $relance->date_realisee->format('Y-m-d H:i:s') : null;
+                }
+                if (isset($relanceArray['prochaine_relance'])) {
+                    $relanceArray['prochaine_relance'] = $relance->prochaine_relance ? $relance->prochaine_relance->format('Y-m-d H:i:s') : null;
+                }
+                return $relanceArray;
+            });
+            
+            return $this->sendSuccessResponse("Relances de l'opportunité", $relancesArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

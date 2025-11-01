@@ -139,7 +139,21 @@ class ActiviteCrmController extends ApiResponse
     {
         try {
             $activites = $this->activiteService->getActivitesByTiers($tiersId);
-            return $this->sendSuccessResponse("Activités du tiers", $activites);
+            
+            // S'assurer que la relation typeActivite est bien chargée et sérialisée
+            $activites->loadMissing(['typeActivite']);
+            
+            // Convertir en array pour garantir la sérialisation des relations
+            $activitesArray = $activites->map(function ($activite) {
+                $activiteArray = $activite->toArray();
+                // S'assurer que typeActivite est bien présent
+                if ($activite->typeActivite) {
+                    $activiteArray['typeActivite'] = $activite->typeActivite->toArray();
+                }
+                return $activiteArray;
+            });
+            
+            return $this->sendSuccessResponse("Activités du tiers", $activitesArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
@@ -149,7 +163,21 @@ class ActiviteCrmController extends ApiResponse
     {
         try {
             $activites = $this->activiteService->getActivitesByLead($leadId);
-            return $this->sendSuccessResponse("Activités du lead", $activites);
+            
+            // S'assurer que la relation typeActivite est bien chargée et sérialisée
+            $activites->loadMissing(['typeActivite']);
+            
+            // Convertir en array pour garantir la sérialisation des relations
+            $activitesArray = $activites->map(function ($activite) {
+                $activiteArray = $activite->toArray();
+                // S'assurer que typeActivite est bien présent
+                if ($activite->typeActivite) {
+                    $activiteArray['typeActivite'] = $activite->typeActivite->toArray();
+                }
+                return $activiteArray;
+            });
+            
+            return $this->sendSuccessResponse("Activités du lead", $activitesArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
@@ -159,7 +187,21 @@ class ActiviteCrmController extends ApiResponse
     {
         try {
             $activites = $this->activiteService->getActivitesByOpportunite($opportuniteId);
-            return $this->sendSuccessResponse("Activités de l'opportunité", $activites);
+            
+            // S'assurer que la relation typeActivite est bien chargée et sérialisée
+            $activites->loadMissing(['typeActivite']);
+            
+            // Convertir en array pour garantir la sérialisation des relations
+            $activitesArray = $activites->map(function ($activite) {
+                $activiteArray = $activite->toArray();
+                // S'assurer que typeActivite est bien présent
+                if ($activite->typeActivite) {
+                    $activiteArray['typeActivite'] = $activite->typeActivite->toArray();
+                }
+                return $activiteArray;
+            });
+            
+            return $this->sendSuccessResponse("Activités de l'opportunité", $activitesArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

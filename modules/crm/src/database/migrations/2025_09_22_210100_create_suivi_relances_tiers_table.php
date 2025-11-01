@@ -17,9 +17,9 @@ return new class extends Migration
             $table->unsignedBigInteger('objet_relance_id');
             $table->enum('priorite', ['BASSE', 'NORMALE', 'HAUTE', 'URGENTE'])->default('NORMALE');
             $table->enum('statut', ['PLANIFIE', 'REALISE', 'REPORTE', 'ANNULE'])->default('PLANIFIE');
-            $table->date('date_prevue');
-            $table->date('date_realisee')->nullable();
-            $table->date('prochaine_relance')->nullable();
+            $table->datetime('date_prevue');
+            $table->datetime('date_realisee')->nullable();
+            $table->datetime('prochaine_relance')->nullable();
             $table->enum('canal_communication', ['TEL', 'EMAIL', 'SMS', 'COURRIER', 'VISITE']);
             $table->text('contenu_echange')->nullable();
             $table->text('resultat_obtenu')->nullable();

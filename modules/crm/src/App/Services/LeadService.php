@@ -65,6 +65,10 @@ class LeadService implements LeadInterface
             });
         }
 
+        // S'assurer que les relations sont bien chargées et accessibles
+        // Recharger explicitement les relations pour garantir leur présence
+        $lead->loadMissing(['sourceLead', 'secteurActivite']);
+
         return $lead;
     }
 

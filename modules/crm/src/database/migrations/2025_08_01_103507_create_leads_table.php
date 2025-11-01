@@ -30,6 +30,8 @@ return new class extends Migration
             $table->enum('interet', ['FAIBLE', 'MOYEN', 'ELEVE'])->default('FAIBLE');
             $table->enum('etat_lead', ['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'GAGNE','PERDU','STANDBY'])->default('NOUVEAU');
             $table->integer('score')->default(0); // Score du lead (0-100)
+            $table->decimal('budget_estimatif', 15, 2)->nullable(); // Budget estimatif
+            $table->decimal('budget_valide', 15, 2)->nullable(); // Budget valide
             $table->text('note_interne')->nullable();
             $table->timestamp('date_derniere_interaction')->nullable();
             

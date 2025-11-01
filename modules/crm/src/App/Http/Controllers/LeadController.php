@@ -55,7 +55,17 @@ class LeadController extends ApiResponse
     {
         try {
             $lead = $this->leadService->getLead($id);
-            return $this->sendSuccessResponse("Lead trouvé", $lead);
+            
+            // Convertir le lead en array avec toutes les relations
+            // Laravel inclut automatiquement les relations chargées avec toArray()
+            $leadArray = $lead->toArray();
+            
+            // S'assurer explicitement que les relations sont présentes
+            // (même si elles devraient déjà être dans toArray())
+            $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
+            $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
+            
+            return $this->sendSuccessResponse("Lead trouvé", $leadArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

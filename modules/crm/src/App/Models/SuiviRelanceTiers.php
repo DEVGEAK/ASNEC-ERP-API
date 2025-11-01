@@ -16,9 +16,9 @@ class SuiviRelanceTiers extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'date_prevue' => 'date',
-        'date_realisee' => 'date',
-        'prochaine_relance' => 'date',
+        'date_prevue' => 'datetime',
+        'date_realisee' => 'datetime',
+        'prochaine_relance' => 'datetime',
     ];
 
     /**

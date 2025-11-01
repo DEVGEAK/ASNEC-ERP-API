@@ -19,6 +19,7 @@ class Lead extends Model
         'date_derniere_interaction' => 'datetime',
         'score' => 'integer',
         'type' => 'string',
+        'budget_estimatif' => 'decimal:2',
         'montant_previsionnel' => 'decimal:2',
         'montant_final' => 'decimal:2',
     ];

@@ -33,6 +33,7 @@ class StoreLeadRequest extends FormRequest
             'interet' => ['nullable', Rule::in(['FAIBLE', 'MOYEN', 'ELEVE'])],
             'etat_lead' => ['nullable', Rule::in(['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'GAGNE', 'PERDU', 'STANDBY'])],
             'score' => 'nullable|integer|min:0',
+            'budget_estimatif' => 'nullable|numeric|min:0',
             'note_interne' => 'nullable|string',
             'date_derniere_interaction' => 'nullable|date',
             'agent_ids' => 'nullable|array',
