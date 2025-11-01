@@ -28,6 +28,8 @@ class StoreEntrepriseRequest extends FormRequest
             'secteur_activite_id' => 'nullable|integer',
             'regime_fiscal' => 'nullable|string|max:50',
             'assujetti_tva' => 'boolean',
+            'assujetti_taxe_ca' => 'boolean',
+            'ca' => 'nullable|numeric|min:0',
             'actif' => 'boolean',
 
             // Identifiants fiscaux

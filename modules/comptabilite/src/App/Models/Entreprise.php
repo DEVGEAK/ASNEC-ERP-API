@@ -28,13 +28,17 @@ class Entreprise extends Model
         'secteur_activite_id',
         'regime_fiscal',
         'assujetti_tva',
+        'assujetti_taxe_ca',
+        'ca',
         'actif',
     ];
 
     protected $casts = [
         'capital_social' => 'decimal:2',
+        'ca' => 'decimal:2',
         'duree_exercice_mois' => 'integer',
         'assujetti_tva' => 'boolean',
+        'assujetti_taxe_ca' => 'boolean',
         'actif' => 'boolean',
     ];
 
