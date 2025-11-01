@@ -18,6 +18,7 @@ class Lead extends Model
     protected $casts = [
         'date_derniere_interaction' => 'datetime',
         'score' => 'integer',
+        'type' => 'string',
         'montant_previsionnel' => 'decimal:2',
         'montant_final' => 'decimal:2',
     ];

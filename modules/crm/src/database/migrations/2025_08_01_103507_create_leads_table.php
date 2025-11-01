@@ -25,6 +25,7 @@ return new class extends Migration
             $table->foreignId('secteur_activite_id')->nullable()->constrained('secteur_activites_tiers')->onDelete('set null');
             
             // Informations du lead
+            $table->enum('type', ['Particulier', 'Entreprise', 'Organisation'])->default('Particulier');
             $table->string('taille')->nullable(); // Taille de l'entreprise (TPE, PME, ETI, GE)
             $table->enum('interet', ['FAIBLE', 'MOYEN', 'ELEVE'])->default('FAIBLE');
             $table->enum('etat_lead', ['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'GAGNE','PERDU','STANDBY'])->default('NOUVEAU');

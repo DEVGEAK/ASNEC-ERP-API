@@ -24,25 +24,27 @@ use Asnec\Referentiels\App\Http\Controllers\RessourceController;
 use Asnec\Referentiels\App\Http\Controllers\TypeBesoinController;
 use Asnec\Referentiels\App\Http\Controllers\MotifUrgenceController;
 use Asnec\Referentiels\App\Http\Controllers\MotifReferenceController;
-use Asnec\Referentiels\App\Http\Controllers\TypeActiviteTiersController;
-use Asnec\Referentiels\App\Http\Controllers\SourceLeadController;
-use Asnec\Referentiels\App\Http\Controllers\SecteurActiviteTiersController;
-use Asnec\Referentiels\App\Http\Controllers\TypeRelanceTiersController;
-use Asnec\Referentiels\App\Http\Controllers\TypeNoteTiersController;
-use Asnec\Referentiels\App\Http\Controllers\PaysController;
-use Asnec\Referentiels\App\Http\Controllers\VilleController;
-use Asnec\Referentiels\App\Http\Controllers\LeadController;
-use Asnec\Referentiels\App\Http\Controllers\LeadAgentController;
+// Controllers déplacés vers le module CRM - Utiliser les controllers du module CRM
+// use Asnec\Referentiels\App\Http\Controllers\TypeActiviteTiersController;
+// use Asnec\Referentiels\App\Http\Controllers\SourceLeadController;
+// use Asnec\Referentiels\App\Http\Controllers\SecteurActiviteTiersController;
+// use Asnec\Referentiels\App\Http\Controllers\TypeRelanceTiersController;
+// use Asnec\Referentiels\App\Http\Controllers\TypeNoteTiersController;
+// use Asnec\Referentiels\App\Http\Controllers\PaysController;
+// use Asnec\Referentiels\App\Http\Controllers\VilleController;
+// use Asnec\Referentiels\App\Http\Controllers\LeadController;
+// use Asnec\Referentiels\App\Http\Controllers\LeadAgentController;
 // use Asnec\Referentiels\App\Http\Controllers\OpportuniteController; // Migré vers CRM
-use Asnec\Referentiels\App\Http\Controllers\NoteController;
+// Controllers déplacés vers le module CRM - Utiliser les controllers du module CRM
+// use Asnec\Referentiels\App\Http\Controllers\NoteController;
+// use Asnec\Referentiels\App\Http\Controllers\TiersController;
+// use Asnec\Referentiels\App\Http\Controllers\ContactTiersController;
+// use Asnec\Referentiels\App\Http\Controllers\SuiviRelanceTiersController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryArticleController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryBienServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ArticleController;
-use Asnec\Referentiels\App\Http\Controllers\TiersController;
-use Asnec\Referentiels\App\Http\Controllers\ContactTiersController;
-use Asnec\Referentiels\App\Http\Controllers\ObjetRelanceController;
-use Asnec\Referentiels\App\Http\Controllers\SuiviRelanceTiersController;
+// use Asnec\Referentiels\App\Http\Controllers\ObjetRelanceController; // Déplacé vers module CRM
 use Asnec\Referentiels\App\Http\Controllers\TypePrelevementController;
 use Asnec\Referentiels\App\Http\Controllers\ContenantController;
 use Asnec\Referentiels\App\Http\Controllers\MethodeAnalyseController;
@@ -383,88 +385,97 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::delete('/{id}', [MotifReferenceController::class, 'deleteMotifReference']);
         });
 
-        // Routes pour les types d'activités tiers
-        Route::prefix('type-activites-tiers')->group(function () {
-            Route::get('/', [TypeActiviteTiersController::class, 'getAllTypeActiviteTiers']);
-            Route::get('/{id}', [TypeActiviteTiersController::class, 'getTypeActiviteTiers']);
-            Route::post('/', [TypeActiviteTiersController::class, 'createTypeActiviteTiers']);
-            Route::put('/{id}', [TypeActiviteTiersController::class, 'updateTypeActiviteTiers']);
-            Route::delete('/{id}', [TypeActiviteTiersController::class, 'deleteTypeActiviteTiers']);
-        });
+        // Routes pour les types d'activités tiers - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/type-activites-tiers
+        // Route::prefix('type-activites-tiers')->group(function () {
+        //     Route::get('/', [TypeActiviteTiersController::class, 'getAllTypeActiviteTiers']);
+        //     Route::get('/{id}', [TypeActiviteTiersController::class, 'getTypeActiviteTiers']);
+        //     Route::post('/', [TypeActiviteTiersController::class, 'createTypeActiviteTiers']);
+        //     Route::put('/{id}', [TypeActiviteTiersController::class, 'updateTypeActiviteTiers']);
+        //     Route::delete('/{id}', [TypeActiviteTiersController::class, 'deleteTypeActiviteTiers']);
+        // });
 
-        // Routes pour les sources de leads
-        Route::prefix('source-leads')->group(function () {
-            Route::get('/', [SourceLeadController::class, 'getAllSourceLeads']);
-            Route::get('/{id}', [SourceLeadController::class, 'getSourceLead']);
-            Route::post('/', [SourceLeadController::class, 'createSourceLead']);
-            Route::put('/{id}', [SourceLeadController::class, 'updateSourceLead']);
-            Route::delete('/{id}', [SourceLeadController::class, 'deleteSourceLead']);
-        });
+        // Routes pour les sources de leads - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/source-leads
+        // Route::prefix('source-leads')->group(function () {
+        //     Route::get('/', [SourceLeadController::class, 'getAllSourceLeads']);
+        //     Route::get('/{id}', [SourceLeadController::class, 'getSourceLead']);
+        //     Route::post('/', [SourceLeadController::class, 'createSourceLead']);
+        //     Route::put('/{id}', [SourceLeadController::class, 'updateSourceLead']);
+        //     Route::delete('/{id}', [SourceLeadController::class, 'deleteSourceLead']);
+        // });
 
-        // Routes pour les secteurs d'activités tiers
-        Route::prefix('secteur-activites-tiers')->group(function () {
-            Route::get('/', [SecteurActiviteTiersController::class, 'getAllSecteurActiviteTiers']);
-            Route::get('/{id}', [SecteurActiviteTiersController::class, 'getSecteurActiviteTiers']);
-            Route::post('/', [SecteurActiviteTiersController::class, 'createSecteurActiviteTiers']);
-            Route::put('/{id}', [SecteurActiviteTiersController::class, 'updateSecteurActiviteTiers']);
-            Route::delete('/{id}', [SecteurActiviteTiersController::class, 'deleteSecteurActiviteTiers']);
-        });
+        // Routes pour les secteurs d'activités tiers - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/secteur-activites-tiers
+        // Route::prefix('secteur-activites-tiers')->group(function () {
+        //     Route::get('/', [SecteurActiviteTiersController::class, 'getAllSecteurActiviteTiers']);
+        //     Route::get('/{id}', [SecteurActiviteTiersController::class, 'getSecteurActiviteTiers']);
+        //     Route::post('/', [SecteurActiviteTiersController::class, 'createSecteurActiviteTiers']);
+        //     Route::put('/{id}', [SecteurActiviteTiersController::class, 'updateSecteurActiviteTiers']);
+        //     Route::delete('/{id}', [SecteurActiviteTiersController::class, 'deleteSecteurActiviteTiers']);
+        // });
 
-        // Routes pour les types de relance tiers
-        Route::prefix('type-relance-tiers')->group(function () {
-            Route::get('/', [TypeRelanceTiersController::class, 'getAllTypeRelanceTiers']);
-            Route::get('/{id}', [TypeRelanceTiersController::class, 'getTypeRelanceTiers']);
-            Route::post('/', [TypeRelanceTiersController::class, 'createTypeRelanceTiers']);
-            Route::put('/{id}', [TypeRelanceTiersController::class, 'updateTypeRelanceTiers']);
-            Route::delete('/{id}', [TypeRelanceTiersController::class, 'deleteTypeRelanceTiers']);
-        });
+        // Routes pour les types de relance tiers - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/type-relance-tiers
+        // Route::prefix('type-relance-tiers')->group(function () {
+        //     Route::get('/', [TypeRelanceTiersController::class, 'getAllTypeRelanceTiers']);
+        //     Route::get('/{id}', [TypeRelanceTiersController::class, 'getTypeRelanceTiers']);
+        //     Route::post('/', [TypeRelanceTiersController::class, 'createTypeRelanceTiers']);
+        //     Route::put('/{id}', [TypeRelanceTiersController::class, 'updateTypeRelanceTiers']);
+        //     Route::delete('/{id}', [TypeRelanceTiersController::class, 'deleteTypeRelanceTiers']);
+        // });
 
-        // Routes pour les types de note tiers
-        Route::prefix('type-note-tiers')->group(function () {
-            Route::get('/', [TypeNoteTiersController::class, 'getAllTypeNoteTiers']);
-            Route::get('/{id}', [TypeNoteTiersController::class, 'getTypeNoteTiers']);
-            Route::post('/', [TypeNoteTiersController::class, 'createTypeNoteTiers']);
-            Route::put('/{id}', [TypeNoteTiersController::class, 'updateTypeNoteTiers']);
-            Route::delete('/{id}', [TypeNoteTiersController::class, 'deleteTypeNoteTiers']);
-        });
+        // Routes pour les types de note tiers - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/type-note-tiers
+        // Route::prefix('type-note-tiers')->group(function () {
+        //     Route::get('/', [TypeNoteTiersController::class, 'getAllTypeNoteTiers']);
+        //     Route::get('/{id}', [TypeNoteTiersController::class, 'getTypeNoteTiers']);
+        //     Route::post('/', [TypeNoteTiersController::class, 'createTypeNoteTiers']);
+        //     Route::put('/{id}', [TypeNoteTiersController::class, 'updateTypeNoteTiers']);
+        //     Route::delete('/{id}', [TypeNoteTiersController::class, 'deleteTypeNoteTiers']);
+        // });
 
-        // Routes pour les pays
-        Route::prefix('pays')->group(function () {
-            Route::get('/', [PaysController::class, 'getAllPays']);
-            Route::get('/{id}', [PaysController::class, 'getPays']);
-            Route::post('/', [PaysController::class, 'createPays']);
-            Route::put('/{id}', [PaysController::class, 'updatePays']);
-            Route::delete('/{id}', [PaysController::class, 'deletePays']);
-        });
+        // Routes pour les pays - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/pays
+        // Route::prefix('pays')->group(function () {
+        //     Route::get('/', [PaysController::class, 'getAllPays']);
+        //     Route::get('/{id}', [PaysController::class, 'getPays']);
+        //     Route::post('/', [PaysController::class, 'createPays']);
+        //     Route::put('/{id}', [PaysController::class, 'updatePays']);
+        //     Route::delete('/{id}', [PaysController::class, 'deletePays']);
+        // });
 
-        // Routes pour les villes
-        Route::prefix('villes')->group(function () {
-            Route::get('/', [VilleController::class, 'getAllVilles']);
-            Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
-            Route::get('/{id}', [VilleController::class, 'getVille']);
-            Route::post('/', [VilleController::class, 'createVille']);
-            Route::put('/{id}', [VilleController::class, 'updateVille']);
-            Route::delete('/{id}', [VilleController::class, 'deleteVille']);
-        });
+        // Routes pour les villes - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/villes
+        // Route::prefix('villes')->group(function () {
+        //     Route::get('/', [VilleController::class, 'getAllVilles']);
+        //     Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
+        //     Route::get('/{id}', [VilleController::class, 'getVille']);
+        //     Route::post('/', [VilleController::class, 'createVille']);
+        //     Route::put('/{id}', [VilleController::class, 'updateVille']);
+        //     Route::delete('/{id}', [VilleController::class, 'deleteVille']);
+        // });
 
-        // Routes pour les leads
-        Route::prefix('leads')->group(function () {
-            Route::get('/', [LeadController::class, 'getAllLeads']);
-            Route::get('/{id}', [LeadController::class, 'getLead']);
-            Route::post('/', [LeadController::class, 'createLead']);
-            Route::put('/{id}', [LeadController::class, 'updateLead']);
-            Route::delete('/{id}', [LeadController::class, 'deleteLead']);
-            
-            // Routes spécifiques pour la gestion des agents
-            Route::post('/{id}/agents', [LeadController::class, 'assignAgents']);
-            Route::delete('/{leadId}/agents/{agentId}', [LeadController::class, 'removeAgent']);
-            Route::get('/{id}/agents', [LeadController::class, 'getLeadAgents']);
-        });
+        // Routes pour les leads - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/leads
+        // Route::prefix('leads')->group(function () {
+        //     Route::get('/', [LeadController::class, 'getAllLeads']);
+        //     Route::get('/{id}', [LeadController::class, 'getLead']);
+        //     Route::post('/', [LeadController::class, 'createLead']);
+        //     Route::put('/{id}', [LeadController::class, 'updateLead']);
+        //     Route::delete('/{id}', [LeadController::class, 'deleteLead']);
+        //     
+        //     // Routes spécifiques pour la gestion des agents
+        //     Route::post('/{id}/agents', [LeadController::class, 'assignAgents']);
+        //     Route::delete('/{leadId}/agents/{agentId}', [LeadController::class, 'removeAgent']);
+        //     Route::get('/{id}/agents', [LeadController::class, 'getLeadAgents']);
+        // });
 
-        // Routes pour les agents de leads
-        Route::prefix('lead-agents')->group(function () {
-            Route::get('/', [LeadAgentController::class, 'getAllLeadAgents']);
-        });
+        // Routes pour les agents de leads - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/lead-agents
+        // Route::prefix('lead-agents')->group(function () {
+        //     Route::get('/', [LeadAgentController::class, 'getAllLeadAgents']);
+        // });
 
         // Routes pour les opportunités - DÉSACTIVÉES - Utiliser les routes du module CRM
         // Les anciennes routes ont été migrées vers le module CRM avec plus de fonctionnalités
@@ -476,33 +487,35 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
         //     Route::delete('/{id}', [OpportuniteController::class, 'deleteOpportunite']);
         // });
 
-        // Routes pour les notes
-        Route::prefix('notes')->group(function () {
-            Route::get('/', [NoteController::class, 'getAllNotes']);
-            Route::get('/{id}', [NoteController::class, 'getNote']);
-            Route::post('/', [NoteController::class, 'createNote']);
-            Route::put('/{id}', [NoteController::class, 'updateNote']);
-            Route::delete('/{id}', [NoteController::class, 'deleteNote']);
-            
-            // Routes spécifiques pour récupérer les notes par entité
-            Route::get('/tiers/{tiersId}', [NoteController::class, 'getNotesByTiers']);
-            Route::get('/opportunite/{opportuniteId}', [NoteController::class, 'getNotesByOpportunite']);
-            Route::get('/lead/{leadId}', [NoteController::class, 'getNotesByLead']);
-        });
+        // Routes pour les notes - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/notes
+        // Route::prefix('notes')->group(function () {
+        //     Route::get('/', [NoteController::class, 'getAllNotes']);
+        //     Route::get('/{id}', [NoteController::class, 'getNote']);
+        //     Route::post('/', [NoteController::class, 'createNote']);
+        //     Route::put('/{id}', [NoteController::class, 'updateNote']);
+        //     Route::delete('/{id}', [NoteController::class, 'deleteNote']);
+        //     
+        //     // Routes spécifiques pour récupérer les notes par entité
+        //     Route::get('/tiers/{tiersId}', [NoteController::class, 'getNotesByTiers']);
+        //     Route::get('/opportunite/{opportuniteId}', [NoteController::class, 'getNotesByOpportunite']);
+        //     Route::get('/lead/{leadId}', [NoteController::class, 'getNotesByLead']);
+        // });
 
-        // Routes pour les relances
-        Route::prefix('suivi-relances-tiers')->group(function () {
-            Route::get('/', [SuiviRelanceTiersController::class, 'getAllSuiviRelances']);
-            Route::get('/{id}', [SuiviRelanceTiersController::class, 'getSuiviRelance']);
-            Route::post('/', [SuiviRelanceTiersController::class, 'createSuiviRelance']);
-            Route::put('/{id}', [SuiviRelanceTiersController::class, 'updateSuiviRelance']);
-            Route::delete('/{id}', [SuiviRelanceTiersController::class, 'deleteSuiviRelance']);
-            
-            // Routes spécifiques pour récupérer les relances par entité
-            Route::get('/tiers/{tiersId}', [SuiviRelanceTiersController::class, 'getRelancesByTiers']);
-            Route::get('/lead/{leadId}', [SuiviRelanceTiersController::class, 'getRelancesByLead']);
-            Route::get('/opportunite/{opportuniteId}', [SuiviRelanceTiersController::class, 'getRelancesByOpportunite']);
-        });
+        // Routes pour les relances - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/suivi-relances-tiers
+        // Route::prefix('suivi-relances-tiers')->group(function () {
+        //     Route::get('/', [SuiviRelanceTiersController::class, 'getAllSuiviRelances']);
+        //     Route::get('/{id}', [SuiviRelanceTiersController::class, 'getSuiviRelance']);
+        //     Route::post('/', [SuiviRelanceTiersController::class, 'createSuiviRelance']);
+        //     Route::put('/{id}', [SuiviRelanceTiersController::class, 'updateSuiviRelance']);
+        //     Route::delete('/{id}', [SuiviRelanceTiersController::class, 'deleteSuiviRelance']);
+        //     
+        //     // Routes spécifiques pour récupérer les relances par entité
+        //     Route::get('/tiers/{tiersId}', [SuiviRelanceTiersController::class, 'getRelancesByTiers']);
+        //     Route::get('/lead/{leadId}', [SuiviRelanceTiersController::class, 'getRelancesByLead']);
+        //     Route::get('/opportunite/{opportuniteId}', [SuiviRelanceTiersController::class, 'getRelancesByOpportunite']);
+        // });
 
         // Routes pour les catégories d'articles
         Route::prefix('categorie-articles')->group(function () {
@@ -558,40 +571,41 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::get('/type-usage/{typeUsage}', [ArticleController::class, 'getByTypeUsage']);
         });
 
-        // Routes pour les tiers
-        Route::prefix('tiers')->group(function () {
-            Route::get('/', [TiersController::class, 'index']);
-            Route::post('/', [TiersController::class, 'store']);
+        // Routes pour les tiers - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/tiers
+        // Route::prefix('tiers')->group(function () {
+        //     Route::get('/', [TiersController::class, 'index']);
+        //     Route::post('/', [TiersController::class, 'store']);
 
-            // Routes spécifiques pour les conversions et statuts (AVANT les routes avec {id})
-            Route::get('/clients', [TiersController::class, 'getClients']);
-            Route::get('/prospects', [TiersController::class, 'getProspects']);
-            Route::get('/fournisseurs', [TiersController::class, 'getFournisseurs']);
-            Route::get('/statistiques-conversions', [TiersController::class, 'getStatistiquesConversions']);
+        //     // Routes spécifiques pour les conversions et statuts (AVANT les routes avec {id})
+        //     Route::get('/clients', [TiersController::class, 'getClients']);
+        //     Route::get('/prospects', [TiersController::class, 'getProspects']);
+        //     Route::get('/fournisseurs', [TiersController::class, 'getFournisseurs']);
+        //     Route::get('/statistiques-conversions', [TiersController::class, 'getStatistiquesConversions']);
 
-            // Routes avec {id} spécifiques
-            Route::get('/{id}/conversions-possibles', [TiersController::class, 'getConversionsPossibles']);
-            Route::get('/{id}/historique-statuts', [TiersController::class, 'getHistoriqueStatuts']);
-            Route::post('/{id}/convertir', [TiersController::class, 'convertirTiers']);
-            Route::post('/{id}/desactiver-statut', [TiersController::class, 'desactiverStatut']);
-            Route::put('/{id}/convert-to-client', [TiersController::class, 'convertProspectToClient']);
+        //     // Routes avec {id} spécifiques
+        //     Route::get('/{id}/conversions-possibles', [TiersController::class, 'getConversionsPossibles']);
+        //     Route::get('/{id}/historique-statuts', [TiersController::class, 'getHistoriqueStatuts']);
+        //     Route::post('/{id}/convertir', [TiersController::class, 'convertirTiers']);
+        //     Route::post('/{id}/desactiver-statut', [TiersController::class, 'desactiverStatut']);
+        //     Route::put('/{id}/convert-to-client', [TiersController::class, 'convertProspectToClient']);
 
-            // Routes génériques avec {id} en dernier
-            Route::get('/{id}', [TiersController::class, 'show']);
-            Route::put('/{id}', [TiersController::class, 'update']);
-            Route::delete('/{id}', [TiersController::class, 'destroy']);
+        //     // Routes génériques avec {id} en dernier
+        //     Route::get('/{id}', [TiersController::class, 'show']);
+        //     Route::put('/{id}', [TiersController::class, 'update']);
+        //     Route::delete('/{id}', [TiersController::class, 'destroy']);
 
-            // Routes pour les contacts de tiers
-            Route::get('/{tiersId}/contacts', [ContactTiersController::class, 'index']);
-            Route::post('/{tiersId}/contacts', [ContactTiersController::class, 'store']);
-            Route::get('/{tiersId}/contacts/search', [ContactTiersController::class, 'search']);
-            Route::get('/{tiersId}/contacts/principal', [ContactTiersController::class, 'getPrincipal']);
-            Route::get('/{tiersId}/contacts/statistics', [ContactTiersController::class, 'getStatistics']);
-            Route::get('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'show']);
-            Route::put('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'update']);
-            Route::delete('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'destroy']);
-            Route::post('/{tiersId}/contacts/{contactId}/set-principal', [ContactTiersController::class, 'setPrincipal']);
-        });
+        //     // Routes pour les contacts de tiers
+        //     Route::get('/{tiersId}/contacts', [ContactTiersController::class, 'index']);
+        //     Route::post('/{tiersId}/contacts', [ContactTiersController::class, 'store']);
+        //     Route::get('/{tiersId}/contacts/search', [ContactTiersController::class, 'search']);
+        //     Route::get('/{tiersId}/contacts/principal', [ContactTiersController::class, 'getPrincipal']);
+        //     Route::get('/{tiersId}/contacts/statistics', [ContactTiersController::class, 'getStatistics']);
+        //     Route::get('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'show']);
+        //     Route::put('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'update']);
+        //     Route::delete('/{tiersId}/contacts/{contactId}', [ContactTiersController::class, 'destroy']);
+        //     Route::post('/{tiersId}/contacts/{contactId}/set-principal', [ContactTiersController::class, 'setPrincipal']);
+        // });
 
         // Routes pour les types de prélèvement
         Route::prefix('type-prelevements')->group(function () {
@@ -691,61 +705,65 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::delete('/{id}', [EquipementController::class, 'destroy']);
         });
 
-        // Routes pour les objets de relance
-        Route::prefix('objet-relances')->group(function () {
-            Route::get('/', [ObjetRelanceController::class, 'index']);
-            Route::post('/', [ObjetRelanceController::class, 'store']);
+        // Routes pour les objets de relance - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/objet-relances
+        // Route::prefix('objet-relances')->group(function () {
+        //     Route::get('/', [ObjetRelanceController::class, 'index']);
+        //     Route::post('/', [ObjetRelanceController::class, 'store']);
 
-            // Routes spécifiques aux objets de relance (AVANT les routes avec {id})
-            Route::get('/active', [ObjetRelanceController::class, 'getActive']);
-            Route::get('/statistics', [ObjetRelanceController::class, 'getStatistics']);
-            Route::put('/{id}/toggle-status', [ObjetRelanceController::class, 'toggleStatus']);
+        //     // Routes spécifiques aux objets de relance (AVANT les routes avec {id})
+        //     Route::get('/active', [ObjetRelanceController::class, 'getActive']);
+        //     Route::get('/statistics', [ObjetRelanceController::class, 'getStatistics']);
+        //     Route::put('/{id}/toggle-status', [ObjetRelanceController::class, 'toggleStatus']);
 
-            // Routes avec {id} en dernier
-            Route::get('/{id}', [ObjetRelanceController::class, 'show']);
-            Route::put('/{id}', [ObjetRelanceController::class, 'update']);
-            Route::delete('/{id}', [ObjetRelanceController::class, 'destroy']);
-        });
+        //     // Routes avec {id} en dernier
+        //     Route::get('/{id}', [ObjetRelanceController::class, 'show']);
+        //     Route::put('/{id}', [ObjetRelanceController::class, 'update']);
+        //     Route::delete('/{id}', [ObjetRelanceController::class, 'destroy']);
+        // });
 
-        // Routes pour les suivis de relances (dans le contexte des tiers)
-        Route::prefix('tiers/{tiersId}/relances')->group(function () {
-            Route::get('/', [SuiviRelanceTiersController::class, 'index']);
-            Route::post('/', [SuiviRelanceTiersController::class, 'store']);
-            Route::get('/search', [SuiviRelanceTiersController::class, 'search']);
-            Route::get('/statistics', [SuiviRelanceTiersController::class, 'getStatistics']);
-            Route::get('/statut/{statut}', [SuiviRelanceTiersController::class, 'getByStatut']);
-            Route::get('/{suiviId}', [SuiviRelanceTiersController::class, 'show']);
-            Route::put('/{suiviId}', [SuiviRelanceTiersController::class, 'update']);
-            Route::delete('/{suiviId}', [SuiviRelanceTiersController::class, 'destroy']);
-            Route::post('/{suiviId}/realiser', [SuiviRelanceTiersController::class, 'marquerRealise']);
-            Route::post('/{suiviId}/reporter', [SuiviRelanceTiersController::class, 'reporter']);
-        });
+        // Routes pour les suivis de relances (dans le contexte des tiers) - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/tiers/{tiersId}/relances
+        // Route::prefix('tiers/{tiersId}/relances')->group(function () {
+        //     Route::get('/', [SuiviRelanceTiersController::class, 'index']);
+        //     Route::post('/', [SuiviRelanceTiersController::class, 'store']);
+        //     Route::get('/search', [SuiviRelanceTiersController::class, 'search']);
+        //     Route::get('/statistics', [SuiviRelanceTiersController::class, 'getStatistics']);
+        //     Route::get('/statut/{statut}', [SuiviRelanceTiersController::class, 'getByStatut']);
+        //     Route::get('/{suiviId}', [SuiviRelanceTiersController::class, 'show']);
+        //     Route::put('/{suiviId}', [SuiviRelanceTiersController::class, 'update']);
+        //     Route::delete('/{suiviId}', [SuiviRelanceTiersController::class, 'destroy']);
+        //     Route::post('/{suiviId}/realiser', [SuiviRelanceTiersController::class, 'marquerRealise']);
+        //     Route::post('/{suiviId}/reporter', [SuiviRelanceTiersController::class, 'reporter']);
+        // });
 
-        // Routes pour les activités CRM globales
-        Route::prefix('activites-crm')->group(function () {
-            Route::get('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getAllActivites']);
-            Route::get('/{id}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivite']);
-            Route::post('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'createActivite']);
-            Route::put('/{id}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'updateActivite']);
-            Route::delete('/{id}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'deleteActivite']);
+        // Routes pour les activités CRM globales - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/activites
+        // Route::prefix('activites-crm')->group(function () {
+        //     Route::get('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getAllActivites']);
+        //     Route::get('/{id}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivite']);
+        //     Route::post('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'createActivite']);
+        //     Route::put('/{id}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'updateActivite']);
+        //     Route::delete('/{id}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'deleteActivite']);
 
-            // Routes spécifiques pour récupérer les activités par entité
-            Route::get('/tiers/{tiersId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivitesByTiers']);
-            Route::get('/lead/{leadId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivitesByLead']);
-            Route::get('/opportunite/{opportuniteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivitesByOpportunite']);
-        });
+        //     // Routes spécifiques pour récupérer les activités par entité
+        //     Route::get('/tiers/{tiersId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivitesByTiers']);
+        //     Route::get('/lead/{leadId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivitesByLead']);
+        //     Route::get('/opportunite/{opportuniteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getActivitesByOpportunite']);
+        // });
 
-        // Routes pour les activités CRM dans le contexte des tiers
-        Route::prefix('tiers/{tiersId}/activites')->group(function () {
-            Route::get('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'index']);
-            Route::post('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'store']);
-            Route::get('/search', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'search']);
-            Route::get('/statistics', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getStatistics']);
-            Route::get('/statut/{statut}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getByStatut']);
-            Route::get('/{activiteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'show']);
-            Route::put('/{activiteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'update']);
-            Route::delete('/{activiteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'destroy']);
-        });
+        // Routes pour les activités CRM dans le contexte des tiers - DÉPLACÉES VERS MODULE CRM
+        // Utiliser les routes du module CRM : /api/v1/crm/tiers/{tiersId}/activites
+        // Route::prefix('tiers/{tiersId}/activites')->group(function () {
+        //     Route::get('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'index']);
+        //     Route::post('/', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'store']);
+        //     Route::get('/search', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'search']);
+        //     Route::get('/statistics', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getStatistics']);
+        //     Route::get('/statut/{statut}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'getByStatut']);
+        //     Route::get('/{activiteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'show']);
+        //     Route::put('/{activiteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'update']);
+        //     Route::delete('/{activiteId}', [\Asnec\Referentiels\App\Http\Controllers\ActiviteCrmController::class, 'destroy']);
+        // });
 
         // Routes pour les types de tickets
         Route::prefix('type-tickets')->group(function () {
