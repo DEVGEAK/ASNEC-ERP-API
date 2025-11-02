@@ -161,6 +161,28 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
     }
 
     /**
+     * Obtenir les statistiques par type
+     */
+    public function getStatistiquesByType(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+
+        $stats = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
+            ->select('type', DB::raw('count(*) as total'))
+            ->groupBy('type')
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'type' => $item->type,
+                    'total' => $item->total,
+                    'label' => $item->type // Particulier, Entreprise, Organisation
+                ];
+            });
+
+        return $stats->toArray();
+    }
+
+    /**
      * Obtenir le taux de conversion
      */
     public function getTauxConversion(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
@@ -205,5 +227,274 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
         ];
 
         return $labels[$etat] ?? $etat;
+    }
+
+    /**
+     * ========================================
+     * INDICATEURS DE QUALIFICATION ET ENGAGEMENT
+     * ========================================
+     */
+
+    /**
+     * Obtenir les indicateurs de qualification et engagement
+     */
+    public function getIndicateursQualification(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+        $query = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']]);
+
+        $total = (clone $query)->count();
+        $qualifies = (clone $query)->where('etat_lead', 'QUALIFIE')->count();
+        $fortInteret = (clone $query)->where('interet', 'ELEVE')->count();
+
+        // Score moyen
+        $scoreMoyen = (clone $query)->avg('score') ?? 0;
+
+        // Ratio activités réalisées / planifiées
+        $stats = (clone $query)
+            ->select(DB::raw('
+                AVG(CASE
+                    WHEN nombre_activite_planifie > 0
+                    THEN (nombre_activite_realise * 100.0 / nombre_activite_planifie)
+                    ELSE 0
+                END) as ratio_activites
+            '))
+            ->first();
+
+        // Temps moyen de qualification (en jours)
+        $tempsQualification = (clone $query)
+            ->whereNotNull('date_qualifie')
+            ->select(DB::raw('AVG(DATEDIFF(date_qualifie, created_at)) as temps_moyen'))
+            ->first()
+            ->temps_moyen ?? 0;
+
+        return [
+            'total_leads' => $total,
+            'taux_qualifies' => $total > 0 ? round(($qualifies / $total) * 100, 2) : 0,
+            'score_moyen' => round($scoreMoyen, 2),
+            'taux_fort_interet' => $total > 0 ? round(($fortInteret / $total) * 100, 2) : 0,
+            'ratio_activites' => round($stats->ratio_activites ?? 0, 2),
+            'temps_moyen_qualification_jours' => round($tempsQualification, 1),
+        ];
+    }
+
+    /**
+     * ========================================
+     * INDICATEURS DE CONVERSION
+     * ========================================
+     */
+
+    /**
+     * Obtenir les indicateurs de conversion
+     */
+    public function getIndicateursConversion(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+        $query = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']]);
+
+        $total = (clone $query)->count();
+        $gagnes = (clone $query)->where('etat_lead', 'GAGNE')->count();
+        $perdus = (clone $query)->where('etat_lead', 'PERDU')->count();
+
+        // Montant moyen validé pour leads gagnés
+        $montantMoyenValide = (clone $query)
+            ->where('etat_lead', 'GAGNE')
+            ->avg('budget_valide') ?? 0;
+
+        // Nombre total de propositions émises
+        $totalPropositions = (clone $query)->sum('nombre_proposition_effectuee');
+
+        // Délai moyen de conversion (en jours)
+        $delaiConversion = (clone $query)
+            ->whereNotNull('date_gagne')
+            ->select(DB::raw('AVG(DATEDIFF(date_gagne, created_at)) as delai_moyen'))
+            ->first()
+            ->delai_moyen ?? 0;
+
+        return [
+            'total_leads' => $total,
+            'taux_conversion' => $total > 0 ? round(($gagnes / $total) * 100, 2) : 0,
+            'taux_perte' => $total > 0 ? round(($perdus / $total) * 100, 2) : 0,
+            'montant_moyen_valide' => round($montantMoyenValide, 2),
+            'total_propositions' => $totalPropositions,
+            'delai_moyen_conversion_jours' => round($delaiConversion, 1),
+        ];
+    }
+
+    /**
+     * ========================================
+     * INDICATEURS DE SUIVI ET RELANCE
+     * ========================================
+     */
+
+    /**
+     * Obtenir les indicateurs de suivi et relance
+     */
+    public function getIndicateursSuiviRelance(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+        $query = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']]);
+
+        // Taux de relance effectuée
+        $stats = (clone $query)
+            ->select(DB::raw('
+                SUM(nombre_relance_planifie) as total_planifie,
+                SUM(nombre_relance_realise) as total_realise,
+                SUM(nombre_activite_planifie) as activites_planifiees,
+                SUM(nombre_activite_realise) as activites_realisees,
+                SUM(nombre_proposition_effectuee) as propositions
+            '))
+            ->first();
+
+        $tauxRelance = $stats->total_planifie > 0
+            ? round(($stats->total_realise / $stats->total_planifie) * 100, 2)
+            : 0;
+
+        $tauxActivite = $stats->activites_planifiees > 0
+            ? round(($stats->activites_realisees / $stats->activites_planifiees) * 100, 2)
+            : 0;
+
+        // Délai moyen entre interactions (en jours)
+        $delaiInteraction = (clone $query)
+            ->whereNotNull('date_derniere_interaction')
+            ->select(DB::raw('AVG(DATEDIFF(NOW(), date_derniere_interaction)) as delai_moyen'))
+            ->first()
+            ->delai_moyen ?? 0;
+
+        // Leads sans interaction récente (> 30 jours)
+        $sansSuivi = (clone $query)
+            ->whereNotNull('date_derniere_interaction')
+            ->where(DB::raw('DATEDIFF(NOW(), date_derniere_interaction)'), '>', 30)
+            ->count();
+
+        // Ratio propositions / relances
+        $ratioPropositionsRelances = $stats->total_realise > 0
+            ? round($stats->propositions / $stats->total_realise, 2)
+            : 0;
+
+        return [
+            'taux_relance_effectuee' => $tauxRelance,
+            'taux_activite_realisee' => $tauxActivite,
+            'delai_moyen_entre_interactions_jours' => round($delaiInteraction, 1),
+            'leads_sans_interaction_30j' => $sansSuivi,
+            'ratio_propositions_relances' => $ratioPropositionsRelances,
+            'total_relances_planifiees' => $stats->total_planifie,
+            'total_relances_realisees' => $stats->total_realise,
+            'total_propositions' => $stats->propositions,
+        ];
+    }
+
+    /**
+     * ========================================
+     * INDICATEURS DE PIPELINE ET VALEUR
+     * ========================================
+     */
+
+    /**
+     * Obtenir les indicateurs de pipeline et valeur
+     */
+    public function getIndicateursPipeline(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+        $query = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']]);
+
+        // Valeur potentielle pipeline (leads non perdus)
+        $valeurPotentielle = (clone $query)
+            ->where('etat_lead', '!=', 'PERDU')
+            ->sum('budget_estimatif');
+
+        // Valeur réelle pipeline (leads gagnés)
+        $valeurReelle = (clone $query)
+            ->where('etat_lead', 'GAGNE')
+            ->sum('budget_valide');
+
+        // Durée moyenne dans le pipeline
+        $dureeStats = (clone $query)
+            ->select(DB::raw('
+                AVG(CASE
+                    WHEN date_gagne IS NOT NULL THEN DATEDIFF(date_gagne, created_at)
+                    WHEN date_perdu IS NOT NULL THEN DATEDIFF(date_perdu, created_at)
+                    ELSE NULL
+                END) as duree_moyenne
+            '))
+            ->first();
+
+        return [
+            'valeur_potentielle_pipeline' => round($valeurPotentielle, 2),
+            'valeur_reelle_pipeline' => round($valeurReelle, 2),
+            'duree_moyenne_pipeline_jours' => round($dureeStats->duree_moyenne ?? 0, 1),
+        ];
+    }
+
+    /**
+     * Obtenir le taux de conversion par source
+     */
+    public function getTauxConversionParSource(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+
+        $stats = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
+            ->select(
+                'source_leads_id',
+                DB::raw('COUNT(*) as total'),
+                DB::raw('SUM(CASE WHEN etat_lead = "GAGNE" THEN 1 ELSE 0 END) as gagnes')
+            )
+            ->with('sourceLead:id,name')
+            ->groupBy('source_leads_id')
+            ->get()
+            ->map(function ($item) {
+                $tauxConversion = $item->total > 0 ? round(($item->gagnes / $item->total) * 100, 2) : 0;
+                return [
+                    'source_id' => $item->source_leads_id,
+                    'source_nom' => $item->sourceLead->name ?? 'Non définie',
+                    'total' => $item->total,
+                    'gagnes' => $item->gagnes,
+                    'taux_conversion' => $tauxConversion,
+                ];
+            });
+
+        return $stats->toArray();
+    }
+
+    /**
+     * Obtenir le taux de perte par raison
+     */
+    public function getTauxPerteParRaison(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+
+        $stats = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
+            ->where('etat_lead', 'PERDU')
+            ->select(
+                'raison_perte_id',
+                DB::raw('COUNT(*) as total')
+            )
+            ->with('raisonPerte:id,name')
+            ->groupBy('raison_perte_id')
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'raison_id' => $item->raison_perte_id,
+                    'raison_nom' => $item->raisonPerte->name ?? 'Non définie',
+                    'total' => $item->total,
+                ];
+            });
+
+        return $stats->toArray();
+    }
+
+    /**
+     * Obtenir tous les indicateurs avancés en une seule requête
+     */
+    public function getIndicateursAvances(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        return [
+            'qualification' => $this->getIndicateursQualification($periode, $dateDebut, $dateFin),
+            'conversion' => $this->getIndicateursConversion($periode, $dateDebut, $dateFin),
+            'suivi_relance' => $this->getIndicateursSuiviRelance($periode, $dateDebut, $dateFin),
+            'pipeline' => $this->getIndicateursPipeline($periode, $dateDebut, $dateFin),
+            'conversion_par_source' => $this->getTauxConversionParSource($periode, $dateDebut, $dateFin),
+            'perte_par_raison' => $this->getTauxPerteParRaison($periode, $dateDebut, $dateFin),
+        ];
     }
 }

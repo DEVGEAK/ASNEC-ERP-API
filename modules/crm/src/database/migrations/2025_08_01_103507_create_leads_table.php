@@ -26,7 +26,7 @@ return new class extends Migration
             
             // Informations du lead
             $table->enum('type', ['Particulier', 'Entreprise', 'Organisation'])->default('Particulier');
-            $table->string('taille')->nullable(); // Taille de l'entreprise (TPE, PME, ETI, GE)
+            $table->string('taille')->nullable(); // Taille de l'entreprise (1-5, 6-10, 11-20, 20-50, 51-100, 101 +)
             $table->enum('interet', ['FAIBLE', 'MOYEN', 'ELEVE'])->default('FAIBLE');
             $table->enum('etat_lead', ['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'GAGNE','PERDU','STANDBY'])->default('NOUVEAU');
             $table->integer('score')->default(0); // Score du lead (0-100)
@@ -34,7 +34,28 @@ return new class extends Migration
             $table->decimal('budget_valide', 15, 2)->nullable(); // Budget valide
             $table->text('note_interne')->nullable();
             $table->timestamp('date_derniere_interaction')->nullable();
+            //date qualifié
+            $table->timestamp('date_qualifie')->nullable();
+            //date proposition
+            $table->timestamp('date_proposition')->nullable();
+            //date gagné
+            $table->timestamp('date_gagne')->nullable();
+            //date perdu
+            $table->timestamp('date_perdu')->nullable();
+            //date standby
+            $table->timestamp('date_standby')->nullable();
+
+            // Ajouter raison_perte_id
+            $table->foreignId('raison_perte_id')->nullable()->after('etat_lead')->constrained('raison_perte')->onDelete('set null');
             
+            // Ajouter les champs de statistiques
+            $table->unsignedInteger('nombre_relance_planifie')->default(0)->after('date_derniere_interaction');
+            $table->unsignedInteger('nombre_relance_realise')->default(0)->after('nombre_relance_planifie');
+            $table->unsignedInteger('nombre_activite_planifie')->default(0)->after('nombre_relance_realise');
+            $table->unsignedInteger('nombre_activite_realise')->default(0)->after('nombre_activite_planifie');
+            $table->unsignedInteger('nombre_proposition_effectuee')->default(0)->after('nombre_activite_realise');
+            
+
             // Audit
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();

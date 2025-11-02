@@ -20,7 +20,7 @@ return [
         ],
         'email' => [
             'enabled' => env('EMAIL_ENABLED', true),
-            'default_provider' => env('EMAIL_DEFAULT_PROVIDER', 'smtp'),
+            'default_provider' => env('EMAIL_DEFAULT_PROVIDER', 'brevo'),
             'queue' => env('EMAIL_QUEUE', 'email'),
         ],
         'push' => [
@@ -129,12 +129,36 @@ return [
     | Fournisseurs Email
     |--------------------------------------------------------------------------
     */
-    /*'email_providers' => [
+    'email_providers' => [
+        'brevo' => [
+            'name' => 'Brevo',
+            'class' => \Asnec\Communication\App\Services\Providers\Email\BrevoProvider::class,
+            'enabled' => env('BREVO_ENABLED', true),
+            'priority' => 1,
+            'config' => [
+                'api_key' => env('BREVO_API_KEY', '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'),
+                'from_address' => env('BREVO_FROM_ADDRESS', 'noreply@asnec.cg'),
+                'from_name' => env('BREVO_FROM_NAME', 'ASNEC ERP'),
+                'reply_to' => env('BREVO_REPLY_TO'),
+                'timeout' => 30,
+                'track_opens' => true,
+                'track_clicks' => true,
+            ],
+            'supports' => ['email', 'attachments', 'templates', 'tracking', 'bulk', 'webhooks'],
+            'limits' => [
+                'per_minute' => 100,
+                'per_hour' => 3000,
+                'per_day' => 10000,
+                'max_attachments' => 10,
+                'max_attachment_size' => 25 * 1024 * 1024, // 25MB
+            ]
+        ],
+
         'smtp' => [
             'name' => 'SMTP',
-            'class' => \Modules\Communication\Services\Providers\Email\SmtpProvider::class,
-            'enabled' => env('MAIL_SMTP_ENABLED', true),
-            'priority' => 1,
+            'class' => \Asnec\Communication\App\Services\Providers\Email\SmtpProvider::class,
+            'enabled' => env('MAIL_SMTP_ENABLED', false),
+            'priority' => 2,
             'config' => [
                 'host' => env('MAIL_HOST'),
                 'port' => env('MAIL_PORT', 587),
@@ -142,7 +166,7 @@ return [
                 'password' => env('MAIL_PASSWORD'),
                 'encryption' => env('MAIL_ENCRYPTION', 'tls'),
                 'from_address' => env('MAIL_FROM_ADDRESS'),
-                'from_name' => env('MAIL_FROM_NAME', 'Hôpital'),
+                'from_name' => env('MAIL_FROM_NAME', 'ASNEC ERP'),
             ],
             'supports' => ['email', 'attachments'],
             'limits' => [
@@ -151,45 +175,7 @@ return [
                 'per_day' => 5000,
             ]
         ],
-
-        'sendgrid' => [
-            'name' => 'SendGrid',
-            'class' => \Modules\Communication\Services\Providers\Email\SendGridProvider::class,
-            'enabled' => env('SENDGRID_ENABLED', false),
-            'priority' => 2,
-            'config' => [
-                'api_key' => env('SENDGRID_API_KEY'),
-                'from_address' => env('SENDGRID_FROM_ADDRESS'),
-                'from_name' => env('SENDGRID_FROM_NAME', 'Hôpital'),
-            ],
-            'supports' => ['email', 'templates', 'tracking'],
-            'limits' => [
-                'per_minute' => 200,
-                'per_hour' => 10000,
-                'per_day' => 100000,
-            ]
-        ],
-
-        'mailgun' => [
-            'name' => 'Mailgun',
-            'class' => \Modules\Communication\Services\Providers\Email\MailgunProvider::class,
-            'enabled' => env('MAILGUN_ENABLED', false),
-            'priority' => 3,
-            'config' => [
-                'domain' => env('MAILGUN_DOMAIN'),
-                'secret' => env('MAILGUN_SECRET'),
-                'endpoint' => env('MAILGUN_ENDPOINT', 'api.mailgun.net'),
-                'from_address' => env('MAILGUN_FROM_ADDRESS'),
-                'from_name' => env('MAILGUN_FROM_NAME', 'Hôpital'),
-            ],
-            'supports' => ['email', 'tracking', 'analytics'],
-            'limits' => [
-                'per_minute' => 150,
-                'per_hour' => 8000,
-                'per_day' => 80000,
-            ]
-        ],
-    ],*/
+    ],
 
     /*
     |--------------------------------------------------------------------------

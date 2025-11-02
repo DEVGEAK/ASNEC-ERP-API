@@ -5,6 +5,7 @@ namespace Asnec\Crm\App\Services;
 use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\SuiviRelanceTiersInterface;
 use Asnec\Crm\App\Models\SuiviRelanceTiers;
+use Asnec\Crm\App\Models\Lead;
 use Illuminate\Support\Facades\DB;
 
 class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
@@ -44,6 +45,19 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
             ]);
 
             $relance = SuiviRelanceTiers::create($relanceData);
+            
+            // Incrémenter les compteurs du lead si la relance est associée à un lead
+            if (isset($data['lead_id']) && $data['lead_id']) {
+                $lead = Lead::find($data['lead_id']);
+                if ($lead) {
+                    if ($relance->statut === 'PLANIFIE') {
+                        $lead->increment('nombre_relance_planifie');
+                    } elseif ($relance->statut === 'REALISE') {
+                        $lead->increment('nombre_relance_realise');
+                    }
+                }
+            }
+            
             DB::commit();
 
             return $relance->load([
@@ -64,12 +78,40 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
         DB::beginTransaction();
         try {
             $relance = SuiviRelanceTiers::findOrFail($id);
+            $oldStatut = $relance->statut;
+            $oldLeadId = $relance->lead_id;
+            $newLeadId = $data['lead_id'] ?? $relance->lead_id;
             
             $updateData = array_merge($data, [
                 'updated_by' => $this->getAuthenticatedUserId(),
             ]);
 
             $relance->update($updateData);
+            
+            // Gérer les changements de statut pour les leads
+            $leadId = $newLeadId ?? $oldLeadId;
+            if ($leadId) {
+                $lead = Lead::find($leadId);
+                if ($lead) {
+                    // Si le statut a changé
+                    if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
+                        // Décrémenter l'ancien statut
+                        if ($oldStatut === 'PLANIFIE') {
+                            $lead->decrement('nombre_relance_planifie');
+                        } elseif ($oldStatut === 'REALISE') {
+                            $lead->decrement('nombre_relance_realise');
+                        }
+                        
+                        // Incrémenter le nouveau statut
+                        if ($data['statut'] === 'PLANIFIE') {
+                            $lead->increment('nombre_relance_planifie');
+                        } elseif ($data['statut'] === 'REALISE') {
+                            $lead->increment('nombre_relance_realise');
+                        }
+                    }
+                }
+            }
+            
             DB::commit();
 
             return $relance->fresh([

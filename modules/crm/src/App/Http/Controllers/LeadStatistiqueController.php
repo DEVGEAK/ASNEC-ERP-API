@@ -38,6 +38,7 @@ class LeadStatistiqueController extends ApiResponse
             $statistiquesParEtat = $this->statistiqueService->getStatistiquesByEtat($periode, $dateDebut, $dateFin);
             $statistiquesParSource = $this->statistiqueService->getStatistiquesBySource($periode, $dateDebut, $dateFin);
             $statistiquesParSecteur = $this->statistiqueService->getStatistiquesBySecteur($periode, $dateDebut, $dateFin);
+            $statistiquesParType = $this->statistiqueService->getStatistiquesByType($periode, $dateDebut, $dateFin);
             $tauxConversion = $this->statistiqueService->getTauxConversion($periode, $dateDebut, $dateFin);
 
             $data = [
@@ -45,6 +46,7 @@ class LeadStatistiqueController extends ApiResponse
                 'par_etat' => $statistiquesParEtat,
                 'par_source' => $statistiquesParSource,
                 'par_secteur' => $statistiquesParSecteur,
+                'par_type' => $statistiquesParType,
                 'conversion' => $tauxConversion,
             ];
 
@@ -135,6 +137,34 @@ class LeadStatistiqueController extends ApiResponse
             return $this->sendSuccessResponse("Taux de conversion", $stats);
         } catch (Exception $e) {
             Log::error("LeadStatistiqueController::getTauxConversion - Erreur", [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Obtenir tous les indicateurs avancés (qualification, conversion, suivi, pipeline)
+     */
+    public function getIndicateursAvances(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $request->validate([
+                'periode' => 'required|in:today,week,month,year,last_year,custom',
+                'date_debut' => 'nullable|date',
+                'date_fin' => 'nullable|date|after_or_equal:date_debut',
+            ]);
+
+            $periode = $request->input('periode', 'month');
+            $dateDebut = $request->input('date_debut');
+            $dateFin = $request->input('date_fin');
+
+            $indicateurs = $this->statistiqueService->getIndicateursAvances($periode, $dateDebut, $dateFin);
+
+            return $this->sendSuccessResponse("Indicateurs avancés récupérés avec succès", $indicateurs);
+        } catch (Exception $e) {
+            Log::error("LeadStatistiqueController::getIndicateursAvances - Erreur", [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);

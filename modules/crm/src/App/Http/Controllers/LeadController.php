@@ -35,12 +35,45 @@ class LeadController extends ApiResponse
     public function getAllLeads(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("LeadController::getAllLeads - Début");
             $leads = $this->leadService->getAllLeads();
-            Log::info("LeadController::getAllLeads - Succès", ['count' => $leads->count()]);
             return $this->sendSuccessResponse("Liste des leads", $leads);
         } catch (Exception $e) {
-            Log::error("LeadController::getAllLeads - Erreur", [
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Récupérer les leads avec pagination et filtres avancés
+     */
+    public function getLeadsFiltered(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'search',
+                'source_leads_id',
+                'secteur_activite_id',
+                'type',
+                'taille',
+                'interet',
+                'etat_lead',
+                'score_min',
+                'score_max',
+                'budget_estimatif_min',
+                'budget_estimatif_max',
+                'budget_valide_min',
+                'budget_valide_max',
+                'date_start',
+                'date_end',
+                'sort_by',
+                'sort_order'
+            ]);
+
+            $perPage = $request->input('per_page', 20);
+            $leads = $this->leadService->getLeadsWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse("Liste des leads filtrés", $leads);
+        } catch (Exception $e) {
+            Log::error("LeadController::getLeadsFiltered - Erreur", [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);
@@ -235,15 +268,24 @@ class LeadController extends ApiResponse
             $request->validate([
                 'etat_lead' => 'required|in:NOUVEAU,QUALIFIE,PROPOSITION,GAGNE,PERDU,STANDBY',
                 'raison' => 'nullable|string',
+                'raison_perte_id' => 'nullable|exists:raison_perte,id',
             ]);
 
             $lead = $this->leadService->getLead($id);
             $ancienEtat = $lead->etat_lead;
 
-            // Mettre à jour l'état
-            $lead = $this->leadService->updateLead([
+            // Préparer les données de mise à jour
+            $updateData = [
                 'etat_lead' => $request->etat_lead
-            ], $id);
+            ];
+
+            // Si l'état est PERDU et raison_perte_id est fourni, l'ajouter
+            if ($request->etat_lead === 'PERDU' && $request->has('raison_perte_id')) {
+                $updateData['raison_perte_id'] = $request->raison_perte_id;
+            }
+
+            // Mettre à jour l'état
+            $lead = $this->leadService->updateLead($updateData, $id);
 
             // Créer l'historique avec la nouvelle structure
             $description = "État changé de {$ancienEtat} à {$request->etat_lead}";

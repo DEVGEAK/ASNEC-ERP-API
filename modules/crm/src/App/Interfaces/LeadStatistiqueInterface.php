@@ -35,6 +35,26 @@ interface LeadStatistiqueInterface
     public function getStatistiquesBySource(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array;
 
     /**
+     * Obtenir les statistiques par secteur d'activité
+     *
+     * @param string $periode
+     * @param string|null $dateDebut
+     * @param string|null $dateFin
+     * @return array
+     */
+    public function getStatistiquesBySecteur(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array;
+
+    /**
+     * Obtenir les statistiques par type
+     *
+     * @param string $periode
+     * @param string|null $dateDebut
+     * @param string|null $dateFin
+     * @return array
+     */
+    public function getStatistiquesByType(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array;
+
+    /**
      * Obtenir le taux de conversion
      *
      * @param string $periode

@@ -17,6 +17,8 @@ class LeadService implements LeadInterface
 
     public function getAllLeads()
     {
+        // Par défaut, masquer uniquement les leads PERDU
+        // Ils ne s'afficheront que via filtres/recherche
         return Lead::with([
             'sourceLead',
             'secteurActivite',
@@ -26,8 +28,152 @@ class LeadService implements LeadInterface
             'updated_by',
             'delete_by'
         ])
+        ->where('etat_lead', '!=', 'PERDU')
+        ->orderByRaw("CASE 
+            WHEN interet = 'ELEVE' THEN 1 
+            WHEN interet = 'MOYEN' THEN 2 
+            WHEN interet = 'FAIBLE' THEN 3 
+            ELSE 4 
+        END")
         ->orderBy('created_at', 'desc')
         ->get();
+    }
+
+    /**
+     * Récupérer les leads avec pagination et filtres avancés
+     *
+     * @param array $filters
+     * @param int $perPage
+     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
+     */
+    public function getLeadsWithFilters(array $filters = [], int $perPage = 20)
+    {
+        $query = Lead::with([
+            'sourceLead',
+            'secteurActivite',
+            'agents.personne',
+            'leadsAgents.agent.personne',
+            'created_by',
+            'updated_by',
+            'delete_by'
+        ]);
+
+        // Exclure les leads PERDU par défaut sauf si explicitement demandé dans les filtres
+        // Si etat_lead est défini et contient PERDU, on l'inclut
+        // Si etat_lead est défini mais ne contient pas PERDU, on l'exclut
+        // Si etat_lead n'est pas défini et il n'y a pas de recherche, on exclut PERDU par défaut (vue kanban)
+        $hasEtatLeadFilter = isset($filters['etat_lead']) && !empty($filters['etat_lead']);
+        $hasSearch = !empty($filters['search']);
+        
+        if ($hasEtatLeadFilter) {
+            // Si un filtre etat_lead est défini, utiliser ce filtre uniquement
+            $etatLeads = is_array($filters['etat_lead']) ? $filters['etat_lead'] : [$filters['etat_lead']];
+            // Le whereIn sera appliqué plus bas, pas besoin d'exclure ici
+            // Si PERDU est dans la liste, il sera inclus, sinon il sera exclu naturellement
+        } else {
+            // Aucun filtre etat_lead : exclure PERDU par défaut sauf si recherche active
+            if (!$hasSearch) {
+                $query->where('etat_lead', '!=', 'PERDU');
+            }
+        }
+
+        // Recherche globale
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function ($q) use ($search) {
+                $q->where('nom_complet', 'LIKE', "%{$search}%")
+                  ->orWhere('entreprise', 'LIKE', "%{$search}%")
+                  ->orWhere('email', 'LIKE', "%{$search}%")
+                  ->orWhere('telephone', 'LIKE', "%{$search}%")
+                  ->orWhere('code_lead_sys', 'LIKE', "%{$search}%");
+            });
+        }
+
+        // Filtre par source
+        if (!empty($filters['source_leads_id'])) {
+            $query->where('source_leads_id', $filters['source_leads_id']);
+        }
+
+        // Filtre par secteur d'activité
+        if (!empty($filters['secteur_activite_id'])) {
+            $query->where('secteur_activite_id', $filters['secteur_activite_id']);
+        }
+
+        // Filtre par type
+        if (!empty($filters['type'])) {
+            $query->where('type', $filters['type']);
+        }
+
+        // Filtre par taille
+        if (!empty($filters['taille'])) {
+            $query->where('taille', $filters['taille']);
+        }
+
+        // Filtre par intérêt
+        if (!empty($filters['interet'])) {
+            $query->where('interet', $filters['interet']);
+        }
+
+        // Filtre par état (permet plusieurs états)
+        if (!empty($filters['etat_lead'])) {
+            if (is_array($filters['etat_lead'])) {
+                $query->whereIn('etat_lead', $filters['etat_lead']);
+            } else {
+                $query->where('etat_lead', $filters['etat_lead']);
+            }
+        }
+
+        // Filtre par score (min et max)
+        if (isset($filters['score_min'])) {
+            $query->where('score', '>=', $filters['score_min']);
+        }
+        if (isset($filters['score_max'])) {
+            $query->where('score', '<=', $filters['score_max']);
+        }
+
+        // Filtre par budget estimatif (min et max)
+        if (isset($filters['budget_estimatif_min'])) {
+            $query->where('budget_estimatif', '>=', $filters['budget_estimatif_min']);
+        }
+        if (isset($filters['budget_estimatif_max'])) {
+            $query->where('budget_estimatif', '<=', $filters['budget_estimatif_max']);
+        }
+
+        // Filtre par budget validé (min et max)
+        if (isset($filters['budget_valide_min'])) {
+            $query->where('budget_valide', '>=', $filters['budget_valide_min']);
+        }
+        if (isset($filters['budget_valide_max'])) {
+            $query->where('budget_valide', '<=', $filters['budget_valide_max']);
+        }
+
+        // Filtre par date de dernière interaction
+        if (!empty($filters['date_start'])) {
+            $query->whereDate('date_derniere_interaction', '>=', $filters['date_start']);
+        }
+        if (!empty($filters['date_end'])) {
+            $query->whereDate('date_derniere_interaction', '<=', $filters['date_end']);
+        }
+
+        // Tri par défaut : intérêt (ELEVE > MOYEN > FAIBLE) puis date de création
+        $sortBy = $filters['sort_by'] ?? 'interet';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
+        
+        if ($sortBy === 'interet') {
+            // Tri personnalisé pour l'intérêt : ELEVE > MOYEN > FAIBLE
+            $query->orderByRaw("CASE 
+                WHEN interet = 'ELEVE' THEN 1 
+                WHEN interet = 'MOYEN' THEN 2 
+                WHEN interet = 'FAIBLE' THEN 3 
+                ELSE 4 
+            END");
+            $query->orderBy('created_at', 'desc');
+        } else {
+            $query->orderBy($sortBy, $sortOrder);
+        }
+
+        // Pagination
+        return $query->paginate($perPage);
     }
 
     public function getLead(int $id)
@@ -114,8 +260,11 @@ class LeadService implements LeadInterface
         $oldValues = $lead->only([
             'nom_complet', 'entreprise', 'email', 'telephone', 'fonction',
             'etat_lead', 'interet', 'taille', 'score', 'source_leads_id',
-            'secteur_activite_id', 'note_interne'
+            'secteur_activite_id', 'note_interne', 'raison_perte_id'
         ]);
+        
+        // Si l'état devient PERDU et raison_perte_id est fourni, l'assigner
+        // (la valeur est déjà dans $data, pas besoin de réassigner)
         
         // Extraire agent_ids avant de mettre à jour le lead
         $agentIds = $data['agent_ids'] ?? null;

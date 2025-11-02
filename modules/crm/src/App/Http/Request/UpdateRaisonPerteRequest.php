@@ -1,10 +1,10 @@
 <?php
 
-namespace Asnec\Referentiels\App\Http\Request;
+namespace Asnec\Crm\App\Http\Request;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class StoreObjetRelanceRequest extends FormRequest
+class UpdateRaisonPerteRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -13,8 +13,10 @@ class StoreObjetRelanceRequest extends FormRequest
 
     public function rules(): array
     {
+        $raisonPerteId = $this->route('id');
+
         return [
-            'name' => 'required|string|max:100|unique:objet_relances,name',
+            'name' => 'required|string|max:255|unique:raison_perte,name,' . $raisonPerteId,
             'description' => 'nullable|string',
             'actif' => 'nullable|boolean',
         ];
@@ -25,7 +27,7 @@ class StoreObjetRelanceRequest extends FormRequest
         return [
             'name.required' => 'Le nom est obligatoire.',
             'name.unique' => 'Ce nom existe déjà.',
-            'name.max' => 'Le nom ne doit pas dépasser 100 caractères.',
+            'name.max' => 'Le nom ne doit pas dépasser 255 caractères.',
         ];
     }
 }

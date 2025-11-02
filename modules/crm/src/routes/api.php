@@ -23,6 +23,8 @@ use Asnec\Crm\App\Http\Controllers\HistoriqueLeadController;
 use Asnec\Crm\App\Http\Controllers\LeadStatistiqueController;
 use Asnec\Crm\App\Http\Controllers\CompetitorController;
 use Asnec\Crm\App\Http\Controllers\PropositionCommercialeController;
+use Asnec\Crm\App\Http\Controllers\LeadEmailController;
+use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -98,11 +100,15 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::get('/par-etat', [LeadStatistiqueController::class, 'getStatistiquesParEtat']);
             Route::get('/par-source', [LeadStatistiqueController::class, 'getStatistiquesParSource']);
             Route::get('/taux-conversion', [LeadStatistiqueController::class, 'getTauxConversion']);
+            Route::get('/indicateurs-avances', [LeadStatistiqueController::class, 'getIndicateursAvances']);
         });
 
         // Routes pour les leads
         Route::prefix('leads')->group(function () {
             Route::get('/', [LeadController::class, 'getAllLeads']);
+
+            // Route pour récupérer les leads avec filtres et pagination
+            Route::get('/filtered', [LeadController::class, 'getLeadsFiltered']);
 
             // Route pour le chat IA d'analyse des leads (AVANT les routes avec {id})
             Route::post('chat', [LeadController::class, 'chat']);
@@ -121,7 +127,13 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             // Routes pour l'historique et changement d'état
             Route::get('/{id}/historique', [LeadController::class, 'getHistorique']);
             Route::put('/{id}/change-etat', [LeadController::class, 'changeEtat']);
-            
+
+            // Routes pour l'envoi d'emails aux leads
+            Route::post('/{leadId}/send-email', [LeadEmailController::class, 'sendToLead']);
+            Route::post('/{leadId}/send-template-email', [LeadEmailController::class, 'sendTemplateToLead']);
+            Route::post('/{leadId}/send-proposal', [LeadEmailController::class, 'sendProposal']);
+            Route::post('/send-bulk-email', [LeadEmailController::class, 'sendBulkToLeads']);
+
             // Routes pour les contacts de leads
             Route::get('/{leadId}/contacts', [LeadContactController::class, 'index']);
             Route::post('/{leadId}/contacts', [LeadContactController::class, 'store']);
@@ -195,10 +207,25 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
         // Routes pour les objets de relance
         Route::prefix('objet-relances')->group(function () {
             Route::get('/', [ObjetRelanceController::class, 'index']);
+            Route::get('/active', [ObjetRelanceController::class, 'getActive']);
+            Route::get('/statistics', [ObjetRelanceController::class, 'getStatistics']);
             Route::get('/{id}', [ObjetRelanceController::class, 'show']);
             Route::post('/', [ObjetRelanceController::class, 'store']);
             Route::put('/{id}', [ObjetRelanceController::class, 'update']);
+            Route::put('/{id}/toggle-status', [ObjetRelanceController::class, 'toggleStatus']);
             Route::delete('/{id}', [ObjetRelanceController::class, 'destroy']);
+        });
+
+        // Routes pour les raisons de perte
+        Route::prefix('raison-perte')->group(function () {
+            Route::get('/', [RaisonPerteController::class, 'index']);
+            Route::get('/active', [RaisonPerteController::class, 'getActive']);
+            Route::get('/statistics', [RaisonPerteController::class, 'getStatistics']);
+            Route::get('/{id}', [RaisonPerteController::class, 'show']);
+            Route::post('/', [RaisonPerteController::class, 'store']);
+            Route::put('/{id}', [RaisonPerteController::class, 'update']);
+            Route::put('/{id}/toggle-status', [RaisonPerteController::class, 'toggleStatus']);
+            Route::delete('/{id}', [RaisonPerteController::class, 'destroy']);
         });
 
         // Routes pour les relances

@@ -3,7 +3,6 @@
 namespace Asnec\Communication\App\Services;
 
 use Asnec\Communication\App\Services\Providers\Interfaces\EmailProviderInterface;
-use Asnec\Communication\App\Services\Providers\Email\SmtpProvider;
 use Illuminate\Support\Facades\Log;
 use Exception;
 
@@ -387,7 +386,7 @@ class EmailManager
             $this->defaultProvider = $this->providers[$providerName];
         } else {
             // Prendre le premier provider configuré et activé
-            $defaultProviderName = config('communication.channels.email.default_provider', 'smtp');
+            $defaultProviderName = config('communication.channels.email.default_provider', 'brevo');
 
             foreach ($this->providers as $name => $provider) {
                 if ($name === $defaultProviderName) {
@@ -421,36 +420,42 @@ class EmailManager
      */
     private function initializeProviders(): void
     {
-        try {
-            // Configuration SMTP depuis config/communication.php
-            $smtpConfig = config('communication.email_providers.smtp.config', []);
+        $emailProviders = config('communication.email_providers', []);
 
-            // Si pas de config spécifique, utiliser la config Laravel par défaut
-            if (empty($smtpConfig)) {
-                $smtpConfig = [
-                    'host' => config('mail.mailers.smtp.host'),
-                    'port' => config('mail.mailers.smtp.port'),
-                    'username' => config('mail.mailers.smtp.username'),
-                    'password' => config('mail.mailers.smtp.password'),
-                    'encryption' => config('mail.mailers.smtp.encryption'),
-                    'from_address' => config('mail.from.address'),
-                    'from_name' => config('mail.from.name'),
-                ];
+        foreach ($emailProviders as $providerKey => $providerConfig) {
+            if (!($providerConfig['enabled'] ?? false)) {
+                continue;
             }
 
-            if (!empty($smtpConfig['host']) && !empty($smtpConfig['from_address'])) {
-                $this->providers['smtp'] = new SmtpProvider($smtpConfig);
-                Log::info("Provider SMTP initialisé", ['manager' => 'EmailManager']);
+            try {
+                $providerClass = $providerConfig['class'] ?? null;
+
+                if (!$providerClass || !class_exists($providerClass)) {
+                    Log::warning("Classe provider email introuvable", [
+                        'provider' => $providerKey,
+                        'class' => $providerClass
+                    ]);
+                    continue;
+                }
+
+                $config = $providerConfig['config'] ?? [];
+
+                // Initialiser le provider
+                $this->providers[$providerKey] = new $providerClass($config);
+
+                Log::info("Provider email initialisé", [
+                    'provider' => $providerKey,
+                    'class' => $providerClass,
+                    'manager' => 'EmailManager'
+                ]);
+
+            } catch (Exception $e) {
+                Log::error("Erreur initialisation provider email", [
+                    'provider' => $providerKey,
+                    'error' => $e->getMessage(),
+                    'manager' => 'EmailManager'
+                ]);
             }
-
-            // TODO: Ajouter d'autres providers (SendGrid, Mailgun, etc.)
-            // Plus tard depuis la configuration
-
-        } catch (Exception $e) {
-            Log::error("Erreur initialisation provider SMTP", [
-                'error' => $e->getMessage(),
-                'manager' => 'EmailManager'
-            ]);
         }
 
         Log::info("EmailManager initialisé", [

@@ -4,6 +4,8 @@ namespace Asnec\Communication\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
 use Asnec\Communication\App\Services\EmailService;
+use Asnec\Communication\App\Services\EmailManager;
+use Asnec\Communication\App\Services\CommunicationManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -11,10 +13,17 @@ use Illuminate\Support\Facades\Validator;
 class EmailController extends ApiResponse
 {
     protected EmailService $emailService;
+    protected EmailManager $emailManager;
+    protected CommunicationManager $communicationManager;
 
-    public function __construct(EmailService $emailService)
-    {
+    public function __construct(
+        EmailService $emailService,
+        EmailManager $emailManager,
+        CommunicationManager $communicationManager
+    ) {
         $this->emailService = $emailService;
+        $this->emailManager = $emailManager;
+        $this->communicationManager = $communicationManager;
     }
 
     /**
@@ -164,20 +173,229 @@ class EmailController extends ApiResponse
     }
 
     /**
-     * Tester la connexion SMTP
+     * Tester la connexion SMTP/Brevo
      *
      * @return JsonResponse
      */
-    public function testConnection(): JsonResponse
+    public function testConnection(Request $request): JsonResponse
     {
         try {
-            $result = $this->emailService->testSmtpConnection();
+            $provider = $request->query('provider', 'brevo');
+            $result = $this->emailManager->testConnection($provider);
+
+            if ($result['success']) {
+                return $this->sendSuccessResponse(
+                    'Connexion réussie au provider ' . $provider,
+                    $result['data'],
+                    200
+                );
+            } else {
+                return $this->sendErrorResponse(
+                    'Échec de la connexion',
+                    $result,
+                    500
+                );
+            }
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Obtenir les providers disponibles
+     *
+     * @return JsonResponse
+     */
+    public function getProviders(): JsonResponse
+    {
+        try {
+            $result = $this->emailManager->getAvailableProviders();
 
             return $this->sendSuccessResponse(
-                'Test de connexion SMTP',
-                $result,
+                'Providers récupérés',
+                $result['data'],
                 200
             );
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Envoyer un email avec Brevo à un ou plusieurs destinataires
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function sendWithBrevo(Request $request): JsonResponse
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'to' => 'required|email',
+                'subject' => 'required|string|max:255',
+                'message' => 'required|string',
+                'from' => 'nullable|email',
+                'from_name' => 'nullable|string|max:100',
+                'reply_to' => 'nullable|email',
+                'content_type' => 'nullable|in:html,text',
+                'attachments' => 'nullable|array',
+                'attachments.*.path' => 'required|string',
+                'attachments.*.name' => 'nullable|string',
+                'tags' => 'nullable|array',
+                'track_opens' => 'nullable|boolean',
+                'track_clicks' => 'nullable|boolean',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendErrorResponse('Validation échouée', $validator->errors(), 422);
+            }
+
+            $options = [
+                'from' => $request->input('from'),
+                'from_name' => $request->input('from_name'),
+                'reply_to' => $request->input('reply_to'),
+                'content_type' => $request->input('content_type', 'html'),
+                'attachments' => $request->input('attachments', []),
+                'tags' => $request->input('tags', []),
+                'track_opens' => $request->input('track_opens', true),
+                'track_clicks' => $request->input('track_clicks', true),
+                'provider' => 'brevo'
+            ];
+
+            $result = $this->emailManager->send(
+                $request->input('to'),
+                $request->input('subject'),
+                $request->input('message'),
+                $options
+            );
+
+            if ($result['success']) {
+                return $this->sendSuccessResponse(
+                    'Email envoyé avec succès via Brevo',
+                    $result['data'],
+                    200
+                );
+            } else {
+                return $this->sendErrorResponse(
+                    'Erreur lors de l\'envoi de l\'email',
+                    $result,
+                    500
+                );
+            }
+
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Envoyer un email en masse
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function sendBulk(Request $request): JsonResponse
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'recipients' => 'required|array|min:1|max:500',
+                'recipients.*' => 'required|email',
+                'subject' => 'required|string|max:255',
+                'message' => 'required|string',
+                'from' => 'nullable|email',
+                'from_name' => 'nullable|string|max:100',
+                'content_type' => 'nullable|in:html,text',
+                'batch_size' => 'nullable|integer|min:1|max:100',
+                'provider' => 'nullable|string|in:brevo,smtp',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendErrorResponse('Validation échouée', $validator->errors(), 422);
+            }
+
+            $options = [
+                'from' => $request->input('from'),
+                'from_name' => $request->input('from_name'),
+                'content_type' => $request->input('content_type', 'html'),
+                'batch_size' => $request->input('batch_size'),
+                'provider' => $request->input('provider', 'brevo')
+            ];
+
+            $result = $this->emailManager->sendBulk(
+                $request->input('recipients'),
+                $request->input('subject'),
+                $request->input('message'),
+                $options
+            );
+
+            if ($result['success']) {
+                return $this->sendSuccessResponse(
+                    'Emails envoyés en masse avec succès',
+                    $result['data'],
+                    200
+                );
+            } else {
+                return $this->sendErrorResponse(
+                    'Erreur lors de l\'envoi en masse',
+                    $result,
+                    500
+                );
+            }
+
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Envoyer avec template modifiable
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function sendWithTemplate(Request $request): JsonResponse
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'to' => 'required|email',
+                'template_code' => 'required|string',
+                'variables' => 'nullable|array',
+                'subject' => 'nullable|string|max:255',
+                'attachments' => 'nullable|array',
+                'provider' => 'nullable|string|in:brevo,smtp',
+            ]);
+
+            if ($validator->fails()) {
+                return $this->sendErrorResponse('Validation échouée', $validator->errors(), 422);
+            }
+
+            $options = [
+                'subject' => $request->input('subject'),
+                'attachments' => $request->input('attachments', []),
+                'provider' => $request->input('provider', 'brevo')
+            ];
+
+            $result = $this->emailManager->sendFromTemplate(
+                $request->input('to'),
+                $request->input('template_code'),
+                $request->input('variables', []),
+                $options
+            );
+
+            if ($result['success']) {
+                return $this->sendSuccessResponse(
+                    'Email envoyé depuis le template avec succès',
+                    $result['data'],
+                    200
+                );
+            } else {
+                return $this->sendErrorResponse(
+                    'Erreur lors de l\'envoi',
+                    $result,
+                    500
+                );
+            }
+
         } catch (\Exception $e) {
             return $this->sendExceptionResponse($e);
         }

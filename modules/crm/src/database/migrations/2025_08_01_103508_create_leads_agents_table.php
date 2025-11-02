@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('leads_agents', function (Blueprint $table) {
             $table->id();
             $table->foreignId('lead_id')->constrained('leads')->onDelete('cascade');
-            $table->foreignId('agent_id')->constrained('users')->onDelete('cascade');
+            $table->foreignId('agent_id')->constrained('agents')->onDelete('cascade');
             $table->timestamp('date_assignation')->nullable();
             $table->boolean('actif')->default(true);
             $table->text('note')->nullable();

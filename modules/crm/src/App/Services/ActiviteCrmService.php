@@ -5,6 +5,7 @@ namespace Asnec\Crm\App\Services;
 use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\ActiviteCrmInterface;
 use Asnec\Crm\App\Models\ActiviteCrm;
+use Asnec\Crm\App\Models\Lead;
 use Illuminate\Support\Facades\DB;
 
 class ActiviteCrmService implements ActiviteCrmInterface
@@ -44,6 +45,19 @@ class ActiviteCrmService implements ActiviteCrmInterface
             ]);
 
             $activite = ActiviteCrm::create($activiteData);
+            
+            // Incrémenter les compteurs du lead si l'activité est associée à un lead
+            if (isset($data['lead_id']) && $data['lead_id']) {
+                $lead = Lead::find($data['lead_id']);
+                if ($lead) {
+                    if ($activite->statut === 'PLANIFIE') {
+                        $lead->increment('nombre_activite_planifie');
+                    } elseif ($activite->statut === 'TERMINE') {
+                        $lead->increment('nombre_activite_realise');
+                    }
+                }
+            }
+            
             DB::commit();
 
             return $activite->load([
@@ -64,12 +78,40 @@ class ActiviteCrmService implements ActiviteCrmInterface
         DB::beginTransaction();
         try {
             $activite = ActiviteCrm::findOrFail($id);
+            $oldStatut = $activite->statut;
+            $oldLeadId = $activite->lead_id;
+            $newLeadId = $data['lead_id'] ?? $activite->lead_id;
 
             $updateData = array_merge($data, [
                 'updated_by' => $this->getAuthenticatedUserId(),
             ]);
 
             $activite->update($updateData);
+            
+            // Gérer les changements de statut pour les leads
+            $leadId = $newLeadId ?? $oldLeadId;
+            if ($leadId) {
+                $lead = Lead::find($leadId);
+                if ($lead) {
+                    // Si le statut a changé
+                    if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
+                        // Décrémenter l'ancien statut
+                        if ($oldStatut === 'PLANIFIE') {
+                            $lead->decrement('nombre_activite_planifie');
+                        } elseif ($oldStatut === 'TERMINE') {
+                            $lead->decrement('nombre_activite_realise');
+                        }
+                        
+                        // Incrémenter le nouveau statut
+                        if ($data['statut'] === 'PLANIFIE') {
+                            $lead->increment('nombre_activite_planifie');
+                        } elseif ($data['statut'] === 'TERMINE') {
+                            $lead->increment('nombre_activite_realise');
+                        }
+                    }
+                }
+            }
+            
             DB::commit();
 
             return $activite->fresh([

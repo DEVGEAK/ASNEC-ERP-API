@@ -20,9 +20,17 @@ class Lead extends Model
         'score' => 'integer',
         'type' => 'string',
         'budget_estimatif' => 'decimal:2',
+        'budget_valide' => 'decimal:2',
         'montant_previsionnel' => 'decimal:2',
         'montant_final' => 'decimal:2',
+        'nombre_relance_planifie' => 'integer',
+        'nombre_relance_realise' => 'integer',
+        'nombre_activite_planifie' => 'integer',
+        'nombre_activite_realise' => 'integer',
+        'nombre_proposition_effectuee' => 'integer',
     ];
+
+    protected $with = ['sourceLead', 'secteurActivite'];
 
     /**
      * Relation avec SourceLead
@@ -38,6 +46,14 @@ class Lead extends Model
     public function secteurActivite()
     {
         return $this->belongsTo(SecteurActiviteTiers::class, 'secteur_activite_id');
+    }
+
+    /**
+     * Relation avec RaisonPerte
+     */
+    public function raisonPerte()
+    {
+        return $this->belongsTo(RaisonPerte::class, 'raison_perte_id');
     }
 
     /**

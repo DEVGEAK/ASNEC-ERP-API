@@ -10,10 +10,14 @@ Route::prefix("api/v1/communication")->middleware(['cors'])->group(function(){
         // Routes Email
         Route::post('/email/send', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendEmail']);
         Route::post('/email/send-template', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendTemplateEmail']);
+        Route::post('/email/send-brevo', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendWithBrevo']);
+        Route::post('/email/send-bulk', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendBulk']);
+        Route::post('/email/send-with-template', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendWithTemplate']);
         Route::get('/email/logs', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getEmailLogs']);
         Route::get('/email/{id}/status', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getEmailStatus']);
         Route::get('/email/templates', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getTemplates']);
         Route::get('/email/test-connection', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'testConnection']);
+        Route::get('/email/providers', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getProviders']);
 
         // Routes SMS
         Route::post('/sms/send', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'sendSms']);
@@ -59,25 +63,36 @@ Route::prefix("api/v1/communication")->middleware(['cors'])->group(function(){
     Route::prefix('wirepick')->group(function () {
         // Page d'accueil des tests
         Route::get('/', [WirepickTestController::class, 'index']);
-        
+
         // Tests d'envoi SMS
         Route::post('/test-simple', [WirepickTestController::class, 'testSimpleSms']);
         Route::post('/test-template', [WirepickTestController::class, 'testTemplateSms']);
         Route::post('/test-flash', [WirepickTestController::class, 'testFlashSms']);
         Route::post('/test-scheduled', [WirepickTestController::class, 'testScheduledSms']);
         Route::post('/test-urgent', [WirepickTestController::class, 'testUrgentSms']);
-        
+
         // Tests de connexion et statut
         Route::get('/test-connection', [WirepickTestController::class, 'testConnection']);
         Route::get('/test-balance', [WirepickTestController::class, 'testBalance']);
-        
+
         // Test complet
         Route::get('/test-all', [WirepickTestController::class, 'testAllTypes']);
         Route::get('/examples', [WirepickTestController::class, 'examples']);
-        
+
         // Routes legacy (pour compatibilité)
         Route::post('/test-direct', [WirepickTestController::class, 'testSimpleSms']);
         Route::get('/balance', [WirepickTestController::class, 'testBalance']);
+    });
+
+    // Routes de test pour Email/Brevo
+    Route::prefix('email-test')->group(function () {
+        Route::get('/', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'index']);
+        Route::post('/test-simple', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'testSimple']);
+        Route::post('/test-html', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'testHtml']);
+        Route::post('/test-bulk', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'testBulk']);
+        Route::get('/test-connection', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'testConnection']);
+        Route::get('/providers', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'getProviders']);
+        Route::get('/test-all', [\Asnec\Communication\App\Http\Controllers\EmailTestController::class, 'testAll']);
     });
 });
 

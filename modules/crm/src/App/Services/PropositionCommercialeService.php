@@ -165,6 +165,12 @@ class PropositionCommercialeService implements IPropositionCommercialeService
             // Mettre à jour le lead si il existe
             if ($facture->lead_id) {
                 $lead = Lead::find($facture->lead_id);
+                
+                // Incrémenter le compteur de propositions
+                if ($lead) {
+                    $lead->increment('nombre_proposition_effectuee');
+                }
+                
                 if ($lead && $lead->etat_lead !== 'PROPOSITION') {
                     $ancienEtat = $lead->etat_lead;
                     $lead->update([
