@@ -18,34 +18,48 @@ class Opportunite extends Model
         'nom_opportunite',
         'lead_id',
         'tiers_id',
+        'source_leads_id',
+        'secteur_activite_id',
+        'taille',
+        'interet',
         'type_opportunite',
         'date_creation',
+        'date_conversion_lead',
         'date_cloture_prevue',
         'date_cloture_reelle',
         'etape_pipeline',
         'probabilite',
-        'montant_previsionnel',
-        'montant_final',
+        'budget_estimatif',
+        'budget_final',
         'priorite',
         'score_priorite',
-        'motif_perte',
+        'raison_perte_id',
         'competitor_choisi_id',
         'prochaine_action',
         'date_prochaine_action',
-        'budget_confirme',
         'description',
+        'nombre_activite_planifie',
+        'nombre_activite_realise',
+        'nombre_relance_planifie',
+        'nombre_relance_realise',
+        'nombre_proposition_effectuee',
     ];
 
     protected $casts = [
         'date_creation' => 'datetime',
+        'date_conversion_lead' => 'datetime',
         'date_cloture_prevue' => 'date',
         'date_cloture_reelle' => 'date',
         'date_prochaine_action' => 'date',
         'probabilite' => 'decimal:2',
-        'montant_previsionnel' => 'decimal:2',
-        'montant_final' => 'decimal:2',
-        'budget_confirme' => 'boolean',
+        'budget_estimatif' => 'decimal:2',
+        'budget_final' => 'decimal:2',
         'score_priorite' => 'integer',
+        'nombre_activite_planifie' => 'integer',
+        'nombre_activite_realise' => 'integer',
+        'nombre_relance_planifie' => 'integer',
+        'nombre_relance_realise' => 'integer',
+        'nombre_proposition_effectuee' => 'integer',
     ];
 
     /**
@@ -62,6 +76,30 @@ class Opportunite extends Model
     public function tiers(): BelongsTo
     {
         return $this->belongsTo(Tiers::class, 'tiers_id');
+    }
+
+    /**
+     * Relation avec SourceLead
+     */
+    public function sourceLead(): BelongsTo
+    {
+        return $this->belongsTo(SourceLead::class, 'source_leads_id');
+    }
+
+    /**
+     * Relation avec SecteurActiviteTiers
+     */
+    public function secteurActivite(): BelongsTo
+    {
+        return $this->belongsTo(SecteurActiviteTiers::class, 'secteur_activite_id');
+    }
+
+    /**
+     * Relation avec RaisonPerte
+     */
+    public function raisonPerte(): BelongsTo
+    {
+        return $this->belongsTo(RaisonPerte::class, 'raison_perte_id');
     }
 
     /**
@@ -148,11 +186,82 @@ class Opportunite extends Model
     }
 
     /**
-     * Calculer le montant pondéré par la probabilité
+     * Calculer le budget pondéré par la probabilité
      */
-    public function getMontantPondereAttribute(): float
+    public function getBudgetPondereAttribute(): float
     {
-        return $this->montant_previsionnel * ($this->probabilite / 100);
+        return $this->budget_estimatif * ($this->probabilite / 100);
+    }
+
+    /**
+     * Durée du cycle de vente (en jours)
+     */
+    public function getDureeCycleAttribute(): ?int
+    {
+        if ($this->date_cloture_reelle) {
+            return $this->date_creation->diffInDays($this->date_cloture_reelle);
+        }
+        return null;
+    }
+
+    /**
+     * Écart entre date prévue et date réelle (en jours)
+     * Positif = retard, Négatif = avance
+     */
+    public function getEcartDateAttribute(): ?int
+    {
+        if ($this->date_cloture_reelle) {
+            return $this->date_cloture_prevue->diffInDays($this->date_cloture_reelle, false);
+        }
+        return null;
+    }
+
+    /**
+     * Écart budgétaire (final - estimatif)
+     */
+    public function getEcartBudgetAttribute(): ?float
+    {
+        if ($this->budget_final) {
+            return $this->budget_final - $this->budget_estimatif;
+        }
+        return null;
+    }
+
+    /**
+     * Taux de réalisation budgétaire (%)
+     */
+    public function getTauxRealisationAttribute(): ?float
+    {
+        if ($this->budget_final && $this->budget_estimatif > 0) {
+            return ($this->budget_final / $this->budget_estimatif) * 100;
+        }
+        return null;
+    }
+
+    /**
+     * Jours restants avant date clôture prévue
+     */
+    public function getJoursRestantsAttribute(): int
+    {
+        return now()->diffInDays($this->date_cloture_prevue, false);
+    }
+
+    /**
+     * Statut d'urgence basé sur la date
+     */
+    public function getStatutUrgenceAttribute(): string
+    {
+        $joursRestants = $this->jours_restants;
+
+        if ($joursRestants < 0) {
+            return 'EN_RETARD';
+        } elseif ($joursRestants <= 7) {
+            return 'URGENT';
+        } elseif ($joursRestants <= 30) {
+            return 'ATTENTION';
+        }
+
+        return 'OK';
     }
 
     /**

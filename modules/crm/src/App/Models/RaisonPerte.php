@@ -50,4 +50,20 @@ class RaisonPerte extends Model
     {
         return $query->where('name', 'LIKE', "%{$name}%");
     }
+
+    /**
+     * Relation avec les leads perdus
+     */
+    public function leads(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Lead::class, 'raison_perte_id');
+    }
+
+    /**
+     * Relation avec les opportunités perdues
+     */
+    public function opportunites(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Opportunite::class, 'raison_perte_id');
+    }
 }

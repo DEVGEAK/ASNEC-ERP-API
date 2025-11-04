@@ -10,6 +10,11 @@ interface IOpportuniteService
     public function getAllOpportunites(array $filters = []);
 
     /**
+     * Récupérer les opportunités avec pagination et filtres avancés
+     */
+    public function getOpportunitesWithFilters(array $filters = [], int $perPage = 20);
+
+    /**
      * Récupérer une opportunité par son ID
      */
     public function getOpportuniteById(int $id);

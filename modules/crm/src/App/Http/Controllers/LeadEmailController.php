@@ -5,6 +5,8 @@ namespace Asnec\Crm\App\Http\Controllers;
 use App\Http\Controllers\ApiResponse;
 use Asnec\Communication\App\Services\EmailManager;
 use Asnec\Crm\App\Services\LeadService;
+use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\HistoriqueLead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -83,6 +85,27 @@ class LeadEmailController extends ApiResponse
             );
 
             if ($result['success']) {
+                // Mettre à jour date_derniere_interaction du lead
+                $leadModel = Lead::find($leadId);
+                if ($leadModel) {
+                    $leadModel->date_derniere_interaction = now();
+                    $leadModel->saveQuietly();
+                }
+
+                // Enregistrer dans l'historique du lead
+                HistoriqueLead::log(
+                    $leadId,
+                    'email_sent',
+                    "Email envoyé : " . $request->input('subject'),
+                    [
+                        'entity_type' => 'email',
+                        'recipient' => $email,
+                        'subject' => $request->input('subject'),
+                        'message_id' => $result['data']['message_id'] ?? null,
+                        'content_type' => $request->input('content_type', 'html'),
+                    ]
+                );
+
                 // Logger l'envoi dans l'historique du lead
                 Log::info("Email envoyé au lead", [
                     'lead_id' => $leadId,
@@ -173,6 +196,26 @@ class LeadEmailController extends ApiResponse
             );
 
             if ($result['success']) {
+                // Mettre à jour date_derniere_interaction pour tous les leads
+                Lead::whereIn('id', $leadIds)->update([
+                    'date_derniere_interaction' => now()
+                ]);
+
+                // Enregistrer dans l'historique de chaque lead
+                foreach ($leadIds as $leadId) {
+                    HistoriqueLead::log(
+                        $leadId,
+                        'email_sent_bulk',
+                        "Email en masse envoyé : " . $request->input('subject'),
+                        [
+                            'entity_type' => 'email',
+                            'subject' => $request->input('subject'),
+                            'is_bulk' => true,
+                            'total_recipients' => count($recipients),
+                        ]
+                    );
+                }
+
                 Log::info("Emails envoyés en masse aux leads", [
                     'lead_count' => count($leadIds),
                     'recipients_count' => count($recipients),
@@ -262,6 +305,27 @@ class LeadEmailController extends ApiResponse
             );
 
             if ($result['success']) {
+                // Mettre à jour date_derniere_interaction du lead
+                $leadModel = Lead::find($leadId);
+                if ($leadModel) {
+                    $leadModel->date_derniere_interaction = now();
+                    $leadModel->saveQuietly();
+                }
+
+                // Enregistrer dans l'historique du lead
+                HistoriqueLead::log(
+                    $leadId,
+                    'email_sent_template',
+                    "Email template envoyé" . ($request->input('subject') ? " : " . $request->input('subject') : ""),
+                    [
+                        'entity_type' => 'email',
+                        'recipient' => $email,
+                        'template_code' => $request->input('template_code'),
+                        'subject' => $request->input('subject'),
+                        'is_template' => true,
+                    ]
+                );
+
                 return $this->sendSuccessResponse(
                     'Email template envoyé avec succès au lead',
                     [
@@ -354,6 +418,27 @@ class LeadEmailController extends ApiResponse
             );
 
             if ($result['success']) {
+                // Mettre à jour date_derniere_interaction du lead
+                $leadModel = Lead::find($leadId);
+                if ($leadModel) {
+                    $leadModel->date_derniere_interaction = now();
+                    $leadModel->saveQuietly();
+                }
+
+                // Enregistrer dans l'historique du lead
+                HistoriqueLead::log(
+                    $leadId,
+                    'email_sent_proposal',
+                    "Proposition commerciale envoyée par email : " . $subject,
+                    [
+                        'entity_type' => 'email',
+                        'recipient' => $email,
+                        'subject' => $subject,
+                        'is_proposal' => true,
+                        'proposal_file' => $request->input('proposal_file'),
+                    ]
+                );
+
                 return $this->sendSuccessResponse(
                     'Proposition commerciale envoyée avec succès',
                     [

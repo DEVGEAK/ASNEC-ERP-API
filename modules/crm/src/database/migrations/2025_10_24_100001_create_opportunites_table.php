@@ -26,7 +26,7 @@ return new class extends Migration
             $table->dateTime('date_creation')->useCurrent();
             $table->date('date_cloture_prevue')->comment('Date signature estimée');
             $table->date('date_cloture_reelle')->nullable()->comment('Date réelle de gain/perte');
-            $table->enum('etape_pipeline', ['QUALIFIE', 'PROPOSITION', 'NEGOCIATION', 'GAGNE', 'PERDU', 'STANDBY'])->default('QUALIFIE');
+            $table->enum('etape_pipeline', ['QUALIFIE', 'PROPOSITION', 'GAGNE', 'PERDU', 'STANDBY'])->default('QUALIFIE');
             $table->decimal('probabilite', 5, 2)->default(25.00)->comment('Probabilité de gain en %');
             $table->decimal('montant_previsionnel', 15, 2)->comment('Montant estimé HT');
             $table->decimal('montant_final', 15, 2)->nullable()->comment('Montant réel signé');

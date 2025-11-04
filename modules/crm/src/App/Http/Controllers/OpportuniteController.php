@@ -44,6 +44,42 @@ class OpportuniteController extends ApiResponse
     }
 
     /**
+     * Récupérer les opportunités avec pagination et filtres avancés
+     */
+    public function getOpportunitesFiltered(Request $request): JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'search',
+                'type_opportunite',
+                'etape_pipeline',
+                'priorite',
+                'tiers_id',
+                'lead_id',
+                'montant_min',
+                'montant_max',
+                'probabilite_min',
+                'probabilite_max',
+                'date_start',
+                'date_end',
+                'sort_by',
+                'sort_order'
+            ]);
+
+            $perPage = $request->input('per_page', 20);
+            $opportunites = $this->opportuniteService->getOpportunitesWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse('Liste des opportunités filtrées', $opportunites);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("OpportuniteController::getOpportunitesFiltered - Erreur", [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
      * Afficher une opportunité
      */
     public function show($id): JsonResponse
@@ -68,10 +104,9 @@ class OpportuniteController extends ApiResponse
                 'tiers_id' => 'nullable|exists:tiers,id',
                 'type_opportunite' => 'required|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
                 'date_cloture_prevue' => 'required|date',
-                'montant_previsionnel' => 'required|numeric|min:0',
+                'budget_estimatif' => 'required|numeric|min:0',
                 'priorite' => 'nullable|in:Critique,Haute,Moyenne,Basse',
                 'description' => 'nullable|string',
-                'budget_confirme' => 'nullable|boolean',
                 'prochaine_action' => 'nullable|string',
                 'date_prochaine_action' => 'nullable|date',
             ]);
@@ -98,11 +133,11 @@ class OpportuniteController extends ApiResponse
                 'tiers_id' => 'nullable|exists:tiers,id',
                 'type_opportunite' => 'sometimes|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
                 'date_cloture_prevue' => 'sometimes|date',
-                'montant_previsionnel' => 'sometimes|numeric|min:0',
-                'montant_final' => 'nullable|numeric|min:0',
+                'budget_estimatif' => 'sometimes|numeric|min:0',
+                'budget_final' => 'nullable|numeric|min:0',
                 'priorite' => 'nullable|in:Critique,Haute,Moyenne,Basse',
                 'description' => 'nullable|string',
-                'budget_confirme' => 'nullable|boolean',
+                'raison_perte_id' => 'nullable|exists:raison_perte,id',
                 'prochaine_action' => 'nullable|string',
                 'date_prochaine_action' => 'nullable|date',
             ]);
@@ -141,7 +176,7 @@ class OpportuniteController extends ApiResponse
                 'tiers_id' => 'nullable|exists:tiers,id',
                 'type_opportunite' => 'nullable|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
                 'date_cloture_prevue' => 'nullable|date',
-                'montant_previsionnel' => 'nullable|numeric|min:0',
+                'budget_estimatif' => 'nullable|numeric|min:0',
                 'description' => 'nullable|string',
             ]);
 
@@ -184,7 +219,7 @@ class OpportuniteController extends ApiResponse
         try {
             $validated = $request->validate([
                 'date_cloture_reelle' => 'nullable|date',
-                'montant_final' => 'nullable|numeric|min:0',
+                'budget_final' => 'nullable|numeric|min:0',
             ]);
 
             $opportunite = $this->opportuniteService->gagnerOpportunite((int)$id, $validated);
@@ -202,13 +237,13 @@ class OpportuniteController extends ApiResponse
     {
         try {
             $validated = $request->validate([
-                'motif_perte' => 'required|string',
+                'raison_perte_id' => 'required|exists:raison_perte,id',
                 'competitor_id' => 'nullable|exists:competitors,id',
             ]);
 
             $opportunite = $this->opportuniteService->perdreOpportunite(
                 (int)$id,
-                $validated['motif_perte'],
+                $validated['raison_perte_id'],
                 $validated['competitor_id'] ?? null
             );
 
@@ -224,7 +259,7 @@ class OpportuniteController extends ApiResponse
     public function statistiques(Request $request): JsonResponse
     {
         try {
-            $filters = $request->only(['date_debut', 'date_fin']);
+            $filters = $request->only(['periode', 'date_debut', 'date_fin']);
             $stats = $this->opportuniteService->getStatistiques($filters);
 
             return $this->sendSuccessResponse('Statistiques récupérées avec succès', $stats);

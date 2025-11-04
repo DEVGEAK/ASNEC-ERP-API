@@ -59,6 +59,30 @@ class SmsService
                 'lead-' . ($data['lead_id'] ?? 'none')  // reference
             );
 
+            // Mettre à jour date_derniere_interaction du lead si applicable
+            if (!empty($data['lead_id'])) {
+                $lead = \Asnec\Crm\App\Models\Lead::find($data['lead_id']);
+                if ($lead) {
+                    $lead->date_derniere_interaction = now();
+                    $lead->saveQuietly();
+                }
+
+                // Enregistrer dans l'historique du lead
+                \Asnec\Crm\App\Models\HistoriqueLead::log(
+                    $data['lead_id'],
+                    'sms_sent',
+                    "SMS envoyé au " . $data['phone'] . " : " . (strlen($data['message']) > 50
+                        ? substr($data['message'], 0, 50) . "..."
+                        : $data['message']),
+                    [
+                        'entity_type' => 'sms',
+                        'recipient' => $data['phone'],
+                        'message' => $data['message'],
+                        'log_id' => $log->id,
+                    ]
+                );
+            }
+
             DB::commit();
 
             return [

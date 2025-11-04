@@ -44,6 +44,7 @@ use Asnec\Crm\App\Services\CompetitorService;
 use Asnec\Crm\App\Services\PropositionCommercialeService;
 
 // Observers
+use Asnec\Crm\App\Observers\LeadObserver;
 use Asnec\Crm\App\Observers\NoteObserver;
 use Asnec\Crm\App\Observers\ActiviteCrmObserver;
 use Asnec\Crm\App\Observers\SuiviRelanceTiersObserver;
@@ -53,6 +54,7 @@ use Asnec\Crm\App\Observers\SuiviRelanceTiersAgendaObserver;
 use Asnec\Crm\App\Observers\OpportuniteObserver;
 
 // Models
+use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\Note;
 use Asnec\Crm\App\Models\ActiviteCrm;
 use Asnec\Crm\App\Models\SuiviRelanceTiers;
@@ -105,13 +107,14 @@ class CrmServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Enregistrer les observers pour l'historique
+        // Enregistrer les observers pour l'historique et mise à jour automatique
+        Lead::observe(LeadObserver::class);
         Note::observe(NoteObserver::class);
         ActiviteCrm::observe(ActiviteCrmObserver::class);
         SuiviRelanceTiers::observe(SuiviRelanceTiersObserver::class);
         LeadContact::observe(LeadContactObserver::class);
         Opportunite::observe(OpportuniteObserver::class);
-        
+
         // Enregistrer les observers pour la synchronisation avec l'agenda
         ActiviteCrm::observe(ActiviteCrmAgendaObserver::class);
         SuiviRelanceTiers::observe(SuiviRelanceTiersAgendaObserver::class);

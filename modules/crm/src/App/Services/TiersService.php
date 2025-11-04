@@ -189,6 +189,91 @@ class TiersService implements TiersInterface
     }
 
     /**
+     * Récupérer les tiers avec pagination et filtres avancés
+     *
+     * @param array $filters
+     * @param int $perPage
+     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
+     */
+    public function getTiersWithFilters(array $filters = [], int $perPage = 20)
+    {
+        $query = Tiers::with($this->relations);
+
+        // Recherche globale
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function ($q) use ($search) {
+                $q->where('raison_sociale', 'LIKE', "%{$search}%")
+                  ->orWhere('code_tiers', 'LIKE', "%{$search}%")
+                  ->orWhere('email', 'LIKE', "%{$search}%")
+                  ->orWhere('telephone', 'LIKE', "%{$search}%")
+                  ->orWhere('nom', 'LIKE', "%{$search}%")
+                  ->orWhere('prenom', 'LIKE', "%{$search}%")
+                  ->orWhere('siret', 'LIKE', "%{$search}%");
+            });
+        }
+
+        // Filtre par type_tiers (CLIENT, FOURNISSEUR)
+        if (!empty($filters['type_tiers'])) {
+            if (is_array($filters['type_tiers'])) {
+                $query->whereIn('type_tiers', $filters['type_tiers']);
+            } else {
+                $query->where('type_tiers', $filters['type_tiers']);
+            }
+        }
+
+        // Filtre par type (Particulier, Entreprise, Organisation)
+        if (!empty($filters['type'])) {
+            if (is_array($filters['type'])) {
+                $query->whereIn('type', $filters['type']);
+            } else {
+                $query->where('type', $filters['type']);
+            }
+        }
+
+        // Filtre par statut actif
+        if (isset($filters['actif']) && $filters['actif'] !== null) {
+            $query->where('actif', (bool)$filters['actif']);
+        }
+
+        // Filtre par secteur d'activité
+        if (!empty($filters['secteur_activite_id'])) {
+            $query->where('secteur_activite_id', $filters['secteur_activite_id']);
+        }
+
+        // Filtre par source
+        if (!empty($filters['source_leads_id'])) {
+            $query->where('source_leads_id', $filters['source_leads_id']);
+        }
+
+        // Filtre par ville
+        if (!empty($filters['ville_id'])) {
+            $query->where('ville_id', $filters['ville_id']);
+        }
+
+        // Filtre par taille
+        if (!empty($filters['taille'])) {
+            $query->where('taille', $filters['taille']);
+        }
+
+        // Filtre par date de création
+        if (!empty($filters['date_start'])) {
+            $query->whereDate('created_at', '>=', $filters['date_start']);
+        }
+        if (!empty($filters['date_end'])) {
+            $query->whereDate('created_at', '<=', $filters['date_end']);
+        }
+
+        // Tri
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
+        $query->orderBy($sortBy, $sortOrder);
+
+        // Pagination
+        return $query->paginate($perPage);
+    }
+
+    /**
      * Créer un nouveau statut pour un tiers
      */
     public function createStatutTiers(int $tiersId, string $type, $dateDevenir, bool $isConversion = false, ?string $notes = null): StatutTiers

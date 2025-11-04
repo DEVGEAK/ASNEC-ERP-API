@@ -101,6 +101,14 @@ class Tiers extends Model
     }
 
     /**
+     * Relation avec les opportunités du tiers
+     */
+    public function opportunites(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Opportunite::class, 'tiers_id');
+    }
+
+    /**
      * Récupérer le statut actuel du tiers
      */
     public function statutActuel(): \Illuminate\Database\Eloquent\Relations\HasOne

@@ -29,11 +29,56 @@ class TiersController extends ApiResponse
         }
     }
 
+    /**
+     * Récupérer les tiers avec pagination et filtres avancés
+     */
+    public function getTiersFiltered(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'search',
+                'type_tiers',
+                'type',
+                'actif',
+                'secteur_activite_id',
+                'source_leads_id',
+                'ville_id',
+                'taille',
+                'date_start',
+                'date_end',
+                'sort_by',
+                'sort_order'
+            ]);
+
+            $perPage = $request->input('per_page', 20);
+            $tiers = $this->tiersService->getTiersWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse("Liste des tiers filtrés", $tiers);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
     public function show($id): \Illuminate\Http\JsonResponse
     {
         try {
             $tiers = $this->tiersService->getAllTiers($id);
-            return $this->sendSuccessResponse("Tiers trouvé", $tiers);
+            
+            // Convertir en array avec toutes les relations
+            $tiersArray = $tiers->toArray();
+            
+            // S'assurer que les relations sont présentes
+            if ($tiers->ville) {
+                $tiersArray['ville'] = $tiers->ville->toArray();
+            }
+            if ($tiers->sourceLead) {
+                $tiersArray['sourceLead'] = $tiers->sourceLead->toArray();
+            }
+            if ($tiers->secteurActivite) {
+                $tiersArray['secteurActivite'] = $tiers->secteurActivite->toArray();
+            }
+            
+            return $this->sendSuccessResponse("Tiers trouvé", $tiersArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

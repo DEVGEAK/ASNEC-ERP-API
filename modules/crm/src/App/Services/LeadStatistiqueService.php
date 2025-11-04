@@ -196,16 +196,22 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
         $perdus = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
             ->where('etat_lead', 'PERDU')
             ->count();
+        $enCours = $total - $gagnes - $perdus;
 
         $tauxConversion = $total > 0 ? round(($gagnes / $total) * 100, 2) : 0;
         $tauxPerte = $total > 0 ? round(($perdus / $total) * 100, 2) : 0;
+        $tauxAttrition = $tauxPerte; // Alias plus professionnel
+        $tauxEnCours = $total > 0 ? round(($enCours / $total) * 100, 2) : 0;
 
         return [
             'total' => $total,
             'gagnes' => $gagnes,
             'perdus' => $perdus,
+            'en_cours' => $enCours,
             'taux_conversion' => $tauxConversion,
             'taux_perte' => $tauxPerte,
+            'taux_attrition' => $tauxAttrition,
+            'taux_en_cours' => $tauxEnCours,
             'periode' => $periode,
             'date_debut' => $dates['debut']->format('Y-m-d'),
             'date_fin' => $dates['fin']->format('Y-m-d'),

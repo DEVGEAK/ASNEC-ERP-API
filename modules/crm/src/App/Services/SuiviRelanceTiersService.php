@@ -6,6 +6,7 @@ use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\SuiviRelanceTiersInterface;
 use Asnec\Crm\App\Models\SuiviRelanceTiers;
 use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\Opportunite;
 use Illuminate\Support\Facades\DB;
 
 class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
@@ -50,14 +51,28 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
             if (isset($data['lead_id']) && $data['lead_id']) {
                 $lead = Lead::find($data['lead_id']);
                 if ($lead) {
-                    if ($relance->statut === 'PLANIFIE') {
+                    if (in_array($relance->statut, ['PLANIFIE', 'REPORTE'])) {
                         $lead->increment('nombre_relance_planifie');
                     } elseif ($relance->statut === 'REALISE') {
                         $lead->increment('nombre_relance_realise');
                     }
+                    // ANNULE ne compte ni dans planifiées ni dans réalisées
                 }
             }
-            
+
+            // Incrémenter les compteurs de l'opportunité si la relance est associée à une opportunité
+            if (isset($data['opportunite_id']) && $data['opportunite_id']) {
+                $opportunite = Opportunite::find($data['opportunite_id']);
+                if ($opportunite) {
+                    if (in_array($relance->statut, ['PLANIFIE', 'REPORTE'])) {
+                        $opportunite->increment('nombre_relance_planifie');
+                    } elseif ($relance->statut === 'REALISE') {
+                        $opportunite->increment('nombre_relance_realise');
+                    }
+                    // ANNULE ne compte ni dans planifiées ni dans réalisées
+                }
+            }
+
             DB::commit();
 
             return $relance->load([
@@ -81,13 +96,15 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
             $oldStatut = $relance->statut;
             $oldLeadId = $relance->lead_id;
             $newLeadId = $data['lead_id'] ?? $relance->lead_id;
-            
+            $oldOpportuniteId = $relance->opportunite_id;
+            $newOpportuniteId = $data['opportunite_id'] ?? $relance->opportunite_id;
+
             $updateData = array_merge($data, [
                 'updated_by' => $this->getAuthenticatedUserId(),
             ]);
 
             $relance->update($updateData);
-            
+
             // Gérer les changements de statut pour les leads
             $leadId = $newLeadId ?? $oldLeadId;
             if ($leadId) {
@@ -96,22 +113,50 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
                     // Si le statut a changé
                     if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
                         // Décrémenter l'ancien statut
-                        if ($oldStatut === 'PLANIFIE') {
+                        if (in_array($oldStatut, ['PLANIFIE', 'REPORTE'])) {
                             $lead->decrement('nombre_relance_planifie');
                         } elseif ($oldStatut === 'REALISE') {
                             $lead->decrement('nombre_relance_realise');
                         }
-                        
+                        // ANNULE ne compte pas, donc pas de décrémentation nécessaire
+
                         // Incrémenter le nouveau statut
-                        if ($data['statut'] === 'PLANIFIE') {
+                        if (in_array($data['statut'], ['PLANIFIE', 'REPORTE'])) {
                             $lead->increment('nombre_relance_planifie');
                         } elseif ($data['statut'] === 'REALISE') {
                             $lead->increment('nombre_relance_realise');
                         }
+                        // ANNULE ne compte pas, donc pas d'incrémentation
                     }
                 }
             }
-            
+
+            // Gérer les changements de statut pour les opportunités
+            $opportuniteId = $newOpportuniteId ?? $oldOpportuniteId;
+            if ($opportuniteId) {
+                $opportunite = Opportunite::find($opportuniteId);
+                if ($opportunite) {
+                    // Si le statut a changé
+                    if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
+                        // Décrémenter l'ancien statut
+                        if (in_array($oldStatut, ['PLANIFIE', 'REPORTE'])) {
+                            $opportunite->decrement('nombre_relance_planifie');
+                        } elseif ($oldStatut === 'REALISE') {
+                            $opportunite->decrement('nombre_relance_realise');
+                        }
+                        // ANNULE ne compte pas, donc pas de décrémentation nécessaire
+
+                        // Incrémenter le nouveau statut
+                        if (in_array($data['statut'], ['PLANIFIE', 'REPORTE'])) {
+                            $opportunite->increment('nombre_relance_planifie');
+                        } elseif ($data['statut'] === 'REALISE') {
+                            $opportunite->increment('nombre_relance_realise');
+                        }
+                        // ANNULE ne compte pas, donc pas d'incrémentation
+                    }
+                }
+            }
+
             DB::commit();
 
             return $relance->fresh([

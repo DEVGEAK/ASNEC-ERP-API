@@ -6,6 +6,7 @@ use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\ActiviteCrmInterface;
 use Asnec\Crm\App\Models\ActiviteCrm;
 use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\Opportunite;
 use Illuminate\Support\Facades\DB;
 
 class ActiviteCrmService implements ActiviteCrmInterface
@@ -50,14 +51,28 @@ class ActiviteCrmService implements ActiviteCrmInterface
             if (isset($data['lead_id']) && $data['lead_id']) {
                 $lead = Lead::find($data['lead_id']);
                 if ($lead) {
-                    if ($activite->statut === 'PLANIFIE') {
+                    if (in_array($activite->statut, ['PLANIFIE', 'EN_COURS'])) {
                         $lead->increment('nombre_activite_planifie');
                     } elseif ($activite->statut === 'TERMINE') {
                         $lead->increment('nombre_activite_realise');
                     }
+                    // ANNULE ne compte ni dans planifiées ni dans réalisées
                 }
             }
-            
+
+            // Incrémenter les compteurs de l'opportunité si l'activité est associée à une opportunité
+            if (isset($data['opportunite_id']) && $data['opportunite_id']) {
+                $opportunite = Opportunite::find($data['opportunite_id']);
+                if ($opportunite) {
+                    if (in_array($activite->statut, ['PLANIFIE', 'EN_COURS'])) {
+                        $opportunite->increment('nombre_activite_planifie');
+                    } elseif ($activite->statut === 'TERMINE') {
+                        $opportunite->increment('nombre_activite_realise');
+                    }
+                    // ANNULE ne compte ni dans planifiées ni dans réalisées
+                }
+            }
+
             DB::commit();
 
             return $activite->load([
@@ -81,13 +96,15 @@ class ActiviteCrmService implements ActiviteCrmInterface
             $oldStatut = $activite->statut;
             $oldLeadId = $activite->lead_id;
             $newLeadId = $data['lead_id'] ?? $activite->lead_id;
+            $oldOpportuniteId = $activite->opportunite_id;
+            $newOpportuniteId = $data['opportunite_id'] ?? $activite->opportunite_id;
 
             $updateData = array_merge($data, [
                 'updated_by' => $this->getAuthenticatedUserId(),
             ]);
 
             $activite->update($updateData);
-            
+
             // Gérer les changements de statut pour les leads
             $leadId = $newLeadId ?? $oldLeadId;
             if ($leadId) {
@@ -96,22 +113,50 @@ class ActiviteCrmService implements ActiviteCrmInterface
                     // Si le statut a changé
                     if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
                         // Décrémenter l'ancien statut
-                        if ($oldStatut === 'PLANIFIE') {
+                        if (in_array($oldStatut, ['PLANIFIE', 'EN_COURS'])) {
                             $lead->decrement('nombre_activite_planifie');
                         } elseif ($oldStatut === 'TERMINE') {
                             $lead->decrement('nombre_activite_realise');
                         }
-                        
+                        // ANNULE ne compte pas, donc pas de décrémentation nécessaire
+
                         // Incrémenter le nouveau statut
-                        if ($data['statut'] === 'PLANIFIE') {
+                        if (in_array($data['statut'], ['PLANIFIE', 'EN_COURS'])) {
                             $lead->increment('nombre_activite_planifie');
                         } elseif ($data['statut'] === 'TERMINE') {
                             $lead->increment('nombre_activite_realise');
                         }
+                        // ANNULE ne compte pas, donc pas d'incrémentation
                     }
                 }
             }
-            
+
+            // Gérer les changements de statut pour les opportunités
+            $opportuniteId = $newOpportuniteId ?? $oldOpportuniteId;
+            if ($opportuniteId) {
+                $opportunite = Opportunite::find($opportuniteId);
+                if ($opportunite) {
+                    // Si le statut a changé
+                    if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
+                        // Décrémenter l'ancien statut
+                        if (in_array($oldStatut, ['PLANIFIE', 'EN_COURS'])) {
+                            $opportunite->decrement('nombre_activite_planifie');
+                        } elseif ($oldStatut === 'TERMINE') {
+                            $opportunite->decrement('nombre_activite_realise');
+                        }
+                        // ANNULE ne compte pas, donc pas de décrémentation nécessaire
+
+                        // Incrémenter le nouveau statut
+                        if (in_array($data['statut'], ['PLANIFIE', 'EN_COURS'])) {
+                            $opportunite->increment('nombre_activite_planifie');
+                        } elseif ($data['statut'] === 'TERMINE') {
+                            $opportunite->increment('nombre_activite_realise');
+                        }
+                        // ANNULE ne compte pas, donc pas d'incrémentation
+                    }
+                }
+            }
+
             DB::commit();
 
             return $activite->fresh([

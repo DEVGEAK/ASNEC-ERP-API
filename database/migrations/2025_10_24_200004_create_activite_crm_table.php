@@ -23,6 +23,7 @@ return new class extends Migration
             $table->enum('priorite', ['BASSE', 'NORMALE', 'HAUTE', 'URGENTE'])->default('NORMALE');
             $table->dateTime('date_debut');
             $table->dateTime('date_fin')->nullable();
+            $table->dateTime('date_realisation')->nullable();
             $table->dateTime('date_echeance')->nullable();
             $table->string('lieu')->nullable();
             $table->text('participants')->nullable(); // JSON des participants
