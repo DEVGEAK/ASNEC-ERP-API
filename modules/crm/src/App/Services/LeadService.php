@@ -89,29 +89,49 @@ class LeadService implements LeadInterface
             });
         }
 
-        // Filtre par source
+        // Filtre par source (permet plusieurs sources)
         if (!empty($filters['source_leads_id'])) {
-            $query->where('source_leads_id', $filters['source_leads_id']);
+            if (is_array($filters['source_leads_id'])) {
+                $query->whereIn('source_leads_id', $filters['source_leads_id']);
+            } else {
+                $query->where('source_leads_id', $filters['source_leads_id']);
+            }
         }
 
-        // Filtre par secteur d'activité
+        // Filtre par secteur d'activité (permet plusieurs secteurs)
         if (!empty($filters['secteur_activite_id'])) {
-            $query->where('secteur_activite_id', $filters['secteur_activite_id']);
+            if (is_array($filters['secteur_activite_id'])) {
+                $query->whereIn('secteur_activite_id', $filters['secteur_activite_id']);
+            } else {
+                $query->where('secteur_activite_id', $filters['secteur_activite_id']);
+            }
         }
 
-        // Filtre par type
+        // Filtre par type (permet plusieurs types)
         if (!empty($filters['type'])) {
-            $query->where('type', $filters['type']);
+            if (is_array($filters['type'])) {
+                $query->whereIn('type', $filters['type']);
+            } else {
+                $query->where('type', $filters['type']);
+            }
         }
 
-        // Filtre par taille
+        // Filtre par taille (permet plusieurs tailles)
         if (!empty($filters['taille'])) {
-            $query->where('taille', $filters['taille']);
+            if (is_array($filters['taille'])) {
+                $query->whereIn('taille', $filters['taille']);
+            } else {
+                $query->where('taille', $filters['taille']);
+            }
         }
 
-        // Filtre par intérêt
+        // Filtre par intérêt (permet plusieurs intérêts)
         if (!empty($filters['interet'])) {
-            $query->where('interet', $filters['interet']);
+            if (is_array($filters['interet'])) {
+                $query->whereIn('interet', $filters['interet']);
+            } else {
+                $query->where('interet', $filters['interet']);
+            }
         }
 
         // Filtre par état (permet plusieurs états)

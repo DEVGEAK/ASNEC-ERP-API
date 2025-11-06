@@ -25,7 +25,10 @@ class TiersService implements TiersInterface
     {
         $tiers = Tiers::with($this->relations);
         if ($id) {
-            return $tiers->findOrFail($id);
+            $tiers = $tiers->findOrFail($id);
+            // Charger les relations supplémentaires
+            $tiers->loadMissing(['ville', 'sourceLead', 'secteurActivite']);
+            return $tiers;
         }
         return $tiers->get();
     }
@@ -159,6 +162,11 @@ class TiersService implements TiersInterface
                 $query->byType($filters['type']);
             }
 
+            // Filtrer par type_tiers (CLIENT/FOURNISSEUR)
+            if (isset($filters['type_tiers']) && !empty($filters['type_tiers'])) {
+                $query->where('type_tiers', $filters['type_tiers']);
+            }
+
             // Filtrer par type de personne
             if (isset($filters['type_personne']) && !empty($filters['type_personne'])) {
                 $query->byTypePersonne($filters['type_personne']);
@@ -169,6 +177,21 @@ class TiersService implements TiersInterface
                 $query->byStatut($filters['statut']);
             }
 
+            // Filtrer par secteur d'activité
+            if (isset($filters['secteur_activite_id']) && !empty($filters['secteur_activite_id'])) {
+                $query->where('secteur_activite_id', $filters['secteur_activite_id']);
+            }
+
+            // Filtrer par source
+            if (isset($filters['source_leads_id']) && !empty($filters['source_leads_id'])) {
+                $query->where('source_leads_id', $filters['source_leads_id']);
+            }
+
+            // Filtrer par ville
+            if (isset($filters['ville_id']) && !empty($filters['ville_id'])) {
+                $query->where('ville_id', $filters['ville_id']);
+            }
+
             // Recherche textuelle
             if (isset($filters['search']) && !empty($filters['search'])) {
                 $search = $filters['search'];
@@ -177,7 +200,8 @@ class TiersService implements TiersInterface
                       ->orWhere('code_tiers', 'LIKE', "%{$search}%")
                       ->orWhere('email', 'LIKE', "%{$search}%")
                       ->orWhere('telephone', 'LIKE', "%{$search}%")
-                      ->orWhere('contact_principal', 'LIKE', "%{$search}%");
+                      ->orWhere('nom', 'LIKE', "%{$search}%")
+                      ->orWhere('prenom', 'LIKE', "%{$search}%");
                 });
             }
 
@@ -190,87 +214,95 @@ class TiersService implements TiersInterface
 
     /**
      * Récupérer les tiers avec pagination et filtres avancés
-     *
      * @param array $filters
      * @param int $perPage
      * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
      */
-    public function getTiersWithFilters(array $filters = [], int $perPage = 20)
+    public function getTiersWithFilters(array $filters = [], int $perPage = 20): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
-        $query = Tiers::with($this->relations);
+        try {
+            $query = Tiers::with($this->relations);
 
-        // Recherche globale
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('raison_sociale', 'LIKE', "%{$search}%")
-                  ->orWhere('code_tiers', 'LIKE', "%{$search}%")
-                  ->orWhere('email', 'LIKE', "%{$search}%")
-                  ->orWhere('telephone', 'LIKE', "%{$search}%")
-                  ->orWhere('nom', 'LIKE', "%{$search}%")
-                  ->orWhere('prenom', 'LIKE', "%{$search}%")
-                  ->orWhere('siret', 'LIKE', "%{$search}%");
-            });
-        }
-
-        // Filtre par type_tiers (CLIENT, FOURNISSEUR)
-        if (!empty($filters['type_tiers'])) {
-            if (is_array($filters['type_tiers'])) {
-                $query->whereIn('type_tiers', $filters['type_tiers']);
-            } else {
-                $query->where('type_tiers', $filters['type_tiers']);
+            // Filtrer par statut actif
+            if (isset($filters['actif']) && $filters['actif'] !== null) {
+                $query->where('actif', (bool)$filters['actif']);
             }
-        }
 
-        // Filtre par type (Particulier, Entreprise, Organisation)
-        if (!empty($filters['type'])) {
-            if (is_array($filters['type'])) {
-                $query->whereIn('type', $filters['type']);
-            } else {
-                $query->where('type', $filters['type']);
+            // Filtrer par type
+            if (isset($filters['type']) && !empty($filters['type'])) {
+                if (is_array($filters['type'])) {
+                    $query->whereIn('type', $filters['type']);
+                } else {
+                    $query->byType($filters['type']);
+                }
             }
-        }
 
-        // Filtre par statut actif
-        if (isset($filters['actif']) && $filters['actif'] !== null) {
-            $query->where('actif', (bool)$filters['actif']);
-        }
+            // Filtrer par type_tiers (CLIENT/FOURNISSEUR)
+            if (isset($filters['type_tiers']) && !empty($filters['type_tiers'])) {
+                if (is_array($filters['type_tiers'])) {
+                    $query->whereIn('type_tiers', $filters['type_tiers']);
+                } else {
+                    $query->where('type_tiers', $filters['type_tiers']);
+                }
+            }
 
-        // Filtre par secteur d'activité
-        if (!empty($filters['secteur_activite_id'])) {
-            $query->where('secteur_activite_id', $filters['secteur_activite_id']);
-        }
+            // Filtrer par type de personne
+            if (isset($filters['type_personne']) && !empty($filters['type_personne'])) {
+                if (is_array($filters['type_personne'])) {
+                    $query->whereIn('type', ['Particulier', 'Entreprise', 'Organisation']); // Adapter selon votre logique
+                } else {
+                    $query->byTypePersonne($filters['type_personne']);
+                }
+            }
 
-        // Filtre par source
-        if (!empty($filters['source_leads_id'])) {
-            $query->where('source_leads_id', $filters['source_leads_id']);
-        }
+            // Filtrer par statut
+            if (isset($filters['statut']) && !empty($filters['statut'])) {
+                if (is_array($filters['statut'])) {
+                    $query->whereIn('statut', $filters['statut']);
+                } else {
+                    $query->byStatut($filters['statut']);
+                }
+            }
 
-        // Filtre par ville
-        if (!empty($filters['ville_id'])) {
-            $query->where('ville_id', $filters['ville_id']);
-        }
+            // Filtrer par secteur d'activité
+            if (isset($filters['secteur_activite_id']) && !empty($filters['secteur_activite_id'])) {
+                $query->where('secteur_activite_id', $filters['secteur_activite_id']);
+            }
 
-        // Filtre par taille
-        if (!empty($filters['taille'])) {
-            $query->where('taille', $filters['taille']);
-        }
+            // Filtrer par source
+            if (isset($filters['source_leads_id']) && !empty($filters['source_leads_id'])) {
+                $query->where('source_leads_id', $filters['source_leads_id']);
+            }
 
-        // Filtre par date de création
-        if (!empty($filters['date_start'])) {
-            $query->whereDate('created_at', '>=', $filters['date_start']);
-        }
-        if (!empty($filters['date_end'])) {
-            $query->whereDate('created_at', '<=', $filters['date_end']);
-        }
+            // Filtrer par ville
+            if (isset($filters['ville_id']) && !empty($filters['ville_id'])) {
+                $query->where('ville_id', $filters['ville_id']);
+            }
 
-        // Tri
-        $sortBy = $filters['sort_by'] ?? 'created_at';
-        $sortOrder = $filters['sort_order'] ?? 'desc';
-        $query->orderBy($sortBy, $sortOrder);
+            // Recherche textuelle
+            if (isset($filters['search']) && !empty($filters['search'])) {
+                $search = $filters['search'];
+                $query->where(function($q) use ($search) {
+                    $q->where('raison_sociale', 'LIKE', "%{$search}%")
+                      ->orWhere('code_tiers', 'LIKE', "%{$search}%")
+                      ->orWhere('email', 'LIKE', "%{$search}%")
+                      ->orWhere('telephone', 'LIKE', "%{$search}%")
+                      ->orWhere('nom', 'LIKE', "%{$search}%")
+                      ->orWhere('prenom', 'LIKE', "%{$search}%");
+                });
+            }
 
-        // Pagination
-        return $query->paginate($perPage);
+            // Tri par défaut
+            $sortBy = $filters['sort_by'] ?? 'created_at';
+            $sortOrder = $filters['sort_order'] ?? 'desc';
+            $query->orderBy($sortBy, $sortOrder);
+
+            // Pagination
+            return $query->paginate($perPage);
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
     }
 
     /**

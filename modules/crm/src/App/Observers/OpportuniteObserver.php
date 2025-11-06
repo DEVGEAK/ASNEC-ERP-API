@@ -33,8 +33,32 @@ class OpportuniteObserver
      */
     public function created(Opportunite $opportunite): void
     {
-        // Enregistrer dans l'historique de l'opportunité
-        $description = "Opportunité créée : " . ($opportunite->nom_opportunite ?? 'Sans titre') . " - Budget : " . number_format($opportunite->montant_previsionnel ?? 0, 2, ',', ' ') . ' €';
+        // Construction de la description détaillée
+        $description = "Opportunité créée : " . ($opportunite->nom_opportunite ?? 'Sans titre');
+        
+        $details = [];
+        if ($opportunite->budget_estimatif) {
+            $details[] = "Budget : " . number_format($opportunite->budget_estimatif, 2, ',', ' ') . ' €';
+        }
+        if ($opportunite->type_opportunite) {
+            $details[] = "Type : " . $opportunite->type_opportunite;
+        }
+        if ($opportunite->etape_pipeline) {
+            $details[] = "Étape : " . $opportunite->etape_pipeline;
+        }
+        if ($opportunite->priorite) {
+            $details[] = "Priorité : " . $opportunite->priorite;
+        }
+        if ($opportunite->probabilite) {
+            $details[] = "Probabilité : " . $opportunite->probabilite . "%";
+        }
+        if ($opportunite->date_cloture_prevue) {
+            $details[] = "Clôture prévue : " . date('d/m/Y', strtotime($opportunite->date_cloture_prevue));
+        }
+        
+        if (!empty($details)) {
+            $description .= " - " . implode(", ", $details);
+        }
         
         HistoriqueOpportunite::log(
             $opportunite->id,
@@ -46,9 +70,15 @@ class OpportuniteObserver
                 'entity_type' => 'opportunite',
                 'entity_id' => $opportunite->id,
                 'nom_opportunite' => $opportunite->nom_opportunite,
-                'montant_previsionnel' => $opportunite->montant_previsionnel,
+                'budget_estimatif' => $opportunite->budget_estimatif,
+                'budget_valide' => $opportunite->budget_valide,
+                'type_opportunite' => $opportunite->type_opportunite,
                 'etape_pipeline' => $opportunite->etape_pipeline,
                 'priorite' => $opportunite->priorite,
+                'probabilite' => $opportunite->probabilite,
+                'date_cloture_prevue' => $opportunite->date_cloture_prevue,
+                'lead_id' => $opportunite->lead_id,
+                'tiers_id' => $opportunite->tiers_id,
             ]
         );
 
@@ -62,7 +92,7 @@ class OpportuniteObserver
                     'entity_type' => 'opportunite',
                     'entity_id' => $opportunite->id,
                     'nom_opportunite' => $opportunite->nom_opportunite,
-                    'montant_previsionnel' => $opportunite->montant_previsionnel,
+                    'budget_estimatif' => $opportunite->budget_estimatif,
                 ]
             );
         }
@@ -116,11 +146,14 @@ class OpportuniteObserver
             HistoriqueOpportunite::log(
                 $opportunite->id,
                 'changement_etape',
-                'etape_pipeline',
-                $opportunite->getOriginal('etape_pipeline'),
-                $opportunite->etape_pipeline,
+                $description,
+                null,
+                null,
                 [
-                    'description' => $description,
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_etape' => $opportunite->getOriginal('etape_pipeline'),
+                    'nouvelle_etape' => $opportunite->etape_pipeline,
                     'probabilite' => $opportunite->probabilite,
                     'raison_perte_id' => $opportunite->raison_perte_id,
                 ]
@@ -141,44 +174,326 @@ class OpportuniteObserver
             }
         }
 
-        if ($opportunite->wasChanged('montant_previsionnel')) {
-            $ancienBudget = number_format($opportunite->getOriginal('montant_previsionnel') ?? 0, 2, ',', ' ') . ' €';
-            $nouveauBudget = number_format($opportunite->montant_previsionnel ?? 0, 2, ',', ' ') . ' €';
+        // Logger le changement de budget estimatif
+        if ($opportunite->wasChanged('budget_estimatif')) {
+            $ancienBudget = number_format($opportunite->getOriginal('budget_estimatif'), 2, ',', ' ') . ' €';
+            $nouveauBudget = number_format($opportunite->budget_estimatif, 2, ',', ' ') . ' €';
+            $description = "Modification du budget estimatif : " . $ancienBudget . " → " . $nouveauBudget;
 
             HistoriqueOpportunite::log(
                 $opportunite->id,
-                'modification_budget',
-                'montant_previsionnel',
-                $opportunite->getOriginal('montant_previsionnel'),
-                $opportunite->montant_previsionnel,
+                'modification_budget_estimatif',
+                $description,
+                null,
+                null,
                 [
-                    'description' => "Modification du budget estimatif : " . $ancienBudget . " → " . $nouveauBudget,
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancien_budget' => $opportunite->getOriginal('budget_estimatif'),
+                    'nouveau_budget' => $opportunite->budget_estimatif,
                 ]
             );
         }
 
+        // Logger le changement de budget validé
+        if ($opportunite->wasChanged('budget_valide')) {
+            $ancienBudget = $opportunite->getOriginal('budget_valide') 
+                ? number_format($opportunite->getOriginal('budget_valide'), 2, ',', ' ') . ' €'
+                : 'Non défini';
+            $nouveauBudget = $opportunite->budget_valide 
+                ? number_format($opportunite->budget_valide, 2, ',', ' ') . ' €'
+                : 'Non défini';
+            $description = "Modification du budget validé : " . $ancienBudget . " → " . $nouveauBudget;
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_budget_valide',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancien_budget' => $opportunite->getOriginal('budget_valide'),
+                    'nouveau_budget' => $opportunite->budget_valide,
+                ]
+            );
+        }
+
+        // Logger le changement de priorité
         if ($opportunite->wasChanged('priorite')) {
+            $description = "Changement de priorité : " . ($opportunite->getOriginal('priorite') ?? 'Non définie') . " → " . ($opportunite->priorite ?? 'Non définie');
+
             HistoriqueOpportunite::log(
                 $opportunite->id,
                 'modification_priorite',
-                'priorite',
-                $opportunite->getOriginal('priorite'),
-                $opportunite->priorite,
+                $description,
+                null,
+                null,
                 [
-                    'description' => "Changement de priorité : " . $opportunite->getOriginal('priorite') . " → " . $opportunite->priorite,
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_priorite' => $opportunite->getOriginal('priorite'),
+                    'nouvelle_priorite' => $opportunite->priorite,
                 ]
             );
         }
 
+        // Logger le changement de probabilité
         if ($opportunite->wasChanged('probabilite')) {
+            $description = "Modification de la probabilité : " . $opportunite->getOriginal('probabilite') . "% → " . $opportunite->probabilite . "%";
+
             HistoriqueOpportunite::log(
                 $opportunite->id,
                 'modification_probabilite',
-                'probabilite',
-                $opportunite->getOriginal('probabilite'),
-                $opportunite->probabilite,
+                $description,
+                null,
+                null,
                 [
-                    'description' => "Modification de la probabilité : " . $opportunite->getOriginal('probabilite') . "% → " . $opportunite->probabilite . "%",
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_probabilite' => $opportunite->getOriginal('probabilite'),
+                    'nouvelle_probabilite' => $opportunite->probabilite,
+                ]
+            );
+        }
+
+        // Logger le changement de type d'opportunité
+        if ($opportunite->wasChanged('type_opportunite')) {
+            $description = "Modification du type d'opportunité : " . $opportunite->getOriginal('type_opportunite') . " → " . $opportunite->type_opportunite;
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_type',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancien_type' => $opportunite->getOriginal('type_opportunite'),
+                    'nouveau_type' => $opportunite->type_opportunite,
+                ]
+            );
+        }
+
+        // Logger le changement de date de clôture prévue
+        if ($opportunite->wasChanged('date_cloture_prevue')) {
+            $ancienneDate = $opportunite->getOriginal('date_cloture_prevue') 
+                ? date('d/m/Y', strtotime($opportunite->getOriginal('date_cloture_prevue')))
+                : 'Non définie';
+            $nouvelleDate = $opportunite->date_cloture_prevue 
+                ? date('d/m/Y', strtotime($opportunite->date_cloture_prevue))
+                : 'Non définie';
+            $description = "Modification de la date de clôture prévue : " . $ancienneDate . " → " . $nouvelleDate;
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_date_cloture_prevue',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_date' => $opportunite->getOriginal('date_cloture_prevue'),
+                    'nouvelle_date' => $opportunite->date_cloture_prevue,
+                ]
+            );
+        }
+
+        // Logger le changement de date de clôture réelle
+        if ($opportunite->wasChanged('date_cloture_reelle')) {
+            $ancienneDate = $opportunite->getOriginal('date_cloture_reelle') 
+                ? date('d/m/Y', strtotime($opportunite->getOriginal('date_cloture_reelle')))
+                : 'Non définie';
+            $nouvelleDate = $opportunite->date_cloture_reelle 
+                ? date('d/m/Y', strtotime($opportunite->date_cloture_reelle))
+                : 'Non définie';
+            $description = "Modification de la date de clôture réelle : " . $ancienneDate . " → " . $nouvelleDate;
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_date_cloture_reelle',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_date' => $opportunite->getOriginal('date_cloture_reelle'),
+                    'nouvelle_date' => $opportunite->date_cloture_reelle,
+                ]
+            );
+        }
+
+        // Logger le changement de prochaine action
+        if ($opportunite->wasChanged('prochaine_action')) {
+            $description = "Modification de la prochaine action";
+            if ($opportunite->getOriginal('prochaine_action')) {
+                $description .= " : " . $opportunite->getOriginal('prochaine_action') . " → " . ($opportunite->prochaine_action ?? 'Non définie');
+            } else {
+                $description .= " : " . ($opportunite->prochaine_action ?? 'Non définie');
+            }
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_prochaine_action',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_action' => $opportunite->getOriginal('prochaine_action'),
+                    'nouvelle_action' => $opportunite->prochaine_action,
+                ]
+            );
+        }
+
+        // Logger le changement de date prochaine action
+        if ($opportunite->wasChanged('date_prochaine_action')) {
+            $ancienneDate = $opportunite->getOriginal('date_prochaine_action') 
+                ? date('d/m/Y', strtotime($opportunite->getOriginal('date_prochaine_action')))
+                : 'Non définie';
+            $nouvelleDate = $opportunite->date_prochaine_action 
+                ? date('d/m/Y', strtotime($opportunite->date_prochaine_action))
+                : 'Non définie';
+            $description = "Modification de la date prochaine action : " . $ancienneDate . " → " . $nouvelleDate;
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_date_prochaine_action',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancienne_date' => $opportunite->getOriginal('date_prochaine_action'),
+                    'nouvelle_date' => $opportunite->date_prochaine_action,
+                ]
+            );
+        }
+
+        // Logger le changement de nom d'opportunité
+        if ($opportunite->wasChanged('nom_opportunite')) {
+            $description = "Modification du nom de l'opportunité : " . $opportunite->getOriginal('nom_opportunite') . " → " . $opportunite->nom_opportunite;
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_nom',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancien_nom' => $opportunite->getOriginal('nom_opportunite'),
+                    'nouveau_nom' => $opportunite->nom_opportunite,
+                ]
+            );
+        }
+
+        // Logger le changement de description
+        if ($opportunite->wasChanged('description')) {
+            $description = "Modification de la description";
+            if ($opportunite->description) {
+                $description .= " : " . (strlen($opportunite->description) > 100 
+                    ? substr($opportunite->description, 0, 100) . "..." 
+                    : $opportunite->description);
+            }
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_description',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'description' => $opportunite->description,
+                ]
+            );
+        }
+
+        // Logger le changement de tiers
+        if ($opportunite->wasChanged('tiers_id')) {
+            $description = "Modification du tiers associé";
+            if ($opportunite->tiers_id) {
+                $description .= " : Tiers #" . $opportunite->tiers_id;
+            } else {
+                $description .= " : Tiers désassocié";
+            }
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_tiers',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancien_tiers_id' => $opportunite->getOriginal('tiers_id'),
+                    'nouveau_tiers_id' => $opportunite->tiers_id,
+                ]
+            );
+        }
+
+        // Logger le changement de lead
+        if ($opportunite->wasChanged('lead_id')) {
+            $description = "Modification du lead associé";
+            if ($opportunite->lead_id) {
+                $description .= " : Lead #" . $opportunite->lead_id;
+            } else {
+                $description .= " : Lead désassocié";
+            }
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_lead',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'ancien_lead_id' => $opportunite->getOriginal('lead_id'),
+                    'nouveau_lead_id' => $opportunite->lead_id,
+                ]
+            );
+        }
+
+        // Logger les autres modifications importantes
+        $autresModifications = [];
+        if ($opportunite->wasChanged('source_leads_id')) {
+            $autresModifications[] = "Source modifiée";
+        }
+        if ($opportunite->wasChanged('secteur_activite_id')) {
+            $autresModifications[] = "Secteur d'activité modifié";
+        }
+        if ($opportunite->wasChanged('taille')) {
+            $autresModifications[] = "Taille d'entreprise modifiée";
+        }
+        if ($opportunite->wasChanged('interet')) {
+            $autresModifications[] = "Niveau d'intérêt modifié";
+        }
+
+        if (!empty($autresModifications)) {
+            $description = "Modification des informations de l'opportunité - " . implode(", ", $autresModifications);
+
+            HistoriqueOpportunite::log(
+                $opportunite->id,
+                'modification_opportunite',
+                $description,
+                null,
+                null,
+                [
+                    'entity_type' => 'opportunite',
+                    'entity_id' => $opportunite->id,
+                    'changes' => $opportunite->getChanges(),
                 ]
             );
         }
@@ -316,8 +631,8 @@ class OpportuniteObserver
         }
 
         // Synchroniser le budget final si l'opportunité est gagnée
-        if ($opportunite->etape_pipeline === 'GAGNE' && $opportunite->budget_final) {
-            $lead->update(['budget_valide' => $opportunite->budget_final]);
+        if ($opportunite->etape_pipeline === 'GAGNE' && $opportunite->budget_valide) {
+            $lead->update(['budget_valide' => $opportunite->budget_valide]);
         }
     }
 
@@ -326,10 +641,10 @@ class OpportuniteObserver
      */
     private function validateBusinessRules(Opportunite $opportunite): void
     {
-        // Validation 1 : budget_final obligatoire si GAGNE
-        if ($opportunite->etape_pipeline === 'GAGNE' && !$opportunite->budget_final) {
+        // Validation 1 : budget_valide obligatoire si GAGNE
+        if ($opportunite->etape_pipeline === 'GAGNE' && !$opportunite->budget_valide) {
             throw new Exception(
-                "Le budget final est obligatoire pour une opportunité gagnée."
+                "Le budget validé est obligatoire pour une opportunité gagnée."
             );
         }
 
@@ -361,9 +676,9 @@ class OpportuniteObserver
             throw new Exception("Le budget estimatif ne peut pas être négatif.");
         }
 
-        // Validation 6 : budget_final positif
-        if ($opportunite->budget_final && $opportunite->budget_final < 0) {
-            throw new Exception("Le budget final ne peut pas être négatif.");
+        // Validation 6 : budget_valide positif
+        if ($opportunite->budget_valide && $opportunite->budget_valide < 0) {
+            throw new Exception("Le budget validé ne peut pas être négatif.");
         }
     }
 }

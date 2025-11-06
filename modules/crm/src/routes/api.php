@@ -172,10 +172,7 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
         // Routes pour les tiers
         Route::prefix('tiers')->group(function () {
             Route::get('/', [TiersController::class, 'index']);
-            
-            // Route pour récupérer les tiers avec filtres et pagination
             Route::get('/filtered', [TiersController::class, 'getTiersFiltered']);
-            
             Route::post('/', [TiersController::class, 'store']);
 
             // Routes spécifiques pour les conversions et statuts (AVANT les routes avec {id})

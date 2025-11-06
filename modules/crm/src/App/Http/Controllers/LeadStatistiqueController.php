@@ -23,15 +23,38 @@ class LeadStatistiqueController extends ApiResponse
     public function getStatistiques(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $request->validate([
-                'periode' => 'required|in:today,week,month,year,last_year,custom',
-                'date_debut' => 'nullable|date',
-                'date_fin' => 'nullable|date|after_or_equal:date_debut',
+            // Log pour déboguer
+            Log::info("LeadStatistiqueController::getStatistiques - Requête reçue", [
+                'all' => $request->all(),
+                'query' => $request->query(),
+                'periode' => $request->input('periode'),
+                'date_debut' => $request->input('date_debut'),
+                'date_fin' => $request->input('date_fin'),
             ]);
 
+            // Récupérer les paramètres avec valeurs par défaut
             $periode = $request->input('periode', 'month');
+            
+            // Valider que la période est valide
+            $periodesValides = ['today', 'week', 'month', 'year', 'last_year', 'custom'];
+            if (!in_array($periode, $periodesValides)) {
+                $periode = 'month'; // Valeur par défaut si invalide
+            }
+
             $dateDebut = $request->input('date_debut');
             $dateFin = $request->input('date_fin');
+
+            // Validation des dates uniquement si fournies
+            if ($dateDebut || $dateFin) {
+                $request->validate([
+                    'date_debut' => 'nullable|date',
+                    'date_fin' => 'nullable|date|after_or_equal:date_debut',
+                ], [
+                    'date_debut.date' => 'La date de début doit être une date valide',
+                    'date_fin.date' => 'La date de fin doit être une date valide',
+                    'date_fin.after_or_equal' => 'La date de fin doit être postérieure ou égale à la date de début',
+                ]);
+            }
 
             // Récupérer toutes les statistiques
             $statistiquesGenerales = $this->statistiqueService->getStatistiquesByPeriode($periode, $dateDebut, $dateFin);
@@ -53,12 +76,20 @@ class LeadStatistiqueController extends ApiResponse
             ];
 
             return $this->sendSuccessResponse("Statistiques récupérées avec succès", $data);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            Log::error("LeadStatistiqueController::getStatistiques - Erreur de validation", [
+                'error' => $e->getMessage(),
+                'errors' => $e->errors()
+            ]);
+            return $this->sendErrorResponse('Erreur de validation', $e->errors(), 422);
         } catch (Exception $e) {
             Log::error("LeadStatistiqueController::getStatistiques - Erreur", [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
             ]);
-            return $this->sendErrorResponse($e);
+            return $this->sendErrorResponse($e->getMessage(), [], 500);
         }
     }
 

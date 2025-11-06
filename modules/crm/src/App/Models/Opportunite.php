@@ -30,7 +30,7 @@ class Opportunite extends Model
         'etape_pipeline',
         'probabilite',
         'budget_estimatif',
-        'budget_final',
+        'budget_valide',
         'priorite',
         'score_priorite',
         'raison_perte_id',
@@ -53,7 +53,7 @@ class Opportunite extends Model
         'date_prochaine_action' => 'date',
         'probabilite' => 'decimal:2',
         'budget_estimatif' => 'decimal:2',
-        'budget_final' => 'decimal:2',
+        'budget_valide' => 'decimal:2',
         'score_priorite' => 'integer',
         'nombre_activite_planifie' => 'integer',
         'nombre_activite_realise' => 'integer',
@@ -217,12 +217,12 @@ class Opportunite extends Model
     }
 
     /**
-     * Écart budgétaire (final - estimatif)
+     * Écart budgétaire (valide - estimatif)
      */
     public function getEcartBudgetAttribute(): ?float
     {
-        if ($this->budget_final) {
-            return $this->budget_final - $this->budget_estimatif;
+        if ($this->budget_valide) {
+            return $this->budget_valide - $this->budget_estimatif;
         }
         return null;
     }
@@ -232,8 +232,8 @@ class Opportunite extends Model
      */
     public function getTauxRealisationAttribute(): ?float
     {
-        if ($this->budget_final && $this->budget_estimatif > 0) {
-            return ($this->budget_final / $this->budget_estimatif) * 100;
+        if ($this->budget_valide && $this->budget_estimatif > 0) {
+            return ($this->budget_valide / $this->budget_estimatif) * 100;
         }
         return null;
     }

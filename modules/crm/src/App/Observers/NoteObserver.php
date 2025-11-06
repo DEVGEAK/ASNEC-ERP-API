@@ -4,6 +4,7 @@ namespace Asnec\Crm\App\Observers;
 
 use Asnec\Crm\App\Models\Note;
 use Asnec\Crm\App\Models\HistoriqueLead;
+use Asnec\Crm\App\Models\HistoriqueOpportunite;
 use Asnec\Crm\App\Observers\Traits\UpdatesLeadInteraction;
 
 class NoteObserver
@@ -14,14 +15,15 @@ class NoteObserver
      */
     public function created(Note $note): void
     {
-        if ($note->entity_type === 'lead' && $note->entity_id) {
-            $description = "Note ajoutée";
-            if (strlen($note->content) > 50) {
-                $description .= " : " . substr($note->content, 0, 50) . "...";
-            } else {
-                $description .= " : " . $note->content;
-            }
+        $description = "Note ajoutée";
+        if (strlen($note->content) > 50) {
+            $description .= " : " . substr($note->content, 0, 50) . "...";
+        } else {
+            $description .= " : " . $note->content;
+        }
 
+        // Logger pour les leads
+        if ($note->entity_type === 'lead' && $note->entity_id) {
             HistoriqueLead::log(
                 $note->entity_id,
                 'note_created',
@@ -36,6 +38,23 @@ class NoteObserver
             // Mettre à jour date_derniere_interaction du lead
             $this->updateLeadLastInteraction($note->entity_id);
         }
+
+        // Logger pour les opportunités
+        if ($note->entity_type === 'opportunite' && $note->entity_id) {
+            HistoriqueOpportunite::log(
+                $note->entity_id,
+                'note_created',
+                null,
+                null,
+                null,
+                [
+                    'entity_type' => 'note',
+                    'entity_id' => $note->id,
+                    'description' => $description,
+                    'content' => $note->content,
+                ]
+            );
+        }
     }
 
     /**
@@ -43,17 +62,18 @@ class NoteObserver
      */
     public function updated(Note $note): void
     {
-        if ($note->entity_type === 'lead' && $note->entity_id) {
-            $description = "Note modifiée";
+        $description = "Note modifiée";
 
-            if ($note->isDirty('content')) {
-                if (strlen($note->content) > 50) {
-                    $description .= " : " . substr($note->content, 0, 50) . "...";
-                } else {
-                    $description .= " : " . $note->content;
-                }
+        if ($note->isDirty('content')) {
+            if (strlen($note->content) > 50) {
+                $description .= " : " . substr($note->content, 0, 50) . "...";
+            } else {
+                $description .= " : " . $note->content;
             }
+        }
 
+        // Logger pour les leads
+        if ($note->entity_type === 'lead' && $note->entity_id) {
             HistoriqueLead::log(
                 $note->entity_id,
                 'note_updated',
@@ -69,6 +89,24 @@ class NoteObserver
             // Mettre à jour date_derniere_interaction du lead
             $this->updateLeadLastInteraction($note->entity_id);
         }
+
+        // Logger pour les opportunités
+        if ($note->entity_type === 'opportunite' && $note->entity_id) {
+            HistoriqueOpportunite::log(
+                $note->entity_id,
+                'note_updated',
+                null,
+                null,
+                null,
+                [
+                    'entity_type' => 'note',
+                    'entity_id' => $note->id,
+                    'description' => $description,
+                    'content' => $note->content,
+                    'changes' => $note->getChanges(),
+                ]
+            );
+        }
     }
 
     /**
@@ -76,14 +114,15 @@ class NoteObserver
      */
     public function deleted(Note $note): void
     {
-        if ($note->entity_type === 'lead' && $note->entity_id) {
-            $description = "Note supprimée";
-            if (strlen($note->content) > 50) {
-                $description .= " : " . substr($note->content, 0, 50) . "...";
-            } else {
-                $description .= " : " . $note->content;
-            }
+        $description = "Note supprimée";
+        if (strlen($note->content) > 50) {
+            $description .= " : " . substr($note->content, 0, 50) . "...";
+        } else {
+            $description .= " : " . $note->content;
+        }
 
+        // Logger pour les leads
+        if ($note->entity_type === 'lead' && $note->entity_id) {
             HistoriqueLead::log(
                 $note->entity_id,
                 'note_deleted',
@@ -97,6 +136,23 @@ class NoteObserver
 
             // Mettre à jour date_derniere_interaction du lead
             $this->updateLeadLastInteraction($note->entity_id);
+        }
+
+        // Logger pour les opportunités
+        if ($note->entity_type === 'opportunite' && $note->entity_id) {
+            HistoriqueOpportunite::log(
+                $note->entity_id,
+                'note_deleted',
+                null,
+                null,
+                null,
+                [
+                    'entity_type' => 'note',
+                    'entity_id' => $note->id,
+                    'description' => $description,
+                    'content' => $note->content,
+                ]
+            );
         }
     }
 }

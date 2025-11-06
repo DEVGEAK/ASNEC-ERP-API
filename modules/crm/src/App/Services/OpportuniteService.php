@@ -209,7 +209,11 @@ class OpportuniteService implements IOpportuniteService
             'contacts',
             'historique',
             'lead' => ['secteurActivite', 'sourceLead'],
-            'competitorChoisi.opportunitesGagnees',
+            'tiers',
+            'sourceLead',
+            'secteurActivite',
+            'raisonPerte',
+            'competitorChoisi',
             'competitors'
         ])->findOrFail($id);
     }
@@ -246,15 +250,59 @@ class OpportuniteService implements IOpportuniteService
 
             $opportunite->update($data);
 
-            // Logger les changements
+            // Logger les changements (exclure les relations et timestamps)
+            $excludedKeys = ['created_at', 'updated_at', 'deleted_at', 'lead', 'tiers', 'competitors', 'agents', 'propositions_commerciales'];
+            
             foreach ($data as $key => $value) {
+                // Ignorer les champs exclus
+                if (in_array($key, $excludedKeys)) {
+                    continue;
+                }
+                
                 if (isset($oldValues[$key]) && $oldValues[$key] != $value) {
+                    // Convertir les valeurs en string pour éviter l'erreur "Array to string conversion"
+                    $oldValue = $oldValues[$key];
+                    $oldValueStr = null;
+                    if ($oldValue !== null && $oldValue !== '') {
+                        if (is_array($oldValue)) {
+                            $oldValueStr = json_encode($oldValue);
+                        } elseif (is_object($oldValue)) {
+                            $oldValueStr = json_encode($oldValue);
+                        } elseif (is_bool($oldValue)) {
+                            $oldValueStr = $oldValue ? '1' : '0';
+                        } else {
+                            $oldValueStr = (string)$oldValue;
+                        }
+                    }
+                    
+                    $newValueStr = null;
+                    if ($value !== null && $value !== '') {
+                        if (is_array($value)) {
+                            $newValueStr = json_encode($value);
+                        } elseif (is_object($value)) {
+                            $newValueStr = json_encode($value);
+                        } elseif (is_bool($value)) {
+                            $newValueStr = $value ? '1' : '0';
+                        } else {
+                            $newValueStr = (string)$value;
+                        }
+                    }
+                    
+                    // Formater le message pour les budgets
+                    $detailsMessage = null;
+                    if (in_array($key, ['budget_estimatif', 'budget_valide'])) {
+                        $oldFormatted = is_numeric($oldValue) ? number_format((float)$oldValue, 2, ',', ' ') . ' €' : ($oldValueStr ?? 'N/A');
+                        $newFormatted = is_numeric($value) ? number_format((float)$value, 2, ',', ' ') . ' €' : ($newValueStr ?? 'N/A');
+                        $detailsMessage = "Modification du {$key} : {$oldFormatted} → {$newFormatted}";
+                    }
+                    
                     HistoriqueOpportunite::log(
                         $opportunite->id,
                         'modification',
                         $key,
-                        $oldValues[$key],
-                        $value
+                        $oldValueStr,
+                        $newValueStr,
+                        $detailsMessage ? ['message' => $detailsMessage] : null
                     );
                 }
             }
@@ -355,18 +403,7 @@ class OpportuniteService implements IOpportuniteService
         ];
 
         if ($data) {
-            // Si raison_perte_id est dans les données, l'ajouter
-            if (isset($data['raison_perte_id'])) {
-                $updateData['raison_perte_id'] = $data['raison_perte_id'];
-            }
-            // Si raison est dans les données, l'ajouter aussi (pour l'historique)
-            if (isset($data['raison'])) {
-                // La raison sera traitée dans l'historique
-            }
-            // Fusionner les autres données
-            $updateData = array_merge($updateData, array_filter($data, function($key) {
-                return !in_array($key, ['raison', 'raison_perte_id']);
-            }, ARRAY_FILTER_USE_KEY));
+            $updateData = array_merge($updateData, $data);
         }
 
         $opportunite->update($updateData);
@@ -400,7 +437,7 @@ class OpportuniteService implements IOpportuniteService
                 'etape_pipeline' => 'GAGNE',
                 'probabilite' => 100,
                 'date_cloture_reelle' => $data['date_cloture_reelle'] ?? now(),
-                'budget_final' => $data['budget_final'] ?? $opportunite->budget_estimatif,
+                'budget_valide' => $data['budget_valide'] ?? $opportunite->budget_estimatif,
             ]);
 
             HistoriqueOpportunite::log(
@@ -409,13 +446,13 @@ class OpportuniteService implements IOpportuniteService
                 'etape_pipeline',
                 'PROPOSITION',
                 'GAGNE',
-                ['budget_final' => $opportunite->budget_final]
+                ['budget_valide' => $opportunite->budget_valide]
             );
 
             // Synchroniser avec le lead
             if ($opportunite->lead_id) {
                 $lead = $opportunite->lead;
-                $lead->budget_valide = $opportunite->budget_final;
+                $lead->budget_valide = $opportunite->budget_valide;
                 $lead->save();
             }
 
@@ -572,7 +609,7 @@ class OpportuniteService implements IOpportuniteService
 
         $caTotal = (clone $query)->sum('budget_estimatif');
         $caPondere = (clone $query)->actives()->get()->sum('budget_pondere');
-        $caGagne = (clone $query)->gagnees()->sum('budget_final');
+        $caGagne = (clone $query)->gagnees()->sum('budget_valide');
         $caPerdu = (clone $query)->perdues()->sum('budget_estimatif');
         $enCours = $total - $gagnees - $perdues;
 
@@ -626,7 +663,7 @@ class OpportuniteService implements IOpportuniteService
         $ecartBudgetMoyen = 0;
         if ($opportunitesGagnees->count() > 0) {
             $totalEcart = $opportunitesGagnees->sum(function($opp) {
-                return ($opp->budget_final - $opp->budget_estimatif);
+                return ($opp->budget_valide - $opp->budget_estimatif);
             });
             $ecartBudgetMoyen = round($totalEcart / $opportunitesGagnees->count(), 2);
         }
@@ -728,10 +765,10 @@ class OpportuniteService implements IOpportuniteService
             : 0;
 
         $budgetFinalMoyenLead = $gagneesLead > 0
-            ? round((clone $query)->whereNotNull('lead_id')->where('etape_pipeline', 'GAGNE')->avg('budget_final'), 2)
+            ? round((clone $query)->whereNotNull('lead_id')->where('etape_pipeline', 'GAGNE')->avg('budget_valide'), 2)
             : 0;
         $budgetFinalMoyenTiers = $gagneesTiers > 0
-            ? round((clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->where('etape_pipeline', 'GAGNE')->avg('budget_final'), 2)
+            ? round((clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->where('etape_pipeline', 'GAGNE')->avg('budget_valide'), 2)
             : 0;
 
         return [
@@ -755,7 +792,7 @@ class OpportuniteService implements IOpportuniteService
             'budget_par_etape' => $budgetParEtape,
             'duree_moyenne_cycle' => $dureeMoyenneCycle,
             'budget_moyen' => $budgetMoyen,
-            'budget_final_moyen' => $budgetFinalMoyen,
+            'budget_valide_moyen' => $budgetFinalMoyen,
             'ticket_moyen_gagne' => $ticketMoyenGagne,
             'ticket_moyen_perdu' => $ticketMoyenPerdu,
             'ecart_budget_moyen' => $ecartBudgetMoyen,
@@ -787,8 +824,8 @@ class OpportuniteService implements IOpportuniteService
             'taux_conversion_tiers' => $tauxConversionTiers,
             'budget_moyen_lead' => $budgetMoyenLead,
             'budget_moyen_tiers' => $budgetMoyenTiers,
-            'budget_final_moyen_lead' => $budgetFinalMoyenLead,
-            'budget_final_moyen_tiers' => $budgetFinalMoyenTiers,
+            'budget_valide_moyen_lead' => $budgetFinalMoyenLead,
+            'budget_valide_moyen_tiers' => $budgetFinalMoyenTiers,
         ];
     }
 
@@ -821,10 +858,22 @@ class OpportuniteService implements IOpportuniteService
     {
         $opportunite = Opportunite::findOrFail($opportuniteId);
         
+        // Récupérer le concurrent pour obtenir son nom
+        $competitor = \Asnec\Crm\App\Models\Competitor::find($competitorId);
+        $competitorName = $competitor ? $competitor->nom_concurrent : "Concurrent #{$competitorId}";
+        
         $opportunite->competitors()->attach($competitorId, array_merge([
             'date_identification' => now(),
             'statut' => 'En compétition',
         ], $pivotData));
+
+        $description = "Concurrent ajouté : {$competitorName}";
+        if (isset($pivotData['statut'])) {
+            $description .= " - Statut : {$pivotData['statut']}";
+        }
+        if (isset($pivotData['niveau_menace'])) {
+            $description .= " - Niveau de menace : {$pivotData['niveau_menace']}";
+        }
 
         HistoriqueOpportunite::log(
             $opportuniteId,
@@ -832,7 +881,13 @@ class OpportuniteService implements IOpportuniteService
             null,
             null,
             null,
-            ['competitor_id' => $competitorId]
+            [
+                'competitor_id' => $competitorId,
+                'competitor_name' => $competitorName,
+                'description' => $description,
+                'statut' => $pivotData['statut'] ?? 'En compétition',
+                'niveau_menace' => $pivotData['niveau_menace'] ?? null,
+            ]
         );
 
         return $opportunite->fresh(['competitors']);
@@ -844,7 +899,14 @@ class OpportuniteService implements IOpportuniteService
     public function retirerCompetitor(int $opportuniteId, int $competitorId)
     {
         $opportunite = Opportunite::findOrFail($opportuniteId);
+        
+        // Récupérer le concurrent pour obtenir son nom avant de le retirer
+        $competitor = \Asnec\Crm\App\Models\Competitor::find($competitorId);
+        $competitorName = $competitor ? $competitor->nom_concurrent : "Concurrent #{$competitorId}";
+        
         $opportunite->competitors()->detach($competitorId);
+
+        $description = "Concurrent retiré : {$competitorName}";
 
         HistoriqueOpportunite::log(
             $opportuniteId,
@@ -852,7 +914,11 @@ class OpportuniteService implements IOpportuniteService
             null,
             null,
             null,
-            ['competitor_id' => $competitorId]
+            [
+                'competitor_id' => $competitorId,
+                'competitor_name' => $competitorName,
+                'description' => $description,
+            ]
         );
 
         return $opportunite->fresh(['competitors']);
@@ -894,9 +960,9 @@ class OpportuniteService implements IOpportuniteService
         // Synchroniser budget estimatif
         $lead->budget_estimatif = $opportunite->budget_estimatif;
 
-        // Synchroniser budget final si opportunité gagnée
-        if ($opportunite->etape_pipeline === 'GAGNE' && $opportunite->budget_final) {
-            $lead->budget_valide = $opportunite->budget_final;
+        // Synchroniser budget validé si opportunité gagnée
+        if ($opportunite->etape_pipeline === 'GAGNE' && $opportunite->budget_valide) {
+            $lead->budget_valide = $opportunite->budget_valide;
         }
 
         $lead->save();

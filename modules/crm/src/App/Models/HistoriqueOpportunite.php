@@ -47,13 +47,40 @@ class HistoriqueOpportunite extends Model
      */
     public static function log(int $opportuniteId, string $action, ?string $champModifie = null, $ancienneValeur = null, $nouvelleValeur = null, ?array $details = null): void
     {
+        // Convertir les valeurs en string pour éviter l'erreur "Array to string conversion"
+        $ancienneValeurStr = null;
+        if ($ancienneValeur !== null && $ancienneValeur !== '') {
+            if (is_array($ancienneValeur)) {
+                $ancienneValeurStr = json_encode($ancienneValeur);
+            } elseif (is_object($ancienneValeur)) {
+                $ancienneValeurStr = json_encode($ancienneValeur);
+            } elseif (is_bool($ancienneValeur)) {
+                $ancienneValeurStr = $ancienneValeur ? '1' : '0';
+            } else {
+                $ancienneValeurStr = (string)$ancienneValeur;
+            }
+        }
+        
+        $nouvelleValeurStr = null;
+        if ($nouvelleValeur !== null && $nouvelleValeur !== '') {
+            if (is_array($nouvelleValeur)) {
+                $nouvelleValeurStr = json_encode($nouvelleValeur);
+            } elseif (is_object($nouvelleValeur)) {
+                $nouvelleValeurStr = json_encode($nouvelleValeur);
+            } elseif (is_bool($nouvelleValeur)) {
+                $nouvelleValeurStr = $nouvelleValeur ? '1' : '0';
+            } else {
+                $nouvelleValeurStr = (string)$nouvelleValeur;
+            }
+        }
+        
         self::create([
             'opportunite_id' => $opportuniteId,
             'user_id' => auth()->id(),
             'action' => $action,
             'champ_modifie' => $champModifie,
-            'ancienne_valeur' => $ancienneValeur,
-            'nouvelle_valeur' => $nouvelleValeur,
+            'ancienne_valeur' => $ancienneValeurStr,
+            'nouvelle_valeur' => $nouvelleValeurStr,
             'details' => $details,
         ]);
     }

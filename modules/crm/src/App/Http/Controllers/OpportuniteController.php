@@ -134,7 +134,7 @@ class OpportuniteController extends ApiResponse
                 'type_opportunite' => 'sometimes|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
                 'date_cloture_prevue' => 'sometimes|date',
                 'budget_estimatif' => 'sometimes|numeric|min:0',
-                'budget_final' => 'nullable|numeric|min:0',
+                'budget_valide' => 'nullable|numeric|min:0',
                 'priorite' => 'nullable|in:Critique,Haute,Moyenne,Basse',
                 'description' => 'nullable|string',
                 'raison_perte_id' => 'nullable|exists:raison_perte,id',
@@ -219,7 +219,7 @@ class OpportuniteController extends ApiResponse
         try {
             $validated = $request->validate([
                 'date_cloture_reelle' => 'nullable|date',
-                'budget_final' => 'nullable|numeric|min:0',
+                'budget_valide' => 'nullable|numeric|min:0',
             ]);
 
             $opportunite = $this->opportuniteService->gagnerOpportunite((int)$id, $validated);
