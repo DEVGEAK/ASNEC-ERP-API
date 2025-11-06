@@ -420,6 +420,8 @@ class EmailManager
      */
     private function initializeProviders(): void
     {
+        Log::info("EmailManager - Début initialisation providers");
+
         $emailProviders = config('communication.email_providers', []);
 
         foreach ($emailProviders as $providerKey => $providerConfig) {
@@ -440,6 +442,36 @@ class EmailManager
 
                 $config = $providerConfig['config'] ?? [];
 
+                // Pour Brevo, vérifier les variables d'environnement si la config est incomplète
+                if ($providerKey === 'brevo') {
+                    // Vérifier si les credentials sont présents dans la config
+                    if (empty($config['api_key']) || empty($config['from_address'])) {
+                        Log::info("Configuration Brevo incomplète, vérification des variables d'environnement", [
+                            'api_key' => !empty($config['api_key']) ? 'OK' : 'MANQUANT',
+                            'from_address' => !empty($config['from_address']) ? 'OK' : 'MANQUANT'
+                        ]);
+
+                        // Utiliser les variables d'environnement directement si définies
+                        if (env('BREVO_API_KEY') && env('BREVO_FROM_ADDRESS')) {
+                            $config = array_merge($config, [
+                                'api_key' => env('BREVO_API_KEY'),
+                                'from_address' => env('BREVO_FROM_ADDRESS', 'noreply@asnec.cg'),
+                                'from_name' => env('BREVO_FROM_NAME', 'ASNEC ERP'),
+                                'reply_to' => env('BREVO_REPLY_TO'),
+                                'timeout' => 30,
+                                'track_opens' => true,
+                                'track_clicks' => true,
+                            ]);
+                            Log::info("Utilisation des variables d'environnement pour Brevo");
+                        } else {
+                            Log::warning("Variables d'environnement Brevo non définies", [
+                                'BREVO_API_KEY' => env('BREVO_API_KEY') ? 'Défini' : 'Non défini',
+                                'BREVO_FROM_ADDRESS' => env('BREVO_FROM_ADDRESS') ? 'Défini' : 'Non défini'
+                            ]);
+                        }
+                    }
+                }
+
                 // Initialiser le provider
                 $this->providers[$providerKey] = new $providerClass($config);
 
@@ -452,6 +484,34 @@ class EmailManager
             } catch (Exception $e) {
                 Log::error("Erreur initialisation provider email", [
                     'provider' => $providerKey,
+                    'error' => $e->getMessage(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                    'manager' => 'EmailManager'
+                ]);
+            }
+        }
+
+        // Fallback: Si Brevo n'a pas été initialisé, essayer avec les variables d'environnement directement
+        if (!isset($this->providers['brevo']) && env('BREVO_API_KEY') && env('BREVO_FROM_ADDRESS')) {
+            try {
+                $brevoConfig = [
+                    'api_key' => env('BREVO_API_KEY'),
+                    'from_address' => env('BREVO_FROM_ADDRESS', 'noreply@asnec.cg'),
+                    'from_name' => env('BREVO_FROM_NAME', 'ASNEC ERP'),
+                    'reply_to' => env('BREVO_REPLY_TO'),
+                    'timeout' => 30,
+                    'track_opens' => true,
+                    'track_clicks' => true,
+                ];
+
+                $brevoClass = \Asnec\Communication\App\Services\Providers\Email\BrevoProvider::class;
+                if (class_exists($brevoClass)) {
+                    $this->providers['brevo'] = new $brevoClass($brevoConfig);
+                    Log::info("Provider Brevo initialisé via variables d'environnement (fallback)");
+                }
+            } catch (Exception $e) {
+                Log::error("Erreur initialisation Brevo via variables d'environnement", [
                     'error' => $e->getMessage(),
                     'manager' => 'EmailManager'
                 ]);

@@ -11,7 +11,13 @@ class EvenementAgendaService implements IEvenementAgendaService
 {
     public function getAllEvenements(array $filters = [])
     {
-        $query = EvenementAgenda::with(['user:id,username,nom,prenom', 'rappels']);
+        $query = EvenementAgenda::with([
+            'user:id,username,nom,prenom',
+            'rappels',
+            'lead:id,entreprise,nom_complet,email',
+            'opportunite:id,nom_opportunite,code_opportunite',
+            'tiers:id,raison_sociale,nom,prenom,email'
+        ]);
 
         // Filtres
         if (isset($filters['type'])) {
@@ -43,7 +49,14 @@ class EvenementAgendaService implements IEvenementAgendaService
 
     public function getEvenementById(int $id)
     {
-        return EvenementAgenda::with(['user', 'rappels', 'source'])->findOrFail($id);
+        return EvenementAgenda::with([
+            'user',
+            'rappels',
+            'source',
+            'lead:id,entreprise,nom_complet,email',
+            'opportunite:id,nom_opportunite,code_opportunite',
+            'tiers:id,raison_sociale,nom,prenom,email'
+        ])->findOrFail($id);
     }
 
     public function createEvenement(array $data)
@@ -80,7 +93,13 @@ class EvenementAgendaService implements IEvenementAgendaService
 
     public function getEvenementsByMonth(int $year, int $month)
     {
-        return EvenementAgenda::with(['user:id,username', 'rappels'])
+        return EvenementAgenda::with([
+            'user:id,username',
+            'rappels',
+            'lead:id,entreprise,nom_complet,email',
+            'opportunite:id,nom_opportunite,code_opportunite',
+            'tiers:id,raison_sociale,nom,prenom,email'
+        ])
             ->duMois($year, $month)
             ->orderBy('date_debut')
             ->get();
@@ -91,7 +110,13 @@ class EvenementAgendaService implements IEvenementAgendaService
         $debut = Carbon::parse($date)->startOfWeek();
         $fin = Carbon::parse($date)->endOfWeek();
 
-        return EvenementAgenda::with(['user:id,username', 'rappels'])
+        return EvenementAgenda::with([
+            'user:id,username',
+            'rappels',
+            'lead:id,entreprise,nom_complet,email',
+            'opportunite:id,nom_opportunite,code_opportunite',
+            'tiers:id,raison_sociale,nom,prenom,email'
+        ])
             ->entreDates($debut, $fin)
             ->orderBy('date_debut')
             ->get();
@@ -102,7 +127,13 @@ class EvenementAgendaService implements IEvenementAgendaService
         $debut = Carbon::parse($date)->startOfDay();
         $fin = Carbon::parse($date)->endOfDay();
 
-        return EvenementAgenda::with(['user:id,username', 'rappels'])
+        return EvenementAgenda::with([
+            'user:id,username',
+            'rappels',
+            'lead:id,entreprise,nom_complet,email',
+            'opportunite:id,nom_opportunite,code_opportunite',
+            'tiers:id,raison_sociale,nom,prenom,email'
+        ])
             ->entreDates($debut, $fin)
             ->orderBy('date_debut')
             ->get();

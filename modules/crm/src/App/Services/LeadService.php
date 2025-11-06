@@ -48,14 +48,18 @@ class LeadService implements LeadInterface
      */
     public function getLeadsWithFilters(array $filters = [], int $perPage = 20)
     {
+        // Optimiser les relations chargées pour améliorer les performances
         $query = Lead::with([
-            'sourceLead',
-            'secteurActivite',
-            'agents.personne',
-            'leadsAgents.agent.personne',
-            'created_by',
-            'updated_by',
-            'delete_by'
+            'sourceLead:id,name',
+            'secteurActivite:id,name',
+            'agents' => function ($query) {
+                $query->with('personne:id,nom,prenom');
+            },
+            'leadsAgents' => function ($query) {
+                $query->with(['agent' => function ($q) {
+                    $q->with('personne:id,nom,prenom');
+                }]);
+            }
         ]);
 
         // Exclure les leads PERDU par défaut sauf si explicitement demandé dans les filtres
@@ -198,20 +202,49 @@ class LeadService implements LeadInterface
 
     public function getLead(int $id)
     {
+        // Charger uniquement les relations essentielles pour améliorer les performances
         $lead = Lead::with([
-            'sourceLead',
-            'secteurActivite',
-            'agents.personne',
-            'leadsAgents.agent.personne',
-            'historiques.user',
-            'created_by',
-            'updated_by',
-            'delete_by'
+            'sourceLead:id,name',
+            'secteurActivite:id,name',
+            'agents' => function ($query) {
+                $query->with('personne:id,nom,prenom');
+            },
+            'leadsAgents' => function ($query) {
+                $query->with(['agent' => function ($q) {
+                    $q->with('personne:id,nom,prenom');
+                }]);
+            }
         ])->findOrFail($id);
+
+        // Charger les historiques de manière limitée (50 derniers) pour améliorer les performances
+        $lead->load([
+            'historiques' => function ($query) {
+                $query->with(['user' => function ($q) {
+                    $q->with(['agent.personne:id,nom,prenom']);
+                }])
+                      ->orderBy('created_at', 'desc')
+                      ->limit(50);
+            },
+            'created_by' => function ($query) {
+                $query->with(['agent.personne:id,nom,prenom']);
+            },
+            'updated_by' => function ($query) {
+                $query->with(['agent.personne:id,nom,prenom']);
+            }
+        ]);
 
         // Transformer les historiques pour avoir le bon format avec created_by
         if ($lead->historiques) {
             $lead->historiques = $lead->historiques->map(function ($historique) {
+                $user = $historique->user;
+                $nom = '';
+                $prenom = '';
+                
+                if ($user && $user->agent && $user->agent->personne) {
+                    $nom = $user->agent->personne->nom ?? '';
+                    $prenom = $user->agent->personne->prenom ?? '';
+                }
+                
                 return [
                     'id' => $historique->id,
                     'action_type' => $historique->action_type,
@@ -221,19 +254,15 @@ class LeadService implements LeadInterface
                     'content' => $historique->description, // Pour compatibilité
                     'metadata' => $historique->metadata,
                     'created_at' => $historique->created_at,
-                    'created_by' => $historique->user ? [
-                        'id' => $historique->user->id,
-                        'username' => $historique->user->username,
-                        'nom' => $historique->user->nom ?? '',
-                        'prenom' => $historique->user->prenom ?? '',
+                    'created_by' => $user ? [
+                        'id' => $user->id,
+                        'username' => $user->username ?? '',
+                        'nom' => $nom,
+                        'prenom' => $prenom,
                     ] : null,
                 ];
             });
         }
-
-        // S'assurer que les relations sont bien chargées et accessibles
-        // Recharger explicitement les relations pour garantir leur présence
-        $lead->loadMissing(['sourceLead', 'secteurActivite']);
 
         return $lead;
     }

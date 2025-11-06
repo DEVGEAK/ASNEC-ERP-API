@@ -77,17 +77,17 @@ class SendEmailJob implements ShouldQueue
         $this->onQueue($this->getQueueName());
 
         // Priorité selon les options
-        if (isset($options['priority'])) {
-            $this->setPriority($options['priority']);
+        if (isset($this->options['priority'])) {
+            $this->setPriority($this->options['priority']);
         }
 
         // Délai d'exécution si spécifié
-        if (isset($options['delay'])) {
-            $this->delay($options['delay']);
+        if (isset($this->options['delay'])) {
+            $this->delay($this->options['delay']);
         }
 
         // Timeout personnalisé si gros fichiers
-        if (isset($options['attachments']) && count($options['attachments']) > 0) {
+        if (isset($this->options['attachments']) && count($this->options['attachments']) > 0) {
             $this->timeout = 600; // 10 minutes pour les emails avec PJ
         }
     }
@@ -97,6 +97,15 @@ class SendEmailJob implements ShouldQueue
      */
     public function handle(CommunicationManager $communicationManager): void
     {
+        // Log immédiat pour vérifier que handle() est appelé
+        Log::info('SendEmailJob::handle - Début exécution', [
+            'email' => $this->maskEmail($this->email),
+            'subject' => $this->subject ? substr($this->subject, 0, 50) : null,
+            'log_id' => $this->logId,
+            'has_message' => !empty($this->message),
+            'has_template' => !empty($this->templateCode)
+        ]);
+
         try {
             $this->logJobStart();
 
@@ -644,21 +653,35 @@ class SendEmailJob implements ShouldQueue
      */
     private function logJobStart(): void
     {
-        Log::channel('communication')->info("SendEmailJob started", [
-            'job_id' => $this->job?->getJobId(),
-            'email' => $this->maskEmail($this->email),
-            'subject' => $this->subject ? substr($this->subject, 0, 50) : null,
-            'template_code' => $this->templateCode,
-            'message_length' => $this->message ? strlen($this->message) : null,
-            'has_attachments' => isset($this->options['attachments']) && count($this->options['attachments']) > 0,
-            'attachments_count' => isset($this->options['attachments']) ? count($this->options['attachments']) : 0,
-            'attempt' => $this->attempts(),
-            'max_attempts' => $this->tries,
-            'log_id' => $this->logId,
-            'user_id' => $this->userId,
-            'queue' => $this->queue,
-            'options' => array_keys($this->options)
-        ]);
+        try {
+            $logChannel = config('logging.channels.communication') ? 'communication' : null;
+            $logger = $logChannel ? Log::channel($logChannel) : Log::getFacadeRoot();
+            
+            $logger->info("SendEmailJob started", [
+                'job_id' => $this->job?->getJobId(),
+                'email' => $this->maskEmail($this->email),
+                'subject' => $this->subject ? substr($this->subject, 0, 50) : null,
+                'template_code' => $this->templateCode,
+                'message_length' => $this->message ? strlen($this->message) : null,
+                'has_attachments' => isset($this->options['attachments']) && count($this->options['attachments']) > 0,
+                'attachments_count' => isset($this->options['attachments']) ? count($this->options['attachments']) : 0,
+                'attempt' => $this->attempts(),
+                'max_attempts' => $this->tries,
+                'log_id' => $this->logId,
+                'user_id' => $this->userId,
+                'queue' => $this->queue,
+                'options' => array_keys($this->options)
+            ]);
+        } catch (\Exception $e) {
+            // Fallback sur le log par défaut si le canal communication n'existe pas
+            Log::info("SendEmailJob started", [
+                'job_id' => $this->job?->getJobId(),
+                'email' => $this->maskEmail($this->email),
+                'subject' => $this->subject ? substr($this->subject, 0, 50) : null,
+                'log_id' => $this->logId,
+                'error' => 'Canal communication non disponible: ' . $e->getMessage()
+            ]);
+        }
     }
 
     /**

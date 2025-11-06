@@ -79,6 +79,26 @@ class BrevoProvider extends AbstractEmailProvider
             $data['textContent'] = $message;
         }
 
+        // CC (Copie)
+        if (!empty($options['cc']) && is_array($options['cc'])) {
+            $data['cc'] = array_map(function($email) {
+                return [
+                    'email' => is_array($email) ? $email['email'] : $email,
+                    'name' => is_array($email) && isset($email['name']) ? $email['name'] : (is_array($email) ? $email['email'] : $email)
+                ];
+            }, $options['cc']);
+        }
+
+        // BCC (Copie cachée)
+        if (!empty($options['bcc']) && is_array($options['bcc'])) {
+            $data['bcc'] = array_map(function($email) {
+                return [
+                    'email' => is_array($email) ? $email['email'] : $email,
+                    'name' => is_array($email) && isset($email['name']) ? $email['name'] : (is_array($email) ? $email['email'] : $email)
+                ];
+            }, $options['bcc']);
+        }
+
         // Reply-to
         if (!empty($options['reply_to'])) {
             $data['replyTo'] = [
@@ -321,6 +341,26 @@ class BrevoProvider extends AbstractEmailProvider
                 'templateId' => (int) $templateId,
                 'params' => $variables
             ];
+
+            // CC (Copie)
+            if (!empty($options['cc']) && is_array($options['cc'])) {
+                $data['cc'] = array_map(function($email) {
+                    return [
+                        'email' => is_array($email) ? $email['email'] : $email,
+                        'name' => is_array($email) && isset($email['name']) ? $email['name'] : (is_array($email) ? $email['email'] : $email)
+                    ];
+                }, $options['cc']);
+            }
+
+            // BCC (Copie cachée)
+            if (!empty($options['bcc']) && is_array($options['bcc'])) {
+                $data['bcc'] = array_map(function($email) {
+                    return [
+                        'email' => is_array($email) ? $email['email'] : $email,
+                        'name' => is_array($email) && isset($email['name']) ? $email['name'] : (is_array($email) ? $email['email'] : $email)
+                    ];
+                }, $options['bcc']);
+            }
 
             // Tags
             if (!empty($options['tags'])) {

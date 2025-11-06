@@ -112,6 +112,30 @@ class EvenementAgenda extends Model
     }
 
     /**
+     * Relation vers le lead (si lié)
+     */
+    public function lead()
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Lead::class, 'lead_id');
+    }
+
+    /**
+     * Relation vers l'opportunité (si liée)
+     */
+    public function opportunite()
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Opportunite::class, 'opportunite_id');
+    }
+
+    /**
+     * Relation vers le tiers (si lié)
+     */
+    public function tiers()
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Tiers::class, 'tiers_id');
+    }
+
+    /**
      * Scope pour filtrer par date
      */
     public function scopeEntreDates($query, $dateDebut, $dateFin)

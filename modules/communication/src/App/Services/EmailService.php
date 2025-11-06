@@ -56,7 +56,18 @@ class EmailService
                 'status' => 'pending',
             ]);
 
-            // Dispatcher le job d'envoi asynchrone
+            // Dispatcher le job d'envoi asynchrone (comme pour SMS)
+            // Utiliser afterResponse() pour exécuter après l'envoi de la réponse HTTP
+            // Cela évite de bloquer la requête tout en garantissant l'exécution
+            // afterResponse() fonctionne avec sync et peut être utilisé avec database si configuré
+            Log::info('EmailService::sendEmail - Dispatch job asynchrone', [
+                'email' => $data['to'],
+                'subject' => $data['subject'],
+                'log_id' => $log->id
+            ]);
+
+            // Toujours utiliser afterResponse() pour ne pas bloquer la requête HTTP
+            // Le job sera exécuté après l'envoi de la réponse au client
             SendEmailJob::dispatch([
                 'email' => $data['to'],
                 'subject' => $data['subject'],
@@ -64,7 +75,9 @@ class EmailService
                 'options' => $options,
                 'log_id' => $log->id,
                 'lead_id' => $data['lead_id'] ?? null,
-            ]);
+            ])->afterResponse();
+            
+            Log::info('EmailService::sendEmail - Job dispatché avec afterResponse (non-bloquant)');
 
             DB::commit();
 

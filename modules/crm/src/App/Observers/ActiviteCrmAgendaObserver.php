@@ -12,15 +12,26 @@ class ActiviteCrmAgendaObserver
     public function created(ActiviteCrm $activite): void
     {
         try {
+            // Ne créer l'événement que si l'activité est planifiée avec une date de début
+            if (!$activite->date_debut) {
+                return; // Pas de date de début, pas d'événement agenda
+            }
+
+            // Vérifier que le statut est planifié ou en cours
+            $statutsValides = ['PLANIFIE', 'EN_COURS'];
+            if (!in_array($activite->statut, $statutsValides)) {
+                return; // Statut non planifié, pas d'événement agenda
+            }
+
             // Créer l'événement agenda correspondant
             $activite->createEvenementAgenda([
-                'titre' => $activite->titre,
+                'titre' => $activite->titre ?? 'Activité sans titre',
                 'description' => $activite->description,
                 'date_debut' => $activite->date_debut,
                 'date_fin' => $activite->date_fin,
                 'type' => 'activite',
                 'statut' => strtolower($activite->statut),
-                'priorite' => strtolower($activite->priorite),
+                'priorite' => strtolower($activite->priorite ?? 'NORMALE'),
                 'user_id' => $activite->created_by ?? auth()->id(),
                 'lead_id' => $activite->lead_id,
                 'opportunite_id' => $activite->opportunite_id,
@@ -40,16 +51,33 @@ class ActiviteCrmAgendaObserver
     public function updated(ActiviteCrm $activite): void
     {
         try {
-            // Mettre à jour l'événement agenda correspondant
-            $activite->updateEvenementAgenda([
-                'titre' => $activite->titre,
-                'description' => $activite->description,
-                'date_debut' => $activite->date_debut,
-                'date_fin' => $activite->date_fin,
-                'statut' => strtolower($activite->statut),
-                'priorite' => strtolower($activite->priorite),
-                'lieu' => $activite->lieu,
-            ]);
+            $statutsValides = ['PLANIFIE', 'EN_COURS'];
+            $evenementExistant = $activite->evenementsAgenda()->first();
+
+            // Si l'activité n'a plus de date de début ou n'est plus planifiée
+            if (!$activite->date_debut || !in_array($activite->statut, $statutsValides)) {
+                // Supprimer l'événement agenda s'il existe
+                if ($evenementExistant) {
+                    $activite->deleteEvenementAgenda();
+                }
+                return;
+            }
+
+            // Si l'événement existe, le mettre à jour
+            if ($evenementExistant) {
+                $activite->updateEvenementAgenda([
+                    'titre' => $activite->titre ?? 'Activité sans titre',
+                    'description' => $activite->description,
+                    'date_debut' => $activite->date_debut,
+                    'date_fin' => $activite->date_fin,
+                    'statut' => strtolower($activite->statut),
+                    'priorite' => strtolower($activite->priorite ?? 'NORMALE'),
+                    'lieu' => $activite->lieu,
+                ]);
+            } else {
+                // Si l'événement n'existe pas mais que l'activité est maintenant planifiée, le créer
+                $this->created($activite);
+            }
         } catch (\Exception $e) {
             \Log::error('Erreur lors de la mise à jour de l\'événement agenda pour l\'activité: ' . $e->getMessage());
         }
