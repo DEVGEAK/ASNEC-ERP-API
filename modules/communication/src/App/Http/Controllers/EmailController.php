@@ -35,7 +35,15 @@ class EmailController extends ApiResponse
     public function sendEmail(Request $request): JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
+            // Préparer les données pour la validation (inclure les fichiers)
+            $data = $request->all();
+            
+            // Récupérer les fichiers séparément si présents
+            if ($request->hasFile('attachments')) {
+                $data['attachments'] = $request->file('attachments');
+            }
+            
+            $validator = Validator::make($data, [
                 'to' => 'required|email',
                 'subject' => 'required|string|max:255',
                 'body' => 'required|string',
@@ -53,7 +61,13 @@ class EmailController extends ApiResponse
                 return $this->sendErrorResponse('Validation échouée', $validator->errors(), 422);
             }
 
-            $result = $this->emailService->sendEmail($request->all());
+            // Préparer les données pour le service (inclure les fichiers)
+            $serviceData = $request->all();
+            if ($request->hasFile('attachments')) {
+                $serviceData['attachments'] = $request->file('attachments');
+            }
+            
+            $result = $this->emailService->sendEmail($serviceData);
 
             return $this->sendSuccessResponse(
                 'Email envoyé avec succès',

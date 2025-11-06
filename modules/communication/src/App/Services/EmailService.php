@@ -31,6 +31,13 @@ class EmailService
         try {
             DB::beginTransaction();
 
+            // Log pour déboguer les pièces jointes
+            Log::info('EmailService::sendEmail - Pièces jointes reçues', [
+                'has_attachments' => !empty($data['attachments']),
+                'attachments_count' => is_array($data['attachments'] ?? []) ? count($data['attachments']) : 0,
+                'attachments_type' => !empty($data['attachments']) ? gettype($data['attachments'][0] ?? null) : null,
+            ]);
+
             // Préparer les options d'envoi
             $options = [
                 'content_type' => $data['content_type'] ?? 'html',
@@ -370,18 +377,45 @@ class EmailService
     {
         $processedAttachments = [];
 
-        foreach ($attachments as $attachment) {
-            if ($attachment instanceof \Illuminate\Http\UploadedFile) {
-                // Stocker le fichier temporairement
-                $path = $attachment->store('email_attachments', 'public');
+        Log::info('EmailService::handleAttachments - Traitement des pièces jointes', [
+            'count' => count($attachments),
+        ]);
 
-                $processedAttachments[] = [
-                    'path' => storage_path('app/public/' . $path),
-                    'name' => $attachment->getClientOriginalName(),
-                    'mime' => $attachment->getMimeType(),
-                ];
+        foreach ($attachments as $index => $attachment) {
+            if ($attachment instanceof \Illuminate\Http\UploadedFile) {
+                try {
+                    // Stocker le fichier temporairement
+                    $path = $attachment->store('email_attachments', 'public');
+
+                    $processedAttachments[] = [
+                        'path' => storage_path('app/public/' . $path),
+                        'name' => $attachment->getClientOriginalName(),
+                        'mime' => $attachment->getMimeType(),
+                    ];
+
+                    Log::info("EmailService::handleAttachments - Fichier traité #{$index}", [
+                        'name' => $attachment->getClientOriginalName(),
+                        'size' => $attachment->getSize(),
+                        'mime' => $attachment->getMimeType(),
+                        'stored_path' => $path,
+                    ]);
+                } catch (\Exception $e) {
+                    Log::error("EmailService::handleAttachments - Erreur traitement fichier #{$index}", [
+                        'error' => $e->getMessage(),
+                        'file_name' => $attachment->getClientOriginalName(),
+                    ]);
+                }
+            } else {
+                Log::warning("EmailService::handleAttachments - Fichier invalide #{$index}", [
+                    'type' => gettype($attachment),
+                    'is_array' => is_array($attachment),
+                ]);
             }
         }
+
+        Log::info('EmailService::handleAttachments - Pièces jointes traitées', [
+            'processed_count' => count($processedAttachments),
+        ]);
 
         return $processedAttachments;
     }
