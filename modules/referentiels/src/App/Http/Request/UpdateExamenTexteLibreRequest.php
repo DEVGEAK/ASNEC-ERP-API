@@ -35,7 +35,7 @@ class UpdateExamenTexteLibreRequest extends FormRequest
             'examen.commentaire_interne' => 'nullable|string|max:1000',
 
             // === DONNÉES PRESTATION ===
-            'prestation.categorie_bien_service_id' => 'nullable|integer|exists:categories_bien_services,id',
+            'prestation.categorie_prestation_id' => 'nullable|integer|exists:categorie_prestations,id',
             'prestation.type' => 'nullable|string|max:50',
             'prestation.tag' => 'nullable|string|max:100',
             'prestation.prix' => 'nullable|numeric|min:0',
@@ -160,7 +160,7 @@ class UpdateExamenTexteLibreRequest extends FormRequest
             'examen.delai_rendu_heures.max' => 'Le délai de rendu ne peut pas dépasser 168 heures (7 jours).',
 
             // Messages pour la prestation
-            'prestation.categorie_bien_service_id.exists' => 'La catégorie de bien et service sélectionnée n\'existe pas.',
+            'prestation.categorie_prestation_id.exists' => 'La catégorie de prestation sélectionnée n\'existe pas.',
             'prestation.prix.min' => 'Le prix ne peut pas être négatif.',
 
             // Messages pour les paramètres

@@ -47,9 +47,9 @@ class Article extends Model
         'stock_minimum' => 'integer'
     ];
 
-    public function categoryBienService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function categoriePrestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(CategoryBienService::class, 'categories_bien_service_id');
+        return $this->belongsTo(CategoriePrestation::class, 'categorie_prestation_id');
     }
 
     public function prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -79,7 +79,7 @@ class Article extends Model
 
     public function scopeByCategory($query, $categoryId)
     {
-        return $query->where('categories_bien_service_id', $categoryId);
+        return $query->where('categorie_prestation_id', $categoryId);
     }
 
     public function scopeDestineVente($query, $destineVente = true)

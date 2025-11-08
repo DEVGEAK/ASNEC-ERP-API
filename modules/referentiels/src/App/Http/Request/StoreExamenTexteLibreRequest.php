@@ -33,7 +33,7 @@ class StoreExamenTexteLibreRequest extends FormRequest
             'examen.commentaire_interne' => 'nullable|string|max:1000',
 
             // === DONNÉES PRESTATION ===
-            'prestation.categorie_bien_service_id' => 'required|integer|exists:categories_bien_services,id',
+            'prestation.categorie_prestation_id' => 'required|integer|exists:categorie_prestations,id',
             'prestation.type' => 'nullable|string|max:50',
             'prestation.tag' => 'nullable|string|max:100',
             'prestation.prix' => 'nullable|numeric|min:0',
@@ -165,8 +165,8 @@ class StoreExamenTexteLibreRequest extends FormRequest
             'examen.categorie_examen_id.exists' => 'La catégorie d\'examen sélectionnée n\'existe pas.',
 
             // Messages pour la prestation
-            'prestation.categorie_bien_service_id.required' => 'La catégorie de bien et service est obligatoire.',
-            'prestation.categorie_bien_service_id.exists' => 'La catégorie de bien et service sélectionnée n\'existe pas.',
+            'prestation.categorie_prestation_id.required' => 'La catégorie de prestation est obligatoire.',
+            'prestation.categorie_prestation_id.exists' => 'La catégorie de prestation sélectionnée n\'existe pas.',
 
             // Messages pour les paramètres
             'parametres.required' => 'Au moins un paramètre d\'analyse est obligatoire.',

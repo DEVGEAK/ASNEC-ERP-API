@@ -41,6 +41,7 @@ class SendEmailJob implements ShouldQueue
     public int $timeout = 300; // 5 minutes pour les gros emails avec PJ
 
     protected ?int $leadId;
+    protected ?int $opportuniteId;
 
     /**
      * Créer une nouvelle instance du job
@@ -59,6 +60,7 @@ class SendEmailJob implements ShouldQueue
             $this->logId = $args[6] ?? null;
             $this->userId = $args[7] ?? null;
             $this->leadId = null;
+            $this->opportuniteId = null;
         }
         // Support pour le nouveau format (array)
         else if (is_array($data)) {
@@ -71,6 +73,7 @@ class SendEmailJob implements ShouldQueue
             $this->logId = $data['log_id'] ?? null;
             $this->userId = $data['user_id'] ?? null;
             $this->leadId = $data['lead_id'] ?? null;
+            $this->opportuniteId = $data['opportunite_id'] ?? null;
         }
 
         // Configuration de la queue
@@ -329,6 +332,11 @@ class SendEmailJob implements ShouldQueue
             $this->createCrmActivity();
         }
 
+        // Enregistrer dans l'historique de l'opportunité si opportunite_id est fourni
+        if ($this->opportuniteId) {
+            $this->createOpportuniteHistorique();
+        }
+
         // Nettoyage des fichiers temporaires si nécessaire
         $this->cleanupTempFiles();
 
@@ -370,6 +378,50 @@ class SendEmailJob implements ShouldQueue
         } catch (Exception $e) {
             Log::error('Failed to create CRM activity for email', [
                 'lead_id' => $this->leadId,
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Enregistrer dans l'historique de l'opportunité
+     */
+    private function createOpportuniteHistorique(): void
+    {
+        try {
+            // Vérifier si le modèle HistoriqueOpportunite existe
+            if (!class_exists(\Asnec\Crm\App\Models\HistoriqueOpportunite::class)) {
+                Log::warning('HistoriqueOpportunite model not found, skipping historique creation');
+                return;
+            }
+
+            $description = "Email envoyé au " . $this->maskEmail($this->email);
+            if ($this->subject) {
+                $description .= " : " . (strlen($this->subject) > 50 ? substr($this->subject, 0, 50) . "..." : $this->subject);
+            }
+
+            \Asnec\Crm\App\Models\HistoriqueOpportunite::log(
+                $this->opportuniteId,
+                'email_sent',
+                null,
+                null,
+                null,
+                [
+                    'entity_type' => 'email',
+                    'recipient' => $this->email,
+                    'subject' => $this->subject,
+                    'description' => $description,
+                    'log_id' => $this->logId,
+                ]
+            );
+
+            Log::info('Historique opportunité créé pour email', [
+                'opportunite_id' => $this->opportuniteId,
+                'email' => $this->maskEmail($this->email)
+            ]);
+        } catch (Exception $e) {
+            Log::error('Failed to create historique opportunité for email', [
+                'opportunite_id' => $this->opportuniteId,
                 'error' => $e->getMessage()
             ]);
         }

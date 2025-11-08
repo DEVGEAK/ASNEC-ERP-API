@@ -76,7 +76,20 @@ class OpportuniteService implements IOpportuniteService
      */
     public function getOpportunitesWithFilters(array $filters = [], int $perPage = 20)
     {
-        $query = Opportunite::with(['lead', 'tiers', 'competitors', 'competitorChoisi']);
+        // Optimiser les relations chargées pour améliorer les performances
+        $query = Opportunite::with([
+            'sourceLead:id,name',
+            'secteurActivite:id,name',
+            'competitorChoisi:id,nom_concurrent',
+            'lead' => function ($query) {
+                $query->with([
+                    'secteurActivite:id,name',
+                    'sourceLead:id,name'
+                ]);
+            },
+            'tiers:id,code_tiers,raison_sociale,nom,prenom,type',
+            'competitors:id,nom_concurrent'
+        ]);
 
         // Recherche globale
         if (!empty($filters['search'])) {
@@ -155,6 +168,58 @@ class OpportuniteService implements IOpportuniteService
             $query->whereDate('date_cloture_prevue', '<=', $filters['date_end']);
         }
 
+        // Filtres du lead - ces champs s'appliquent au lead, donc on filtre via la relation lead
+        // On ne filtre que les opportunités qui ont un lead_id (pas celles créées directement avec tiers_id)
+        
+        // Filtre par source du lead (permet plusieurs sources)
+        if (!empty($filters['source_leads_id'])) {
+            $sourceIds = is_array($filters['source_leads_id']) ? $filters['source_leads_id'] : [$filters['source_leads_id']];
+            \Illuminate\Support\Facades\Log::info('=== FILTRE SOURCE LEAD ===', [
+                'source_leads_id' => $filters['source_leads_id'],
+                'sourceIds' => $sourceIds
+            ]);
+            $query->whereNotNull('lead_id')
+                  ->whereHas('lead', function ($leadQuery) use ($sourceIds) {
+                      $leadQuery->whereIn('source_leads_id', $sourceIds);
+                  });
+        }
+
+        // Filtre par secteur d'activité (permet plusieurs secteurs)
+        if (!empty($filters['secteur_activite_id'])) {
+            $secteurIds = is_array($filters['secteur_activite_id']) ? $filters['secteur_activite_id'] : [$filters['secteur_activite_id']];
+            $query->whereNotNull('lead_id')
+                  ->whereHas('lead', function ($leadQuery) use ($secteurIds) {
+                      $leadQuery->whereIn('secteur_activite_id', $secteurIds);
+                  });
+        }
+
+        // Filtre par type (permet plusieurs types)
+        if (!empty($filters['type'])) {
+            $types = is_array($filters['type']) ? $filters['type'] : [$filters['type']];
+            $query->whereNotNull('lead_id')
+                  ->whereHas('lead', function ($leadQuery) use ($types) {
+                      $leadQuery->whereIn('type', $types);
+                  });
+        }
+
+        // Filtre par taille (permet plusieurs tailles)
+        if (!empty($filters['taille'])) {
+            $tailles = is_array($filters['taille']) ? $filters['taille'] : [$filters['taille']];
+            $query->whereNotNull('lead_id')
+                  ->whereHas('lead', function ($leadQuery) use ($tailles) {
+                      $leadQuery->whereIn('taille', $tailles);
+                  });
+        }
+
+        // Filtre par intérêt (permet plusieurs intérêts)
+        if (!empty($filters['interet'])) {
+            $interets = is_array($filters['interet']) ? $filters['interet'] : [$filters['interet']];
+            $query->whereNotNull('lead_id')
+                  ->whereHas('lead', function ($leadQuery) use ($interets) {
+                      $leadQuery->whereIn('interet', $interets);
+                  });
+        }
+
         // Note : budget_confirme supprimé (obsolète)
 
         // Tri par défaut : priorité puis date de création
@@ -204,18 +269,48 @@ class OpportuniteService implements IOpportuniteService
             throw new \Exception("ID d'opportunité invalide: {$id}");
         }
         
-        return Opportunite::with([
-            'activites',
-            'contacts',
-            'historique',
-            'lead' => ['secteurActivite', 'sourceLead'],
-            'tiers',
-            'sourceLead',
-            'secteurActivite',
-            'raisonPerte',
-            'competitorChoisi',
-            'competitors'
+        // Charger uniquement les relations essentielles avec sélection de colonnes pour améliorer les performances
+        $opportunite = Opportunite::with([
+            'sourceLead:id,name',
+            'secteurActivite:id,name',
+            'raisonPerte:id,name',
+            'competitorChoisi:id,nom_concurrent',
+            'competitors:id,nom_concurrent',
+            'lead' => function ($query) {
+                $query->with([
+                    'secteurActivite:id,name',
+                    'sourceLead:id,name'
+                ]);
+            },
+            'tiers:id,code_tiers,raison_sociale,nom,prenom,type,email,telephone'
         ])->findOrFail($id);
+
+        // Charger les historiques de manière limitée (50 derniers) pour améliorer les performances
+        $opportunite->load([
+            'historique' => function ($query) {
+                $query->with(['user' => function ($q) {
+                    $q->with(['agent.personne:id,nom,prenom']);
+                }])
+                      ->orderBy('created_at', 'desc')
+                      ->orderBy('id', 'desc') // Tri secondaire pour garantir l'ordre
+                      ->limit(50);
+            },
+            'activites' => function ($query) {
+                $query->orderBy('created_at', 'desc')
+                      ->limit(20);
+            },
+            'contacts' => function ($query) {
+                $query->orderBy('created_at', 'desc')
+                      ->limit(20);
+            }
+        ]);
+
+        // S'assurer que l'historique est trié par ordre décroissant (plus récent en premier)
+        if ($opportunite->historique) {
+            $opportunite->historique = $opportunite->historique->sortByDesc('created_at')->values();
+        }
+
+        return $opportunite;
     }
 
     /**

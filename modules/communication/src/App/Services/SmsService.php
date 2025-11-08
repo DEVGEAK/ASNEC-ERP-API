@@ -41,6 +41,7 @@ class SmsService
                 'recipient' => $data['phone'],
                 'message' => $data['message'],
                 'lead_id' => $data['lead_id'] ?? null,
+                'opportunite_id' => $data['opportunite_id'] ?? null,
                 'status' => 'pending',
             ]);
 
@@ -49,6 +50,7 @@ class SmsService
             $options = array_merge($data['options'] ?? [], [
                 'log_id' => $log->id,
                 'lead_id' => $data['lead_id'] ?? null,
+                'opportunite_id' => $data['opportunite_id'] ?? null,
             ]);
 
             SendSmsJob::dispatch(
@@ -78,6 +80,28 @@ class SmsService
                         'entity_type' => 'sms',
                         'recipient' => $data['phone'],
                         'message' => $data['message'],
+                        'log_id' => $log->id,
+                    ]
+                );
+            }
+
+            // Enregistrer dans l'historique de l'opportunité si applicable
+            if (!empty($data['opportunite_id'])) {
+                $description = "SMS envoyé au " . $data['phone'] . " : " . (strlen($data['message']) > 50
+                    ? substr($data['message'], 0, 50) . "..."
+                    : $data['message']);
+
+                \Asnec\Crm\App\Models\HistoriqueOpportunite::log(
+                    $data['opportunite_id'],
+                    'sms_sent',
+                    null,
+                    null,
+                    null,
+                    [
+                        'entity_type' => 'sms',
+                        'recipient' => $data['phone'],
+                        'message' => $data['message'],
+                        'description' => $description,
                         'log_id' => $log->id,
                     ]
                 );
@@ -113,6 +137,10 @@ class SmsService
 
         if (!empty($filters['lead_id'])) {
             $query->where('lead_id', $filters['lead_id']);
+        }
+
+        if (!empty($filters['opportunite_id'])) {
+            $query->where('opportunite_id', $filters['opportunite_id']);
         }
 
         if (!empty($filters['status'])) {
@@ -235,6 +263,7 @@ class SmsService
             'message' => $data['message'],
             'status' => $data['status'],
             'lead_id' => $data['lead_id'] ?? null,
+            'opportunite_id' => $data['opportunite_id'] ?? null,
             'user_id' => Auth::id() ?? 1,
             'created_by' => Auth::id() ?? 1,
             'metadata' => json_encode([

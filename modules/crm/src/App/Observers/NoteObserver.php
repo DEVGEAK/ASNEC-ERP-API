@@ -16,10 +16,15 @@ class NoteObserver
     public function created(Note $note): void
     {
         $description = "Note ajoutée";
-        if (strlen($note->content) > 50) {
-            $description .= " : " . substr($note->content, 0, 50) . "...";
+        $noteContent = $note->contenu ?? $note->content ?? '';
+        $noteTitre = $note->titre ?? '';
+        
+        if ($noteTitre) {
+            $description .= " : " . $noteTitre;
+        } elseif (strlen($noteContent) > 50) {
+            $description .= " : " . substr($noteContent, 0, 50) . "...";
         } else {
-            $description .= " : " . $note->content;
+            $description .= " : " . $noteContent;
         }
 
         // Logger pour les leads
@@ -31,7 +36,8 @@ class NoteObserver
                 [
                     'entity_type' => 'note',
                     'entity_id' => $note->id,
-                    'content' => $note->content,
+                    'titre' => $noteTitre,
+                    'contenu' => $noteContent,
                 ]
             );
 
@@ -51,7 +57,8 @@ class NoteObserver
                     'entity_type' => 'note',
                     'entity_id' => $note->id,
                     'description' => $description,
-                    'content' => $note->content,
+                    'titre' => $noteTitre,
+                    'contenu' => $noteContent,
                 ]
             );
         }
@@ -63,12 +70,16 @@ class NoteObserver
     public function updated(Note $note): void
     {
         $description = "Note modifiée";
+        $noteContent = $note->contenu ?? $note->content ?? '';
+        $noteTitre = $note->titre ?? '';
 
-        if ($note->isDirty('content')) {
-            if (strlen($note->content) > 50) {
-                $description .= " : " . substr($note->content, 0, 50) . "...";
+        if ($note->isDirty('titre') || $note->isDirty('contenu') || $note->isDirty('content')) {
+            if ($noteTitre) {
+                $description .= " : " . $noteTitre;
+            } elseif (strlen($noteContent) > 50) {
+                $description .= " : " . substr($noteContent, 0, 50) . "...";
             } else {
-                $description .= " : " . $note->content;
+                $description .= " : " . $noteContent;
             }
         }
 
@@ -81,7 +92,8 @@ class NoteObserver
                 [
                     'entity_type' => 'note',
                     'entity_id' => $note->id,
-                    'content' => $note->content,
+                    'titre' => $noteTitre,
+                    'contenu' => $noteContent,
                     'changes' => $note->getChanges(),
                 ]
             );
@@ -102,7 +114,8 @@ class NoteObserver
                     'entity_type' => 'note',
                     'entity_id' => $note->id,
                     'description' => $description,
-                    'content' => $note->content,
+                    'titre' => $noteTitre,
+                    'contenu' => $noteContent,
                     'changes' => $note->getChanges(),
                 ]
             );
@@ -115,10 +128,15 @@ class NoteObserver
     public function deleted(Note $note): void
     {
         $description = "Note supprimée";
-        if (strlen($note->content) > 50) {
-            $description .= " : " . substr($note->content, 0, 50) . "...";
+        $noteContent = $note->contenu ?? $note->content ?? '';
+        $noteTitre = $note->titre ?? '';
+        
+        if ($noteTitre) {
+            $description .= " : " . $noteTitre;
+        } elseif (strlen($noteContent) > 50) {
+            $description .= " : " . substr($noteContent, 0, 50) . "...";
         } else {
-            $description .= " : " . $note->content;
+            $description .= " : " . $noteContent;
         }
 
         // Logger pour les leads
@@ -130,7 +148,8 @@ class NoteObserver
                 [
                     'entity_type' => 'note',
                     'entity_id' => $note->id,
-                    'content' => $note->content,
+                    'titre' => $noteTitre,
+                    'contenu' => $noteContent,
                 ]
             );
 
@@ -150,7 +169,8 @@ class NoteObserver
                     'entity_type' => 'note',
                     'entity_id' => $note->id,
                     'description' => $description,
-                    'content' => $note->content,
+                    'titre' => $noteTitre,
+                    'contenu' => $noteContent,
                 ]
             );
         }

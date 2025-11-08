@@ -51,6 +51,7 @@ use Asnec\Crm\App\Observers\NoteObserver;
 use Asnec\Crm\App\Observers\ActiviteCrmObserver;
 use Asnec\Crm\App\Observers\SuiviRelanceTiersObserver;
 use Asnec\Crm\App\Observers\LeadContactObserver;
+use Asnec\Crm\App\Observers\OpportuniteContactObserver;
 use Asnec\Crm\App\Observers\ActiviteCrmAgendaObserver;
 use Asnec\Crm\App\Observers\SuiviRelanceTiersAgendaObserver;
 use Asnec\Crm\App\Observers\OpportuniteObserver;
@@ -61,6 +62,7 @@ use Asnec\Crm\App\Models\Note;
 use Asnec\Crm\App\Models\ActiviteCrm;
 use Asnec\Crm\App\Models\SuiviRelanceTiers;
 use Asnec\Crm\App\Models\LeadContact;
+use Asnec\Crm\App\Models\OpportuniteContact;
 use Asnec\Crm\App\Models\Opportunite;
 
 class CrmServiceProvider extends ServiceProvider
@@ -116,6 +118,7 @@ class CrmServiceProvider extends ServiceProvider
         ActiviteCrm::observe(ActiviteCrmObserver::class);
         SuiviRelanceTiers::observe(SuiviRelanceTiersObserver::class);
         LeadContact::observe(LeadContactObserver::class);
+        OpportuniteContact::observe(OpportuniteContactObserver::class);
         Opportunite::observe(OpportuniteObserver::class);
 
         // Enregistrer les observers pour la synchronisation avec l'agenda

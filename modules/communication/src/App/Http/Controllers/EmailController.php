@@ -48,6 +48,7 @@ class EmailController extends ApiResponse
                 'subject' => 'required|string|max:255',
                 'body' => 'required|string',
                 'lead_id' => 'nullable|integer|exists:leads,id',
+                'opportunite_id' => 'nullable|integer|exists:opportunites,id',
                 'attachments' => 'nullable|array',
                 'attachments.*' => 'file|max:10240', // Max 10MB par fichier
                 'content_type' => 'nullable|in:text,html',
@@ -65,6 +66,9 @@ class EmailController extends ApiResponse
             $serviceData = $request->all();
             if ($request->hasFile('attachments')) {
                 $serviceData['attachments'] = $request->file('attachments');
+            } else {
+                // S'assurer que la clé 'attachments' existe même si vide
+                $serviceData['attachments'] = [];
             }
             
             $result = $this->emailService->sendEmail($serviceData);
@@ -127,6 +131,7 @@ class EmailController extends ApiResponse
         try {
             $filters = [
                 'lead_id' => $request->query('lead_id'),
+                'opportunite_id' => $request->query('opportunite_id'),
                 'status' => $request->query('status'),
                 'from_date' => $request->query('from_date'),
                 'to_date' => $request->query('to_date'),

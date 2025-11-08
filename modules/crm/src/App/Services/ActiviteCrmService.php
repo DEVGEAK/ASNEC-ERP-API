@@ -132,27 +132,32 @@ class ActiviteCrmService implements ActiviteCrmInterface
             }
 
             // Gérer les changements de statut pour les opportunités
+            // Logique cumulative : une activité planifiée reste dans planifiée même si elle est réalisée
             $opportuniteId = $newOpportuniteId ?? $oldOpportuniteId;
             if ($opportuniteId) {
                 $opportunite = Opportunite::find($opportuniteId);
                 if ($opportunite) {
                     // Si le statut a changé
                     if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
-                        // Décrémenter l'ancien statut
-                        if (in_array($oldStatut, ['PLANIFIE', 'EN_COURS'])) {
-                            $opportunite->decrement('nombre_activite_planifie');
-                        } elseif ($oldStatut === 'TERMINE') {
-                            $opportunite->decrement('nombre_activite_realise');
-                        }
-                        // ANNULE ne compte pas, donc pas de décrémentation nécessaire
-
-                        // Incrémenter le nouveau statut
-                        if (in_array($data['statut'], ['PLANIFIE', 'EN_COURS'])) {
+                        // Gestion des planifiées (cumulatif)
+                        // Si on passe de non-planifié à planifié : incrémenter
+                        if (!in_array($oldStatut, ['PLANIFIE', 'EN_COURS']) && in_array($data['statut'], ['PLANIFIE', 'EN_COURS'])) {
                             $opportunite->increment('nombre_activite_planifie');
-                        } elseif ($data['statut'] === 'TERMINE') {
+                        }
+                        // Note : Si on passe de PLANIFIE à TERMINE, on garde le +1 planifiée (cumulatif)
+                        // Note : Si on passe de PLANIFIE à ANNULE, on garde le +1 planifiée (ne pas décrémenter)
+
+                        // Gestion des réalisées (cumulatif)
+                        // Si on passe de non-réalisé à réalisé : incrémenter
+                        if ($oldStatut !== 'TERMINE' && $data['statut'] === 'TERMINE') {
                             $opportunite->increment('nombre_activite_realise');
                         }
-                        // ANNULE ne compte pas, donc pas d'incrémentation
+                        // Si on passe de réalisé à non-réalisé (sauf ANNULE) : décrémenter
+                        // Exception : si on passe de TERMINE à PLANIFIE, on garde réalisée (car elle a été réalisée avant)
+                        if ($oldStatut === 'TERMINE' && $data['statut'] !== 'TERMINE' && $data['statut'] !== 'ANNULE' && !in_array($data['statut'], ['PLANIFIE', 'EN_COURS'])) {
+                            $opportunite->decrement('nombre_activite_realise');
+                        }
+                        // Note : Si on passe de TERMINE à ANNULE, on garde le +1 réalisée (ne pas décrémenter)
                     }
                 }
             }

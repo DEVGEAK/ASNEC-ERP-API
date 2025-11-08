@@ -46,9 +46,9 @@ class Service extends Model
         return $prefix . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
     }
 
-    public function categoryBienService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function categoriePrestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(CategoryBienService::class, 'categories_bien_service_id');
+        return $this->belongsTo(CategoriePrestation::class, 'categorie_prestation_id');
     }
 
     public function prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo

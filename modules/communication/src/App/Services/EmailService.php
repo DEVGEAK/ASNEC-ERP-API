@@ -3,6 +3,8 @@
 namespace Asnec\Communication\App\Services;
 
 use Asnec\Communication\App\Models\CommunicationLog;
+use Asnec\Communication\App\Models\EmailConfiguration;
+use Asnec\Communication\App\Models\EmailTemplate;
 use Asnec\Communication\App\Jobs\SendEmailJob;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -32,10 +34,11 @@ class EmailService
             DB::beginTransaction();
 
             // Log pour déboguer les pièces jointes
+            $attachments = $data['attachments'] ?? [];
             Log::info('EmailService::sendEmail - Pièces jointes reçues', [
-                'has_attachments' => !empty($data['attachments']),
-                'attachments_count' => is_array($data['attachments'] ?? []) ? count($data['attachments']) : 0,
-                'attachments_type' => !empty($data['attachments']) ? gettype($data['attachments'][0] ?? null) : null,
+                'has_attachments' => !empty($attachments),
+                'attachments_count' => is_array($attachments) ? count($attachments) : 0,
+                'attachments_type' => !empty($attachments) && is_array($attachments) ? gettype($attachments[0] ?? null) : null,
             ]);
 
             // Préparer les options d'envoi
@@ -53,6 +56,9 @@ class EmailService
                 $data['body'] = $this->replaceVariables($data['body'], $variables);
             }
 
+            // Wrapper le body avec header et footer de la configuration
+            $data['body'] = $this->wrapEmailBody($data['body']);
+
             // Créer le log de communication
             $log = $this->createCommunicationLog([
                 'type' => 'email',
@@ -60,8 +66,50 @@ class EmailService
                 'subject' => $data['subject'],
                 'message' => $data['body'],
                 'lead_id' => $data['lead_id'] ?? null,
+                'opportunite_id' => $data['opportunite_id'] ?? null,
                 'status' => 'pending',
             ]);
+
+            // Enregistrer dans l'historique du lead si applicable
+            if (!empty($data['lead_id'])) {
+                $lead = \Asnec\Crm\App\Models\Lead::find($data['lead_id']);
+                if ($lead) {
+                    $lead->date_derniere_interaction = now();
+                    $lead->saveQuietly();
+                }
+
+                \Asnec\Crm\App\Models\HistoriqueLead::log(
+                    $data['lead_id'],
+                    'email_sent',
+                    "Email envoyé : " . $data['subject'],
+                    [
+                        'entity_type' => 'email',
+                        'recipient' => $data['to'],
+                        'subject' => $data['subject'],
+                        'log_id' => $log->id,
+                    ]
+                );
+            }
+
+            // Enregistrer dans l'historique de l'opportunité si applicable
+            if (!empty($data['opportunite_id'])) {
+                $description = "Email envoyé : " . $data['subject'];
+                
+                \Asnec\Crm\App\Models\HistoriqueOpportunite::log(
+                    $data['opportunite_id'],
+                    'email_sent',
+                    null,
+                    null,
+                    null,
+                    [
+                        'entity_type' => 'email',
+                        'recipient' => $data['to'],
+                        'subject' => $data['subject'],
+                        'description' => $description,
+                        'log_id' => $log->id,
+                    ]
+                );
+            }
 
             // Dispatcher le job d'envoi asynchrone (comme pour SMS)
             // Utiliser afterResponse() pour exécuter après l'envoi de la réponse HTTP
@@ -82,6 +130,7 @@ class EmailService
                 'options' => $options,
                 'log_id' => $log->id,
                 'lead_id' => $data['lead_id'] ?? null,
+                'opportunite_id' => $data['opportunite_id'] ?? null,
             ])->afterResponse();
             
             Log::info('EmailService::sendEmail - Job dispatché avec afterResponse (non-bloquant)');
@@ -165,6 +214,10 @@ class EmailService
             $query->where('lead_id', $filters['lead_id']);
         }
 
+        if (!empty($filters['opportunite_id'])) {
+            $query->where('opportunite_id', $filters['opportunite_id']);
+        }
+
         if (!empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
@@ -213,13 +266,36 @@ class EmailService
      */
     public function getAvailableTemplates(): array
     {
-        return [
+        $templates = [];
+        
+        // Récupérer les modèles depuis la base de données
+        $dbTemplates = EmailTemplate::where('is_active', true)
+            ->orderBy('is_default', 'desc')
+            ->orderBy('name', 'asc')
+            ->get();
+        
+        foreach ($dbTemplates as $template) {
+            $templates[] = [
+                'id' => $template->id,
+                'name' => $template->name,
+                'subject' => $template->subject,
+                'category' => $template->category ?? 'general',
+                'description' => $template->description ?? '',
+                'is_default' => $template->is_default,
+                'usage_count' => $template->usage_count ?? 0,
+            ];
+        }
+        
+        // Ajouter les templates codés en dur (pour compatibilité)
+        $hardcodedTemplates = [
             [
                 'id' => 'first_contact',
                 'name' => 'Première prise de contact',
                 'subject' => 'Prise de contact - {{entreprise}}',
                 'category' => 'prospection',
                 'description' => 'Email de première prise de contact avec un prospect',
+                'is_default' => false,
+                'usage_count' => 0,
             ],
             [
                 'id' => 'follow_up',
@@ -227,6 +303,8 @@ class EmailService
                 'subject' => 'Suite à notre échange - {{entreprise}}',
                 'category' => 'suivi',
                 'description' => 'Email de suivi après une réunion',
+                'is_default' => false,
+                'usage_count' => 0,
             ],
             [
                 'id' => 'proposal',
@@ -234,6 +312,8 @@ class EmailService
                 'subject' => 'Proposition commerciale - {{entreprise}}',
                 'category' => 'commercial',
                 'description' => 'Email d\'envoi d\'une proposition commerciale',
+                'is_default' => false,
+                'usage_count' => 0,
             ],
             [
                 'id' => 'reminder',
@@ -241,6 +321,8 @@ class EmailService
                 'subject' => 'Relance - {{entreprise}}',
                 'category' => 'relance',
                 'description' => 'Email de relance d\'un prospect sans réponse',
+                'is_default' => false,
+                'usage_count' => 0,
             ],
             [
                 'id' => 'thank_you',
@@ -248,8 +330,15 @@ class EmailService
                 'subject' => 'Merci pour votre confiance',
                 'category' => 'relation',
                 'description' => 'Email de remerciement après signature',
+                'is_default' => false,
+                'usage_count' => 0,
             ],
         ];
+        
+        // Fusionner les templates de la base de données avec les templates codés en dur
+        $templates = array_merge($templates, $hardcodedTemplates);
+        
+        return $templates;
     }
 
     /**
@@ -307,6 +396,7 @@ class EmailService
             'message' => $data['message'],
             'status' => $data['status'],
             'lead_id' => $data['lead_id'] ?? null,
+            'opportunite_id' => $data['opportunite_id'] ?? null,
             'user_id' => Auth::id() ?? 1,
             'created_by' => Auth::id() ?? 1,
             'metadata' => json_encode([
@@ -421,13 +511,43 @@ class EmailService
     }
 
     /**
-     * Récupérer un template par son ID
+     * Récupérer un template par son ID ou code
      *
-     * @param string $templateId
+     * @param string|int $templateId
      * @return array|null
      */
-    protected function getTemplate(string $templateId): ?array
+    protected function getTemplate($templateId): ?array
     {
+        // Si c'est un ID numérique, chercher dans la base de données
+        if (is_numeric($templateId)) {
+            $template = EmailTemplate::find($templateId);
+            if ($template && $template->is_active) {
+                // Incrémenter le compteur d'utilisation
+                $template->incrementUsage();
+                
+                return [
+                    'subject' => $template->subject,
+                    'body' => $template->content,
+                ];
+            }
+        }
+        
+        // Sinon, chercher par nom dans la base de données
+        $template = EmailTemplate::where('name', $templateId)
+            ->where('is_active', true)
+            ->first();
+        
+        if ($template) {
+            // Incrémenter le compteur d'utilisation
+            $template->incrementUsage();
+            
+            return [
+                'subject' => $template->subject,
+                'body' => $template->content,
+            ];
+        }
+        
+        // Fallback vers les templates codés en dur (pour compatibilité)
         $templates = [
             'first_contact' => [
                 'subject' => 'Prise de contact - {{entreprise}}',
@@ -468,5 +588,234 @@ class EmailService
         ];
 
         return $templates[$templateId] ?? null;
+    }
+
+    /**
+     * Wrapper le body de l'email avec header et footer de la configuration
+     *
+     * @param string $body
+     * @return string
+     */
+    protected function wrapEmailBody(string $body): string
+    {
+        $config = EmailConfiguration::getActive();
+        
+        if (!$config) {
+            // Si aucune configuration, retourner le body tel quel
+            return $body;
+        }
+
+        // Construire le header
+        $header = $this->buildEmailHeader($config);
+        
+        // Construire le footer
+        $footer = $this->buildEmailFooter($config);
+        
+        // Déterminer la largeur de la page
+        $pageWidthType = $config->page_width_type ?? 'centered';
+        $pageWidth = $config->page_width ?? 600;
+        
+        $tableWidth = '100%';
+        $tableStyle = 'width: 100%;';
+        
+        if ($pageWidthType === 'centered') {
+            $tableWidth = $pageWidth . 'px';
+            $tableStyle = 'width: ' . $pageWidth . 'px; max-width: 100%;';
+        } elseif ($pageWidthType === 'full_width') {
+            $tableWidth = '100%';
+            $tableStyle = 'width: 100%;';
+        } elseif ($pageWidthType === 'custom' && $pageWidth) {
+            $tableWidth = $pageWidth . 'px';
+            $tableStyle = 'width: ' . $pageWidth . 'px; max-width: 100%;';
+        }
+        
+        // Alignement du contenu
+        $contentTextAlign = $config->content_text_align ?? 'left';
+        $contentPaddingTop = $config->content_padding_top ?? 30;
+        $contentPaddingBottom = $config->content_padding_bottom ?? 30;
+        $contentPaddingLeft = $config->content_padding_left ?? 30;
+        $contentPaddingRight = $config->content_padding_right ?? 30;
+        
+        $contentStyle = sprintf(
+            'padding: %dpx %dpx %dpx %dpx; background-color: #ffffff; text-align: %s;',
+            $contentPaddingTop,
+            $contentPaddingRight,
+            $contentPaddingBottom,
+            $contentPaddingLeft,
+            $contentTextAlign
+        );
+        
+        // Wrapper le body dans une structure HTML complète
+        $html = '<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px 0;">
+        <tr>
+            <td align="center">
+                <table width="' . $tableWidth . '" cellpadding="0" cellspacing="0" style="' . $tableStyle . ' background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                    ' . $header . '
+                    <tr>
+                        <td style="' . $contentStyle . '">
+                            ' . $body . '
+                        </td>
+                    </tr>
+                    ' . $footer . '
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>';
+
+        return $html;
+    }
+
+    /**
+     * Construire le header de l'email
+     *
+     * @param EmailConfiguration $config
+     * @return string
+     */
+    protected function buildEmailHeader(EmailConfiguration $config): string
+    {
+        $bgColor = $config->header_background_color ?? '#7F1D1D';
+        $textColor = $config->header_text_color ?? '#FFFFFF';
+        $logoUrl = $config->logo_url;
+        $logoAlt = $config->logo_alt ?? 'Logo';
+        $headerContent = $config->header_content;
+        
+        // Padding du header
+        $headerPaddingTop = $config->header_padding_top ?? 30;
+        $headerPaddingBottom = $config->header_padding_bottom ?? 30;
+        $headerPaddingLeft = $config->header_padding_left ?? 30;
+        $headerPaddingRight = $config->header_padding_right ?? 30;
+        
+        // Hauteur du header (optionnel)
+        $headerHeight = $config->header_height ? 'height: ' . $config->header_height . 'px;' : '';
+        
+        $headerStyle = sprintf(
+            'background-color: %s; color: %s; padding: %dpx %dpx %dpx %dpx; text-align: center; %s',
+            $bgColor,
+            $textColor,
+            $headerPaddingTop,
+            $headerPaddingRight,
+            $headerPaddingBottom,
+            $headerPaddingLeft,
+            $headerHeight
+        );
+
+        $html = '<tr>
+            <td style="' . $headerStyle . '">';
+        
+        if ($logoUrl) {
+            $html .= '<img src="' . htmlspecialchars($logoUrl) . '" alt="' . htmlspecialchars($logoAlt) . '" style="max-width: 200px; height: auto; margin-bottom: 20px;">';
+        }
+        
+        if ($headerContent) {
+            $html .= '<div style="color: ' . $textColor . ';">' . $headerContent . '</div>';
+        } elseif ($config->company_name) {
+            $html .= '<h1 style="margin: 0; color: ' . $textColor . '; font-size: 24px; font-weight: bold;">' . htmlspecialchars($config->company_name) . '</h1>';
+        }
+        
+        $html .= '</td>
+        </tr>';
+
+        return $html;
+    }
+
+    /**
+     * Construire le footer de l'email
+     *
+     * @param EmailConfiguration $config
+     * @return string
+     */
+    protected function buildEmailFooter(EmailConfiguration $config): string
+    {
+        $bgColor = $config->footer_background_color ?? '#F3F4F6';
+        $textColor = $config->footer_text_color ?? '#6B7280';
+        $footerContent = $config->footer_content;
+        
+        // Padding du footer
+        $footerPaddingTop = $config->footer_padding_top ?? 30;
+        $footerPaddingBottom = $config->footer_padding_bottom ?? 30;
+        $footerPaddingLeft = $config->footer_padding_left ?? 30;
+        $footerPaddingRight = $config->footer_padding_right ?? 30;
+        
+        // Hauteur du footer (optionnel)
+        $footerHeight = $config->footer_height ? 'height: ' . $config->footer_height . 'px;' : '';
+        
+        $footerStyle = sprintf(
+            'background-color: %s; color: %s; padding: %dpx %dpx %dpx %dpx; font-size: 12px; %s',
+            $bgColor,
+            $textColor,
+            $footerPaddingTop,
+            $footerPaddingRight,
+            $footerPaddingBottom,
+            $footerPaddingLeft,
+            $footerHeight
+        );
+
+        $html = '<tr>
+            <td style="' . $footerStyle . '">';
+        
+        if ($footerContent) {
+            $html .= '<div style="color: ' . $textColor . ';">' . $footerContent . '</div>';
+        } else {
+            // Footer par défaut avec les informations de l'entreprise
+            $html .= '<div style="text-align: center; color: ' . $textColor . ';">';
+            
+            if ($config->company_name) {
+                $html .= '<p style="margin: 0 0 10px 0; font-weight: bold; color: ' . $textColor . ';">' . htmlspecialchars($config->company_name) . '</p>';
+            }
+            
+            $companyInfo = [];
+            if ($config->company_address) {
+                $companyInfo[] = htmlspecialchars($config->company_address);
+            }
+            if ($config->company_phone) {
+                $companyInfo[] = 'Tél: ' . htmlspecialchars($config->company_phone);
+            }
+            if ($config->company_email) {
+                $companyInfo[] = 'Email: ' . htmlspecialchars($config->company_email);
+            }
+            if ($config->company_website) {
+                $companyInfo[] = '<a href="' . htmlspecialchars($config->company_website) . '" style="color: ' . $textColor . ';">' . htmlspecialchars($config->company_website) . '</a>';
+            }
+            
+            if (!empty($companyInfo)) {
+                $html .= '<p style="margin: 0 0 10px 0; color: ' . $textColor . ';">' . implode(' | ', $companyInfo) . '</p>';
+            }
+            
+            // Réseaux sociaux
+            $socialLinks = [];
+            if ($config->social_facebook) {
+                $socialLinks[] = '<a href="' . htmlspecialchars($config->social_facebook) . '" style="color: ' . $textColor . '; text-decoration: none; margin: 0 5px;">Facebook</a>';
+            }
+            if ($config->social_twitter) {
+                $socialLinks[] = '<a href="' . htmlspecialchars($config->social_twitter) . '" style="color: ' . $textColor . '; text-decoration: none; margin: 0 5px;">Twitter</a>';
+            }
+            if ($config->social_linkedin) {
+                $socialLinks[] = '<a href="' . htmlspecialchars($config->social_linkedin) . '" style="color: ' . $textColor . '; text-decoration: none; margin: 0 5px;">LinkedIn</a>';
+            }
+            if ($config->social_instagram) {
+                $socialLinks[] = '<a href="' . htmlspecialchars($config->social_instagram) . '" style="color: ' . $textColor . '; text-decoration: none; margin: 0 5px;">Instagram</a>';
+            }
+            
+            if (!empty($socialLinks)) {
+                $html .= '<p style="margin: 10px 0 0 0; color: ' . $textColor . ';">' . implode(' | ', $socialLinks) . '</p>';
+            }
+            
+            $html .= '</div>';
+        }
+        
+        $html .= '</td>
+        </tr>';
+
+        return $html;
     }
 }

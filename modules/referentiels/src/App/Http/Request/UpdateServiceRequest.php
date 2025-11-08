@@ -38,7 +38,7 @@ class UpdateServiceRequest extends FormRequest
                 Rule::unique('services')->ignore($serviceId)
             ],
             "description" => "nullable|string",
-            "categories_bien_service_id" => "required|integer|exists:categories_bien_services,id",
+            "categorie_prestation_id" => "required|integer|exists:categorie_prestations,id",
             "destine_vente" => "boolean",
             "acompte_autorise" => "boolean",
             "is_active" => "boolean",
@@ -55,8 +55,8 @@ class UpdateServiceRequest extends FormRequest
             "designation.unique" => "Cette désignation est déjà utilisée",
             "code_service.unique" => "Ce code de service est déjà utilisé",
             "code_service.max" => "Le code ne doit pas dépasser 50 caractères",
-            "categories_bien_service_id.required" => "La catégorie est obligatoire",
-            "categories_bien_service_id.exists" => "La catégorie sélectionnée n'existe pas",
+            "categorie_prestation_id.required" => "La catégorie de prestation est obligatoire",
+            "categorie_prestation_id.exists" => "La catégorie de prestation sélectionnée n'existe pas",
             "prix.numeric" => "Le prix doit être un nombre",
             "prix.min" => "Le prix ne peut pas être négatif",
         ];

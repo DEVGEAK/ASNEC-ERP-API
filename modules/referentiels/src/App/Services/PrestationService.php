@@ -14,21 +14,20 @@ class PrestationService implements PrestationInterface
 
     public $relations = [
         'departments',
-        'tarifications',
-        'current_tarification',
         'categoriePrestation'=>[
-            'comptePlanComptableVente',
-            'comptePlanComptableAchat',
-            'tauxTvaVente',
-            'tauxTvaAchat',
+            'taxes',
+            'compteStockPlanComptable',
+            'compteVariationStockPlanComptable',
+            'compteVentePlanComptable',
+            'compteAchatPlanComptable',
         ],
         'article' => [
-            'categoryBienService',
+            'categoriePrestation',
             'createdBy',
             'updatedBy'
         ],
         'service' => [
-            'categoryBienService',
+            'categoriePrestation',
             'createdBy',
             'updatedBy'
         ]
@@ -118,7 +117,7 @@ class PrestationService implements PrestationInterface
 
             DB::commit();
 
-            return $prestation->load(['departments', 'tarifications', 'categoriePrestation', 'article.categoryBienService', 'service.categoryBienService']);
+            return $prestation->load($this->relations);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
@@ -132,16 +131,20 @@ class PrestationService implements PrestationInterface
     public function getAllPrestationsWithArticlesAndServices(): \Illuminate\Database\Eloquent\Collection
     {
         return Prestation::with([
-            'tarifications',
-            'categoriePrestation',
-            'current_tarification',
+            'categoriePrestation' => [
+                'taxes',
+                'compteStockPlanComptable',
+                'compteVariationStockPlanComptable',
+                'compteVentePlanComptable',
+                'compteAchatPlanComptable',
+            ],
             'article' => [
-                'categoryBienService',
+                'categoriePrestation',
                 'createdBy',
                 'updatedBy'
             ],
             'service' => [
-                'categoryBienService',
+                'categoriePrestation',
                 'createdBy',
                 'updatedBy'
             ]

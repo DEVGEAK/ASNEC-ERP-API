@@ -114,4 +114,20 @@ class ArticleController extends ApiResponse
             return $this->sendErrorResponse($e);
         }
     }
+
+    /**
+     * Toggle the is_active status of an article
+     * @param int $id
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function toggleActif(int $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $article = $this->articleService->toggleActif($id);
+            $status = $article->is_active ? 'activé' : 'désactivé';
+            return $this->sendSuccessResponse("Article $status avec succès", $article);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
 }

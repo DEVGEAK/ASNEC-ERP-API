@@ -38,6 +38,8 @@ class Opportunite extends Model
         'prochaine_action',
         'date_prochaine_action',
         'description',
+        'telephone',
+        'email',
         'nombre_activite_planifie',
         'nombre_activite_realise',
         'nombre_relance_planifie',
@@ -142,7 +144,9 @@ class Opportunite extends Model
      */
     public function historique(): HasMany
     {
-        return $this->hasMany(HistoriqueOpportunite::class, 'opportunite_id')->orderBy('created_at', 'desc');
+        return $this->hasMany(HistoriqueOpportunite::class, 'opportunite_id')
+                    ->orderBy('created_at', 'desc')
+                    ->orderBy('id', 'desc'); // Tri secondaire pour garantir l'ordre
     }
 
     /**

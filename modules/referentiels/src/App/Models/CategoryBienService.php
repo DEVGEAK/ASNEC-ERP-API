@@ -60,10 +60,6 @@ class CategoryBienService extends Model
         return $this->belongsTo(CategoriePrestation::class, 'categorie_prestation_id');
     }
 
-    public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Article::class, 'categories_bien_service_id');
-    }
 
     public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

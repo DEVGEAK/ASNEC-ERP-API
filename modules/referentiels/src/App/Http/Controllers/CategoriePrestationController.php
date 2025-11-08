@@ -16,10 +16,11 @@ class CategoriePrestationController extends ApiResponse
         try {
             $categoriePrestations = CategoriePrestation::with([
                 'prestations.current_tarification',
-                'tauxTvaVente',
-                'tauxTvaAchat',
-                'comptePlanComptableVente',
-                'comptePlanComptableAchat'
+                'taxes',
+                'compteStockPlanComptable',
+                'compteVariationStockPlanComptable',
+                'compteVentePlanComptable',
+                'compteAchatPlanComptable'
             ])->get();
             return $this->sendSuccessResponse('Liste des categories prestations', $categoriePrestations);
         } catch (\Exception $e) {
@@ -32,23 +33,12 @@ class CategoriePrestationController extends ApiResponse
         try {
             $categoriePrestation = CategoriePrestation::with([
                 'prestations',
-                'tauxTvaVente',
-                'tauxTvaAchat',
-                'comptePlanComptableVente',
-                'comptePlanComptableAchat'
+                'taxes',
+                'compteStockPlanComptable',
+                'compteVariationStockPlanComptable',
+                'compteVentePlanComptable',
+                'compteAchatPlanComptable'
             ])->findOrFail($id);
-            
-            // S'assurer que tous les champs sont bien présents dans la réponse
-            $data = $categoriePrestation->toArray();
-            
-            // Debug: log les données pour vérification
-            \Log::info('CategoriePrestation data:', [
-                'id' => $id,
-                'taux_tva_vente_id' => $categoriePrestation->taux_tva_vente_id,
-                'taux_tva_achat_id' => $categoriePrestation->taux_tva_achat_id,
-                'compte_plan_comptable_vente_id' => $categoriePrestation->compte_plan_comptable_vente_id,
-                'compte_plan_comptable_achat_id' => $categoriePrestation->compte_plan_comptable_achat_id,
-            ]);
             
             return $this->sendSuccessResponse('Detail de la categorie prestation', $categoriePrestation);
         } catch (\Exception $e) {
@@ -63,12 +53,12 @@ class CategoriePrestationController extends ApiResponse
             $validated = $request->validated();
             
             // Récupérer tous les champs nécessaires depuis la requête
-            // Utiliser input() avec null par défaut pour s'assurer que les champs sont toujours inclus
             $createData = [
                 'name' => $validated['name'],
                 'code_categorie_prestation' => $validated['code_categorie_prestation'] ?? null,
-                'taux_tva_vente_id' => $request->input('taux_tva_vente_id', null),
-                'taux_tva_achat_id' => $request->input('taux_tva_achat_id', null),
+                'type' => $validated['type'] ?? 'SERVICE',
+                'compte_stock_plan_comptable_id' => $request->input('compte_stock_plan_comptable_id', null),
+                'compte_variation_stock_plan_comptable_id' => $request->input('compte_variation_stock_plan_comptable_id', null),
                 'compte_plan_comptable_vente_id' => $request->input('compte_plan_comptable_vente_id', null),
                 'compte_plan_comptable_achat_id' => $request->input('compte_plan_comptable_achat_id', null),
                 'slug' => \Illuminate\Support\Str::slug($request->name),
@@ -77,12 +67,18 @@ class CategoriePrestationController extends ApiResponse
             
             $categoriePrestation = CategoriePrestation::create($createData);
             
+            // Attacher les taxes si fournies
+            if ($request->has('taxe_ids') && is_array($request->input('taxe_ids'))) {
+                $categoriePrestation->taxes()->attach($request->input('taxe_ids'));
+            }
+            
             // Recharger avec les relations pour la réponse
             $categoriePrestation->load([
-                'tauxTvaVente',
-                'tauxTvaAchat',
-                'comptePlanComptableVente',
-                'comptePlanComptableAchat'
+                'taxes',
+                'compteStockPlanComptable',
+                'compteVariationStockPlanComptable',
+                'compteVentePlanComptable',
+                'compteAchatPlanComptable'
             ]);
             
             return $this->sendSuccessResponse('Categorie prestation cree avec succes', $categoriePrestation);
@@ -100,32 +96,33 @@ class CategoriePrestationController extends ApiResponse
             $validated = $request->validated();
             
             // Récupérer tous les champs nécessaires depuis la requête
-            // Utiliser input() avec null par défaut pour s'assurer que les champs sont toujours inclus
             $updateData = [
                 'name' => $validated['name'],
                 'code_categorie_prestation' => $validated['code_categorie_prestation'] ?? null,
-                'taux_tva_vente_id' => $request->input('taux_tva_vente_id', null),
-                'taux_tva_achat_id' => $request->input('taux_tva_achat_id', null),
+                'type' => $validated['type'] ?? 'SERVICE',
+                'compte_stock_plan_comptable_id' => $request->input('compte_stock_plan_comptable_id', null),
+                'compte_variation_stock_plan_comptable_id' => $request->input('compte_variation_stock_plan_comptable_id', null),
                 'compte_plan_comptable_vente_id' => $request->input('compte_plan_comptable_vente_id', null),
                 'compte_plan_comptable_achat_id' => $request->input('compte_plan_comptable_achat_id', null),
                 'slug' => \Illuminate\Support\Str::slug($request->name),
                 'updated_by' => auth()->user()->id,
             ];
             
-            // Log pour debug
-            \Log::info('Updating CategoriePrestation:', [
-                'id' => $id,
-                'updateData' => $updateData,
-            ]);
-            
             $categoriePrestation->update($updateData);
+            
+            // Synchroniser les taxes si fournies
+            if ($request->has('taxe_ids')) {
+                $taxeIds = $request->input('taxe_ids', []);
+                $categoriePrestation->taxes()->sync($taxeIds);
+            }
             
             // Recharger avec les relations pour la réponse
             $categoriePrestation->load([
-                'tauxTvaVente',
-                'tauxTvaAchat',
-                'comptePlanComptableVente',
-                'comptePlanComptableAchat'
+                'taxes',
+                'compteStockPlanComptable',
+                'compteVariationStockPlanComptable',
+                'compteVentePlanComptable',
+                'compteAchatPlanComptable'
             ]);
             
             return $this->sendSuccessResponse('Categorie prestation modifie avec succes', $categoriePrestation);

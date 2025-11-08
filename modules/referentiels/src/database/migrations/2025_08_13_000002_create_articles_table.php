@@ -22,7 +22,7 @@ return new class extends Migration
             $table->integer('conditionnement')->nullable();
             $table->text('description')->nullable();
             $table->unsignedBigInteger('prestation_id');
-            $table->unsignedBigInteger('categories_bien_service_id');
+            $table->unsignedBigInteger('categorie_prestation_id');
             $table->boolean('destine_vente')->default(false);
             $table->boolean('perissable')->default(false);
             $table->boolean('acompte_autorise')->default(true);
@@ -33,8 +33,8 @@ return new class extends Migration
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->unsignedBigInteger('deleted_by')->nullable();
 
-            $table->foreign('categories_bien_service_id')
-                ->references('id')->on('categories_bien_services')
+            $table->foreign('categorie_prestation_id')
+                ->references('id')->on('categorie_prestations')
                 ->onDelete('cascade');
             $table->foreign('prestation_id')
                 ->references('id')->on('prestations')

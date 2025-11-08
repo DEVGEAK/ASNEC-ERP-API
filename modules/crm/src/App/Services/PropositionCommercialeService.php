@@ -140,25 +140,49 @@ class PropositionCommercialeService implements IPropositionCommercialeService
             // Mettre à jour l'opportunité si elle existe
             if ($facture->opportunite_id) {
                 $opportunite = Opportunite::find($facture->opportunite_id);
-                if ($opportunite && $opportunite->etape_pipeline !== 'PROPOSITION') {
-                    $ancienneEtape = $opportunite->etape_pipeline;
-                    $opportunite->update([
-                        'etape_pipeline' => 'PROPOSITION'
-                    ]);
+                if ($opportunite) {
+                    // Enregistrer la création de la proposition commerciale dans l'historique
+                    $description = "Proposition commerciale créée";
+                    if ($facture->montant_total) {
+                        $description .= " - Montant: " . number_format($facture->montant_total, 2, ',', ' ') . " €";
+                    }
                     
-                    // Créer l'historique de l'opportunité
                     HistoriqueOpportunite::log(
                         $opportunite->id,
-                        'etape_changed',
-                        'etape_pipeline',
-                        $ancienneEtape,
-                        'PROPOSITION',
+                        'proposition_created',
+                        null,
+                        null,
+                        null,
                         [
-                            'raison' => 'Proposition commerciale créée',
-                            'facture_id' => $facture->id,
-                            'montant_total' => $facture->montant_total
+                            'entity_type' => 'proposition_commerciale',
+                            'entity_id' => $facture->id,
+                            'description' => $description,
+                            'montant_total' => $facture->montant_total,
+                            'montant_a_payer' => $facture->montant_a_payer,
                         ]
                     );
+
+                    // Changer l'étape si nécessaire
+                    if ($opportunite->etape_pipeline !== 'PROPOSITION') {
+                        $ancienneEtape = $opportunite->etape_pipeline;
+                        $opportunite->update([
+                            'etape_pipeline' => 'PROPOSITION'
+                        ]);
+                        
+                        // Créer l'historique de changement d'étape
+                        HistoriqueOpportunite::log(
+                            $opportunite->id,
+                            'etape_changed',
+                            'etape_pipeline',
+                            $ancienneEtape,
+                            'PROPOSITION',
+                            [
+                                'raison' => 'Proposition commerciale créée',
+                                'facture_id' => $facture->id,
+                                'montant_total' => $facture->montant_total
+                            ]
+                        );
+                    }
                 }
             }
 
@@ -268,6 +292,29 @@ class PropositionCommercialeService implements IPropositionCommercialeService
                     'montant_restant' => $montantAPayer,
                     'part_client' => $montantAPayer
                 ]);
+            }
+
+            // Enregistrer la modification dans l'historique de l'opportunité si applicable
+            if ($facture->opportunite_id) {
+                $description = "Proposition commerciale modifiée";
+                if ($facture->montant_total) {
+                    $description .= " - Montant: " . number_format($facture->montant_total, 2, ',', ' ') . " €";
+                }
+                
+                HistoriqueOpportunite::log(
+                    $facture->opportunite_id,
+                    'proposition_updated',
+                    null,
+                    null,
+                    null,
+                    [
+                        'entity_type' => 'proposition_commerciale',
+                        'entity_id' => $facture->id,
+                        'description' => $description,
+                        'montant_total' => $facture->montant_total,
+                        'montant_a_payer' => $facture->montant_a_payer,
+                    ]
+                );
             }
 
             DB::commit();

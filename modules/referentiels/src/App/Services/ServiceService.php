@@ -14,7 +14,7 @@ class ServiceService implements ServiceInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['categoryBienService', 'prestation', 'createdBy', 'updatedBy'];
+    public $relations = ['categoriePrestation', 'prestation', 'createdBy', 'updatedBy'];
 
     /**
      * @param int|null $id
@@ -37,26 +37,26 @@ class ServiceService implements ServiceInterface
     {
         try {
             return DB::transaction(function () use ($data) {
-                // 1. Récupérer la catégorie bien/service pour obtenir le categorie_prestation_id
-                $categoryBienService = \Asnec\Referentiels\App\Models\CategoryBienService::findOrFail($data['categories_bien_service_id']);
+                // 1. Récupérer la catégorie prestation
+                $categoriePrestation = \Asnec\Referentiels\App\Models\CategoriePrestation::findOrFail($data['categorie_prestation_id']);
                 
-                // 2. Créer la prestation (sans categorie_prestation_id car cette colonne n'existe pas)
+                // 2. Créer la prestation
                 $prestationData = [
                     'name' => $data['designation'],
                     'description' => $data['description'] ?? null,
                     'designation_commerciale' => $data['designation_commerciale'] ?? null,
                     'type' => 'SERVICE',
-                    'tag' => $data['tag'] ?? $categoryBienService->tag,
+                    'tag' => $data['tag'] ?? null,
                     'is_active' => $data['is_active'] ?? true,
                     'destine_vente' => $data['destine_vente'] ?? false,
                     'acompte_autorise' => $data['acompte_autorise'] ?? true,
-                    'categories_bien_service_id' => $data['categories_bien_service_id'],
+                    'categorie_prestation_id' => $data['categorie_prestation_id'],
                     'created_by' => $this->getAuthenticatedUserId(),
                 ];
                 
                 $prestation = Prestation::create($prestationData);
 
-                // 2. Créer le service avec l'ID de la prestation
+                // 3. Créer le service avec l'ID de la prestation
                 $serviceData = array_merge($data, [
                     'prestation_id' => $prestation->id,
                     'created_by' => $this->getAuthenticatedUserId(),
@@ -83,13 +83,7 @@ class ServiceService implements ServiceInterface
             return DB::transaction(function () use ($data, $id) {
                 $service = Service::findOrFail($id);
                 
-                // 1. Récupérer la nouvelle catégorie bien/service si elle a changé
-                $newCategoryBienService = null;
-                if (isset($data['categories_bien_service_id']) && $data['categories_bien_service_id'] != $service->categories_bien_service_id) {
-                    $newCategoryBienService = \Asnec\Referentiels\App\Models\CategoryBienService::findOrFail($data['categories_bien_service_id']);
-                }
-                
-                // 2. Mettre à jour la prestation associée si elle existe
+                // 1. Mettre à jour la prestation associée si elle existe
                 if ($service->prestation_id && $service->prestation) {
                     $prestationData = [
                         'name' => $data['designation'],
@@ -100,9 +94,9 @@ class ServiceService implements ServiceInterface
                         'updated_by' => $this->getAuthenticatedUserId(),
                     ];
                     
-                    // Si la catégorie a changé, mettre à jour categories_bien_service_id
-                    if ($newCategoryBienService) {
-                        $prestationData['categories_bien_service_id'] = $data['categories_bien_service_id'];
+                    // Si la catégorie a changé, mettre à jour categorie_prestation_id
+                    if (isset($data['categorie_prestation_id'])) {
+                        $prestationData['categorie_prestation_id'] = $data['categorie_prestation_id'];
                     }
                     
                     $service->prestation->update($prestationData);
@@ -146,7 +140,7 @@ class ServiceService implements ServiceInterface
     {
         try {
             return Service::with($this->relations)
-                ->where('categories_bien_service_id', $categoryId)
+                ->where('categorie_prestation_id', $categoryId)
                 ->where('is_active', true)
                 ->get();
         } catch (\Exception $e) {
@@ -193,8 +187,8 @@ class ServiceService implements ServiceInterface
             }
 
             // Filtrer par catégorie
-            if (isset($filters['categories_bien_service_id']) && !empty($filters['categories_bien_service_id'])) {
-                $query->where('categories_bien_service_id', $filters['categories_bien_service_id']);
+            if (isset($filters['categorie_prestation_id']) && !empty($filters['categorie_prestation_id'])) {
+                $query->where('categorie_prestation_id', $filters['categorie_prestation_id']);
             }
 
             // Filtrer par destination vente

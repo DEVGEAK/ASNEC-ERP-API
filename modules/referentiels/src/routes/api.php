@@ -563,12 +563,19 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
         // Routes pour les articles
         Route::prefix('articles')->group(function () {
             Route::get('/', [ArticleController::class, 'index']);
-            Route::get('/{id}', [ArticleController::class, 'show']);
             Route::post('/', [ArticleController::class, 'store']);
-            Route::put('/{id}', [ArticleController::class, 'update']);
-            Route::delete('/{id}', [ArticleController::class, 'destroy']);
+            
+            // Routes spécifiques aux articles (AVANT les routes avec {id})
+            Route::get('/actifs', [ArticleController::class, 'getActiveArticles']);
             Route::get('/category/{categoryId}', [ArticleController::class, 'getByCategory']);
             Route::get('/type-usage/{typeUsage}', [ArticleController::class, 'getByTypeUsage']);
+            
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ArticleController::class, 'show']);
+            Route::put('/{id}', [ArticleController::class, 'update']);
+            Route::patch('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']);
+            Route::post('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']); // Support POST aussi pour compatibilité
+            Route::delete('/{id}', [ArticleController::class, 'destroy']);
         });
 
         // Routes pour les tiers - DÉPLACÉES VERS MODULE CRM

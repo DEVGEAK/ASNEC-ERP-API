@@ -3,7 +3,7 @@
 namespace Asnec\Referentiels\App\Models;
 
 use Asnec\Users\App\Models\User;
-use Asnec\Comptabilite\App\Models\TauxTva;
+use Asnec\Comptabilite\App\Models\Taxe;
 use Asnec\Budget\App\Models\PlanComptable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,8 +19,9 @@ class CategoriePrestation extends Model
         'code_categorie_prestation',
         'name',
         'slug',
-        'taux_tva_vente_id',
-        'taux_tva_achat_id',
+        'type',
+        'compte_stock_plan_comptable_id',
+        'compte_variation_stock_plan_comptable_id',
         'compte_plan_comptable_vente_id',
         'compte_plan_comptable_achat_id',
         'created_by',
@@ -31,8 +32,9 @@ class CategoriePrestation extends Model
      * Les attributs qui doivent être castés
      */
     protected $casts = [
-        'taux_tva_vente_id' => 'integer',
-        'taux_tva_achat_id' => 'integer',
+        'type' => 'string',
+        'compte_stock_plan_comptable_id' => 'integer',
+        'compte_variation_stock_plan_comptable_id' => 'integer',
         'compte_plan_comptable_vente_id' => 'integer',
         'compte_plan_comptable_achat_id' => 'integer',
         'created_by' => 'integer',
@@ -74,9 +76,19 @@ class CategoriePrestation extends Model
         return $prefix . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
     }
 
-    public function prestations(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    public function prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasManyThrough(Prestation::class, CategoryBienService::class, 'categorie_prestation_id', 'categories_bien_service_id');
+        return $this->hasMany(Prestation::class, 'categorie_prestation_id');
+    }
+    
+    public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Article::class, 'categorie_prestation_id');
+    }
+    
+    public function services(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Service::class, 'categorie_prestation_id');
     }
 
     public function categoriesBienServices(): \Illuminate\Database\Eloquent\Relations\HasMany
@@ -95,33 +107,45 @@ class CategoriePrestation extends Model
     }
 
     /**
-     * Relation avec le taux de TVA pour les ventes
+     * Relation avec les taxes (many-to-many)
+     * Filtre uniquement les taxes avec parent_id null et charge leurs enfants
      */
-    public function tauxTvaVente(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function taxes(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->belongsTo(TauxTva::class, 'taux_tva_vente_id');
+        return $this->belongsToMany(Taxe::class, 'taxe_categorie_prestation', 'categorie_prestation_id', 'taxe_id')
+            ->whereNull('parent_id')
+            ->with('enfants')
+            ->withTimestamps();
     }
 
     /**
-     * Relation avec le taux de TVA pour les achats
+     * Relation avec le compte comptable pour le stock
      */
-    public function tauxTvaAchat(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function compteStockPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(TauxTva::class, 'taux_tva_achat_id');
+        return $this->belongsTo(PlanComptable::class, 'compte_stock_plan_comptable_id');
     }
 
     /**
-     * Relation avec le compte comptable pour les ventes
+     * Relation avec le compte comptable pour la variation de stock
      */
-    public function comptePlanComptableVente(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function compteVariationStockPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptable::class, 'compte_variation_stock_plan_comptable_id');
+    }
+
+    /**
+     * Relation avec le compte comptable pour la vente
+     */
+    public function compteVentePlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(PlanComptable::class, 'compte_plan_comptable_vente_id');
     }
 
     /**
-     * Relation avec le compte comptable pour les achats
+     * Relation avec le compte comptable pour l'achat
      */
-    public function comptePlanComptableAchat(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function compteAchatPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(PlanComptable::class, 'compte_plan_comptable_achat_id');
     }

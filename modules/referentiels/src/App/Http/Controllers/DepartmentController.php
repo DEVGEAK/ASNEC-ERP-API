@@ -24,7 +24,7 @@ class DepartmentController extends ApiResponse
             $departments = $this->departmentService->getAllDepartments();
             return $this->sendSuccessResponse("Liste des départements", $departments);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -34,7 +34,7 @@ class DepartmentController extends ApiResponse
             $departments = $this->departmentService->getAllDepartments();
             return $this->sendSuccessResponse("Liste des départements de type direction", $departments);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
     public function getDepartmentById($id): \Illuminate\Http\JsonResponse
@@ -43,7 +43,7 @@ class DepartmentController extends ApiResponse
             $department = $this->departmentService->getAllDepartments($id);
             return $this->sendSuccessResponse("Département trouvé", $department);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
     public function createDepartment(StoreDepartmentRequest $request): \Illuminate\Http\JsonResponse
@@ -52,7 +52,7 @@ class DepartmentController extends ApiResponse
             $department = $this->departmentService->createDepartment($request->validated());
             return $this->sendSuccessResponse("Département créé", $department);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -62,7 +62,7 @@ class DepartmentController extends ApiResponse
             $assureurs = $this->departmentService->getAllAssureurs();
             return $this->sendSuccessResponse('Liste des assureurs.', $assureurs);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -72,7 +72,7 @@ class DepartmentController extends ApiResponse
             $data = $this->departmentService->getAllServices();
             return $this->sendSuccessResponse('Liste des services.', $data);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -82,7 +82,7 @@ class DepartmentController extends ApiResponse
             $partenairesPrescripteurs = $this->departmentService->getAllPartenairesPrescripteurs();
             return $this->sendSuccessResponse('Liste des partenaires prescripteurs.', $partenairesPrescripteurs);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -92,7 +92,7 @@ class DepartmentController extends ApiResponse
             $data = $this->departmentService->getAllFournisseurs();
             return $this->sendSuccessResponse('Liste des fournisseurs.', $data);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -102,7 +102,7 @@ class DepartmentController extends ApiResponse
             $data = $this->departmentService->getDepartmentModuleAcceuil();
             return $this->sendSuccessResponse("Liste des services destinés à affiché à l'acceuil", $data);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -112,7 +112,7 @@ class DepartmentController extends ApiResponse
             $department = $this->departmentService->updateDepartment($request->validated(), $id);
             return $this->sendSuccessResponse("Département modifié", $department);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -123,7 +123,7 @@ class DepartmentController extends ApiResponse
             $department->delete();
             return $this->sendSuccessResponse("Département supprimé", $department);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -240,7 +240,7 @@ class DepartmentController extends ApiResponse
             $status = $department->status_system === 1 ? 'activé' : 'désactivé';
             return $this->sendSuccessResponse("Département $status", $department);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 }

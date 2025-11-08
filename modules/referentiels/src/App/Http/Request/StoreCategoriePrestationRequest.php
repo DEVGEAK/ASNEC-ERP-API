@@ -27,34 +27,37 @@ class StoreCategoriePrestationRequest extends FormRequest
             "name" => "required|string|max:255|unique:categorie_prestations",
             "code_categorie_prestation" => "nullable|string|max:50|unique:categorie_prestations",
             "slug" => "nullable|string|max:255|unique:categorie_prestations",
-            "taux_tva_vente_id" => ["nullable", "integer", function ($attribute, $value, $fail) {
+            "type" => "required|in:ARTICLE,SERVICE",
+            "compte_stock_plan_comptable_id" => ["nullable", "integer", function ($attribute, $value, $fail) {
                 if ($value !== null && $value !== '' && $value !== 0) {
-                    if (!DB::table('taux_tva')->where('id', $value)->exists()) {
-                        $fail('Le taux de TVA sélectionné pour les ventes n\'existe pas.');
+                    if (!DB::table('plan_comptable')->where('id', $value)->exists()) {
+                        $fail('Le compte comptable sélectionné pour le stock n\'existe pas.');
                     }
                 }
             }],
-            "taux_tva_achat_id" => ["nullable", "integer", function ($attribute, $value, $fail) {
+            "compte_variation_stock_plan_comptable_id" => ["nullable", "integer", function ($attribute, $value, $fail) {
                 if ($value !== null && $value !== '' && $value !== 0) {
-                    if (!DB::table('taux_tva')->where('id', $value)->exists()) {
-                        $fail('Le taux de TVA sélectionné pour les achats n\'existe pas.');
+                    if (!DB::table('plan_comptable')->where('id', $value)->exists()) {
+                        $fail('Le compte comptable sélectionné pour la variation de stock n\'existe pas.');
                     }
                 }
             }],
             "compte_plan_comptable_vente_id" => ["nullable", "integer", function ($attribute, $value, $fail) {
                 if ($value !== null && $value !== '' && $value !== 0) {
                     if (!DB::table('plan_comptable')->where('id', $value)->exists()) {
-                        $fail('Le compte comptable sélectionné pour les ventes n\'existe pas.');
+                        $fail('Le compte comptable sélectionné pour la vente n\'existe pas.');
                     }
                 }
             }],
             "compte_plan_comptable_achat_id" => ["nullable", "integer", function ($attribute, $value, $fail) {
                 if ($value !== null && $value !== '' && $value !== 0) {
                     if (!DB::table('plan_comptable')->where('id', $value)->exists()) {
-                        $fail('Le compte comptable sélectionné pour les achats n\'existe pas.');
+                        $fail('Le compte comptable sélectionné pour l\'achat n\'existe pas.');
                     }
                 }
             }],
+            "taxe_ids" => "nullable|array",
+            "taxe_ids.*" => "integer|exists:taxes,id",
         ];
     }
     
@@ -65,8 +68,8 @@ class StoreCategoriePrestationRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $nullableFields = [
-            'taux_tva_vente_id',
-            'taux_tva_achat_id',
+            'compte_stock_plan_comptable_id',
+            'compte_variation_stock_plan_comptable_id',
             'compte_plan_comptable_vente_id',
             'compte_plan_comptable_achat_id',
         ];

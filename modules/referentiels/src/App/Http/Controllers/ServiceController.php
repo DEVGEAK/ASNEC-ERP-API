@@ -25,7 +25,7 @@ class ServiceController extends ApiResponse
         try {
             $filters = $request->only([
                 'search', 
-                'categories_bien_service_id', 
+                'categorie_prestation_id', 
                 'destine_vente', 
                 'is_active', 
                 'is_free'

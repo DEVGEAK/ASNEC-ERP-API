@@ -11,6 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Vérifier si la table existe déjà avant de la créer
+        if (Schema::hasTable('tiers')) {
+            return;
+        }
+
         Schema::create('tiers', function (Blueprint $table) {
             $table->id();
             $table->string('code_tiers', 20)->unique();

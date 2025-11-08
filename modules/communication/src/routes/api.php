@@ -19,6 +19,27 @@ Route::prefix("api/v1/communication")->middleware(['cors'])->group(function(){
         Route::get('/email/test-connection', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'testConnection']);
         Route::get('/email/providers', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getProviders']);
 
+        // Routes Configuration Email
+        Route::prefix('email/configuration')->group(function () {
+            Route::get('/active', [\Asnec\Communication\App\Http\Controllers\EmailConfigurationController::class, 'getActive']);
+            Route::get('/', [\Asnec\Communication\App\Http\Controllers\EmailConfigurationController::class, 'index']);
+            Route::post('/', [\Asnec\Communication\App\Http\Controllers\EmailConfigurationController::class, 'store']);
+            Route::put('/{id}', [\Asnec\Communication\App\Http\Controllers\EmailConfigurationController::class, 'update']);
+            Route::delete('/{id}', [\Asnec\Communication\App\Http\Controllers\EmailConfigurationController::class, 'destroy']);
+        });
+
+        // Routes Modèles Email
+        Route::prefix('email/templates')->group(function () {
+            Route::get('/', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'index']);
+            Route::get('/active', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'getActive']);
+            Route::get('/{id}', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'show']);
+            Route::post('/', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'store']);
+            Route::put('/{id}', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'update']);
+            Route::delete('/{id}', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'destroy']);
+            Route::post('/{id}/set-default', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'setDefault']);
+            Route::post('/{id}/increment-usage', [\Asnec\Communication\App\Http\Controllers\EmailTemplateController::class, 'incrementUsage']);
+        });
+
         // Routes SMS
         Route::post('/sms/send', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'sendSms']);
         Route::get('/sms/logs', [\Asnec\Communication\App\Http\Controllers\SmsController::class, 'getSmsLogs']);

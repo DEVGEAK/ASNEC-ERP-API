@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('code_service_sys')->unique();
             $table->string('designation', 200)->unique();
             $table->text('description')->nullable();
-            $table->unsignedBigInteger('categories_bien_service_id');
+            $table->unsignedBigInteger('categorie_prestation_id');
             $table->boolean('destine_vente')->default(false);
             $table->boolean('acompte_autorise')->default(true);
             $table->boolean('is_active')->default(true);
@@ -27,8 +27,8 @@ return new class extends Migration
             $table->unsignedBigInteger('deleted_by')->nullable();
             $table->unsignedBigInteger('prestation_id')->nullable();
 
-            $table->foreign('categories_bien_service_id')
-                ->references('id')->on('categories_bien_services')
+            $table->foreign('categorie_prestation_id')
+                ->references('id')->on('categorie_prestations')
                 ->onDelete('cascade');
             
             $table->foreign('prestation_id')

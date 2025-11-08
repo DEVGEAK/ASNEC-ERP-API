@@ -24,6 +24,10 @@ use Asnec\Comptabilite\App\Interfaces\ICompteBancaireService;
 use Asnec\Comptabilite\App\Services\CompteBancaireService;
 use Asnec\Comptabilite\App\Interfaces\ICaisseService;
 use Asnec\Comptabilite\App\Services\CaisseService;
+use Asnec\Comptabilite\App\Interfaces\ITypeTaxeService;
+use Asnec\Comptabilite\App\Services\TypeTaxeService;
+use Asnec\Comptabilite\App\Interfaces\ITaxeService;
+use Asnec\Comptabilite\App\Services\TaxeService;
 use Illuminate\Support\ServiceProvider;
 
 class ComptabiliteServiceProvider extends ServiceProvider
@@ -59,6 +63,12 @@ class ComptabiliteServiceProvider extends ServiceProvider
         
         // Bind caisse service interface
         $this->app->bind(ICaisseService::class, CaisseService::class);
+        
+        // Bind type taxe service interface
+        $this->app->bind(ITypeTaxeService::class, TypeTaxeService::class);
+        
+        // Bind taxe service interface
+        $this->app->bind(ITaxeService::class, TaxeService::class);
     }
 
     /**

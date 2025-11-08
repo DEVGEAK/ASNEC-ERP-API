@@ -12,9 +12,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('opportunites', function (Blueprint $table) {
-            $table->decimal('budget_valide', 15, 2)->nullable()
-                  ->after('budget_estimatif')
-                  ->comment('Budget validé après validation client');
+            // Vérifier si la colonne existe déjà avant de l'ajouter
+            if (!Schema::hasColumn('opportunites', 'budget_valide')) {
+                $table->decimal('budget_valide', 15, 2)->nullable()
+                      ->after('budget_estimatif')
+                      ->comment('Budget validé après validation client');
+            }
         });
     }
 

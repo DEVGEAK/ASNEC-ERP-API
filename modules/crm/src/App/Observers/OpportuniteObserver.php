@@ -4,6 +4,7 @@ namespace Asnec\Crm\App\Observers;
 
 use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\Tiers;
 use Asnec\Crm\App\Models\HistoriqueOpportunite;
 use Exception;
 
@@ -22,7 +23,10 @@ class OpportuniteObserver
         // 2. SYNCHRONISATION AUTOMATIQUE DEPUIS LEAD
         $this->syncFromLead($opportunite);
 
-        // 3. VALIDATION MÉTIER
+        // 3. SYNCHRONISATION AUTOMATIQUE DEPUIS TIERS
+        $this->syncFromTiers($opportunite);
+
+        // 4. VALIDATION MÉTIER
         $this->validateBusinessRules($opportunite);
     }
 
@@ -580,6 +584,38 @@ class OpportuniteObserver
         // Synchroniser budget
         if (!$opportunite->budget_estimatif && $lead->budget_estimatif) {
             $opportunite->budget_estimatif = $lead->budget_estimatif;
+        }
+
+        // Copier téléphone et email depuis le lead
+        if (!$opportunite->telephone && $lead->telephone) {
+            $opportunite->telephone = $lead->telephone;
+        }
+        if (!$opportunite->email && $lead->email) {
+            $opportunite->email = $lead->email;
+        }
+    }
+
+    /**
+     * SYNCHRONISATION AUTOMATIQUE DEPUIS TIERS
+     */
+    private function syncFromTiers(Opportunite $opportunite): void
+    {
+        if (!$opportunite->tiers_id) {
+            return;
+        }
+
+        $tiers = Tiers::find($opportunite->tiers_id);
+
+        if (!$tiers) {
+            return;
+        }
+
+        // Copier téléphone et email depuis le tiers
+        if (!$opportunite->telephone && $tiers->telephone) {
+            $opportunite->telephone = $tiers->telephone;
+        }
+        if (!$opportunite->email && $tiers->email) {
+            $opportunite->email = $tiers->email;
         }
     }
 

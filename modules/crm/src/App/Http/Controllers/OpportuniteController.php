@@ -49,25 +49,48 @@ class OpportuniteController extends ApiResponse
     public function getOpportunitesFiltered(Request $request): JsonResponse
     {
         try {
-            $filters = $request->only([
-                'search',
-                'type_opportunite',
-                'etape_pipeline',
-                'priorite',
-                'tiers_id',
-                'lead_id',
-                'montant_min',
-                'montant_max',
-                'probabilite_min',
-                'probabilite_max',
-                'date_start',
-                'date_end',
-                'sort_by',
-                'sort_order'
+            // Récupérer tous les filtres, y compris les tableaux
+            $filters = [
+                'search' => $request->input('search'),
+                'type_opportunite' => $request->input('type_opportunite'),
+                'etape_pipeline' => $request->input('etape_pipeline'),
+                'priorite' => $request->input('priorite'),
+                'tiers_id' => $request->input('tiers_id'),
+                'lead_id' => $request->input('lead_id'),
+                'montant_min' => $request->input('montant_min'),
+                'montant_max' => $request->input('montant_max'),
+                'probabilite_min' => $request->input('probabilite_min'),
+                'probabilite_max' => $request->input('probabilite_max'),
+                'date_start' => $request->input('date_start'),
+                'date_end' => $request->input('date_end'),
+                'sort_by' => $request->input('sort_by'),
+                'sort_order' => $request->input('sort_order'),
+                // Filtres du lead (tableaux)
+                'source_leads_id' => $request->input('source_leads_id', []),
+                'secteur_activite_id' => $request->input('secteur_activite_id', []),
+                'type' => $request->input('type', []),
+                'taille' => $request->input('taille', []),
+                'interet' => $request->input('interet', [])
+            ];
+
+            // Nettoyer les filtres vides
+            $filters = array_filter($filters, function($value) {
+                return $value !== null && $value !== '' && (!is_array($value) || count($value) > 0);
+            });
+
+            \Illuminate\Support\Facades\Log::info('=== FILTRES REÇUS BACKEND OPPORTUNITÉS ===', [
+                'all_inputs' => $request->all(),
+                'filters' => $filters
             ]);
 
             $perPage = $request->input('per_page', 20);
             $opportunites = $this->opportuniteService->getOpportunitesWithFilters($filters, $perPage);
+
+            \Illuminate\Support\Facades\Log::info('=== RÉSULTATS FILTRAGE OPPORTUNITÉS ===', [
+                'total' => $opportunites->total(),
+                'count' => $opportunites->count(),
+                'per_page' => $perPage
+            ]);
 
             return $this->sendSuccessResponse('Liste des opportunités filtrées', $opportunites);
         } catch (\Exception $e) {

@@ -269,6 +269,7 @@ class LeadController extends ApiResponse
                 'etat_lead' => 'required|in:NOUVEAU,QUALIFIE,PROPOSITION,GAGNE,PERDU,STANDBY',
                 'raison' => 'nullable|string',
                 'raison_perte_id' => 'nullable|exists:raison_perte,id',
+                'raison_gagne_id' => 'nullable|exists:raison_gagne,id',
             ]);
 
             $lead = $this->leadService->getLead($id);
@@ -282,6 +283,15 @@ class LeadController extends ApiResponse
             // Si l'état est PERDU et raison_perte_id est fourni, l'ajouter
             if ($request->etat_lead === 'PERDU' && $request->has('raison_perte_id')) {
                 $updateData['raison_perte_id'] = $request->raison_perte_id;
+                // Réinitialiser raison_gagne_id si présent
+                $updateData['raison_gagne_id'] = null;
+            }
+
+            // Si l'état est GAGNE et raison_gagne_id est fourni, l'ajouter
+            if ($request->etat_lead === 'GAGNE' && $request->has('raison_gagne_id')) {
+                $updateData['raison_gagne_id'] = $request->raison_gagne_id;
+                // Réinitialiser raison_perte_id si présent
+                $updateData['raison_perte_id'] = null;
             }
 
             // Mettre à jour l'état

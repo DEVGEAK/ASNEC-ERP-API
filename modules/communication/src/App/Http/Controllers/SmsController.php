@@ -30,6 +30,7 @@ class SmsController extends ApiResponse
                 'phone' => 'required|string',
                 'message' => 'required|string|max:160',
                 'lead_id' => 'nullable|integer|exists:leads,id',
+                'opportunite_id' => 'nullable|integer|exists:opportunites,id',
                 'options' => 'nullable|array',
             ]);
 
@@ -60,6 +61,7 @@ class SmsController extends ApiResponse
         try {
             $filters = [
                 'lead_id' => $request->query('lead_id'),
+                'opportunite_id' => $request->query('opportunite_id'),
                 'status' => $request->query('status'),
                 'from_date' => $request->query('from_date'),
                 'to_date' => $request->query('to_date'),

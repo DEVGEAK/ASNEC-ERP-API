@@ -40,7 +40,7 @@ class StoreExamenRequest extends FormRequest
             'prestation.type' => 'required|string|max:50',
             'prestation.tag' => 'required|string|max:50',
             'prestation.prix' => 'nullable|numeric|min:0',
-            'prestation.categorie_bien_service_id' => 'required|integer|exists:categories_bien_services,id',
+            'prestation.categorie_prestation_id' => 'required|integer|exists:categorie_prestations,id',
             'prestation.actif' => 'boolean',
 
             // Paramètres d'analyse
@@ -140,8 +140,8 @@ class StoreExamenRequest extends FormRequest
             'prestation.tag.required' => 'Le tag de prestation est obligatoire',
             'prestation.prix.numeric' => 'Le prix doit être un nombre',
             'prestation.prix.min' => 'Le prix ne peut pas être négatif',
-            'prestation.categorie_bien_service_id.required' => 'La catégorie de bien/service est obligatoire',
-            'prestation.categorie_bien_service_id.exists' => 'La catégorie de bien/service sélectionnée n\'existe pas',
+            'prestation.categorie_prestation_id.required' => 'La catégorie de prestation est obligatoire',
+            'prestation.categorie_prestation_id.exists' => 'La catégorie de prestation sélectionnée n\'existe pas',
 
             'parametres.required' => 'Au moins un paramètre est obligatoire',
             'parametres.min' => 'Au moins un paramètre est obligatoire',

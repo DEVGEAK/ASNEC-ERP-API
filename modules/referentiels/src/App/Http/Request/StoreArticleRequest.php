@@ -29,7 +29,7 @@ class StoreArticleRequest extends FormRequest
             "marque" => "nullable|string|max:200",
             "conditionnement" => "nullable|integer|min:1",
             "description" => "nullable|string",
-            "categories_bien_service_id" => "required|integer|exists:categories_bien_services,id",
+            "categorie_prestation_id" => "required|integer|exists:categorie_prestations,id",
             "destine_vente" => "boolean",
             "perissable" => "boolean",
             "acompte_autorise" => "boolean",
@@ -56,8 +56,8 @@ class StoreArticleRequest extends FormRequest
             "conditionnement.integer" => "Le conditionnement doit être un nombre entier",
             "conditionnement.min" => "Le conditionnement doit être supérieur à 0",
             
-            "categories_bien_service_id.required" => "La catégorie de bien/service est obligatoire",
-            "categories_bien_service_id.exists" => "La catégorie sélectionnée n'existe pas",
+            "categorie_prestation_id.required" => "La catégorie de prestation est obligatoire",
+            "categorie_prestation_id.exists" => "La catégorie de prestation sélectionnée n'existe pas",
             
             "stock_minimum.integer" => "Le stock minimum doit être un nombre entier",
             "stock_minimum.min" => "Le stock minimum ne peut pas être négatif",

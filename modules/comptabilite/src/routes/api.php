@@ -14,6 +14,8 @@ use Asnec\Comptabilite\App\Http\Controllers\TaxeSpecifiqueController;
 use Asnec\Comptabilite\App\Http\Controllers\BanqueController;
 use Asnec\Comptabilite\App\Http\Controllers\CompteBancaireController;
 use Asnec\Comptabilite\App\Http\Controllers\CaisseController;
+use Asnec\Comptabilite\App\Http\Controllers\TypeTaxeController;
+use Asnec\Comptabilite\App\Http\Controllers\TaxeController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -247,6 +249,40 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             
             // Route pour toggle actif
             Route::post('/{id}/toggle-actif', [CaisseController::class, 'toggleActif']);
+        });
+
+        // Routes pour les types de taxes
+        Route::prefix('type-taxes')->group(function () {
+            // Routes spécifiques AVANT les routes avec {id}
+            Route::get('/actifs', [TypeTaxeController::class, 'getActifs']);
+            
+            // Routes CRUD de base
+            Route::get('/', [TypeTaxeController::class, 'index']);
+            Route::post('/', [TypeTaxeController::class, 'store']);
+            Route::get('/{id}', [TypeTaxeController::class, 'show']);
+            Route::put('/{id}', [TypeTaxeController::class, 'update']);
+            Route::delete('/{id}', [TypeTaxeController::class, 'destroy']);
+            
+            // Route pour toggle actif
+            Route::post('/{id}/toggle-actif', [TypeTaxeController::class, 'toggleActif']);
+        });
+
+        // Routes pour les taxes
+        Route::prefix('taxes')->group(function () {
+            // Routes spécifiques AVANT les routes avec {id}
+            Route::get('/actives', [TaxeController::class, 'getActifs']);
+            Route::get('/entreprise/{entrepriseId}', [TaxeController::class, 'byEntreprise']);
+            Route::get('/type-taxe/{typeTaxeId}', [TaxeController::class, 'byTypeTaxe']);
+            
+            // Routes CRUD de base
+            Route::get('/', [TaxeController::class, 'index']);
+            Route::post('/', [TaxeController::class, 'store']);
+            Route::get('/{id}', [TaxeController::class, 'show']);
+            Route::put('/{id}', [TaxeController::class, 'update']);
+            Route::delete('/{id}', [TaxeController::class, 'destroy']);
+            
+            // Route pour toggle statut
+            Route::post('/{id}/toggle-statut', [TaxeController::class, 'toggleStatut']);
         });
 
     });

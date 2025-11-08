@@ -133,7 +133,7 @@ class ExamenService
         \Log::info('📋 Données reçues pour prestation', ['prestation_data' => $data['prestation'] ?? 'non fournie']);
 
         $prestationData = [
-            'categories_bien_service_id' => $data['prestation']['categorie_bien_service_id'] ?? null,
+            'categorie_prestation_id' => $data['prestation']['categorie_prestation_id'] ?? null,
             'name' => $data['examen']['libelle'] ?? 'Prestation Examen',
             'type' => $data['prestation']['type'] ?? 'EXAMEN',
             'tag' => $data['prestation']['tag'] ?? $data['examen']['code'] ?? 'EXAMEN',
@@ -292,8 +292,8 @@ class ExamenService
                 $prestationData = [
                     'actif' => $data['examen']['actif'] ?? $examen->actif
                 ];
-                if (isset($data['prestation']['categorie_bien_service_id'])) {
-                    $prestationData['categorie_bien_service_id'] = $data['prestation']['categorie_bien_service_id'];
+                if (isset($data['prestation']['categorie_prestation_id'])) {
+                    $prestationData['categorie_prestation_id'] = $data['prestation']['categorie_prestation_id'];
                 }
                 $examen->prestation->update($prestationData);
             }

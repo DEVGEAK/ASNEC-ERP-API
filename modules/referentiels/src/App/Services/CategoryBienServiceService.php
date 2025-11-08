@@ -14,10 +14,8 @@ class CategoryBienServiceService implements CategoryBienServiceInterface
 
     public $relations = ['parent', 'children',
      'categoriePrestation'=>[
-        'comptePlanComptableVente',
-        'comptePlanComptableAchat',
-        'tauxTvaVente',
-        'tauxTvaAchat',
+        'compteVentePlanComptable',
+        'compteAchatPlanComptable',
      ], 
     'articles', 'createdBy', 'updatedBy'];
 

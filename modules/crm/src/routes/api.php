@@ -25,6 +25,7 @@ use Asnec\Crm\App\Http\Controllers\CompetitorController;
 use Asnec\Crm\App\Http\Controllers\PropositionCommercialeController;
 use Asnec\Crm\App\Http\Controllers\LeadEmailController;
 use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
+use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -227,6 +228,18 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::put('/{id}', [RaisonPerteController::class, 'update']);
             Route::put('/{id}/toggle-status', [RaisonPerteController::class, 'toggleStatus']);
             Route::delete('/{id}', [RaisonPerteController::class, 'destroy']);
+        });
+
+        // Routes pour les raisons de gain
+        Route::prefix('raison-gagne')->group(function () {
+            Route::get('/', [RaisonGagneController::class, 'index']);
+            Route::get('/active', [RaisonGagneController::class, 'getActive']);
+            Route::get('/statistics', [RaisonGagneController::class, 'getStatistics']);
+            Route::get('/{id}', [RaisonGagneController::class, 'show']);
+            Route::post('/', [RaisonGagneController::class, 'store']);
+            Route::put('/{id}', [RaisonGagneController::class, 'update']);
+            Route::put('/{id}/toggle-status', [RaisonGagneController::class, 'toggleStatus']);
+            Route::delete('/{id}', [RaisonGagneController::class, 'destroy']);
         });
 
         // Routes pour les relances

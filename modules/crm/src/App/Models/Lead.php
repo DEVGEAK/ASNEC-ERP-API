@@ -57,6 +57,14 @@ class Lead extends Model
     }
 
     /**
+     * Relation avec RaisonGagne
+     */
+    public function raisonGagne()
+    {
+        return $this->belongsTo(RaisonGagne::class, 'raison_gagne_id');
+    }
+
+    /**
      * Relation avec les agents assignés (via table pivot)
      */
     public function agents()

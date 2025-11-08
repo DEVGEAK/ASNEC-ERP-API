@@ -16,7 +16,7 @@ class ArticleService implements ArticleInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['categoryBienService', 'prestation', 'createdBy', 'updatedBy'];
+    public $relations = ['categoriePrestation', 'prestation', 'createdBy', 'updatedBy'];
 
     /**
      * @param int|null $id
@@ -39,20 +39,20 @@ class ArticleService implements ArticleInterface
     {
         try {
             return DB::transaction(function () use ($data) {
-                // 1. Récupérer la catégorie bien/service pour obtenir le categorie_prestation_id
-                $categoryBienService = CategoryBienService::findOrFail($data['categories_bien_service_id']);
+                // 1. Récupérer la catégorie prestation
+                $categoriePrestation = \Asnec\Referentiels\App\Models\CategoriePrestation::findOrFail($data['categorie_prestation_id']);
                 
-                // 2. Créer la prestation (sans categorie_prestation_id car cette colonne n'existe pas)
+                // 2. Créer la prestation
                 $prestationData = [
                     'name' => $data['designation'],
                     'description' => $data['description'] ?? null,
                     'designation_commerciale' => $data['designation_commerciale'] ?? null,
                     'type' => 'ARTICLE',
-                    'tag' => $data['tag'] ?? $categoryBienService->tag,
+                    'tag' => $data['tag'] ?? null,
                     'is_active' => $data['is_active'] ?? true,
                     'destine_vente' => $data['destine_vente'] ?? false,
                     'acompte_autorise' => $data['acompte_autorise'] ?? true,
-                    'categories_bien_service_id' => $data['categories_bien_service_id'],
+                    'categorie_prestation_id' => $data['categorie_prestation_id'],
                     'created_by' => $this->getAuthenticatedUserId(),
                 ];
                 
@@ -85,13 +85,7 @@ class ArticleService implements ArticleInterface
             return DB::transaction(function () use ($data, $id) {
                 $article = Article::findOrFail($id);
                 
-                // 1. Récupérer la nouvelle catégorie bien/service si elle a changé
-                $newCategoryBienService = null;
-                if (isset($data['categories_bien_service_id']) && $data['categories_bien_service_id'] != $article->categories_bien_service_id) {
-                    $newCategoryBienService = CategoryBienService::findOrFail($data['categories_bien_service_id']);
-                }
-                
-                // 2. Mettre à jour la prestation associée si elle existe
+                // 1. Mettre à jour la prestation associée si elle existe
                 if ($article->prestation_id && $article->prestation) {
                     $prestationData = [
                         'name' => $data['designation'],
@@ -103,15 +97,15 @@ class ArticleService implements ArticleInterface
                         'updated_by' => $this->getAuthenticatedUserId(),
                     ];
                     
-                    // Si la catégorie a changé, mettre à jour categories_bien_service_id
-                    if ($newCategoryBienService) {
-                        $prestationData['categories_bien_service_id'] = $data['categories_bien_service_id'];
+                    // Si la catégorie a changé, mettre à jour categorie_prestation_id
+                    if (isset($data['categorie_prestation_id'])) {
+                        $prestationData['categorie_prestation_id'] = $data['categorie_prestation_id'];
                     }
                     
                     $article->prestation->update($prestationData);
                 }
 
-                // 3. Mettre à jour l'article
+                // 2. Mettre à jour l'article
                 $articleData = array_merge($data, [
                     'updated_by' => $this->getAuthenticatedUserId(),
                 ]);
@@ -134,7 +128,7 @@ class ArticleService implements ArticleInterface
     {
         try {
             return Article::with($this->relations)
-                ->where('categorie_id', $categorieId)
+                ->where('categorie_prestation_id', $categorieId)
                 ->get();
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
@@ -219,6 +213,35 @@ class ArticleService implements ArticleInterface
             }
 
             return $query->get();
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
+     * Toggle the is_active status of an article
+     * @param int $id
+     * @return Article
+     */
+    public function toggleActif(int $id): Article
+    {
+        try {
+            return DB::transaction(function () use ($id) {
+                $article = Article::findOrFail($id);
+                $article->is_active = !$article->is_active;
+                $article->updated_by = $this->getAuthenticatedUserId();
+                $article->save();
+
+                // Synchroniser avec la prestation associée
+                if ($article->prestation_id && $article->prestation) {
+                    $article->prestation->is_active = $article->is_active;
+                    $article->prestation->updated_by = $this->getAuthenticatedUserId();
+                    $article->prestation->save();
+                }
+
+                return $article->load($this->relations);
+            });
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;

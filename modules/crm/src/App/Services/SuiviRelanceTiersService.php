@@ -132,27 +132,32 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
             }
 
             // Gérer les changements de statut pour les opportunités
+            // Logique cumulative : une relance planifiée reste dans planifiée même si elle est réalisée
             $opportuniteId = $newOpportuniteId ?? $oldOpportuniteId;
             if ($opportuniteId) {
                 $opportunite = Opportunite::find($opportuniteId);
                 if ($opportunite) {
                     // Si le statut a changé
                     if (isset($data['statut']) && $data['statut'] !== $oldStatut) {
-                        // Décrémenter l'ancien statut
-                        if (in_array($oldStatut, ['PLANIFIE', 'REPORTE'])) {
-                            $opportunite->decrement('nombre_relance_planifie');
-                        } elseif ($oldStatut === 'REALISE') {
-                            $opportunite->decrement('nombre_relance_realise');
-                        }
-                        // ANNULE ne compte pas, donc pas de décrémentation nécessaire
-
-                        // Incrémenter le nouveau statut
-                        if (in_array($data['statut'], ['PLANIFIE', 'REPORTE'])) {
+                        // Gestion des planifiées (cumulatif)
+                        // Si on passe de non-planifié à planifié : incrémenter
+                        if (!in_array($oldStatut, ['PLANIFIE', 'REPORTE']) && in_array($data['statut'], ['PLANIFIE', 'REPORTE'])) {
                             $opportunite->increment('nombre_relance_planifie');
-                        } elseif ($data['statut'] === 'REALISE') {
+                        }
+                        // Note : Si on passe de PLANIFIE à REALISE, on garde le +1 planifiée (cumulatif)
+                        // Note : Si on passe de PLANIFIE à ANNULE, on garde le +1 planifiée (ne pas décrémenter)
+
+                        // Gestion des réalisées (cumulatif)
+                        // Si on passe de non-réalisé à réalisé : incrémenter
+                        if ($oldStatut !== 'REALISE' && $data['statut'] === 'REALISE') {
                             $opportunite->increment('nombre_relance_realise');
                         }
-                        // ANNULE ne compte pas, donc pas d'incrémentation
+                        // Si on passe de réalisé à non-réalisé (sauf ANNULE) : décrémenter
+                        // Exception : si on passe de REALISE à PLANIFIE, on garde réalisée (car elle a été réalisée avant)
+                        if ($oldStatut === 'REALISE' && $data['statut'] !== 'REALISE' && $data['statut'] !== 'ANNULE' && !in_array($data['statut'], ['PLANIFIE', 'REPORTE'])) {
+                            $opportunite->decrement('nombre_relance_realise');
+                        }
+                        // Note : Si on passe de REALISE à ANNULE, on garde le +1 réalisée (ne pas décrémenter)
                     }
                 }
             }
