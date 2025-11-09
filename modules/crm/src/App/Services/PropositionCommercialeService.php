@@ -95,6 +95,7 @@ class PropositionCommercialeService implements IPropositionCommercialeService
                 'montant_reduction' => $data['montant_reduction'] ?? 0,
                 'note_public' => $data['note_public'] ?? null,
                 'note_privee' => $data['note_privee'] ?? null,
+                'titre' => $data['titre'] ?? null,
                 'montant_total' => 0, // Sera calculé après l'ajout des prestations
                 'montant_a_payer' => 0,
                 'montant_paye' => 0,

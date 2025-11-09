@@ -39,6 +39,7 @@ class Facture extends Model
         'date_livraison',
         'note_public',
         'note_privee',
+        'titre',
     ];
 
     public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo

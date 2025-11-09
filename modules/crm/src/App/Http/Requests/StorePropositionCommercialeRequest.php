@@ -34,6 +34,7 @@ class StorePropositionCommercialeRequest extends FormRequest
             'montant_reduction' => ['nullable', 'numeric', 'min:0'],
             'note_public' => ['nullable', 'string'],
             'note_privee' => ['nullable', 'string'],
+            'titre' => ['nullable', 'string', 'max:255'],
             'prestations' => ['nullable', 'array'],
             'prestations.*.prestation_id' => ['required', 'integer', 'exists:prestations,id'],
             'prestations.*.quantity' => ['required', 'integer', 'min:1'],

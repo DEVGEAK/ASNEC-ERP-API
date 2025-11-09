@@ -26,6 +26,7 @@ use Asnec\Crm\App\Http\Controllers\PropositionCommercialeController;
 use Asnec\Crm\App\Http\Controllers\LeadEmailController;
 use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
 use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
+use Asnec\Crm\App\Http\Controllers\FactureConfigurationController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -348,6 +349,16 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/{propositionId}/prestations', [PropositionCommercialeController::class, 'addPrestation']);
             Route::put('/prestations/{prestationId}', [PropositionCommercialeController::class, 'updatePrestation']);
             Route::delete('/prestations/{prestationId}', [PropositionCommercialeController::class, 'deletePrestation']);
+        });
+
+        // Routes Configuration Facture
+        Route::prefix('facture/configuration')->group(function () {
+            Route::get('/active', [FactureConfigurationController::class, 'getActive']);
+            Route::get('/', [FactureConfigurationController::class, 'index']);
+            Route::get('/{id}', [FactureConfigurationController::class, 'show']);
+            Route::post('/', [FactureConfigurationController::class, 'store']);
+            Route::match(['put', 'post'], '/{id}', [FactureConfigurationController::class, 'update']); // Accepter PUT et POST pour les fichiers
+            Route::delete('/{id}', [FactureConfigurationController::class, 'destroy']);
         });
 
     });
