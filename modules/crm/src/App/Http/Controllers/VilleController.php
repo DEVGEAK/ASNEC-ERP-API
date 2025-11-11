@@ -24,9 +24,7 @@ class VilleController extends ApiResponse
     public function getAllVilles(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("VilleController::getAllVilles - Début");
             $villes = $this->villeService->getAllVilles();
-            Log::info("VilleController::getAllVilles - Succès", ['count' => $villes->count()]);
             return $this->sendSuccessResponse("Liste des villes", $villes);
         } catch (Exception $e) {
             Log::error("VilleController::getAllVilles - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

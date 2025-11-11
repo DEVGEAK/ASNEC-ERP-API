@@ -9,6 +9,8 @@ use Asnec\Crm\App\Http\Requests\UpdateFactureConfigurationRequest;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Exception;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FactureConfigurationController extends ApiResponse
 {
@@ -97,28 +99,11 @@ class FactureConfigurationController extends ApiResponse
             $hasLogoFile = $request->hasFile('logo');
             $logoFile = $hasLogoFile ? $request->file('logo') : null;
 
-            // Debug: Vérifier si le fichier est présent
-            Log::info('FactureConfiguration Store - Vérification du fichier logo', [
-                'has_file' => $hasLogoFile,
-                'all_files' => $request->allFiles(),
-                'input_keys' => array_keys($request->all()),
-                'content_type' => $request->header('Content-Type'),
-                'method' => $request->method()
-            ]);
-
             $data = $request->validated();
             $data['created_by'] = auth()->id();
 
             // Gérer l'upload du logo si présent (utiliser la variable capturée avant validation)
             if ($hasLogoFile && $logoFile && $logoFile->isValid()) {
-                Log::info('FactureConfiguration Store - Fichier logo détecté', [
-                    'name' => $logoFile->getClientOriginalName(),
-                    'size' => $logoFile->getSize(),
-                    'mime' => $logoFile->getMimeType(),
-                    'is_valid' => $logoFile->isValid(),
-                    'error' => $logoFile->getError()
-                ]);
-                
                 // Stocker le fichier
                 $logoPath = $logoFile->store('logos/facture-config', 'public');
                 
@@ -134,22 +119,6 @@ class FactureConfigurationController extends ApiResponse
                 }
                 
                 $data['logo_url'] = $baseUrl . '/storage/' . $logoPath;
-                
-                Log::info('FactureConfiguration Store - Logo uploadé avec succès', [
-                    'path' => $logoPath,
-                    'base_url' => $baseUrl,
-                    'url' => $data['logo_url'],
-                    'request_url' => $request->url(),
-                    'request_scheme' => $request->getScheme(),
-                    'request_host' => $request->getHost(),
-                    'request_port' => $request->getPort()
-                ]);
-            } else {
-                Log::info('FactureConfiguration Store - Aucun fichier logo détecté ou fichier invalide', [
-                    'has_file' => $hasLogoFile,
-                    'logo_file' => $logoFile ? 'exists' : 'null',
-                    'is_valid' => $logoFile ? $logoFile->isValid() : false
-                ]);
             }
 
             // Si cette configuration est active, désactiver les autres
@@ -182,21 +151,6 @@ class FactureConfigurationController extends ApiResponse
         try {
             $config = FactureConfiguration::findOrFail($id);
 
-            // Debug: Vérifier la requête brute AVANT toute validation
-            Log::info('FactureConfiguration Update - Requête brute', [
-                'all_input' => $request->all(),
-                'all_files' => $request->allFiles(),
-                'has_file_logo' => $request->hasFile('logo'),
-                'file_logo' => $request->file('logo') ? [
-                    'name' => $request->file('logo')->getClientOriginalName(),
-                    'size' => $request->file('logo')->getSize(),
-                    'mime' => $request->file('logo')->getMimeType(),
-                ] : null,
-                'content_type' => $request->header('Content-Type'),
-                'method' => $request->method(),
-                '_method' => $request->input('_method')
-            ]);
-
             // Vérifier le fichier AVANT la validation pour s'assurer qu'il est bien reçu
             $hasLogoFile = $request->hasFile('logo');
             $logoFile = $hasLogoFile ? $request->file('logo') : null;
@@ -206,13 +160,6 @@ class FactureConfigurationController extends ApiResponse
 
             // Gérer l'upload du logo si présent (utiliser la variable capturée avant validation)
             if ($hasLogoFile && $logoFile && $logoFile->isValid()) {
-                Log::info('FactureConfiguration Update - Fichier logo détecté', [
-                    'name' => $logoFile->getClientOriginalName(),
-                    'size' => $logoFile->getSize(),
-                    'mime' => $logoFile->getMimeType(),
-                    'is_valid' => $logoFile->isValid(),
-                    'error' => $logoFile->getError()
-                ]);
                 // Supprimer l'ancien logo s'il existe (si c'était un fichier uploadé)
                 if ($config->logo_url && str_contains($config->logo_url, '/storage/logos/facture-config/')) {
                     $oldLogoPath = str_replace(Storage::disk('public')->url(''), '', $config->logo_url);
@@ -236,22 +183,6 @@ class FactureConfigurationController extends ApiResponse
                 }
                 
                 $data['logo_url'] = $baseUrl . '/storage/' . $logoPath;
-                
-                Log::info('FactureConfiguration Update - Logo uploadé avec succès', [
-                    'path' => $logoPath,
-                    'base_url' => $baseUrl,
-                    'url' => $data['logo_url'],
-                    'request_url' => $request->url(),
-                    'request_scheme' => $request->getScheme(),
-                    'request_host' => $request->getHost(),
-                    'request_port' => $request->getPort()
-                ]);
-            } else {
-                Log::info('FactureConfiguration Update - Aucun fichier logo détecté ou fichier invalide', [
-                    'has_file' => $hasLogoFile,
-                    'logo_file' => $logoFile ? 'exists' : 'null',
-                    'is_valid' => $logoFile ? $logoFile->isValid() : false
-                ]);
             }
 
             // Si cette configuration devient active, désactiver les autres
@@ -289,6 +220,39 @@ class FactureConfigurationController extends ApiResponse
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
+    }
+
+    /**
+     * Servir le logo avec en-têtes CORS pour éviter le taint du canvas côté frontend
+     */
+    public function serveLogo(Request $request)
+    {
+        $path = $request->query('path');
+        if (!$path) {
+            return response()->json(['status' => false, 'msg' => 'Paramètre path manquant'], 400);
+        }
+
+        // Sécuriser le chemin: n'autoriser que le répertoire prévu
+        if (!str_starts_with($path, 'logos/facture-config/')) {
+            return response()->json(['status' => false, 'msg' => 'Chemin invalide'], 400);
+        }
+
+        if (!Storage::disk('public')->exists($path)) {
+            return response()->json(['status' => false, 'msg' => 'Fichier non trouvé'], 404);
+        }
+
+        $mime = Storage::disk('public')->mimeType($path) ?? 'image/png';
+        $stream = Storage::disk('public')->readStream($path);
+
+        return (new StreamedResponse(function () use ($stream) {
+            fpassthru($stream);
+        }, 200, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=31536000',
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+            'Access-Control-Allow-Headers' => 'Origin, Content-Type, Accept, Authorization',
+        ]));
     }
 }
 

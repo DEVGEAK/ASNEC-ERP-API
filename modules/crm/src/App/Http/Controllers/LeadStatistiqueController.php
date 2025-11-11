@@ -23,15 +23,6 @@ class LeadStatistiqueController extends ApiResponse
     public function getStatistiques(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            // Log pour déboguer
-            Log::info("LeadStatistiqueController::getStatistiques - Requête reçue", [
-                'all' => $request->all(),
-                'query' => $request->query(),
-                'periode' => $request->input('periode'),
-                'date_debut' => $request->input('date_debut'),
-                'date_fin' => $request->input('date_fin'),
-            ]);
-
             // Récupérer les paramètres avec valeurs par défaut
             $periode = $request->input('periode', 'month');
             

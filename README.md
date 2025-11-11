@@ -13,7 +13,7 @@ php artisan migrate:fresh --seed php artisan referentiel:seed php artisan passpo
 
 php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose
 
-php artisan categories-prestations:generate --categories=100 --categories-biens=200 --prestations=100
+php artisan categories-prestations:generate --categories=10 --categories-biens=10 --prestations=10
 
 php artisan articles-services:generate --articles=100 --services=100
 

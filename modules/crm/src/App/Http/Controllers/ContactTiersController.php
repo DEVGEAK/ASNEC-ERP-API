@@ -66,12 +66,6 @@ class ContactTiersController extends ApiResponse
     public function store(Request $request, $tiersId): \Illuminate\Http\JsonResponse
     {
         try {
-            // Log des données reçues pour debug
-            \Log::info('ContactTiers::store - Données reçues', [
-                'tiersId' => $tiersId,
-                'data' => $request->all()
-            ]);
-
             // Vérifier que le tiers existe
             $tiers = Tiers::findOrFail($tiersId);
 
@@ -85,8 +79,6 @@ class ContactTiersController extends ApiResponse
                 'contact_principal' => 'nullable|boolean'
             ]);
 
-            \Log::info('ContactTiers::store - Données validées', $validatedData);
-
             $contact = ContactTiers::create([
                 'tiers_id' => $tiersId,
                 'nom' => $validatedData['nom'],
@@ -99,8 +91,6 @@ class ContactTiersController extends ApiResponse
             ]);
 
             $this->loadContactRelations($contact);
-
-            \Log::info('ContactTiers::store - Contact créé avec succès', ['contact_id' => $contact->id]);
 
             return $this->sendSuccessResponse("Contact créé avec succès", $contact);
         } catch (ValidationException $e) {

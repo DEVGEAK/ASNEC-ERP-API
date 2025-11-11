@@ -24,9 +24,7 @@ class NoteController extends ApiResponse
     public function getAllNotes(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("NoteController::getAllNotes - Début");
             $notes = $this->noteService->getAllNotes();
-            Log::info("NoteController::getAllNotes - Succès", ['count' => $notes->count()]);
             return $this->sendSuccessResponse("Liste des notes", $notes);
         } catch (Exception $e) {
             Log::error("NoteController::getAllNotes - Erreur", [

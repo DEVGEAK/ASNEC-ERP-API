@@ -24,9 +24,7 @@ class TypeActiviteTiersController extends ApiResponse
     public function getAllTypeActiviteTiers(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("TypeActiviteTiersController::getAllTypeActiviteTiers - Début");
             $typeActiviteTiers = $this->typeActiviteTiersService->getAllTypeActiviteTiers();
-            Log::info("TypeActiviteTiersController::getAllTypeActiviteTiers - Succès", ['count' => $typeActiviteTiers->count()]);
             return $this->sendSuccessResponse("Liste des types d'activités tiers", $typeActiviteTiers);
         } catch (Exception $e) {
             Log::error("TypeActiviteTiersController::getAllTypeActiviteTiers - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

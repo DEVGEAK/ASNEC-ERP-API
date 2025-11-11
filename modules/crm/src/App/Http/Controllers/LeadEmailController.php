@@ -106,13 +106,6 @@ class LeadEmailController extends ApiResponse
                     ]
                 );
 
-                // Logger l'envoi dans l'historique du lead
-                Log::info("Email envoyé au lead", [
-                    'lead_id' => $leadId,
-                    'email' => $email,
-                    'message_id' => $result['data']['message_id'] ?? null
-                ]);
-
                 return $this->sendSuccessResponse(
                     'Email envoyé avec succès au lead',
                     [
@@ -215,12 +208,6 @@ class LeadEmailController extends ApiResponse
                         ]
                     );
                 }
-
-                Log::info("Emails envoyés en masse aux leads", [
-                    'lead_count' => count($leadIds),
-                    'recipients_count' => count($recipients),
-                    'result' => $result['data']
-                ]);
 
                 return $this->sendSuccessResponse(
                     'Emails envoyés en masse avec succès',

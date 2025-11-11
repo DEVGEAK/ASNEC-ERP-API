@@ -24,9 +24,7 @@ class PaysController extends ApiResponse
     public function getAllPays(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("PaysController::getAllPays - Début");
             $pays = $this->paysService->getAllPays();
-            Log::info("PaysController::getAllPays - Succès", ['count' => $pays->count()]);
             return $this->sendSuccessResponse("Liste des pays", $pays);
         } catch (Exception $e) {
             Log::error("PaysController::getAllPays - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

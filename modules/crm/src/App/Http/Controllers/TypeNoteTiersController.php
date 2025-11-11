@@ -24,9 +24,7 @@ class TypeNoteTiersController extends ApiResponse
     public function getAllTypeNoteTiers(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("TypeNoteTiersController::getAllTypeNoteTiers - Début");
             $typeNoteTiers = $this->typeNoteTiersService->getAllTypeNoteTiers();
-            Log::info("TypeNoteTiersController::getAllTypeNoteTiers - Succès", ['count' => $typeNoteTiers->count()]);
             return $this->sendSuccessResponse("Liste des types de note tiers", $typeNoteTiers);
         } catch (Exception $e) {
             Log::error("TypeNoteTiersController::getAllTypeNoteTiers - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

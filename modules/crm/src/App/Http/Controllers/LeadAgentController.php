@@ -19,9 +19,7 @@ class LeadAgentController extends ApiResponse
     public function getAllLeadAgents(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("LeadAgentController::getAllLeadAgents - Début");
             $leadAgents = $this->leadAgentService->getAllLeadAgents();
-            Log::info("LeadAgentController::getAllLeadAgents - Succès", ['count' => $leadAgents->count()]);
             return $this->sendSuccessResponse("Liste des agents de leads", $leadAgents);
         } catch (Exception $e) {
             Log::error("LeadAgentController::getAllLeadAgents - Erreur", [

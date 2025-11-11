@@ -55,7 +55,7 @@ return new class extends Migration
                     ->on('plan_comptable')
                     ->onDelete('set null');
                 
-                $table->index('compte_stock_plan_comptable_id');
+                $table->index('compte_stock_plan_comptable_id', 'idx_cat_prest_stock');
             }
             
             if (!Schema::hasColumn('categorie_prestations', 'compte_variation_stock_plan_comptable_id')) {
@@ -69,7 +69,7 @@ return new class extends Migration
                     ->on('plan_comptable')
                     ->onDelete('set null');
                 
-                $table->index('compte_variation_stock_plan_comptable_id');
+                $table->index('compte_variation_stock_plan_comptable_id', 'idx_cat_prest_var_stock');
             }
         });
     }
@@ -83,13 +83,13 @@ return new class extends Migration
             // Supprimer les nouveaux champs
             if (Schema::hasColumn('categorie_prestations', 'compte_variation_stock_plan_comptable_id')) {
                 $table->dropForeign('cat_prest_compte_var_stock_fk');
-                $table->dropIndex(['compte_variation_stock_plan_comptable_id']);
+                $table->dropIndex('idx_cat_prest_var_stock');
                 $table->dropColumn('compte_variation_stock_plan_comptable_id');
             }
             
             if (Schema::hasColumn('categorie_prestations', 'compte_stock_plan_comptable_id')) {
                 $table->dropForeign('cat_prest_compte_stock_fk');
-                $table->dropIndex(['compte_stock_plan_comptable_id']);
+                $table->dropIndex('idx_cat_prest_stock');
                 $table->dropColumn('compte_stock_plan_comptable_id');
             }
             

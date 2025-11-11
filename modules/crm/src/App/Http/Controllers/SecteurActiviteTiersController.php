@@ -24,9 +24,7 @@ class SecteurActiviteTiersController extends ApiResponse
     public function getAllSecteurActiviteTiers(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("SecteurActiviteTiersController::getAllSecteurActiviteTiers - Début");
             $secteurActiviteTiers = $this->secteurActiviteTiersService->getAllSecteurActiviteTiers();
-            Log::info("SecteurActiviteTiersController::getAllSecteurActiviteTiers - Succès", ['count' => $secteurActiviteTiers->count()]);
             return $this->sendSuccessResponse("Liste des secteurs d'activités tiers", $secteurActiviteTiers);
         } catch (Exception $e) {
             Log::error("SecteurActiviteTiersController::getAllSecteurActiviteTiers - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

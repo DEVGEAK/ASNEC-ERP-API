@@ -24,9 +24,7 @@ class SourceLeadController extends ApiResponse
     public function getAllSourceLeads(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("SourceLeadController::getAllSourceLeads - Début");
             $sourceLeads = $this->sourceLeadService->getAllSourceLeads();
-            Log::info("SourceLeadController::getAllSourceLeads - Succès", ['count' => $sourceLeads->count()]);
             return $this->sendSuccessResponse("Liste des sources de leads", $sourceLeads);
         } catch (Exception $e) {
             Log::error("SourceLeadController::getAllSourceLeads - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

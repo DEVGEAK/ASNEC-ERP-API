@@ -17,6 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('prestation_id');
             $table->integer('quantity');
             $table->double('taux_applicable')->nullable();
+            $table->text('contenu')->nullable();
             $table->double('montant_prestation')->default(0);
             $table->foreign('facture_id')->references('id')->on('factures')->cascadeOnDelete();
             $table->foreign('prestation_id')->references('id')->on('prestations')->cascadeOnDelete();
@@ -39,3 +40,4 @@ return new class extends Migration
         Schema::dropIfExists('facture_prestations');
     }
 };
+

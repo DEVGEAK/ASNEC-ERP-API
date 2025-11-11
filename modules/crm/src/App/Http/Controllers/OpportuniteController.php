@@ -78,19 +78,8 @@ class OpportuniteController extends ApiResponse
                 return $value !== null && $value !== '' && (!is_array($value) || count($value) > 0);
             });
 
-            \Illuminate\Support\Facades\Log::info('=== FILTRES REÇUS BACKEND OPPORTUNITÉS ===', [
-                'all_inputs' => $request->all(),
-                'filters' => $filters
-            ]);
-
             $perPage = $request->input('per_page', 20);
             $opportunites = $this->opportuniteService->getOpportunitesWithFilters($filters, $perPage);
-
-            \Illuminate\Support\Facades\Log::info('=== RÉSULTATS FILTRAGE OPPORTUNITÉS ===', [
-                'total' => $opportunites->total(),
-                'count' => $opportunites->count(),
-                'per_page' => $perPage
-            ]);
 
             return $this->sendSuccessResponse('Liste des opportunités filtrées', $opportunites);
         } catch (\Exception $e) {

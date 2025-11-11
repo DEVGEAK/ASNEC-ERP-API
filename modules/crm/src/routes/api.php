@@ -359,6 +359,8 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/', [FactureConfigurationController::class, 'store']);
             Route::match(['put', 'post'], '/{id}', [FactureConfigurationController::class, 'update']); // Accepter PUT et POST pour les fichiers
             Route::delete('/{id}', [FactureConfigurationController::class, 'destroy']);
+            // Proxy CORS-safe logo serving
+            Route::get('/logo', [FactureConfigurationController::class, 'serveLogo']);
         });
 
     });

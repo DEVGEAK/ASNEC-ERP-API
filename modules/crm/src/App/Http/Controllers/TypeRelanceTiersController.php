@@ -24,9 +24,7 @@ class TypeRelanceTiersController extends ApiResponse
     public function getAllTypeRelanceTiers(): \Illuminate\Http\JsonResponse
     {
         try {
-            Log::info("TypeRelanceTiersController::getAllTypeRelanceTiers - Début");
             $typeRelanceTiers = $this->typeRelanceTiersService->getAllTypeRelanceTiers();
-            Log::info("TypeRelanceTiersController::getAllTypeRelanceTiers - Succès", ['count' => $typeRelanceTiers->count()]);
             return $this->sendSuccessResponse("Liste des types de relance tiers", $typeRelanceTiers);
         } catch (Exception $e) {
             Log::error("TypeRelanceTiersController::getAllTypeRelanceTiers - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);

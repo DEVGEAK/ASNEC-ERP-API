@@ -98,7 +98,10 @@ class OpportuniteService implements IOpportuniteService
                 $q->where('nom_opportunite', 'LIKE', "%{$search}%")
                   ->orWhere('code_opportunite', 'LIKE', "%{$search}%")
                   ->orWhereHas('tiers', function ($q) use ($search) {
-                      $q->where('nom_tiers', 'LIKE', "%{$search}%");
+                      $q->where('raison_sociale', 'LIKE', "%{$search}%")
+                        ->orWhere('nom', 'LIKE', "%{$search}%")
+                        ->orWhere('prenom', 'LIKE', "%{$search}%")
+                        ->orWhere('code_tiers', 'LIKE', "%{$search}%");
                   })
                   ->orWhereHas('lead', function ($q) use ($search) {
                       $q->where('nom_complet', 'LIKE', "%{$search}%")
@@ -174,10 +177,6 @@ class OpportuniteService implements IOpportuniteService
         // Filtre par source du lead (permet plusieurs sources)
         if (!empty($filters['source_leads_id'])) {
             $sourceIds = is_array($filters['source_leads_id']) ? $filters['source_leads_id'] : [$filters['source_leads_id']];
-            \Illuminate\Support\Facades\Log::info('=== FILTRE SOURCE LEAD ===', [
-                'source_leads_id' => $filters['source_leads_id'],
-                'sourceIds' => $sourceIds
-            ]);
             $query->whereNotNull('lead_id')
                   ->whereHas('lead', function ($leadQuery) use ($sourceIds) {
                       $leadQuery->whereIn('source_leads_id', $sourceIds);
