@@ -34,6 +34,7 @@ class Opportunite extends Model
         'priorite',
         'score_priorite',
         'raison_perte_id',
+        'raison_gagne_id',
         'competitor_choisi_id',
         'prochaine_action',
         'date_prochaine_action',
@@ -57,6 +58,7 @@ class Opportunite extends Model
         'budget_estimatif' => 'decimal:2',
         'budget_valide' => 'decimal:2',
         'score_priorite' => 'integer',
+        'raison_gagne_id' => 'integer',
         'nombre_activite_planifie' => 'integer',
         'nombre_activite_realise' => 'integer',
         'nombre_relance_planifie' => 'integer',
@@ -102,6 +104,14 @@ class Opportunite extends Model
     public function raisonPerte(): BelongsTo
     {
         return $this->belongsTo(RaisonPerte::class, 'raison_perte_id');
+    }
+
+    /**
+     * Relation avec la raison de gain
+     */
+    public function raisonGagne(): BelongsTo
+    {
+        return $this->belongsTo(RaisonGagne::class, 'raison_gagne_id');
     }
 
     /**

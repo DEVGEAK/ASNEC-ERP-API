@@ -6,10 +6,12 @@ use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\TiersInterface;
 use Asnec\Crm\App\Models\Tiers;
 use Asnec\Crm\App\Models\StatutTiers;
+use Asnec\Crm\App\Models\Lead;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class TiersService implements TiersInterface
 {
@@ -49,6 +51,233 @@ class TiersService implements TiersInterface
 
             return $tiers;
         });
+    }
+
+    public function ensureClientFromLead(Lead $lead): Tiers
+    {
+        $tiers = $this->findExistingTiersForLead($lead);
+
+        if ($tiers) {
+            $tiers = $this->updateExistingTiersFromLead($tiers, $lead);
+
+            if (!$tiers->hasStatutActif('CLIENT')) {
+                $result = $this->convertirTiers(
+                    $tiers->id,
+                    'CLIENT',
+                    'Conversion automatique depuis le lead #' . $lead->id
+                );
+
+                $tiers = $result['tiers'];
+            }
+        } else {
+            $payload = $this->buildClientTiersPayloadFromLead($lead);
+            $tiers = $this->createTiers($payload);
+        }
+
+        $this->attachLeadToTiersIfPossible($lead, $tiers);
+
+        return $tiers->fresh($this->relations);
+    }
+
+    protected function findExistingTiersForLead(Lead $lead): ?Tiers
+    {
+        if (Schema::hasColumn('leads', 'tiers_id')) {
+            $leadTiersId = $lead->getAttribute('tiers_id');
+            if ($leadTiersId) {
+                $tiers = Tiers::with($this->relations)->find($leadTiersId);
+                if ($tiers) {
+                    return $tiers;
+                }
+            }
+        }
+
+        if ($lead->email) {
+            $tiers = Tiers::with($this->relations)
+                ->where('email', $lead->email)
+                ->first();
+            if ($tiers) {
+                return $tiers;
+            }
+        }
+
+        if ($lead->telephone) {
+            $tiers = Tiers::with($this->relations)
+                ->where('telephone', $lead->telephone)
+                ->first();
+            if ($tiers) {
+                return $tiers;
+            }
+        }
+
+        $referenceRaisonSociale = $lead->entreprise ?: $lead->nom_complet;
+        if ($referenceRaisonSociale) {
+            $tiers = Tiers::with($this->relations)
+                ->where('raison_sociale', $referenceRaisonSociale)
+                ->first();
+            if ($tiers) {
+                return $tiers;
+            }
+        }
+
+        return null;
+    }
+
+    protected function buildClientTiersPayloadFromLead(Lead $lead): array
+    {
+        $raisonSociale = $lead->entreprise
+            ?: $lead->nom_complet
+            ?: ($lead->email ?? 'Client ' . $lead->id);
+
+        $typePersonne = $lead->type === 'Particulier' ? 'PHYSIQUE' : 'MORALE';
+        $primaryType = $this->resolveClientPrimaryType();
+
+        $payload = [
+            'raison_sociale' => $raisonSociale,
+            'type' => $primaryType,
+            'code_tiers' => Tiers::generateCode('CLIENT'),
+        ];
+
+        if (Schema::hasColumn('tiers', 'type_tiers')) {
+            $payload['type_tiers'] = 'CLIENT';
+        }
+
+        if (Schema::hasColumn('tiers', 'type_personne')) {
+            $payload['type_personne'] = $typePersonne;
+        }
+
+        if (Schema::hasColumn('tiers', 'email') && $lead->email) {
+            $payload['email'] = $lead->email;
+        }
+
+        if (Schema::hasColumn('tiers', 'telephone')) {
+            $payload['telephone'] = $lead->telephone ?: 'NON RENSEIGNE';
+        }
+
+        if (Schema::hasColumn('tiers', 'adresse')) {
+            $payload['adresse'] = $lead->getAttribute('adresse') ?: 'Adresse non renseignée';
+        }
+
+        if (Schema::hasColumn('tiers', 'code_postal')) {
+            $payload['code_postal'] = $lead->getAttribute('code_postal') ?: '00000';
+        }
+
+        if (Schema::hasColumn('tiers', 'ville') && $lead->getAttribute('ville')) {
+            $payload['ville'] = $lead->getAttribute('ville');
+        }
+
+        if (Schema::hasColumn('tiers', 'pays') && $lead->getAttribute('pays')) {
+            $payload['pays'] = $lead->getAttribute('pays');
+        }
+
+        if (Schema::hasColumn('tiers', 'source_leads_id') && $lead->source_leads_id) {
+            $payload['source_leads_id'] = $lead->source_leads_id;
+        }
+
+        if (Schema::hasColumn('tiers', 'secteur_activite_id') && $lead->secteur_activite_id) {
+            $payload['secteur_activite_id'] = $lead->secteur_activite_id;
+        }
+
+        if (Schema::hasColumn('tiers', 'taille') && $lead->taille) {
+            $payload['taille'] = $lead->taille;
+        }
+
+        if (Schema::hasColumn('tiers', 'notes')) {
+            $note = 'Créé automatiquement depuis le lead #' . $lead->id;
+            if ($lead->note_interne) {
+                $note .= PHP_EOL . $lead->note_interne;
+            }
+            $payload['notes'] = $note;
+        }
+
+        if (Schema::hasColumn('tiers', 'actif')) {
+            $payload['actif'] = true;
+        }
+
+        if (Schema::hasColumn('tiers', 'statut')) {
+            $payload['statut'] = 'CONVERTI';
+        }
+
+        if (Schema::hasColumn('tiers', 'date_premier_contact')) {
+            $payload['date_premier_contact'] = $lead->date_derniere_interaction;
+        }
+
+        if (Schema::hasColumn('tiers', 'date_derniere_action')) {
+            $payload['date_derniere_action'] = now();
+        }
+
+        return $payload;
+    }
+
+    protected function updateExistingTiersFromLead(Tiers $tiers, Lead $lead): Tiers
+    {
+        $updates = [];
+        $primaryType = $this->resolveClientPrimaryType();
+
+        if (Schema::hasColumn('tiers', 'email') && !$tiers->email && $lead->email) {
+            $updates['email'] = $lead->email;
+        }
+
+        if (Schema::hasColumn('tiers', 'telephone') && !$tiers->telephone && $lead->telephone) {
+            $updates['telephone'] = $lead->telephone;
+        }
+
+        if (Schema::hasColumn('tiers', 'source_leads_id') && !$tiers->source_leads_id && $lead->source_leads_id) {
+            $updates['source_leads_id'] = $lead->source_leads_id;
+        }
+
+        if (Schema::hasColumn('tiers', 'secteur_activite_id') && !$tiers->secteur_activite_id && $lead->secteur_activite_id) {
+            $updates['secteur_activite_id'] = $lead->secteur_activite_id;
+        }
+
+        if (Schema::hasColumn('tiers', 'taille') && !$tiers->taille && $lead->taille) {
+            $updates['taille'] = $lead->taille;
+        }
+
+        if (Schema::hasColumn('tiers', 'type') && $tiers->type !== $primaryType) {
+            $updates['type'] = $primaryType;
+        }
+
+        if (Schema::hasColumn('tiers', 'type_tiers') && $tiers->type_tiers !== 'CLIENT') {
+            $updates['type_tiers'] = 'CLIENT';
+        }
+
+        if (Schema::hasColumn('tiers', 'type_personne') && !$tiers->type_personne) {
+            $updates['type_personne'] = $lead->type === 'Particulier' ? 'PHYSIQUE' : 'MORALE';
+        }
+
+        if (Schema::hasColumn('tiers', 'notes') && $lead->note_interne) {
+            $notes = $tiers->notes ?? '';
+            $ajout = 'Notes lead #' . $lead->id . ' : ' . $lead->note_interne;
+            if (!str_contains($notes, $ajout)) {
+                $updates['notes'] = trim($notes . PHP_EOL . $ajout);
+            }
+        }
+
+        if (Schema::hasColumn('tiers', 'date_derniere_action')) {
+            $updates['date_derniere_action'] = now();
+        }
+
+        if (!empty($updates)) {
+            $this->updateTiers($updates, $tiers->id);
+            $tiers = $tiers->fresh($this->relations);
+        }
+
+        return $tiers;
+    }
+
+    protected function attachLeadToTiersIfPossible(Lead $lead, Tiers $tiers): void
+    {
+        if (!Schema::hasColumn('leads', 'tiers_id')) {
+            return;
+        }
+
+        $current = $lead->getAttribute('tiers_id');
+        if ((int) $current === (int) $tiers->id) {
+            return;
+        }
+
+        $lead->setAttribute('tiers_id', $tiers->id);
+        $lead->saveQuietly();
     }
 
     /**
@@ -466,6 +695,16 @@ class TiersService implements TiersInterface
                                                ->whereYear('date_conversation', now()->year)
                                                ->count(),
         ];
+    }
+
+    protected function resolveClientPrimaryType(): string
+    {
+        return 'CLIENT';
+    }
+
+    protected function resolveClientPersonType(Lead $lead): string
+    {
+        return $lead->type === 'Particulier' ? 'PHYSIQUE' : 'MORALE';
     }
 }
 

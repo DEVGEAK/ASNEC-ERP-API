@@ -4,6 +4,7 @@ namespace Asnec\Crm\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
 use Asnec\Crm\App\Interfaces\IOpportuniteService;
+use Asnec\Crm\App\Models\Tiers;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -150,6 +151,7 @@ class OpportuniteController extends ApiResponse
                 'priorite' => 'nullable|in:Critique,Haute,Moyenne,Basse',
                 'description' => 'nullable|string',
                 'raison_perte_id' => 'nullable|exists:raison_perte,id',
+                'raison_gagne_id' => 'nullable|exists:raison_gagne,id',
                 'prochaine_action' => 'nullable|string',
                 'date_prochaine_action' => 'nullable|date',
             ]);
@@ -209,6 +211,11 @@ class OpportuniteController extends ApiResponse
             $validated = $request->validate([
                 'etape_pipeline' => 'required|in:QUALIFIE,PROPOSITION,NEGOCIATION,GAGNE,PERDU,STANDBY',
                 'data' => 'nullable|array',
+                'data.raison' => 'nullable|string',
+                'data.raison_perte_id' => 'required_if:etape_pipeline,PERDU|exists:raison_perte,id',
+                'data.raison_gagne_id' => 'required_if:etape_pipeline,GAGNE|exists:raison_gagne,id',
+                'data.date_cloture_reelle' => 'nullable|date',
+                'data.budget_valide' => 'nullable|numeric|min:0',
             ]);
 
             $opportunite = $this->opportuniteService->changerEtapePipeline(
@@ -216,6 +223,90 @@ class OpportuniteController extends ApiResponse
                 $validated['etape_pipeline'],
                 $validated['data'] ?? null
             );
+
+            if ($validated['etape_pipeline'] === 'GAGNE') {
+                $opportunite = $opportunite->fresh(['lead']);
+                $sourceLead = $opportunite->lead;
+
+                $tiers = null;
+                if ($opportunite->email) {
+                    $tiers = Tiers::where('email', $opportunite->email)->first();
+                }
+                if (!$tiers && $opportunite->telephone) {
+                    $tiers = Tiers::where('telephone', $opportunite->telephone)->first();
+                }
+                if (!$tiers && $opportunite->nom_opportunite) {
+                    $tiers = Tiers::where('raison_sociale', $opportunite->nom_opportunite)->first();
+                }
+                if (!$tiers && $sourceLead && $sourceLead->entreprise) {
+                    $tiers = Tiers::where('raison_sociale', $sourceLead->entreprise)->first();
+                }
+
+                $raisonSociale = $opportunite->nom_opportunite
+                    ?: ($sourceLead?->entreprise ?? $sourceLead?->nom_complet ?? 'Client ' . $opportunite->id);
+
+                $typePrincipal = 'Entreprise';
+                if ($sourceLead && $sourceLead->type === 'Particulier') {
+                    $typePrincipal = 'Particulier';
+                }
+
+                $telephone = $opportunite->telephone
+                    ?: ($sourceLead?->telephone ?? 'Non renseigné');
+
+                $email = $opportunite->email ?: ($sourceLead?->email ?? null);
+                $sourceId = $opportunite->source_leads_id ?: ($sourceLead?->source_leads_id ?? null);
+                $secteurId = $opportunite->secteur_activite_id ?: ($sourceLead?->secteur_activite_id ?? null);
+                $taille = $opportunite->taille ?: ($sourceLead?->taille ?? null);
+                $notes = "Créé automatiquement depuis l'opportunité #{$opportunite->id}";
+                if ($sourceLead && $sourceLead->note_interne) {
+                    $notes .= PHP_EOL . $sourceLead->note_interne;
+                }
+
+                if ($tiers) {
+                    if (!$tiers->email && $email) {
+                        $tiers->email = $email;
+                    }
+                    if (!$tiers->telephone && $telephone && $telephone !== 'Non renseigné') {
+                        $tiers->telephone = $telephone;
+                    }
+                    if (!$tiers->source_leads_id && $sourceId) {
+                        $tiers->source_leads_id = $sourceId;
+                    }
+                    if (!$tiers->secteur_activite_id && $secteurId) {
+                        $tiers->secteur_activite_id = $secteurId;
+                    }
+                    if (!$tiers->taille && $taille) {
+                        $tiers->taille = $taille;
+                    }
+                    if ($tiers->type !== $typePrincipal) {
+                        $tiers->type = $typePrincipal;
+                    }
+                    if ($tiers->type_tiers !== 'CLIENT') {
+                        $tiers->type_tiers = 'CLIENT';
+                    }
+                    $tiers->raison_sociale = $tiers->raison_sociale ?: $raisonSociale;
+                    $tiers->notes = $tiers->notes ? trim($tiers->notes . PHP_EOL . $notes) : $notes;
+                    $tiers->date_derniere_action = now();
+                    $tiers->save();
+                } else {
+                    Tiers::create([
+                        'raison_sociale' => $raisonSociale,
+                        'type' => $typePrincipal,
+                        'type_tiers' => 'CLIENT',
+                        'email' => $email,
+                        'telephone' => $telephone,
+                        'adresse' => $sourceLead?->adresse ?? 'Adresse non renseignée',
+                        'code_postal' => $sourceLead?->code_postal ?? '00000',
+                        'source_leads_id' => $sourceId,
+                        'secteur_activite_id' => $secteurId,
+                        'taille' => $taille,
+                        'notes' => $notes,
+                        'actif' => true,
+                        'date_premier_contact' => $opportunite->date_cloture_reelle ?? now(),
+                        'date_derniere_action' => now(),
+                    ]);
+                }
+            }
 
             return $this->sendSuccessResponse('Étape du pipeline modifiée avec succès', $opportunite);
         } catch (\Exception $e) {
@@ -232,6 +323,7 @@ class OpportuniteController extends ApiResponse
             $validated = $request->validate([
                 'date_cloture_reelle' => 'nullable|date',
                 'budget_valide' => 'nullable|numeric|min:0',
+                'raison_gagne_id' => 'required|exists:raison_gagne,id',
             ]);
 
             $opportunite = $this->opportuniteService->gagnerOpportunite((int)$id, $validated);
@@ -252,7 +344,6 @@ class OpportuniteController extends ApiResponse
                 'raison_perte_id' => 'required|exists:raison_perte,id',
                 'competitor_id' => 'nullable|exists:competitors,id',
             ]);
-
             $opportunite = $this->opportuniteService->perdreOpportunite(
                 (int)$id,
                 $validated['raison_perte_id'],

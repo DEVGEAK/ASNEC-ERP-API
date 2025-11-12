@@ -4,6 +4,7 @@ namespace Asnec\Crm\App\Observers;
 
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\HistoriqueLead;
+use Illuminate\Support\Facades\Log;
 
 class LeadObserver
 {

@@ -7,6 +7,7 @@ use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\HistoriqueOpportunite;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 
 class OpportuniteService implements IOpportuniteService
@@ -16,7 +17,14 @@ class OpportuniteService implements IOpportuniteService
      */
     public function getAllOpportunites(array $filters = [])
     {
-        $query = Opportunite::with(['lead', 'tiers', 'competitors', 'competitorChoisi']);
+        $query = Opportunite::with([
+            'lead',
+            'tiers',
+            'competitors',
+            'competitorChoisi',
+            'raisonPerte:id,name',
+            'raisonGagne:id,name',
+        ]);
 
         // Filtres
         if (isset($filters['etape_pipeline'])) {
@@ -81,6 +89,8 @@ class OpportuniteService implements IOpportuniteService
             'sourceLead:id,name',
             'secteurActivite:id,name',
             'competitorChoisi:id,nom_concurrent',
+            'raisonPerte:id,name',
+            'raisonGagne:id,name',
             'lead' => function ($query) {
                 $query->with([
                     'secteurActivite:id,name',
@@ -273,6 +283,7 @@ class OpportuniteService implements IOpportuniteService
             'sourceLead:id,name',
             'secteurActivite:id,name',
             'raisonPerte:id,name',
+            'raisonGagne:id,name',
             'competitorChoisi:id,nom_concurrent',
             'competitors:id,nom_concurrent',
             'lead' => function ($query) {
@@ -480,6 +491,7 @@ class OpportuniteService implements IOpportuniteService
     {
         $opportunite = Opportunite::findOrFail($id);
         $ancienneEtape = $opportunite->etape_pipeline;
+        $payload = $data ?? [];
 
         // Définir la probabilité selon l'étape
         $probabilites = [
@@ -491,13 +503,72 @@ class OpportuniteService implements IOpportuniteService
             'STANDBY' => $opportunite->probabilite // Garder la probabilité actuelle
         ];
 
+        $raisonNote = $payload['raison'] ?? null;
+        $raisonGagneId = $payload['raison_gagne_id'] ?? null;
+        $raisonPerteId = $payload['raison_perte_id'] ?? null;
+
+        if ($nouvelleEtape === 'GAGNE' && empty($raisonGagneId)) {
+            throw ValidationException::withMessages([
+                'raison_gagne_id' => 'La raison de gain est obligatoire pour une opportunité gagnée.'
+            ]);
+        }
+
+        if ($nouvelleEtape === 'PERDU' && empty($raisonPerteId)) {
+            throw ValidationException::withMessages([
+                'raison_perte_id' => 'La raison de perte est obligatoire pour une opportunité perdue.'
+            ]);
+        }
+
         $updateData = [
             'etape_pipeline' => $nouvelleEtape,
-            'probabilite' => $probabilites[$nouvelleEtape] ?? $opportunite->probabilite
+            'probabilite' => $probabilites[$nouvelleEtape] ?? $opportunite->probabilite,
         ];
 
-        if ($data) {
-            $updateData = array_merge($updateData, $data);
+        if ($nouvelleEtape === 'GAGNE') {
+            $dateCloture = Carbon::parse($payload['date_cloture_reelle'] ?? $opportunite->date_cloture_reelle ?? now());
+            $dateCreationRaw = $opportunite->date_creation ?? $opportunite->created_at ?? now();
+            $dateCreation = $dateCreationRaw instanceof Carbon
+                ? $dateCreationRaw
+                : Carbon::parse($dateCreationRaw);
+            if ($dateCloture->lt($dateCreation)) {
+                $dateCloture = $dateCreation->copy();
+            }
+
+            $dateCloturePrevueRaw = $opportunite->date_cloture_prevue ?? $dateCloture;
+            $dateCloturePrevue = $dateCloturePrevueRaw instanceof Carbon
+                ? $dateCloturePrevueRaw
+                : Carbon::parse($dateCloturePrevueRaw);
+            if ($dateCloturePrevue->lt($dateCreation)) {
+                $dateCloturePrevue = $dateCreation->copy();
+            }
+
+            $updateData['raison_gagne_id'] = $raisonGagneId;
+            $updateData['raison_perte_id'] = null;
+            $updateData['date_cloture_reelle'] = $dateCloture;
+            $updateData['date_cloture_prevue'] = $dateCloturePrevue;
+            $updateData['budget_valide'] = $payload['budget_valide'] ?? $opportunite->budget_valide ?? $opportunite->budget_estimatif;
+        } else {
+            $updateData['raison_gagne_id'] = null;
+        }
+
+        if ($nouvelleEtape === 'PERDU') {
+            $updateData['raison_perte_id'] = $raisonPerteId;
+            $updateData['raison_gagne_id'] = null;
+        } elseif ($nouvelleEtape !== 'GAGNE') {
+            $updateData['raison_perte_id'] = null;
+        }
+
+        // Nettoyer les attributs déjà traités pour éviter les collisions
+        unset(
+            $payload['raison_gagne_id'],
+            $payload['raison_perte_id'],
+            $payload['date_cloture_reelle'],
+            $payload['budget_valide'],
+            $payload['raison']
+        );
+
+        if (!empty($payload)) {
+            $updateData = array_merge($updateData, $payload);
         }
 
         $opportunite->update($updateData);
@@ -508,7 +579,12 @@ class OpportuniteService implements IOpportuniteService
             'etape_pipeline',
             $ancienneEtape,
             $nouvelleEtape,
-            ['probabilite' => $opportunite->probabilite]
+            array_filter([
+                'probabilite' => $opportunite->probabilite,
+                'raison_note' => $raisonNote,
+                'raison_gagne_id' => $raisonGagneId,
+                'raison_perte_id' => $raisonPerteId,
+            ], static fn ($value) => $value !== null && $value !== '')
         );
 
         // Synchroniser avec lead si nécessaire
@@ -526,12 +602,39 @@ class OpportuniteService implements IOpportuniteService
     {
         return DB::transaction(function () use ($id, $data) {
             $opportunite = Opportunite::findOrFail($id);
+            $raisonGagneId = $data['raison_gagne_id'] ?? null;
+
+            if (empty($raisonGagneId)) {
+                throw ValidationException::withMessages([
+                    'raison_gagne_id' => 'La raison de gain est obligatoire pour une opportunité gagnée.'
+                ]);
+            }
+
+            $dateCloture = Carbon::parse($data['date_cloture_reelle'] ?? $opportunite->date_cloture_reelle ?? now());
+            $dateCreationRaw = $opportunite->date_creation ?? $opportunite->created_at ?? now();
+            $dateCreation = $dateCreationRaw instanceof Carbon
+                ? $dateCreationRaw
+                : Carbon::parse($dateCreationRaw);
+            if ($dateCloture->lt($dateCreation)) {
+                $dateCloture = $dateCreation->copy();
+            }
+            $dateCloturePrevueRaw = $opportunite->date_cloture_prevue ?? $dateCloture;
+            $dateCloturePrevue = $dateCloturePrevueRaw instanceof Carbon
+                ? $dateCloturePrevueRaw
+                : Carbon::parse($dateCloturePrevueRaw);
+            if ($dateCloturePrevue->lt($dateCreation)) {
+                $dateCloturePrevue = $dateCreation->copy();
+            }
+            $budgetValide = $data['budget_valide'] ?? $opportunite->budget_valide ?? $opportunite->budget_estimatif;
 
             $opportunite->update([
                 'etape_pipeline' => 'GAGNE',
                 'probabilite' => 100,
-                'date_cloture_reelle' => $data['date_cloture_reelle'] ?? now(),
-                'budget_valide' => $data['budget_valide'] ?? $opportunite->budget_estimatif,
+                'date_cloture_reelle' => $dateCloture,
+                'date_cloture_prevue' => $dateCloturePrevue,
+                'budget_valide' => $budgetValide,
+                'raison_gagne_id' => $raisonGagneId,
+                'raison_perte_id' => null,
             ]);
 
             HistoriqueOpportunite::log(
@@ -540,13 +643,18 @@ class OpportuniteService implements IOpportuniteService
                 'etape_pipeline',
                 'PROPOSITION',
                 'GAGNE',
-                ['budget_valide' => $opportunite->budget_valide]
+                [
+                    'budget_valide' => $opportunite->budget_valide,
+                    'raison_gagne_id' => $raisonGagneId,
+                ]
             );
 
             // Synchroniser avec le lead
             if ($opportunite->lead_id) {
                 $lead = $opportunite->lead;
                 $lead->budget_valide = $opportunite->budget_valide;
+                $lead->raison_gagne_id = $raisonGagneId;
+                $lead->raison_perte_id = null;
                 $lead->save();
             }
 
@@ -575,6 +683,7 @@ class OpportuniteService implements IOpportuniteService
                 'date_cloture_reelle' => now(),
                 'raison_perte_id' => $motif, // Attention : $motif devrait être l'ID maintenant
                 'competitor_choisi_id' => $competitorId,
+                'raison_gagne_id' => null,
             ]);
 
             HistoriqueOpportunite::log(

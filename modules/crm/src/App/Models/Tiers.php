@@ -6,6 +6,9 @@ use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Asnec\Crm\App\Models\Ville;
+use Asnec\Crm\App\Models\SourceLead;
+use Asnec\Crm\App\Models\SecteurActiviteTiers;
 
 class Tiers extends Model
 {
@@ -16,7 +19,8 @@ class Tiers extends Model
     protected $casts = [
         'actif' => 'boolean',
         'date_premier_contact' => 'date',
-        'date_derniere_action' => 'date'
+        'date_derniere_action' => 'date',
+        'ville_id' => 'integer',
     ];
 
     protected static function boot()
@@ -182,6 +186,30 @@ class Tiers extends Model
         return $this->hasMany(ContactTiers::class, 'tiers_id')
                     ->orderBy('contact_principal', 'desc')
                     ->orderBy('nom');
+    }
+
+    /**
+     * Relation avec la ville du tiers
+     */
+    public function ville(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Ville::class, 'ville_id');
+    }
+
+    /**
+     * Relation avec la source du lead associée au tiers
+     */
+    public function sourceLead(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(SourceLead::class, 'source_leads_id');
+    }
+
+    /**
+     * Relation avec le secteur d'activité du tiers
+     */
+    public function secteurActivite(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(SecteurActiviteTiers::class, 'secteur_activite_id');
     }
 }
 

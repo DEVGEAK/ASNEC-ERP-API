@@ -12,6 +12,7 @@ use Asnec\Crm\App\Http\Request\UpdateLeadRequest;
 use Asnec\Crm\App\Services\LeadService;
 use Asnec\Crm\App\Services\HistoriqueLeadService;
 use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\Tiers;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -290,8 +291,82 @@ class LeadController extends ApiResponse
             // Si l'état est GAGNE et raison_gagne_id est fourni, l'ajouter
             if ($request->etat_lead === 'GAGNE' && $request->has('raison_gagne_id')) {
                 $updateData['raison_gagne_id'] = $request->raison_gagne_id;
-                // Réinitialiser raison_perte_id si présent
                 $updateData['raison_perte_id'] = null;
+
+                $tiers = null;
+                if ($lead->email) {
+                    $tiers = Tiers::where('email', $lead->email)->first();
+                }
+                if (!$tiers && $lead->telephone) {
+                    $tiers = Tiers::where('telephone', $lead->telephone)->first();
+                }
+                if (!$tiers && $lead->entreprise) {
+                    $tiers = Tiers::where('raison_sociale', $lead->entreprise)->first();
+                }
+                if (!$tiers && $lead->nom_complet) {
+                    $tiers = Tiers::where('raison_sociale', $lead->nom_complet)->first();
+                }
+
+                $raisonSociale = $lead->entreprise ?: $lead->nom_complet ?: ('Client ' . $lead->id);
+                $typePrincipal = $lead->type === 'Particulier' ? 'Particulier' : 'Entreprise';
+                $telephone = $lead->telephone ?: 'Non renseigné';
+                $adresse = $lead->adresse ?? 'Adresse non renseignée';
+                $codePostal = $lead->code_postal ?? '00000';
+                $notes = "Créé automatiquement depuis le lead #{$lead->id}";
+                if ($lead->note_interne) {
+                    $notes .= PHP_EOL . $lead->note_interne;
+                }
+
+                if ($tiers) {
+                    if (!$tiers->email && $lead->email) {
+                        $tiers->email = $lead->email;
+                    }
+                    if (!$tiers->telephone && $lead->telephone) {
+                        $tiers->telephone = $lead->telephone;
+                    }
+                    if (!$tiers->source_leads_id && $lead->source_leads_id) {
+                        $tiers->source_leads_id = $lead->source_leads_id;
+                    }
+                    if (!$tiers->secteur_activite_id && $lead->secteur_activite_id) {
+                        $tiers->secteur_activite_id = $lead->secteur_activite_id;
+                    }
+                    if (!$tiers->taille && $lead->taille) {
+                        $tiers->taille = $lead->taille;
+                    }
+                    if ($tiers->type !== $typePrincipal) {
+                        $tiers->type = $typePrincipal;
+                    }
+                    if ($tiers->type_tiers !== 'CLIENT') {
+                        $tiers->type_tiers = 'CLIENT';
+                    }
+                    if (!$tiers->adresse) {
+                        $tiers->adresse = $adresse;
+                    }
+                    if (!$tiers->code_postal) {
+                        $tiers->code_postal = $codePostal;
+                    }
+                    $tiers->raison_sociale = $tiers->raison_sociale ?: $raisonSociale;
+                    $tiers->notes = $tiers->notes ? trim($tiers->notes . PHP_EOL . $notes) : $notes;
+                    $tiers->date_derniere_action = now();
+                    $tiers->save();
+                } else {
+                    Tiers::create([
+                        'raison_sociale' => $raisonSociale,
+                        'type' => $typePrincipal,
+                        'type_tiers' => 'CLIENT',
+                        'email' => $lead->email,
+                        'telephone' => $telephone,
+                        'adresse' => $adresse,
+                        'code_postal' => $codePostal,
+                        'source_leads_id' => $lead->source_leads_id,
+                        'secteur_activite_id' => $lead->secteur_activite_id,
+                        'taille' => $lead->taille,
+                        'notes' => $notes,
+                        'actif' => true,
+                        'date_premier_contact' => $lead->date_derniere_interaction ?? now(),
+                        'date_derniere_action' => now(),
+                    ]);
+                }
             }
 
             // Mettre à jour l'état

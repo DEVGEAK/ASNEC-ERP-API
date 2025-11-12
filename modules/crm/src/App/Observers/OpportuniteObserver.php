@@ -7,6 +7,7 @@ use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\Tiers;
 use Asnec\Crm\App\Models\HistoriqueOpportunite;
 use Exception;
+use Carbon\Carbon;
 
 class OpportuniteObserver
 {
@@ -651,6 +652,9 @@ class OpportuniteObserver
                 'raison_perte_id' => $opportunite->etape_pipeline === 'PERDU'
                     ? $opportunite->raison_perte_id
                     : null,
+                'raison_gagne_id' => $opportunite->etape_pipeline === 'GAGNE'
+                    ? $opportunite->raison_gagne_id
+                    : null,
             ]);
 
             // Logger dans l'historique du lead
@@ -684,6 +688,13 @@ class OpportuniteObserver
             );
         }
 
+        // Validation 1bis : raison_gagne_id obligatoire si GAGNE
+        if ($opportunite->etape_pipeline === 'GAGNE' && !$opportunite->raison_gagne_id) {
+            throw new Exception(
+                "La raison de gain est obligatoire pour une opportunité gagnée."
+            );
+        }
+
         // Validation 2 : raison_perte_id obligatoire si PERDU
         if ($opportunite->etape_pipeline === 'PERDU' && !$opportunite->raison_perte_id) {
             throw new Exception(
@@ -693,18 +704,27 @@ class OpportuniteObserver
 
         // Validation 3 : date_cloture_reelle cohérente
         if ($opportunite->date_cloture_reelle) {
-            if ($opportunite->date_cloture_reelle < $opportunite->date_creation) {
-                throw new Exception(
-                    "La date de clôture réelle ne peut pas être antérieure à la date de création."
-                );
+            $dateCreation = $opportunite->date_creation ?? $opportunite->created_at ?? now();
+            $dateCreation = $dateCreation instanceof Carbon ? $dateCreation : Carbon::parse($dateCreation);
+            $dateClotureReelleRaw = $opportunite->date_cloture_reelle;
+            $dateClotureReelle = $dateClotureReelleRaw instanceof Carbon
+                ? $dateClotureReelleRaw
+                : Carbon::parse($dateClotureReelleRaw);
+
+            if ($dateClotureReelle->lt($dateCreation)) {
+                $opportunite->date_cloture_reelle = $dateCreation->copy();
             }
         }
 
-        // Validation 4 : date_cloture_prevue cohérente
-        if ($opportunite->date_cloture_prevue < $opportunite->date_creation->toDateString()) {
-            throw new Exception(
-                "La date de clôture prévue ne peut pas être antérieure à la date de création."
-            );
+        $dateCreation = $opportunite->date_creation ?? $opportunite->created_at ?? now();
+        $dateCreation = $dateCreation instanceof Carbon ? $dateCreation : Carbon::parse($dateCreation);
+        $dateCloturePrevueRaw = $opportunite->date_cloture_prevue ?? $dateCreation;
+        $dateCloturePrevue = $dateCloturePrevueRaw instanceof Carbon
+            ? $dateCloturePrevueRaw
+            : Carbon::parse($dateCloturePrevueRaw);
+
+        if ($dateCloturePrevue->lt($dateCreation)) {
+            $opportunite->date_cloture_prevue = $dateCreation->copy();
         }
 
         // Validation 5 : budget_estimatif positif
