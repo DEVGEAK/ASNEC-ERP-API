@@ -83,6 +83,14 @@ class Opportunite extends Model
     }
 
     /**
+     * Relation avec Equipe
+     */
+    public function equipe(): BelongsTo
+    {
+        return $this->belongsTo(Equipe::class, 'equipe_id');
+    }
+
+    /**
      * Relation avec SourceLead
      */
     public function sourceLead(): BelongsTo

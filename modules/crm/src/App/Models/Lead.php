@@ -49,6 +49,14 @@ class Lead extends Model
     }
 
     /**
+     * Relation avec Equipe
+     */
+    public function equipe()
+    {
+        return $this->belongsTo(Equipe::class, 'equipe_id');
+    }
+
+    /**
      * Relation avec RaisonPerte
      */
     public function raisonPerte()

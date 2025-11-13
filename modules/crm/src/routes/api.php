@@ -27,6 +27,7 @@ use Asnec\Crm\App\Http\Controllers\LeadEmailController;
 use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
 use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
 use Asnec\Crm\App\Http\Controllers\FactureConfigurationController;
+use Asnec\Crm\App\Http\Controllers\EquipeController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -361,6 +362,23 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::delete('/{id}', [FactureConfigurationController::class, 'destroy']);
             // Proxy CORS-safe logo serving
             Route::get('/logo', [FactureConfigurationController::class, 'serveLogo']);
+        });
+
+        // Routes pour les équipes
+        Route::prefix('equipes')->group(function () {
+            Route::get('/', [EquipeController::class, 'index']);
+            Route::get('/{id}', [EquipeController::class, 'show']);
+            Route::post('/', [EquipeController::class, 'store']);
+            Route::put('/{id}', [EquipeController::class, 'update']);
+            Route::delete('/{id}', [EquipeController::class, 'destroy']);
+
+            // Gestion des agents de l'équipe
+            Route::post('/{id}/agents', [EquipeController::class, 'assignAgents']);
+            Route::delete('/{equipeId}/agents/{agentId}', [EquipeController::class, 'removeAgent']);
+            Route::get('/{id}/agents', [EquipeController::class, 'getAgents']);
+
+            // Toggle status actif/inactif
+            Route::put('/{id}/toggle-status', [EquipeController::class, 'toggleStatus']);
         });
 
     });
