@@ -65,7 +65,13 @@
             "Asnec\\Comptabilite\\Database\\Factories\\": "modules/comptabilite/src/database/factories/",
             "Asnec\\Plannification\\": "modules/plannification/src/",
             "Asnec\\Plannification\\Database\\Seeders\\": "modules/plannification/src/database/seeders/",
-            "Asnec\\Plannification\\Database\\Factories\\": "modules/plannification/src/database/factories/"
+            "Asnec\\Plannification\\Database\\Factories\\": "modules/plannification/src/database/factories/",
+            "Asnec\\Ventes\\": "modules/ventes/src/",
+            "Asnec\\Ventes\\Database\\Seeders\\": "modules/ventes/src/database/seeders/",
+            "Asnec\\Ventes\\Database\\Factories\\": "modules/ventes/src/database/factories/",
+            "Asnec\\Achats\\": "modules/achats/src/",
+            "Asnec\\Achats\\Database\\Seeders\\": "modules/achats/src/database/seeders/",
+            "Asnec\\Achats\\Database\\Factories\\": "modules/achats/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -96,7 +102,9 @@
             "Asnec\\Agenda\\": "modules/agenda/src/",
             "Asnec\\Marketing\\": "modules/marketing/src/",
             "Asnec\\Comptabilite\\": "modules/comptabilite/src/",
-            "Asnec\\Plannification\\": "modules/plannification/src/"
+            "Asnec\\Plannification\\": "modules/plannification/src/",
+            "Asnec\\Ventes\\": "modules/ventes/src/",
+            "Asnec\\Achats\\": "modules/achats/src/"
         }
     },
     "scripts": {

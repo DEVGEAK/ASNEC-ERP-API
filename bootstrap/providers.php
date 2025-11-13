@@ -20,4 +20,6 @@ return [
     \Asnec\Marketing\MarketingServiceProvider::class,
     \Asnec\Comptabilite\ComptabiliteServiceProvider::class,
     \Asnec\Plannification\PlannificationServiceProvider::class,
+    \Asnec\Ventes\VentesServiceProvider::class,
+    \Asnec\Achats\AchatsServiceProvider::class,
 ];

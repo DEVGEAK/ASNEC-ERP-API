@@ -134,12 +134,21 @@ Route::prefix("api/v1/raa")->middleware(['cors'])->group(function(){
 
         Route::prefix("factures")->group(function(){
             Route::controller(FactureController::class)->group(function(){
+                Route::get("/filtered", "getFacturesFiltered");
                 Route::get("/en-attente", "getFactureEnAttentePaiement");
                 Route::get("/a-rembourse", "getFactureARembourse");
                 Route::get("/partiellement-paye", "getFacturePartiellementPaye");
                 Route::get("/paye", "getFacturePaye");
                 Route::get("/", "getAllFactures");
                 Route::get("show/{id}", "getFactureByID");
+            });
+        });
+
+        Route::prefix("ventes")->group(function () {
+            Route::controller(FactureController::class)->group(function () {
+                Route::get("devis/filtered", "getFacturesFiltered");
+                Route::get("devis", "getAllFactures");
+                Route::get("devis/{id}", "getFactureByID");
             });
         });
 
@@ -161,3 +170,14 @@ Route::prefix("api/v1/raa")->middleware(['cors'])->group(function(){
         });
     });
 });
+
+Route::prefix("api/v1/ventes")
+    ->middleware(['cors', 'auth:api', 'check.token.expiration'])
+    ->group(function () {
+        Route::controller(FactureController::class)->group(function () {
+            Route::get("devis/filtered", "getFacturesFiltered");
+            Route::get("devis/en-attente", "getFactureEnAttentePaiement");
+            Route::get("devis", "getAllFactures");
+            Route::get("devis/{id}", "getFactureByID");
+        });
+    });

@@ -1,0 +1,283 @@
+<?php
+
+namespace Asnec\Ventes\App\Services;
+
+use App\Traits\AuthUserTrait;
+use Asnec\Ventes\App\Interfaces\DevisInterface;
+use Asnec\Raa\App\Models\Facture;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
+
+class DevisService implements DevisInterface
+{
+    use AuthUserTrait;
+
+    // Relations de base pour la liste
+    public $listRelations = [
+        'tiers',
+        'lead',
+        'modeReglement',
+        'createdBy',
+    ];
+
+    // Relations complètes pour le détail
+    public $detailRelations = [
+        'tiers',
+        'lead',
+        'lead.sourceLead',
+        'lead.secteurActivite',
+        'opportunite',
+        'modeReglement',
+        'createdBy',
+        'updatedBy',
+        'facture_prestations',
+        'facture_prestations.prestation',
+    ];
+
+    /**
+     * Récupérer tous les devis ou un devis spécifique
+     *
+     * @param int|null $id
+     * @return mixed
+     */
+    public function getAllDevis(int $id = null): mixed
+    {
+        $devis = Facture::where('type', 'proforma');
+
+        if ($id) {
+            $devis = $devis->with($this->detailRelations)->findOrFail($id);
+            return $devis;
+        }
+
+        return $devis->with($this->listRelations)->get();
+    }
+
+    /**
+     * Créer un nouveau devis
+     *
+     * @param array $data
+     * @return mixed
+     */
+    public function createDevis(array $data): mixed
+    {
+        return DB::transaction(function () use ($data) {
+            $devis = Facture::create(array_merge($data, [
+                'type' => 'proforma',
+                'created_by' => $this->getAuthenticatedUserId(),
+            ]));
+
+            return $devis;
+        });
+    }
+
+    /**
+     * Mettre à jour un devis
+     *
+     * @param array $data
+     * @param int $id
+     * @return mixed
+     */
+    public function updateDevis(array $data, int $id): mixed
+    {
+        $devis = Facture::where('type', 'proforma')->findOrFail($id);
+        $devis->update(array_merge($data, [
+            'updated_by' => $this->getAuthenticatedUserId(),
+        ]));
+
+        return $devis;
+    }
+
+    /**
+     * Récupérer les devis par statut
+     *
+     * @param string $status
+     * @return Collection
+     */
+    public function getDevisByStatus(string $status): Collection
+    {
+        try {
+            return Facture::with($this->listRelations)
+                ->where('type', 'proforma')
+                ->where('status', $status)
+                ->orderBy('created_at', 'desc')
+                ->get();
+        } catch (\Exception $e) {
+            Log::error('Erreur lors de la récupération des devis par statut: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Récupérer les devis en attente
+     *
+     * @return Collection
+     */
+    public function getDevisEnAttente(): Collection
+    {
+        return $this->getDevisByStatus('en attente');
+    }
+
+    /**
+     * Récupérer les devis validés
+     *
+     * @return Collection
+     */
+    public function getDevisValides(): Collection
+    {
+        return $this->getDevisByStatus('valide');
+    }
+
+    /**
+     * Filtrer les devis selon plusieurs critères
+     *
+     * @param array $filters
+     * @return Collection
+     */
+    public function filterDevis(array $filters = []): Collection
+    {
+        try {
+            $query = Facture::with($this->listRelations)->where('type', 'proforma');
+
+            // Filtrer par statut
+            if (isset($filters['status']) && !empty($filters['status'])) {
+                if (is_array($filters['status'])) {
+                    $query->whereIn('status', $filters['status']);
+                } else {
+                    $query->where('status', $filters['status']);
+                }
+            }
+
+            // Filtrer par tiers
+            if (isset($filters['tiers_id']) && !empty($filters['tiers_id'])) {
+                $query->where('tiers_id', $filters['tiers_id']);
+            }
+
+            // Filtrer par lead
+            if (isset($filters['lead_id']) && !empty($filters['lead_id'])) {
+                $query->where('lead_id', $filters['lead_id']);
+            }
+
+            // Filtrer par opportunité
+            if (isset($filters['opportunite_id']) && !empty($filters['opportunite_id'])) {
+                $query->where('opportunite_id', $filters['opportunite_id']);
+            }
+
+            // Filtrer par mode de règlement
+            if (isset($filters['mode_reglement_id']) && !empty($filters['mode_reglement_id'])) {
+                $query->where('mode_reglement_id', $filters['mode_reglement_id']);
+            }
+
+            // Filtrer par date de proposition
+            if (isset($filters['date_proposition_debut']) && !empty($filters['date_proposition_debut'])) {
+                $query->whereDate('date_proposition', '>=', $filters['date_proposition_debut']);
+            }
+
+            if (isset($filters['date_proposition_fin']) && !empty($filters['date_proposition_fin'])) {
+                $query->whereDate('date_proposition', '<=', $filters['date_proposition_fin']);
+            }
+
+            // Recherche textuelle
+            if (isset($filters['search']) && !empty($filters['search'])) {
+                $search = $filters['search'];
+                $query->where(function($q) use ($search) {
+                    $q->where('code', 'LIKE', "%{$search}%")
+                      ->orWhere('titre', 'LIKE', "%{$search}%")
+                      ->orWhere('note_public', 'LIKE', "%{$search}%")
+                      ->orWhereHas('tiers', function($q) use ($search) {
+                          $q->where('raison_sociale', 'LIKE', "%{$search}%");
+                      })
+                      ->orWhereHas('lead', function($q) use ($search) {
+                          $q->where('nom_complet', 'LIKE', "%{$search}%")
+                            ->orWhere('entreprise', 'LIKE', "%{$search}%");
+                      });
+                });
+            }
+
+            return $query->orderBy('created_at', 'desc')->get();
+        } catch (\Exception $e) {
+            Log::error('Erreur lors du filtrage des devis: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * Récupérer les devis avec pagination et filtres avancés
+     *
+     * @param array $filters
+     * @param int $perPage
+     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
+     */
+    public function getDevisWithFilters(array $filters = [], int $perPage = 20): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        try {
+            $query = Facture::with($this->listRelations)->where('type', 'proforma');
+
+            // Filtrer par statut
+            if (isset($filters['status']) && !empty($filters['status'])) {
+                if (is_array($filters['status'])) {
+                    $query->whereIn('status', $filters['status']);
+                } else {
+                    $query->where('status', $filters['status']);
+                }
+            }
+
+            // Filtrer par tiers
+            if (isset($filters['tiers_id']) && !empty($filters['tiers_id'])) {
+                $query->where('tiers_id', $filters['tiers_id']);
+            }
+
+            // Filtrer par lead
+            if (isset($filters['lead_id']) && !empty($filters['lead_id'])) {
+                $query->where('lead_id', $filters['lead_id']);
+            }
+
+            // Filtrer par opportunité
+            if (isset($filters['opportunite_id']) && !empty($filters['opportunite_id'])) {
+                $query->where('opportunite_id', $filters['opportunite_id']);
+            }
+
+            // Filtrer par mode de règlement
+            if (isset($filters['mode_reglement_id']) && !empty($filters['mode_reglement_id'])) {
+                $query->where('mode_reglement_id', $filters['mode_reglement_id']);
+            }
+
+            // Filtrer par date de proposition
+            if (isset($filters['date_proposition_debut']) && !empty($filters['date_proposition_debut'])) {
+                $query->whereDate('date_proposition', '>=', $filters['date_proposition_debut']);
+            }
+
+            if (isset($filters['date_proposition_fin']) && !empty($filters['date_proposition_fin'])) {
+                $query->whereDate('date_proposition', '<=', $filters['date_proposition_fin']);
+            }
+
+            // Recherche textuelle
+            if (isset($filters['search']) && !empty($filters['search'])) {
+                $search = $filters['search'];
+                $query->where(function($q) use ($search) {
+                    $q->where('code', 'LIKE', "%{$search}%")
+                      ->orWhere('titre', 'LIKE', "%{$search}%")
+                      ->orWhere('note_public', 'LIKE', "%{$search}%")
+                      ->orWhereHas('tiers', function($q) use ($search) {
+                          $q->where('raison_sociale', 'LIKE', "%{$search}%");
+                      })
+                      ->orWhereHas('lead', function($q) use ($search) {
+                          $q->where('nom_complet', 'LIKE', "%{$search}%")
+                            ->orWhere('entreprise', 'LIKE', "%{$search}%");
+                      });
+                });
+            }
+
+            // Tri par défaut
+            $sortBy = $filters['sort_by'] ?? 'created_at';
+            $sortOrder = $filters['sort_order'] ?? 'desc';
+            $query->orderBy($sortBy, $sortOrder);
+
+            // Pagination
+            return $query->paginate($perPage);
+        } catch (\Exception $e) {
+            Log::error('Erreur lors de la récupération des devis paginés: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+}

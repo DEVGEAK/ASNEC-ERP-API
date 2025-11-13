@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Database\Seeders\DemoEntrepriseSeeder;
+
+class DemoEntrepriseCommand extends Command
+{
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'demo:entreprise {--force : Force l\'exécution sans confirmation}';
+
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Génère des données de démonstration pour le module entreprise (catégories plan comptable, plan comptable, types de taxe, taxes, entreprises, articles, services et tarifications)';
+
+    /**
+     * Execute the console command.
+     */
+    public function handle()
+    {
+        $this->info('');
+        $this->info('╔══════════════════════════════════════════════════════════════╗');
+        $this->info('║   🏭  GÉNÉRATION DES DONNÉES DE DÉMONSTRATION ENTREPRISE     ║');
+        $this->info('╚══════════════════════════════════════════════════════════════╝');
+        $this->info('');
+
+        $this->warn('⚠️  ATTENTION : Cette commande va générer des données de test dans votre base de données.');
+        $this->info('');
+        $this->info('📋 Données qui seront créées :');
+        $this->info('   • 10 catégories plan comptable');
+        $this->info('   • 10 comptes du plan comptable');
+        $this->info('   • 10 types de taxe');
+        $this->info('   • 30 taxes (3 par entreprise)');
+        $this->info('   • 10 entreprises');
+        $this->info('   • 10 articles');
+        $this->info('   • 10 services');
+        $this->info('   • 10 tarifications');
+        $this->info('');
+
+        // Vérifier si l'option --force est passée
+        if (!$this->option('force')) {
+            if (!$this->confirm('Voulez-vous continuer ?', false)) {
+                $this->warn('❌ Opération annulée par l\'utilisateur.');
+                return 0;
+            }
+        }
+
+        $this->info('');
+        $this->info('🚀 Démarrage de la génération...');
+        $this->info('');
+
+        try {
+            // Exécuter le seeder
+            $seeder = new DemoEntrepriseSeeder();
+            $seeder->setCommand($this);
+            $seeder->run();
+
+            $this->info('');
+            $this->newLine();
+            $this->info('╔══════════════════════════════════════════════════════════════╗');
+            $this->info('║             ✅  GÉNÉRATION RÉUSSIE !                         ║');
+            $this->info('╚══════════════════════════════════════════════════════════════╝');
+            $this->info('');
+            $this->info('💡 Les données de démonstration ont été générées avec succès.');
+            $this->info('   Vous pouvez maintenant les utiliser pour tester l\'application.');
+            $this->info('');
+
+            return 0;
+        } catch (\Exception $e) {
+            $this->error('');
+            $this->error('❌ Une erreur est survenue lors de la génération des données :');
+            $this->error('   ' . $e->getMessage());
+            $this->error('');
+            $this->error('📍 Fichier : ' . $e->getFile());
+            $this->error('📍 Ligne : ' . $e->getLine());
+            $this->error('');
+
+            if ($this->getOutput()->isVerbose()) {
+                $this->error('Stack trace :');
+                $this->error($e->getTraceAsString());
+            }
+
+            return 1;
+        }
+    }
+}

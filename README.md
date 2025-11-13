@@ -77,3 +77,6 @@ php artisan crm:seed --fresh
 
 Ajout de données
 php artisan crm:seed
+
+
+php artisan demo:entreprise
