@@ -2,19 +2,19 @@
 
 namespace Asnec\Stocks\App\Models;
 
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Referentiels\App\Models\Prestation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class CommandeArticle extends Model
+class CommandePrestation extends Model
 {
     use HasFactory;
 
-    protected $table = 'commande_articles';
-    
+    protected $table = 'commande_prestations';
+
     protected $fillable = [
         'commande_id',
-        'article_id',
+        'prestation_id',
         'quantite_commandee',
         'quantite_recu',
         'prix_unitaire',
@@ -34,9 +34,9 @@ class CommandeArticle extends Model
         return $this->belongsTo(Commande::class, 'commande_id');
     }
 
-    public function article(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(Article::class, 'article_id');
+        return $this->belongsTo(Prestation::class, 'prestation_id');
     }
 
     public function isCompletelyReceived(): bool

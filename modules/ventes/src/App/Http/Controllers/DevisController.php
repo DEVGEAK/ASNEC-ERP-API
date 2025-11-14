@@ -104,7 +104,7 @@ class DevisController extends ApiResponse
                 'montant_total' => 'nullable|numeric',
                 'montant_a_payer' => 'nullable|numeric',
                 'montant_reduction' => 'nullable|numeric',
-                'status' => 'nullable|in:en attente,valide,payée,partielle,a rembourse',
+                'status' => 'nullable|in:en attente,commandee,validee,payée,partielle,a rembourse',
                 'taux_applicable' => 'nullable|in:taux global,taux partiel,standard',
             ]);
 
@@ -137,7 +137,7 @@ class DevisController extends ApiResponse
                 'montant_total' => 'nullable|numeric',
                 'montant_a_payer' => 'nullable|numeric',
                 'montant_reduction' => 'nullable|numeric',
-                'status' => 'nullable|in:en attente,valide,payée,partielle,a rembourse',
+                'status' => 'nullable|in:en attente,commandee,validee,payée,partielle,a rembourse',
                 'taux_applicable' => 'nullable|in:taux global,taux partiel,standard',
             ]);
 
@@ -200,6 +200,19 @@ class DevisController extends ApiResponse
         try {
             $devis = $this->devisService->getDevisByStatus($status);
             return $this->sendSuccessResponse("Liste des devis avec le statut: {$status}", $devis);
+        } catch (Exception $e) {
+            return $this->sendErrorResponse($e);
+        }
+    }
+
+    /**
+     * Confirmer un devis (passer en statut "commandee" et créer une commande)
+     */
+    public function confirmer($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $devis = $this->devisService->confirmerDevis($id);
+            return $this->sendSuccessResponse("Devis confirmé et commande créée avec succès", $devis);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

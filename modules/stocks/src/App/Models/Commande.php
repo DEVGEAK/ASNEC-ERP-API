@@ -124,7 +124,12 @@ class Commande extends Model
 
     public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(CommandeArticle::class, 'commande_id');
+        return $this->hasMany(CommandePrestation::class, 'commande_id');
+    }
+
+    public function prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CommandePrestation::class, 'commande_id');
     }
 
     public function scopeByStatut($query, $statut)

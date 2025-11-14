@@ -32,6 +32,9 @@ Route::prefix("api/v1/ventes")->middleware(['cors'])->group(function(){
             Route::post("/", "store");
             Route::put("/{id}", "update");
             Route::delete("/{id}", "destroy");
+
+            // Action de confirmation
+            Route::post("/{id}/confirmer", "confirmer");
         });
 
     });

@@ -12,4 +12,5 @@ interface DevisInterface
     public function getDevisValides();
     public function filterDevis(array $filters = []);
     public function getDevisWithFilters(array $filters = [], int $perPage = 20);
+    public function confirmerDevis(int $id);
 }

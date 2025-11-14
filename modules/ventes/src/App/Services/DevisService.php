@@ -125,7 +125,7 @@ class DevisService implements DevisInterface
      */
     public function getDevisValides(): Collection
     {
-        return $this->getDevisByStatus('valide');
+        return $this->getDevisByStatus('validee');
     }
 
     /**
@@ -279,5 +279,60 @@ class DevisService implements DevisInterface
             Log::error('Erreur lors de la récupération des devis paginés: ' . $e->getMessage());
             throw $e;
         }
+    }
+
+    /**
+     * Confirmer un devis (passer en statut "commandee" et créer une commande)
+     *
+     * @param int $id
+     * @return mixed
+     */
+    public function confirmerDevis(int $id): mixed
+    {
+        return DB::transaction(function () use ($id) {
+            // Récupérer le devis avec ses prestations
+            $devis = Facture::where('type', 'proforma')
+                ->where('id', $id)
+                ->with(['facture_prestations'])
+                ->firstOrFail();
+
+            // Vérifier que le devis est en attente
+            if ($devis->status !== 'en attente') {
+                throw new \Exception('Seuls les devis en attente peuvent être confirmés');
+            }
+
+            // Mettre à jour le statut du devis
+            $devis->update([
+                'status' => 'commandee',
+                'updated_by' => $this->getAuthenticatedUserId(),
+            ]);
+
+            // Créer une commande automatiquement
+            $commande = \Asnec\Stocks\App\Models\Commande::create([
+                'statut' => 'BROUILLON',
+                'statut_livraison' => 'EN_ATTENTE',
+                'etat' => 'EN_ATTENTE',
+                'description' => 'Commande générée automatiquement depuis le devis ' . $devis->code,
+                'date_commande' => now(),
+                'created_by' => $this->getAuthenticatedUserId(),
+            ]);
+
+            // Ajouter les prestations du devis à la commande
+            foreach ($devis->facture_prestations as $prestation) {
+                \Asnec\Stocks\App\Models\CommandePrestation::create([
+                    'commande_id' => $commande->id,
+                    'prestation_id' => $prestation->prestation_id,
+                    'quantite_commandee' => $prestation->quantity ?? 1,
+                    'quantite_recu' => 0,
+                    'prix_unitaire' => $prestation->montant_prestation,
+                    'unite_mesure' => '-',
+                    'livraison_partielle' => false,
+                ]);
+            }
+
+            Log::info("Devis #{$id} confirmé et commande #{$commande->id} créée automatiquement");
+
+            return $devis->fresh(['facture_prestations', 'tiers', 'lead', 'modeReglement', 'createdBy', 'updatedBy']);
+        });
     }
 }

@@ -2,20 +2,20 @@
 
 namespace Asnec\Stocks\App\Models;
 
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Referentiels\App\Models\Prestation;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class ExpressionBesoinArticle extends Model
+class ExpressionBesoinPrestation extends Model
 {
     use HasFactory;
 
-    protected $table = 'expression_besoin_article';
-    
+    protected $table = 'expression_besoin_prestation';
+
     protected $fillable = [
         'expression_besoin_id',
-        'article_id',
+        'prestation_id',
         'quantite_demandee',
         'quantite_approuvee',
         'quantite_livree',
@@ -37,9 +37,9 @@ class ExpressionBesoinArticle extends Model
         return $this->belongsTo(ExpressionBesoin::class, 'expression_besoin_id');
     }
 
-    public function article(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function prestation(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(Article::class, 'article_id');
+        return $this->belongsTo(Prestation::class, 'prestation_id');
     }
 
     public function approbateur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
