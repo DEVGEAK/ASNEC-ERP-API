@@ -28,4 +28,5 @@ interface CommandeInterface
 
     // Filtrage général
     public function filterCommandes(array $filters = []);
+    public function getCommandesWithFilters(array $filters = [], int $perPage = 20);
 }

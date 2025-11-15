@@ -22,9 +22,10 @@ class StorePropositionCommercialeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'opportunite_id' => ['required', 'integer', 'exists:opportunites,id'],
+            // Au moins l'un des deux doit être fourni : opportunite_id OU tiers_id
+            'opportunite_id' => ['nullable', 'integer', 'exists:opportunites,id', 'required_without:tiers_id'],
             'lead_id' => ['nullable', 'integer', 'exists:leads,id'],
-            'tiers_id' => ['nullable', 'integer', 'exists:tiers,id'],
+            'tiers_id' => ['nullable', 'integer', 'exists:tiers,id', 'required_without:opportunite_id'],
             'date_proposition' => ['nullable', 'date'],
             'duree_validite' => ['nullable', 'integer', 'min:1'],
             'mode_reglement_id' => ['nullable', 'integer', 'exists:modes_reglement,id'],
@@ -50,10 +51,11 @@ class StorePropositionCommercialeRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'opportunite_id.required' => 'L\'opportunité est obligatoire',
+            'opportunite_id.required_without' => 'L\'opportunité ou le tiers est obligatoire',
             'opportunite_id.exists' => 'L\'opportunité sélectionnée n\'existe pas',
-            'lead_id.exists' => 'Le lead sélectionné n\'existe pas',
+            'tiers_id.required_without' => 'Le tiers ou l\'opportunité est obligatoire',
             'tiers_id.exists' => 'Le tiers sélectionné n\'existe pas',
+            'lead_id.exists' => 'Le lead sélectionné n\'existe pas',
             'prestations.*.prestation_id.required' => 'La prestation est obligatoire',
             'prestations.*.prestation_id.exists' => 'La prestation sélectionnée n\'existe pas',
             'prestations.*.quantity.required' => 'La quantité est obligatoire',

@@ -71,7 +71,10 @@
             "Asnec\\Ventes\\Database\\Factories\\": "modules/ventes/src/database/factories/",
             "Asnec\\Achats\\": "modules/achats/src/",
             "Asnec\\Achats\\Database\\Seeders\\": "modules/achats/src/database/seeders/",
-            "Asnec\\Achats\\Database\\Factories\\": "modules/achats/src/database/factories/"
+            "Asnec\\Achats\\Database\\Factories\\": "modules/achats/src/database/factories/",
+            "Asnec\\Facturation\\": "modules/facturation/src/",
+            "Asnec\\Facturation\\Database\\Seeders\\": "modules/facturation/src/database/seeders/",
+            "Asnec\\Facturation\\Database\\Factories\\": "modules/facturation/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -104,7 +107,8 @@
             "Asnec\\Comptabilite\\": "modules/comptabilite/src/",
             "Asnec\\Plannification\\": "modules/plannification/src/",
             "Asnec\\Ventes\\": "modules/ventes/src/",
-            "Asnec\\Achats\\": "modules/achats/src/"
+            "Asnec\\Achats\\": "modules/achats/src/",
+            "Asnec\\Facturation\\": "modules/facturation/src/"
         }
     },
     "scripts": {

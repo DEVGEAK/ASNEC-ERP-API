@@ -40,6 +40,7 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
         Route::prefix('commandes')->group(function () {
             // CRUD de base
             Route::get('/', [CommandeController::class, 'index']);
+            Route::get('/filtered', [CommandeController::class, 'getCommandesFiltered']);
             Route::post('/', [CommandeController::class, 'store']);
             Route::get('/{id}', [CommandeController::class, 'show']);
             Route::put('/{id}', [CommandeController::class, 'update']);

@@ -296,9 +296,9 @@ class DevisService implements DevisInterface
                 ->with(['facture_prestations'])
                 ->firstOrFail();
 
-            // Vérifier que le devis est en attente
-            if ($devis->status !== 'en attente') {
-                throw new \Exception('Seuls les devis en attente peuvent être confirmés');
+            // Vérifier que le devis est déjà envoyé
+            if ($devis->status !== 'envoyee') {
+                throw new \Exception('Seuls les devis envoyés peuvent être confirmés');
             }
 
             // Mettre à jour le statut du devis
@@ -314,6 +314,8 @@ class DevisService implements DevisInterface
                 'etat' => 'EN_ATTENTE',
                 'description' => 'Commande générée automatiquement depuis le devis ' . $devis->code,
                 'date_commande' => now(),
+                'tiers_id' => $devis->tiers_id,
+                'facture_id' => $devis->id,
                 'created_by' => $this->getAuthenticatedUserId(),
             ]);
 

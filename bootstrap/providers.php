@@ -22,4 +22,5 @@ return [
     \Asnec\Plannification\PlannificationServiceProvider::class,
     \Asnec\Ventes\VentesServiceProvider::class,
     \Asnec\Achats\AchatsServiceProvider::class,
+    \Asnec\Facturation\FacturationServiceProvider::class,
 ];

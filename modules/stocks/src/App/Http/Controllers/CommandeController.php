@@ -41,6 +41,28 @@ class CommandeController extends ApiResponse
             return $this->sendExceptionResponse($e);
         }
     }
+    /**
+     * Liste des commandes avec pagination et filtres
+     */
+    public function getCommandesFiltered(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'statut', 'etat', 'statut_livraison', 'statut_archive',
+                'priorite', 'module', 'fournisseur_id', 'expression_besoin_id',
+                'date_commande_debut', 'date_commande_fin', 'search',
+                'sort_by', 'sort_order'
+            ]);
+
+            $perPage = (int) $request->input('per_page', 20);
+            $commandes = $this->commandeService->getCommandesWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse("Liste des commandes filtrées", $commandes);
+        } catch (Exception $e) {
+            Log::error('Erreur dans CommandeController@getCommandesFiltered: ' . $e->getMessage());
+            return $this->sendExceptionResponse($e);
+        }
+    }
 
     public function show($id): \Illuminate\Http\JsonResponse
     {

@@ -3,6 +3,7 @@
 namespace Asnec\Stocks\App\Services;
 
 use App\Traits\AuthUserTrait;
+use Asnec\Raa\App\Models\Facture as VenteFacture;
 use Asnec\Stocks\App\Interfaces\CommandeInterface;
 use Asnec\Stocks\App\Models\Commande;
 use Asnec\Stocks\App\Models\CommandeArticle;
@@ -16,12 +17,41 @@ class CommandeService implements CommandeInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['expressionBesoin', 'created_by', 'updated_by', 'validation_by', 
-    'visa_by', 'rejet_by', 'annulation_by', 'traite_by', 'archive_by', 'fournisseur', 'articles.article'];
+    public $relations = [
+        'expressionBesoin',
+        'created_by',
+        'updated_by',
+        'validation_by',
+        'visa_by',
+        'rejet_by',
+        'annulation_by',
+        'traite_by',
+        'archive_by',
+        'fournisseur',
+        'tiers',
+        'facture',
+        'articles',
+        'articles.prestation'
+    ];
 
-    public $relations2 = ['expressionBesoin.articles.article', 'fournisseur', 
-    'articles.article', 'created_by', 'updated_by', 'validation_by', 'visa_by', 'rejet_by', 
-    'annulation_by', 'traite_by', 'archive_by'];
+    public $relations2 = [
+        'expressionBesoin',
+        'expressionBesoin.articles',
+        'expressionBesoin.articles.prestation',
+        'fournisseur',
+        'tiers',
+        'facture',
+        'articles',
+        'articles.prestation',
+        'created_by',
+        'updated_by',
+        'validation_by',
+        'visa_by',
+        'rejet_by',
+        'annulation_by',
+        'traite_by',
+        'archive_by'
+    ];
 
     /**
      * Récupérer toutes les commandes
@@ -78,6 +108,8 @@ class CommandeService implements CommandeInterface
                 $commande = Commande::create([
                     'expression_besoin_id' => $data['expression_besoin_id'] ?? null,
                     'fournisseur_id' => $data['fournisseur_id'] ?? null,
+                    'tiers_id' => $data['tiers_id'] ?? null,
+                    'facture_id' => $data['facture_id'] ?? null,
                     'date_commande' => $data['date_commande'],
                     'priorite' => $data['priorite'] ?? 'NORMALE',
                     'module' => $data['module'] ?? 'stock',
@@ -322,6 +354,100 @@ class CommandeService implements CommandeInterface
     }
 
     /**
+     * Récupérer les commandes avec pagination et filtres avancés
+     *
+     * @param array $filters
+     * @param int $perPage
+     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
+     */
+    public function getCommandesWithFilters(array $filters = [], int $perPage = 20): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        try {
+            $query = Commande::with($this->relations);
+
+            if (isset($filters['statut']) && !empty($filters['statut'])) {
+                if (is_array($filters['statut'])) {
+                    $query->whereIn('statut', $filters['statut']);
+                } else {
+                    $query->where('statut', $filters['statut']);
+                }
+            }
+
+            if (isset($filters['etat']) && !empty($filters['etat'])) {
+                if (is_array($filters['etat'])) {
+                    $query->whereIn('etat', $filters['etat']);
+                } else {
+                    $query->where('etat', $filters['etat']);
+                }
+            }
+
+            if (isset($filters['statut_livraison']) && !empty($filters['statut_livraison'])) {
+                if (is_array($filters['statut_livraison'])) {
+                    $query->whereIn('statut_livraison', $filters['statut_livraison']);
+                } else {
+                    $query->where('statut_livraison', $filters['statut_livraison']);
+                }
+            }
+
+            if (isset($filters['statut_archive']) && !empty($filters['statut_archive'])) {
+                if (is_array($filters['statut_archive'])) {
+                    $query->whereIn('statut_archive', $filters['statut_archive']);
+                } else {
+                    $query->where('statut_archive', $filters['statut_archive']);
+                }
+            }
+
+            if (isset($filters['priorite']) && !empty($filters['priorite'])) {
+                if (is_array($filters['priorite'])) {
+                    $query->whereIn('priorite', $filters['priorite']);
+                } else {
+                    $query->where('priorite', $filters['priorite']);
+                }
+            }
+
+            if (isset($filters['module']) && !empty($filters['module'])) {
+                if (is_array($filters['module'])) {
+                    $query->whereIn('module', $filters['module']);
+                } else {
+                    $query->where('module', $filters['module']);
+                }
+            }
+
+            if (isset($filters['fournisseur_id']) && !empty($filters['fournisseur_id'])) {
+                $query->byFournisseur($filters['fournisseur_id']);
+            }
+
+            if (isset($filters['expression_besoin_id']) && !empty($filters['expression_besoin_id'])) {
+                $query->byExpressionBesoin($filters['expression_besoin_id']);
+            }
+
+            if (isset($filters['date_commande_debut']) && !empty($filters['date_commande_debut'])) {
+                $query->whereDate('date_commande', '>=', $filters['date_commande_debut']);
+            }
+
+            if (isset($filters['date_commande_fin']) && !empty($filters['date_commande_fin'])) {
+                $query->whereDate('date_commande', '<=', $filters['date_commande_fin']);
+            }
+
+            if (isset($filters['search']) && !empty($filters['search'])) {
+                $search = $filters['search'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('ref_commande', 'LIKE', "%{$search}%")
+                        ->orWhere('description', 'LIKE', "%{$search}%");
+                });
+            }
+
+            $sortBy = $filters['sort_by'] ?? 'date_commande';
+            $sortOrder = $filters['sort_order'] ?? 'desc';
+
+            return $query->orderBy($sortBy, $sortOrder)->paginate($perPage);
+        } catch (\Exception $e) {
+            Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
+            throw $e;
+        }
+    }
+
+    /**
      * @param int $id
      * @return mixed
      */
@@ -516,6 +642,16 @@ class CommandeService implements CommandeInterface
                 }
 
                 $commande->update($updateData);
+
+                if ($commande->facture_id) {
+                    $facture = VenteFacture::find($commande->facture_id);
+                    if ($facture) {
+                        $facture->update([
+                            'status' => 'devis_valide',
+                            'updated_by' => $this->getAuthenticatedUserId(),
+                        ]);
+                    }
+                }
 
                 return $commande->load($this->relations);
             });

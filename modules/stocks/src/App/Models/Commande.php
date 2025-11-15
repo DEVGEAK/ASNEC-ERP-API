@@ -2,7 +2,8 @@
 
 namespace Asnec\Stocks\App\Models;
 
-use Asnec\Referentiels\App\Models\Tiers;
+use Asnec\Crm\App\Models\Tiers;
+use Asnec\Raa\App\Models\Facture as VenteFacture;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +66,16 @@ class Commande extends Model
     public function fournisseur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Tiers::class, 'fournisseur_id');
+    }
+
+    public function tiers(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Tiers::class, 'tiers_id');
+    }
+
+    public function facture(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(VenteFacture::class, 'facture_id');
     }
 
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo

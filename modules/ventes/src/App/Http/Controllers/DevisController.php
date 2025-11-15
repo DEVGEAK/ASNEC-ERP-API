@@ -37,7 +37,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->filterDevis($filters);
             return $this->sendSuccessResponse("Liste des devis", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -65,7 +65,7 @@ class DevisController extends ApiResponse
 
             return $this->sendSuccessResponse("Liste des devis filtrés", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -78,7 +78,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->getAllDevis($id);
             return $this->sendSuccessResponse("Devis trouvé", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -111,7 +111,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->createDevis($validated);
             return $this->sendSuccessResponse("Devis créé avec succès", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -144,7 +144,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->updateDevis($validated, $id);
             return $this->sendSuccessResponse("Devis mis à jour avec succès", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -162,7 +162,7 @@ class DevisController extends ApiResponse
 
             return $this->sendSuccessResponse("Devis supprimé avec succès", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -175,7 +175,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->getDevisEnAttente();
             return $this->sendSuccessResponse("Liste des devis en attente", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -188,7 +188,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->getDevisValides();
             return $this->sendSuccessResponse("Liste des devis validés", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -201,7 +201,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->getDevisByStatus($status);
             return $this->sendSuccessResponse("Liste des devis avec le statut: {$status}", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 
@@ -214,7 +214,7 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->confirmerDevis($id);
             return $this->sendSuccessResponse("Devis confirmé et commande créée avec succès", $devis);
         } catch (Exception $e) {
-            return $this->sendErrorResponse($e);
+            return $this->sendExceptionResponse($e);
         }
     }
 }

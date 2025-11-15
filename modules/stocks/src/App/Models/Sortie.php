@@ -3,7 +3,7 @@
 namespace Asnec\Stocks\App\Models;
 
 use Asnec\Referentiels\App\Models\Department;
-use Asnec\Referentiels\App\Models\Tiers;
+use Asnec\Crm\App\Models\Tiers;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
