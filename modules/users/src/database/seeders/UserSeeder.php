@@ -168,6 +168,32 @@ class UserSeeder extends Seeder
                 'remember_token' => null,
                 'created_at' => now(),
                 'updated_at' => now(),
+            ],
+
+            // Vendeur
+            [
+                'username' => 'vendeur',
+                'email' => 'vendeur@asnec-it.com',
+                'email_verified_at' => now(),
+                'password' => Hash::make('password'),
+                'pin' => Hash::make('123456'),
+                'agent_id' => 13,
+                'remember_token' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+
+            // Comptable
+            [
+                'username' => 'comptable',
+                'email' => 'comptable@asnec-it.com',
+                'email_verified_at' => now(),
+                'password' => Hash::make('password'),
+                'pin' => Hash::make('123456'),
+                'agent_id' => 14,
+                'remember_token' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]
         ];
 

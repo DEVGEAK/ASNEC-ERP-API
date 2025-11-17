@@ -27,6 +27,8 @@ class RoleSeeder extends Seeder
             ['name' => 'Consultation-Generale', 'description' => 'Consultation Générale', 'code_role_sys' => 'CON-GEN'], // 11
             ['name' => 'Admin-Comptable', 'description' => 'Administrateur Comptable', 'code_role_sys' => 'ADM-CPT'], // 12,
             ['name' => 'Gestionnaire-Caisse-Health', 'description' => 'Gestionnaire de Caisse Santé', 'code_role_sys' => 'GCT-HLT'], // 13,
+            ['name' => 'Vendeur', 'description' => 'Vendeur', 'code_role_sys' => 'VEN-RES'], // 14,
+            ['name' => 'Comptable', 'description' => 'Comptable', 'code_role_sys' => 'CPT-RES'], // 15,
 
         ];
 

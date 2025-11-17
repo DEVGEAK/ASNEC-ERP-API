@@ -48,6 +48,12 @@ class UserRoleSeeder extends Seeder
 
             // Admin-Comptable
             ['user_id' => 12, 'role_id' => 12], // admin-comptable - Admin-Comptable
+
+            // Vendeur
+            ['user_id' => 13, 'role_id' => 14], // vendeur - Vendeur
+
+            // Comptable
+            ['user_id' => 14, 'role_id' => 15], // comptable - Comptable
         ];
 
         foreach ($user_role as $data) {
