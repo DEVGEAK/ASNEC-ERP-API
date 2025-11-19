@@ -27,7 +27,7 @@ return new class extends Migration
             $table->text('note_public')->nullable();
             $table->text('note_privee')->nullable();
             $table->string('titre')->nullable();
-            $table->string('code')->nullable()->unique()->after('titre');
+            $table->string('code')->nullable()->unique();
             $table->double("montant_total")->nullable();
             $table->double("montant_a_payer")->nullable();
             $table->double("montant_paye")->nullable();
