@@ -27,6 +27,7 @@ return new class extends Migration
             $table->text('note_public')->nullable();
             $table->text('note_privee')->nullable();
             $table->string('titre')->nullable();
+            $table->string('code')->nullable()->unique()->after('titre');
             $table->double("montant_total")->nullable();
             $table->double("montant_a_payer")->nullable();
             $table->double("montant_paye")->nullable();
@@ -37,10 +38,7 @@ return new class extends Migration
             $table->double("taux_assurance")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
-            $table->enum("status", ["en attente", "payée", 
-            "partielle", "a rembourse",
-            "validee", "annulee","commandee","envoyee", "devis_valide",
-            "facture_valide","facture_envoyee"])->default("en attente");
+            $table->enum("status", ["en attente", "payée","partielle", "a rembourse","validee", "annulee","commandee","envoyee", "devis_valide","facture_valide","facture_envoyee"])->default("en attente");
             $table->enum("type", ["proforma", "facture"])->default("proforma");
             $table->enum("taux_applicable", ["taux global", "taux partiel", "standard"])->default("standard");
 
