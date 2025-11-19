@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 
 class DemoEntrepriseSeeder extends Seeder
@@ -55,6 +56,25 @@ class DemoEntrepriseSeeder extends Seeder
                 'Recommandation', 'Expérience positive passée', 'Innovation', 'Proximité géographique',
                 'Offre personnalisée', 'Relation de confiance'
             ])->delete();
+            
+            // Nettoyage des données CRM de démonstration
+            $factureIds = DB::table('factures')->where('type', 'proforma')->where('titre', 'LIKE', 'Proposition commerciale%')->pluck('id')->toArray();
+            if (!empty($factureIds)) {
+                DB::table('facture_prestations')->whereIn('facture_id', $factureIds)->delete();
+            }
+            DB::table('factures')->where('type', 'proforma')->where('titre', 'LIKE', 'Proposition commerciale%')->delete();
+            
+            // Nettoyage des données liées aux leads de démonstration
+            $leadIds = DB::table('leads')->where('code_lead_sys', 'LIKE', 'LED%')->where('email', 'LIKE', 'demo_lead_%@example.com')->pluck('id')->toArray();
+            if (!empty($leadIds)) {
+                DB::table('notes')->whereIn('lead_id', $leadIds)->delete();
+                DB::table('lead_contacts')->whereIn('lead_id', $leadIds)->delete();
+                DB::table('activite_crm')->whereIn('lead_id', $leadIds)->delete();
+                DB::table('suivi_relances_tiers')->whereIn('lead_id', $leadIds)->delete();
+            }
+            
+            DB::table('opportunites')->where('code_opportunite', 'LIKE', 'OPP-%')->where('nom_opportunite', 'LIKE', 'Opportunité -%')->delete();
+            DB::table('leads')->where('code_lead_sys', 'LIKE', 'LED%')->where('email', 'LIKE', 'demo_lead_%@example.com')->delete();
 
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
         } catch (\Exception $e) {
@@ -635,6 +655,383 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($raisonsGains) . ' raisons de gain créées');
 
+        // 21. Génération des Leads
+        $this->command->info('👥 Création des leads...');
+        $leadsCrees = [];
+        $faker = \Faker\Factory::create('fr_FR');
+        $types = ['Particulier', 'Entreprise', 'Organisation'];
+        $etats = ['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'GAGNE', 'PERDU', 'STANDBY'];
+        $interets = ['FAIBLE', 'MOYEN', 'ELEVE'];
+        $tailles = ['1-5', '6-10', '11-20', '20-50', '51-100', '101 +'];
+
+        for ($i = 0; $i < 20; $i++) {
+            $type = $faker->randomElement($types);
+            $etatLead = $faker->randomElement($etats);
+            $interet = $faker->randomElement($interets);
+            $createdAt = Carbon::now()->subDays($faker->numberBetween(1, 90));
+            
+            $dateQualifie = null;
+            $dateProposition = null;
+            $dateGagne = null;
+            $datePerdu = null;
+            $dateStandby = null;
+            
+            if (in_array($etatLead, ['QUALIFIE', 'PROPOSITION', 'GAGNE', 'PERDU', 'STANDBY'])) {
+                $dateQualifie = $createdAt->copy()->addDays($faker->numberBetween(1, 5));
+            }
+            if (in_array($etatLead, ['PROPOSITION', 'GAGNE', 'PERDU'])) {
+                $dateProposition = $dateQualifie ? $dateQualifie->copy()->addDays($faker->numberBetween(1, 10)) : null;
+            }
+            if ($etatLead === 'GAGNE') {
+                $dateGagne = $dateProposition ? $dateProposition->copy()->addDays($faker->numberBetween(1, 15)) : null;
+            }
+            if ($etatLead === 'PERDU') {
+                $datePerdu = $dateProposition ? $dateProposition->copy()->addDays($faker->numberBetween(1, 15)) : null;
+            }
+            if ($etatLead === 'STANDBY') {
+                $dateStandby = $dateQualifie ? $dateQualifie->copy()->addDays($faker->numberBetween(1, 10)) : null;
+            }
+
+            $email = 'demo_lead_' . ($i + 1) . '_' . $faker->unique()->numberBetween(10000, 99999) . '@example.com';
+            
+            $leadId = DB::table('leads')->insertGetId([
+                'code_lead_sys' => 'LED' . str_pad($i + 1, 10, '0', STR_PAD_LEFT),
+                'nom_complet' => $type === 'Particulier' ? $faker->name() : null,
+                'entreprise' => $type !== 'Particulier' ? $faker->company() : null,
+                'email' => $email,
+                'telephone' => $faker->phoneNumber(),
+                'fonction' => $faker->jobTitle(),
+                'source_leads_id' => !empty($sourcesLeads) ? $faker->randomElement($sourcesLeads) : null,
+                'secteur_activite_id' => !empty($secteursActivites) ? $faker->randomElement($secteursActivites) : null,
+                'type' => $type,
+                'taille' => $type !== 'Particulier' ? $faker->randomElement($tailles) : null,
+                'interet' => $interet,
+                'etat_lead' => $etatLead,
+                'score' => $faker->numberBetween(0, 100),
+                'budget_estimatif' => $faker->numberBetween(10000, 500000),
+                'budget_valide' => $etatLead === 'GAGNE' ? $faker->numberBetween(10000, 500000) : null,
+                'raison_perte_id' => $etatLead === 'PERDU' && !empty($raisonsPertes) ? $faker->randomElement($raisonsPertes) : null,
+                'date_qualifie' => $dateQualifie,
+                'date_proposition' => $dateProposition,
+                'date_gagne' => $dateGagne,
+                'date_perdu' => $datePerdu,
+                'date_standby' => $dateStandby,
+                'date_derniere_interaction' => Carbon::now()->subDays($faker->numberBetween(0, 30)),
+                'nombre_relance_planifie' => $faker->numberBetween(0, 10),
+                'nombre_relance_realise' => $faker->numberBetween(0, 8),
+                'nombre_activite_planifie' => $faker->numberBetween(0, 15),
+                'nombre_activite_realise' => $faker->numberBetween(0, 12),
+                'nombre_proposition_effectuee' => $faker->numberBetween(0, 5),
+                'note_interne' => $faker->optional()->sentence(),
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ]);
+            
+            $leadsCrees[] = $leadId;
+        }
+        $this->command->info('✅ ' . count($leadsCrees) . ' leads créés');
+
+        // 22. Génération des Opportunités
+        $this->command->info('🎯 Création des opportunités...');
+        $opportunitesCrees = [];
+        $typesOpportunites = ['Nouveau client', 'Upsell', 'Renouvellement', 'Cross-sell'];
+        $etapesPipeline = ['QUALIFIE', 'PROPOSITION', 'GAGNE', 'PERDU', 'STANDBY'];
+        $priorites = ['Critique', 'Haute', 'Moyenne', 'Basse'];
+        $year = now()->year;
+
+        for ($i = 0; $i < 30; $i++) {
+            $leadId = $faker->boolean(70) && !empty($leadsCrees) ? $faker->randomElement($leadsCrees) : null;
+            $etapePipeline = $faker->randomElement($etapesPipeline);
+            $typeOpp = $faker->randomElement($typesOpportunites);
+            
+            $probabilite = match($etapePipeline) {
+                'QUALIFIE' => 25,
+                'PROPOSITION' => 50,
+                'GAGNE' => 100,
+                'PERDU' => 0,
+                'STANDBY' => $faker->numberBetween(25, 50),
+                default => 25
+            };
+
+            $dateCreation = Carbon::now()->subDays($faker->numberBetween(1, 90));
+            $joursAvantCloturePrevue = $faker->numberBetween(30, 180);
+            $dateCloturePrevue = $dateCreation->copy()->addDays($joursAvantCloturePrevue);
+            
+            $dateClotureReelle = null;
+            if (in_array($etapePipeline, ['GAGNE', 'PERDU'])) {
+                $joursApresCreation = $faker->numberBetween(1, 180);
+                $dateClotureReelle = $dateCreation->copy()->addDays($joursApresCreation);
+            }
+
+            $lead = $leadId ? DB::table('leads')->find($leadId) : null;
+            $budgetEstimatif = $lead ? ($lead->budget_estimatif ?? $faker->numberBetween(10000, 500000)) : $faker->numberBetween(10000, 500000);
+            
+            $codeOpportunite = "OPP-{$year}-" . str_pad($i + 1, 5, '0', STR_PAD_LEFT);
+            
+            $opportuniteId = DB::table('opportunites')->insertGetId([
+                'code_opportunite' => $codeOpportunite,
+                'nom_opportunite' => "Opportunité - " . ($lead ? ($lead->entreprise ?? $lead->nom_complet) : $faker->company()),
+                'lead_id' => $leadId,
+                'tiers_id' => null,
+                'type_opportunite' => $typeOpp,
+                'date_creation' => $dateCreation->format('Y-m-d H:i:s'),
+                'date_cloture_prevue' => $dateCloturePrevue->format('Y-m-d'),
+                'date_cloture_reelle' => $dateClotureReelle ? $dateClotureReelle->format('Y-m-d') : null,
+                'etape_pipeline' => $etapePipeline,
+                'probabilite' => $probabilite,
+                'budget_estimatif' => $budgetEstimatif,
+                'budget_final' => $etapePipeline === 'GAGNE' ? ($lead ? ($lead->budget_valide ?? $budgetEstimatif) : $budgetEstimatif) : null,
+                'raison_perte_id' => $etapePipeline === 'PERDU' && !empty($raisonsPertes) ? $faker->randomElement($raisonsPertes) : null,
+                'priorite' => $faker->randomElement($priorites),
+                'score_priorite' => $faker->numberBetween(0, 100),
+                'description' => $faker->optional()->paragraph(),
+                'created_at' => $dateCreation,
+                'updated_at' => $dateCreation,
+            ]);
+            
+            $opportunitesCrees[] = $opportuniteId;
+        }
+        $this->command->info('✅ ' . count($opportunitesCrees) . ' opportunités créées');
+
+        // 23. Génération des Propositions Commerciales
+        $this->command->info('📄 Création des propositions commerciales...');
+        $propositionsCrees = [];
+        
+        // Récupérer les prestations disponibles
+        $prestationsDisponibles = DB::table('prestations')->where('is_active', true)->pluck('id')->toArray();
+        if (empty($prestationsDisponibles)) {
+            $prestationsDisponibles = $prestations;
+        }
+
+        // Récupérer les modes de règlement si disponibles
+        $modesReglement = [];
+        if (Schema::hasTable('modes_reglement')) {
+            $modesReglement = DB::table('modes_reglement')->where('status', 'actif')->pluck('id')->toArray();
+        }
+
+        for ($i = 0; $i < 11; $i++) {
+            // Sélectionner une opportunité aléatoire
+            $opportuniteId = !empty($opportunitesCrees) ? $faker->randomElement($opportunitesCrees) : null;
+            $opportunite = $opportuniteId ? DB::table('opportunites')->find($opportuniteId) : null;
+            $leadId = $opportunite ? $opportunite->lead_id : null;
+            
+            // Créer la facture pro-forma
+            $dateProposition = Carbon::now()->subDays($faker->numberBetween(1, 30));
+            $montantTotal = 0;
+            
+            $factureId = DB::table('factures')->insertGetId([
+                'opportunite_id' => $opportuniteId,
+                'lead_id' => $leadId,
+                'tiers_id' => null,
+                'patient_id' => null,
+                'reception_id' => null,
+                'type' => 'proforma',
+                'status' => 'en attente', // Statut par défaut pour les propositions commerciales
+                'taux_applicable' => 'standard',
+                'date_proposition' => $dateProposition->format('Y-m-d'),
+                'duree_validite' => $faker->numberBetween(15, 60),
+                'mode_reglement_id' => !empty($modesReglement) ? $faker->randomElement($modesReglement) : null,
+                'date_expedition' => $faker->boolean(50) ? Carbon::parse($faker->dateTimeBetween($dateProposition, '+30 days'))->format('Y-m-d') : null,
+                'date_livraison' => $faker->boolean(50) ? Carbon::parse($faker->dateTimeBetween($dateProposition, '+60 days'))->format('Y-m-d') : null,
+                'taux_assurance' => $faker->numberBetween(0, 20),
+                'montant_reduction' => $faker->numberBetween(0, 50000),
+                'note_public' => $faker->optional()->sentence(),
+                'note_privee' => $faker->optional()->sentence(),
+                'titre' => 'Proposition commerciale - ' . ($opportunite ? $opportunite->nom_opportunite : 'Démo ' . ($i + 1)),
+                'montant_total' => 0, // Sera calculé après
+                'montant_a_payer' => 0,
+                'montant_paye' => 0,
+                'montant_restant' => 0,
+                'part_assureur' => 0,
+                'part_client' => 0,
+                'created_by' => $userId,
+                'created_at' => $dateProposition,
+                'updated_at' => $dateProposition,
+            ]);
+
+            // Ajouter 1 à 5 prestations par proposition
+            $nbPrestations = $faker->numberBetween(1, 5);
+            for ($j = 0; $j < $nbPrestations; $j++) {
+                $prestationId = !empty($prestationsDisponibles) ? $faker->randomElement($prestationsDisponibles) : null;
+                if (!$prestationId) continue;
+                
+                $quantity = $faker->numberBetween(1, 10);
+                $montantPrestation = $faker->numberBetween(5000, 100000);
+                $montantTotal += $montantPrestation * $quantity;
+                
+                DB::table('facture_prestations')->insert([
+                    'facture_id' => $factureId,
+                    'prestation_id' => $prestationId,
+                    'quantity' => $quantity,
+                    'montant_prestation' => $montantPrestation,
+                    'taux_applicable' => null,
+                    'contenu' => $faker->optional()->sentence(),
+                    'created_by' => $userId,
+                    'created_at' => $dateProposition,
+                    'updated_at' => $dateProposition,
+                ]);
+            }
+
+            // Mettre à jour les montants de la facture
+            $montantReduction = DB::table('factures')->where('id', $factureId)->value('montant_reduction') ?? 0;
+            $montantAPayer = $montantTotal - $montantReduction;
+            
+            DB::table('factures')->where('id', $factureId)->update([
+                'montant_total' => $montantTotal,
+                'montant_a_payer' => $montantAPayer,
+                'montant_restant' => $montantAPayer,
+                'part_client' => $montantAPayer
+            ]);
+
+            $propositionsCrees[] = $factureId;
+        }
+        $this->command->info('✅ ' . count($propositionsCrees) . ' propositions commerciales créées');
+
+        // 24. Génération des Notes pour les Leads
+        $this->command->info('📝 Création des notes pour les leads...');
+        $notesCrees = 0;
+        $titresNotes = [
+            'Premier contact établi',
+            'Intérêt confirmé',
+            'Besoin de suivi',
+            'Rendez-vous planifié',
+            'Devis envoyé',
+            'Feedback positif',
+            'Points à clarifier',
+            'Réunion productive',
+            'Informations complémentaires demandées',
+            'Client très intéressé',
+        ];
+        $contenusNotes = [
+            'Contact téléphonique très positif. Client intéressé par notre offre.',
+            'Email de confirmation envoyé. En attente de retour.',
+            'Réunion productive. Besoins bien identifiés.',
+            'Client demande des informations complémentaires sur les tarifs.',
+            'Présentation effectuée avec succès. Client satisfait.',
+            'Échange constructif avec le prospect. Prochaine étape planifiée.',
+            'Le client souhaite réfléchir avant de prendre une décision.',
+            'Bonne réception de notre proposition. Retour attendu sous peu.',
+        ];
+
+        foreach ($leadsCrees as $leadId) {
+            $nombreNotes = $faker->numberBetween(1, 4);
+            for ($i = 0; $i < $nombreNotes; $i++) {
+                DB::table('notes')->insert([
+                    'titre' => $faker->randomElement($titresNotes),
+                    'contenu' => $faker->randomElement($contenusNotes),
+                    'lead_id' => $leadId,
+                    'tiers_id' => null,
+                    'opportunite_id' => null,
+                    'created_by' => $userId,
+                    'created_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                    'updated_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                ]);
+                $notesCrees++;
+            }
+        }
+        $this->command->info('✅ ' . $notesCrees . ' notes créées');
+
+        // 25. Génération des Contacts pour les Leads
+        $this->command->info('👤 Création des contacts pour les leads...');
+        $contactsCrees = 0;
+        $prenoms = ['Jean', 'Marie', 'Pierre', 'Sophie', 'Luc', 'Emma', 'Thomas', 'Julie', 'Paul', 'Claire', 'Marc', 'Anne'];
+        $noms = ['Dupont', 'Martin', 'Bernard', 'Dubois', 'Thomas', 'Robert', 'Petit', 'Durand', 'Leroy', 'Moreau'];
+        $fonctions = ['Directeur Commercial', 'Responsable Achats', 'Chef de Projet', 'Directeur Technique', 'Responsable Marketing', 'Directeur Général'];
+
+        foreach ($leadsCrees as $leadId) {
+            $nombreContacts = $faker->numberBetween(1, 3);
+            for ($i = 0; $i < $nombreContacts; $i++) {
+                $prenom = $faker->randomElement($prenoms);
+                $nom = $faker->randomElement($noms);
+                DB::table('lead_contacts')->insert([
+                    'lead_id' => $leadId,
+                    'nom' => $nom,
+                    'prenom' => $prenom,
+                    'email' => strtolower($prenom . '.' . $nom . '@contact-lead' . $leadId . '.com'),
+                    'telephone' => '+33' . $faker->numberBetween(600000000, 699999999),
+                    'fonction' => $faker->randomElement($fonctions),
+                    'principal' => $i === 0, // Premier contact = principal
+                    'created_by' => $userId,
+                    'created_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                    'updated_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                ]);
+                $contactsCrees++;
+            }
+        }
+        $this->command->info('✅ ' . $contactsCrees . ' contacts créés');
+
+        // 26. Génération des Activités CRM pour les Leads
+        $this->command->info('📅 Création des activités CRM pour les leads...');
+        $activitesCrees = 0;
+        $statutsActivites = ['PLANIFIE', 'EN_COURS', 'TERMINE', 'ANNULE'];
+        $prioritesActivites = ['BASSE', 'NORMALE', 'HAUTE', 'URGENTE'];
+        $lieux = ['Bureau client', 'Nos locaux', 'Visioconférence', 'Téléphone', 'En ligne'];
+
+        foreach ($leadsCrees as $leadId) {
+            $nombreActivites = $faker->numberBetween(1, 3);
+            for ($i = 0; $i < $nombreActivites; $i++) {
+                $dateDebut = Carbon::now()->addDays($faker->numberBetween(-15, 15))->setTime($faker->numberBetween(8, 17), 0);
+                $dateFin = $dateDebut->copy()->addHours($faker->numberBetween(1, 3));
+                $statut = $faker->randomElement($statutsActivites);
+
+                DB::table('activite_crm')->insert([
+                    'lead_id' => $leadId,
+                    'tiers_id' => null,
+                    'opportunite_id' => null,
+                    'type_activites_tiers_id' => !empty($typesActivites) ? $faker->randomElement($typesActivites) : null,
+                    'titre' => 'Activité commerciale - Lead #' . $leadId,
+                    'description' => 'Activité planifiée dans le cadre du suivi commercial',
+                    'statut' => $statut,
+                    'priorite' => $faker->randomElement($prioritesActivites),
+                    'date_debut' => $dateDebut,
+                    'date_fin' => $statut === 'TERMINE' ? $dateFin : null,
+                    'date_echeance' => $dateDebut->copy()->addDays(1),
+                    'lieu' => $faker->randomElement($lieux),
+                    'created_by' => $userId,
+                    'created_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                    'updated_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                ]);
+                $activitesCrees++;
+            }
+        }
+        $this->command->info('✅ ' . $activitesCrees . ' activités CRM créées');
+
+        // 27. Génération des Relances pour les Leads
+        $this->command->info('🔔 Création des relances pour les leads...');
+        $relancesCrees = 0;
+        $prioritesRelances = ['BASSE', 'NORMALE', 'HAUTE', 'URGENTE'];
+        $statutsRelances = ['PLANIFIE', 'REALISE', 'REPORTE', 'ANNULE'];
+        $canaux = ['TEL', 'EMAIL', 'SMS', 'COURRIER', 'VISITE'];
+
+        foreach ($leadsCrees as $leadId) {
+            $nombreRelances = $faker->numberBetween(1, 2);
+            for ($i = 0; $i < $nombreRelances; $i++) {
+                $datePrevue = Carbon::now()->addDays($faker->numberBetween(-10, 20));
+                $statut = $faker->randomElement($statutsRelances);
+
+                DB::table('suivi_relances_tiers')->insert([
+                    'tiers_id' => null, // Peut être null si lié à un lead
+                    'lead_id' => $leadId,
+                    'opportunite_id' => null,
+                    'objet_relance_id' => !empty($objetsRelances) ? $faker->randomElement($objetsRelances) : null,
+                    'priorite' => $faker->randomElement($prioritesRelances),
+                    'statut' => $statut,
+                    'date_prevue' => $datePrevue,
+                    'date_realisee' => $statut === 'REALISE' ? $datePrevue : null,
+                    'prochaine_relance' => $statut === 'REALISE' ? $datePrevue->copy()->addDays(7) : null,
+                    'canal_communication' => $faker->randomElement($canaux),
+                    'contenu_echange' => $faker->optional()->sentence(),
+                    'resultat_obtenu' => $statut === 'REALISE' ? $faker->optional()->sentence() : null,
+                    'actions_suivre' => $faker->optional()->sentence(),
+                    'created_by' => $userId,
+                    'created_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                    'updated_at' => Carbon::now()->subDays($faker->numberBetween(1, 30)),
+                ]);
+                $relancesCrees++;
+            }
+        }
+        $this->command->info('✅ ' . $relancesCrees . ' relances créées');
+
         $this->command->info('');
         $this->command->info('🎉 ============================================');
         $this->command->info('🎉 SEEDING TERMINÉ AVEC SUCCÈS !');
@@ -656,6 +1053,13 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('   • ' . count($objetsRelances) . ' objets de relance');
         $this->command->info('   • ' . count($raisonsPertes) . ' raisons de perte');
         $this->command->info('   • ' . count($raisonsGains) . ' raisons de gain');
+        $this->command->info('   • ' . count($leadsCrees) . ' leads');
+        $this->command->info('   • ' . count($opportunitesCrees) . ' opportunités');
+        $this->command->info('   • ' . count($propositionsCrees) . ' propositions commerciales');
+        $this->command->info('   • ' . $notesCrees . ' notes pour les leads');
+        $this->command->info('   • ' . $contactsCrees . ' contacts pour les leads');
+        $this->command->info('   • ' . $activitesCrees . ' activités CRM pour les leads');
+        $this->command->info('   • ' . $relancesCrees . ' relances pour les leads');
         $this->command->info('');
     }
 }

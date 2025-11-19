@@ -43,6 +43,13 @@ class DemoEntrepriseCommand extends Command
         $this->info('   • 10 articles');
         $this->info('   • 10 services');
         $this->info('   • 10 tarifications');
+        $this->info('   • 20 leads');
+        $this->info('   • 30 opportunités');
+        $this->info('   • 11 propositions commerciales');
+        $this->info('   • Notes pour les leads (1-4 par lead)');
+        $this->info('   • Contacts pour les leads (1-3 par lead)');
+        $this->info('   • Activités CRM pour les leads (1-3 par lead)');
+        $this->info('   • Relances pour les leads (1-2 par lead)');
         $this->info('');
 
         // Vérifier si l'option --force est passée
