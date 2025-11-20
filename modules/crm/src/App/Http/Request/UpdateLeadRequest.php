@@ -49,10 +49,16 @@ class UpdateLeadRequest extends FormRequest
     {
         $leadId = $this->route('id');
         
+        // Permettre une mise à jour partielle : l'email est requis seulement si présent dans la requête
+        // Si seulement equipe_id est fourni, l'email n'est pas requis
+        $emailRule = $this->has('email') 
+            ? 'required|email|unique:leads,email,' . $leadId
+            : 'nullable|email|unique:leads,email,' . $leadId;
+        
         return [
             'nom_complet' => 'nullable|string|max:255',
             'entreprise' => 'nullable|string|max:255',
-            'email' => 'required|email|unique:leads,email,' . $leadId,
+            'email' => $emailRule,
             'telephone' => 'nullable|string|max:20',
             'fonction' => 'nullable|string|max:255',
             'source_leads_id' => 'nullable|exists:source_leads,id',
@@ -68,6 +74,7 @@ class UpdateLeadRequest extends FormRequest
             'date_derniere_interaction' => 'nullable|date',
             'agent_ids' => 'nullable|array',
             'agent_ids.*' => 'exists:agents,id',
+            'equipe_id' => 'nullable|exists:equipes,id',
         ];
     }
 

@@ -7,6 +7,7 @@ use Asnec\Crm\App\Interfaces\LeadInterface;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\LeadAgent;
 use Asnec\Crm\App\Models\HistoriqueLead;
+use Asnec\Crm\App\Models\Equipe;
 use Asnec\Facades\ASNEC;
 use App\Models\Agent;
 use Illuminate\Support\Str;
@@ -206,6 +207,7 @@ class LeadService implements LeadInterface
         $lead = Lead::with([
             'sourceLead:id,name',
             'secteurActivite:id,name',
+            'equipe:id,nom,type',
             'agents' => function ($query) {
                 $query->with('personne:id,nom,prenom');
             },
@@ -309,8 +311,12 @@ class LeadService implements LeadInterface
         $oldValues = $lead->only([
             'nom_complet', 'entreprise', 'email', 'telephone', 'fonction',
             'etat_lead', 'interet', 'taille', 'score', 'source_leads_id',
-            'secteur_activite_id', 'note_interne', 'raison_perte_id'
+            'secteur_activite_id', 'note_interne', 'raison_perte_id', 'equipe_id'
         ]);
+        
+        // Sauvegarder l'ancienne équipe pour l'historique
+        $oldEquipe = $lead->equipe;
+        $oldEquipeName = $oldEquipe ? $oldEquipe->nom : null;
         
         // Si l'état devient PERDU et raison_perte_id est fourni, l'assigner
         // (la valeur est déjà dans $data, pas besoin de réassigner)
@@ -335,9 +341,51 @@ class LeadService implements LeadInterface
             }
         }
 
-        // Créer l'historique avec les changements
+        // Gérer l'historique pour l'équipe
+        if (isset($data['equipe_id'])) {
+            $newEquipeId = $data['equipe_id'];
+            $oldEquipeId = $oldValues['equipe_id'] ?? null;
+            
+            if ($oldEquipeId !== null && $newEquipeId === null) {
+                // Équipe retirée
+                HistoriqueLead::log(
+                    $id,
+                    'equipe_removed',
+                    "Équipe retirée : {$oldEquipeName}",
+                    [
+                        'equipe_id' => $oldEquipeId,
+                        'equipe_name' => $oldEquipeName
+                    ]
+                );
+            } elseif ($oldEquipeId !== $newEquipeId && $newEquipeId !== null) {
+                // Équipe changée
+                $newEquipe = Equipe::find($newEquipeId);
+                $newEquipeName = $newEquipe ? $newEquipe->nom : 'Équipe inconnue';
+                
+                $description = $oldEquipeId === null 
+                    ? "Équipe assignée : {$newEquipeName}"
+                    : "Équipe changée de {$oldEquipeName} à {$newEquipeName}";
+                
+                HistoriqueLead::log(
+                    $id,
+                    'equipe_changed',
+                    $description,
+                    [
+                        'old_equipe_id' => $oldEquipeId,
+                        'old_equipe_name' => $oldEquipeName,
+                        'new_equipe_id' => $newEquipeId,
+                        'new_equipe_name' => $newEquipeName
+                    ]
+                );
+            }
+        }
+
+        // Créer l'historique avec les changements (sauf equipe_id qui est géré séparément)
         $changes = [];
         foreach ($data as $key => $newValue) {
+            if ($key === 'equipe_id') {
+                continue; // Déjà géré ci-dessus
+            }
             if (isset($oldValues[$key]) && $oldValues[$key] != $newValue) {
                 $changes[$key] = [
                     'old' => $oldValues[$key],
@@ -365,6 +413,7 @@ class LeadService implements LeadInterface
         return $lead->fresh([
             'sourceLead',
             'secteurActivite',
+            'equipe',
             'agents',
             'leadsAgents.agent',
             'created_by',

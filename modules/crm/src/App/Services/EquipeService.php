@@ -37,14 +37,14 @@ class EquipeService implements EquipeInterface
     {
         DB::beginTransaction();
         try {
-            $user = $this->getAuthUser();
+            $userId = $this->getAuthenticatedUserId();
 
             $equipe = Equipe::create([
                 'nom' => $data['nom'],
                 'type' => $data['type'],
                 'description' => $data['description'] ?? null,
                 'actif' => $data['actif'] ?? true,
-                'created_by' => $user->id,
+                'created_by' => $userId,
             ]);
 
             // Attacher les agents si fournis
@@ -64,7 +64,7 @@ class EquipeService implements EquipeInterface
     {
         DB::beginTransaction();
         try {
-            $user = $this->getAuthUser();
+            $userId = $this->getAuthenticatedUserId();
             $equipe = Equipe::findOrFail($id);
 
             $equipe->update([
@@ -72,7 +72,7 @@ class EquipeService implements EquipeInterface
                 'type' => $data['type'] ?? $equipe->type,
                 'description' => $data['description'] ?? $equipe->description,
                 'actif' => $data['actif'] ?? $equipe->actif,
-                'updated_by' => $user->id,
+                'updated_by' => $userId,
             ]);
 
             // Mettre à jour les agents si fournis
@@ -91,10 +91,10 @@ class EquipeService implements EquipeInterface
 
     public function deleteEquipe(int $id)
     {
-        $user = $this->getAuthUser();
+        $userId = $this->getAuthenticatedUserId();
         $equipe = Equipe::findOrFail($id);
 
-        $equipe->update(['deleted_by' => $user->id]);
+        $equipe->update(['deleted_by' => $userId]);
         $equipe->delete();
 
         return $equipe;

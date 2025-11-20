@@ -98,6 +98,7 @@ class LeadController extends ApiResponse
             // (même si elles devraient déjà être dans toArray())
             $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
             $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
+            $leadArray['equipe'] = $lead->equipe ? $lead->equipe->toArray() : null;
             
             return $this->sendSuccessResponse("Lead trouvé", $leadArray);
         } catch (Exception $e) {
@@ -137,7 +138,16 @@ class LeadController extends ApiResponse
             }
 
             $lead = $this->leadService->updateLead($request->validated(), $id);
-            return $this->sendSuccessResponse("Lead mis à jour avec succès", $lead, 200);
+            
+            // Convertir le lead en array avec toutes les relations
+            $leadArray = $lead->toArray();
+            
+            // S'assurer explicitement que les relations sont présentes
+            $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
+            $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
+            $leadArray['equipe'] = $lead->equipe ? $lead->equipe->toArray() : null;
+            
+            return $this->sendSuccessResponse("Lead mis à jour avec succès", $leadArray, 200);
         } catch (Exception $e) {
             Log::error("LeadController::updateLead - Erreur", [
                 'error' => $e->getMessage(),

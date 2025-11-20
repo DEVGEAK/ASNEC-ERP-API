@@ -15,7 +15,7 @@ trait AuthUserTrait
     {
         return Auth::user()?->agent?->getIdStructureAgent();
     }
-
+    
     //GET Agent ID
     public function getAgentId()
     {
