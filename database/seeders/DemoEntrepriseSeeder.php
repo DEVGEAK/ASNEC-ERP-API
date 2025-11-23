@@ -6,7 +6,10 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Asnec\Crm\App\Models\CategorieOpportunite;
+use Asnec\Facades\ASNEC;
 
 class DemoEntrepriseSeeder extends Seeder
 {
@@ -74,7 +77,19 @@ class DemoEntrepriseSeeder extends Seeder
             }
             
             DB::table('opportunites')->where('code_opportunite', 'LIKE', 'OPP-%')->where('nom_opportunite', 'LIKE', 'Opportunité -%')->delete();
+            DB::table('categorie_opportunite')->whereIn('name', [
+                'Nouveau client', 'Upsell', 'Renouvellement', 'Cross-sell',
+                'Partenaire stratégique', 'Projet pilote', 'Extension de contrat',
+                'Migration', 'Formation', 'Support technique'
+            ])->delete();
             DB::table('leads')->where('code_lead_sys', 'LIKE', 'LED%')->where('email', 'LIKE', 'demo_lead_%@example.com')->delete();
+            
+            // Nettoyage des pays et villes de démonstration
+            $paysDemoIds = DB::table('pays')->where('code_pays_sys', 'LIKE', 'PAYS-DEMO%')->pluck('id')->toArray();
+            if (!empty($paysDemoIds)) {
+                DB::table('villes')->whereIn('pays_id', $paysDemoIds)->delete();
+            }
+            DB::table('pays')->where('code_pays_sys', 'LIKE', 'PAYS-DEMO%')->delete();
 
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
         } catch (\Exception $e) {
@@ -184,7 +199,144 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($typesTaxes) . ' types de taxe créés');
 
-        // 4. Créer les secteurs d'activité et statuts juridiques nécessaires
+        // 4. Créer les pays et villes
+        $this->command->info('🌍 Création des pays et villes...');
+        $paysCrees = [];
+        $villesCrees = [];
+        $indexPays = 0;
+        
+        // Pays Europe/Canada (10 pays, 10 villes chacun)
+        $paysDataEurope = [
+            ['name' => 'France', 'code' => 'FR'],
+            ['name' => 'Belgique', 'code' => 'BE'],
+            ['name' => 'Suisse', 'code' => 'CH'],
+            ['name' => 'Canada', 'code' => 'CA'],
+            ['name' => 'Luxembourg', 'code' => 'LU'],
+            ['name' => 'Allemagne', 'code' => 'DE'],
+            ['name' => 'Espagne', 'code' => 'ES'],
+            ['name' => 'Italie', 'code' => 'IT'],
+            ['name' => 'Portugal', 'code' => 'PT'],
+            ['name' => 'Pays-Bas', 'code' => 'NL'],
+        ];
+        
+        $villesParPaysEurope = [
+            'FR' => ['Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice', 'Nantes', 'Strasbourg', 'Montpellier', 'Bordeaux', 'Lille'],
+            'BE' => ['Bruxelles', 'Anvers', 'Gand', 'Charleroi', 'Liège', 'Bruges', 'Namur', 'Louvain', 'Mons', 'Ostende'],
+            'CH' => ['Genève', 'Zurich', 'Bâle', 'Berne', 'Lausanne', 'Lucerne', 'Saint-Gall', 'Lugano', 'Bienne', 'Thoune'],
+            'CA' => ['Toronto', 'Montréal', 'Vancouver', 'Calgary', 'Ottawa', 'Edmonton', 'Winnipeg', 'Québec', 'Hamilton', 'Kitchener'],
+            'LU' => ['Luxembourg', 'Esch-sur-Alzette', 'Differdange', 'Dudelange', 'Pétange', 'Ettelbruck', 'Diekirch', 'Wiltz', 'Grevenmacher', 'Remich'],
+            'DE' => ['Berlin', 'Munich', 'Hambourg', 'Cologne', 'Francfort', 'Stuttgart', 'Düsseldorf', 'Dortmund', 'Essen', 'Leipzig'],
+            'ES' => ['Madrid', 'Barcelone', 'Valence', 'Séville', 'Saragosse', 'Malaga', 'Murcie', 'Palma', 'Las Palmas', 'Bilbao'],
+            'IT' => ['Rome', 'Milan', 'Naples', 'Turin', 'Palerme', 'Gênes', 'Bologne', 'Florence', 'Bari', 'Catane'],
+            'PT' => ['Lisbonne', 'Porto', 'Amadora', 'Braga', 'Setúbal', 'Coimbra', 'Queluz', 'Funchal', 'Cacém', 'Vila Nova de Gaia'],
+            'NL' => ['Amsterdam', 'Rotterdam', 'La Haye', 'Utrecht', 'Eindhoven', 'Groningue', 'Tilburg', 'Almere', 'Breda', 'Nimègue'],
+        ];
+        
+        // Pays d'Afrique (10 pays, 10 villes chacun)
+        $paysDataAfrique = [
+            ['name' => 'Sénégal', 'code' => 'SN'],
+            ['name' => 'Côte d\'Ivoire', 'code' => 'CI'],
+            ['name' => 'Cameroun', 'code' => 'CM'],
+            ['name' => 'Maroc', 'code' => 'MA'],
+            ['name' => 'Tunisie', 'code' => 'TN'],
+            ['name' => 'Algérie', 'code' => 'DZ'],
+            ['name' => 'Mali', 'code' => 'ML'],
+            ['name' => 'Burkina Faso', 'code' => 'BF'],
+            ['name' => 'Gabon', 'code' => 'GA'],
+            ['name' => 'Congo', 'code' => 'CG'],
+        ];
+        
+        $villesParPaysAfrique = [
+            'SN' => ['Dakar', 'Thiès', 'Saint-Louis', 'Kaolack', 'Ziguinchor', 'Louga', 'Tambacounda', 'Kolda', 'Matam', 'Richard Toll'],
+            'CI' => ['Abidjan', 'Bouaké', 'Daloa', 'Yamoussoukro', 'San-Pédro', 'Korhogo', 'Man', 'Gagnoa', 'Abengourou', 'Divo'],
+            'CM' => ['Douala', 'Yaoundé', 'Garoua', 'Bafoussam', 'Bamenda', 'Maroua', 'Buea', 'Kribi', 'Limbe', 'Ebolowa'],
+            'MA' => ['Casablanca', 'Rabat', 'Fès', 'Marrakech', 'Tanger', 'Agadir', 'Meknès', 'Oujda', 'Kenitra', 'Tétouan'],
+            'TN' => ['Tunis', 'Sfax', 'Sousse', 'Kairouan', 'Bizerte', 'Gabès', 'Ariana', 'Gafsa', 'Monastir', 'Ben Arous'],
+            'DZ' => ['Alger', 'Oran', 'Constantine', 'Annaba', 'Blida', 'Batna', 'Djelfa', 'Sétif', 'Sidi Bel Abbès', 'Tlemcen'],
+            'ML' => ['Bamako', 'Sikasso', 'Mopti', 'Koutiala', 'Kayes', 'Ségou', 'Gao', 'Kidal', 'Tombouctou', 'Koulikoro'],
+            'BF' => ['Ouagadougou', 'Bobo-Dioulasso', 'Koudougou', 'Ouahigouya', 'Banfora', 'Dédougou', 'Kaya', 'Tenkodogo', 'Fada N\'gourma', 'Dori'],
+            'GA' => ['Libreville', 'Port-Gentil', 'Franceville', 'Oyem', 'Moanda', 'Mouila', 'Tchibanga', 'Koulamoutou', 'Lambaréné', 'Gamba'],
+            'CG' => ['Brazzaville', 'Pointe-Noire', 'Dolisie', 'Nkayi', 'Ouesso', 'Owando', 'Loandjili', 'Madingou', 'Gamboma', 'Impfondo'],
+        ];
+        
+        // Pays d'Amérique (10 pays, 20 villes/états chacun)
+        $paysDataAmerique = [
+            ['name' => 'États-Unis', 'code' => 'US'],
+            ['name' => 'Brésil', 'code' => 'BR'],
+            ['name' => 'Mexique', 'code' => 'MX'],
+            ['name' => 'Argentine', 'code' => 'AR'],
+            ['name' => 'Colombie', 'code' => 'CO'],
+            ['name' => 'Chili', 'code' => 'CL'],
+            ['name' => 'Pérou', 'code' => 'PE'],
+            ['name' => 'Venezuela', 'code' => 'VE'],
+            ['name' => 'Équateur', 'code' => 'EC'],
+            ['name' => 'Guatemala', 'code' => 'GT'],
+        ];
+        
+        $villesParPaysAmerique = [
+            'US' => ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'San Jose', 'Austin', 'Jacksonville', 'Fort Worth', 'Columbus', 'Charlotte', 'San Francisco', 'Indianapolis', 'Seattle', 'Denver', 'Washington'],
+            'BR' => ['São Paulo', 'Rio de Janeiro', 'Brasília', 'Salvador', 'Fortaleza', 'Belo Horizonte', 'Manaus', 'Curitiba', 'Recife', 'Porto Alegre', 'Belém', 'Goiânia', 'Guarulhos', 'Campinas', 'São Luís', 'São Gonçalo', 'Maceió', 'Duque de Caxias', 'Natal', 'Teresina'],
+            'MX' => ['Mexico', 'Guadalajara', 'Monterrey', 'Puebla', 'Tijuana', 'León', 'Juárez', 'Torreón', 'Querétaro', 'San Luis Potosí', 'Mérida', 'Mexicali', 'Aguascalientes', 'Tampico', 'Culiacán', 'Acapulco', 'Chihuahua', 'Morelia', 'Saltillo', 'Hermosillo'],
+            'AR' => ['Buenos Aires', 'Córdoba', 'Rosario', 'Mendoza', 'Tucumán', 'La Plata', 'Mar del Plata', 'Salta', 'Santa Fe', 'San Juan', 'Resistencia', 'Santiago del Estero', 'Corrientes', 'Posadas', 'San Salvador de Jujuy', 'Bahía Blanca', 'Paraná', 'Neuquén', 'Formosa', 'La Rioja'],
+            'CO' => ['Bogotá', 'Medellín', 'Cali', 'Barranquilla', 'Cartagena', 'Cúcuta', 'Soledad', 'Ibagué', 'Bucaramanga', 'Santa Marta', 'Pereira', 'Valledupar', 'Bello', 'Pasto', 'Manizales', 'Neiva', 'Armenia', 'Villavicencio', 'Sincelejo', 'Montería'],
+            'CL' => ['Santiago', 'Valparaíso', 'Concepción', 'La Serena', 'Antofagasta', 'Temuco', 'Rancagua', 'Talca', 'Arica', 'Iquique', 'Puerto Montt', 'Los Ángeles', 'Chillán', 'Calama', 'Copiapó', 'Valdivia', 'Osorno', 'Curicó', 'Quillota', 'San Antonio'],
+            'PE' => ['Lima', 'Arequipa', 'Trujillo', 'Chiclayo', 'Piura', 'Iquitos', 'Cusco', 'Huancayo', 'Chimbote', 'Pucallpa', 'Tacna', 'Ica', 'Juliaca', 'Sullana', 'Cajamarca', 'Chincha Alta', 'Ayacucho', 'Huánuco', 'Tarapoto', 'Puno'],
+            'VE' => ['Caracas', 'Maracaibo', 'Valencia', 'Barquisimeto', 'Maracay', 'Ciudad Guayana', 'Barcelona', 'Maturín', 'Puerto La Cruz', 'Petare', 'Barinas', 'San Cristóbal', 'Ciudad Bolívar', 'Mérida', 'Cumaná', 'Cabimas', 'Punto Fijo', 'Guanare', 'Carúpano', 'Acarigua'],
+            'EC' => ['Quito', 'Guayaquil', 'Cuenca', 'Santo Domingo', 'Machala', 'Durán', 'Manta', 'Portoviejo', 'Ambato', 'Riobamba', 'Loja', 'Quevedo', 'Milagro', 'Ibarra', 'Esmeraldas', 'Babahoyo', 'Tulcán', 'Latacunga', 'Azogues', 'Tena'],
+            'GT' => ['Guatemala', 'Mixco', 'Villa Nueva', 'Quetzaltenango', 'Escuintla', 'San Juan Sacatepéquez', 'Villa Canales', 'Chinautla', 'Amatitlán', 'Chimaltenango', 'Chichicastenango', 'Antigua Guatemala', 'Cobán', 'Jutiapa', 'Huehuetenango', 'Totonicapán', 'Retalhuleu', 'Mazatenango', 'Sololá', 'San Pedro Sacatepéquez'],
+        ];
+        
+        // Fonction pour créer un pays et ses villes
+        $creerPaysEtVilles = function($paysData, $villesParPays, $nbVillesParPays = 10) use (&$indexPays, &$paysCrees, &$villesCrees, $userId) {
+            foreach ($paysData as $pays) {
+                $paysId = DB::table('pays')->insertGetId([
+                    'code_pays_sys' => 'PAYS-DEMO' . str_pad($indexPays + 1, 6, '0', STR_PAD_LEFT),
+                    'code_pays' => $pays['code'],
+                    'name' => $pays['name'],
+                    'slug' => Str::slug($pays['name']),
+                    'description' => 'Pays de démonstration - ' . $pays['name'],
+                    'status' => true,
+                    'created_by' => $userId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $paysCrees[] = $paysId;
+                
+                // Créer les villes pour ce pays
+                $villes = $villesParPays[$pays['code']] ?? [];
+                foreach ($villes as $villeIndex => $villeName) {
+                    $villeId = DB::table('villes')->insertGetId([
+                        'code_ville_sys' => 'VILLE-DEMO' . str_pad($indexPays + 1, 6, '0', STR_PAD_LEFT) . '-' . str_pad($villeIndex + 1, 3, '0', STR_PAD_LEFT),
+                        'code_ville' => 'VIL-' . str_pad($indexPays + 1, 3, '0', STR_PAD_LEFT) . '-' . str_pad($villeIndex + 1, 3, '0', STR_PAD_LEFT),
+                        'name' => $villeName,
+                        'slug' => Str::slug($villeName),
+                        'pays_id' => $paysId,
+                        'status' => true,
+                        'created_by' => $userId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $villesCrees[] = $villeId;
+                }
+                $indexPays++;
+            }
+        };
+        
+        // Créer les pays Europe/Canada (10 pays, 10 villes)
+        $this->command->info('  🌍 Europe/Canada : 10 pays avec 10 villes chacun...');
+        $creerPaysEtVilles($paysDataEurope, $villesParPaysEurope, 10);
+        
+        // Créer les pays d'Afrique (10 pays, 10 villes)
+        $this->command->info('  🌍 Afrique : 10 pays avec 10 villes chacun...');
+        $creerPaysEtVilles($paysDataAfrique, $villesParPaysAfrique, 10);
+        
+        // Créer les pays d'Amérique (10 pays, 20 villes/états)
+        $this->command->info('  🌍 Amérique : 10 pays avec 20 villes/états chacun...');
+        $creerPaysEtVilles($paysDataAmerique, $villesParPaysAmerique, 20);
+        
+        $this->command->info('✅ ' . count($paysCrees) . ' pays créés avec ' . count($villesCrees) . ' villes');
+
+        // 5. Créer les secteurs d'activité et statuts juridiques nécessaires
         $this->command->info('🏢 Création des référentiels entreprise...');
 
         // Secteurs d'activité
@@ -225,7 +377,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ Référentiels entreprise créés');
 
-        // 5. Entreprises
+        // 6. Entreprises
         $this->command->info('🏭 Création des entreprises...');
         $entreprises = [];
         $entreprisesData = [
@@ -263,7 +415,7 @@ class DemoEntrepriseSeeder extends Seeder
             ]);
             $entreprises[] = $entrepriseId;
 
-            // 6. Créer les taxes pour chaque entreprise
+            // 7. Créer les taxes pour chaque entreprise
             foreach (array_slice($typesTaxes, 0, 3) as $typeTaxeId) {
                 DB::table('taxes')->insert([
                     'entreprise_id' => $entrepriseId,
@@ -286,7 +438,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($entreprises) . ' entreprises créées avec leurs taxes');
 
-        // 7. Créer les catégories de prestations
+        // 8. Créer les catégories de prestations
         $this->command->info('📦 Création des catégories de prestations...');
         $categoriesPrestations = [];
         $catPrestData = [
@@ -314,7 +466,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($categoriesPrestations) . ' catégories de prestations disponibles');
 
-        // 8. Créer les prestations
+        // 9. Créer les prestations
         $this->command->info('🎯 Création des prestations...');
         $prestations = [];
         $prestationsData = [
@@ -342,7 +494,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($prestations) . ' prestations créées');
 
-        // 9. Articles
+        // 10. Articles
         $this->command->info('📦 Création des articles...');
         $articlesData = [
             ['designation' => 'Seringue 5ml', 'code' => 'ART-001', 'stock_min' => 100],
@@ -379,7 +531,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($articlesData) . ' articles créés');
 
-        // 10. Services
+        // 11. Services
         $this->command->info('🛠️ Création des services...');
         $servicesData = [
             'Consultation spécialisée cardiologie',
@@ -413,7 +565,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($servicesData) . ' services créés');
 
-        // 11. Versions de Tarification
+        // 12. Versions de Tarification
         $this->command->info('💵 Création des versions de tarification...');
         $versionTarif = DB::table('version_tarifications')->insertGetId([
             'version' => 'V1.0-2024',
@@ -424,7 +576,7 @@ class DemoEntrepriseSeeder extends Seeder
         ]);
         $this->command->info('✅ Version de tarification créée');
 
-        // 12. Tarifications
+        // 13. Tarifications
         $this->command->info('💰 Création des tarifications...');
         $tarifications = [];
         for ($i = 0; $i < 10; $i++) {
@@ -438,7 +590,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($tarifications) . ' tarifications créées');
 
-        // 13. Lier les tarifications aux prestations
+        // 14. Lier les tarifications aux prestations
         $this->command->info('🔗 Liaison des tarifications aux prestations...');
         foreach ($prestations as $prestationId) {
             $tarifId = $tarifications[array_rand($tarifications)];
@@ -454,7 +606,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ Tarifications liées aux prestations');
 
-        // 14. Sources de leads
+        // 15. Sources de leads
         $this->command->info('🎯 Création des sources de leads...');
         $sourcesLeads = [];
         $sourcesData = [
@@ -484,7 +636,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($sourcesLeads) . ' sources de leads créées');
 
-        // 15. Types d'activité
+        // 16. Types d'activité
         $this->command->info('📅 Création des types d\'activité...');
         $typesActivites = [];
         $activitesData = [
@@ -514,7 +666,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($typesActivites) . ' types d\'activité créés');
 
-        // 16. Types de note
+        // 17. Types de note
         $this->command->info('📝 Création des types de note...');
         $typesNotes = [];
         $notesData = [
@@ -544,7 +696,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($typesNotes) . ' types de note créés');
 
-        // 17. Types de relance
+        // 18. Types de relance
         $this->command->info('🔔 Création des types de relance...');
         $typesRelances = [];
         $relancesData = [
@@ -574,7 +726,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($typesRelances) . ' types de relance créés');
 
-        // 18. Objets de relance
+        // 19. Objets de relance
         $this->command->info('📋 Création des objets de relance...');
         $objetsRelances = [];
         $objetsData = [
@@ -601,7 +753,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($objetsRelances) . ' objets de relance créés');
 
-        // 19. Raisons de perte
+        // 20. Raisons de perte
         $this->command->info('❌ Création des raisons de perte...');
         $raisonsPertes = [];
         $pertesData = [
@@ -628,7 +780,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($raisonsPertes) . ' raisons de perte créées');
 
-        // 20. Raisons de gain
+        // 21. Raisons de gain
         $this->command->info('✅ Création des raisons de gain...');
         $raisonsGains = [];
         $gainsData = [
@@ -655,7 +807,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($raisonsGains) . ' raisons de gain créées');
 
-        // 21. Génération des Leads
+        // 22. Génération des Leads
         $this->command->info('👥 Création des leads...');
         $leadsCrees = [];
         $faker = \Faker\Factory::create('fr_FR');
@@ -731,10 +883,35 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($leadsCrees) . ' leads créés');
 
-        // 22. Génération des Opportunités
+        // 22.5. Génération des Catégories d'Opportunité
+        $this->command->info('🏷️  Création des catégories d\'opportunité...');
+        $categoriesOpportunite = [];
+        $nomsCategories = [
+            'Nouveau client',
+            'Upsell',
+            'Renouvellement',
+            'Cross-sell',
+            'Partenaire stratégique',
+            'Projet pilote',
+            'Extension de contrat',
+            'Migration',
+            'Formation',
+            'Support technique'
+        ];
+        
+        foreach ($nomsCategories as $nom) {
+            $categorie = CategorieOpportunite::create([
+                'name' => $nom,
+                'description' => $faker->optional()->sentence(),
+                'actif' => true,
+            ]);
+            $categoriesOpportunite[] = $categorie->id;
+        }
+        $this->command->info('✅ ' . count($categoriesOpportunite) . ' catégories d\'opportunité créées');
+
+        // 23. Génération des Opportunités
         $this->command->info('🎯 Création des opportunités...');
         $opportunitesCrees = [];
-        $typesOpportunites = ['Nouveau client', 'Upsell', 'Renouvellement', 'Cross-sell'];
         $etapesPipeline = ['QUALIFIE', 'PROPOSITION', 'GAGNE', 'PERDU', 'STANDBY'];
         $priorites = ['Critique', 'Haute', 'Moyenne', 'Basse'];
         $year = now()->year;
@@ -742,7 +919,7 @@ class DemoEntrepriseSeeder extends Seeder
         for ($i = 0; $i < 30; $i++) {
             $leadId = $faker->boolean(70) && !empty($leadsCrees) ? $faker->randomElement($leadsCrees) : null;
             $etapePipeline = $faker->randomElement($etapesPipeline);
-            $typeOpp = $faker->randomElement($typesOpportunites);
+            $categorieOppId = !empty($categoriesOpportunite) ? $faker->randomElement($categoriesOpportunite) : null;
             
             $probabilite = match($etapePipeline) {
                 'QUALIFIE' => 25,
@@ -773,7 +950,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'nom_opportunite' => "Opportunité - " . ($lead ? ($lead->entreprise ?? $lead->nom_complet) : $faker->company()),
                 'lead_id' => $leadId,
                 'tiers_id' => null,
-                'type_opportunite' => $typeOpp,
+                'categorie_opportunite_id' => $categorieOppId,
                 'date_creation' => $dateCreation->format('Y-m-d H:i:s'),
                 'date_cloture_prevue' => $dateCloturePrevue->format('Y-m-d'),
                 'date_cloture_reelle' => $dateClotureReelle ? $dateClotureReelle->format('Y-m-d') : null,
@@ -793,7 +970,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($opportunitesCrees) . ' opportunités créées');
 
-        // 23. Génération des Propositions Commerciales
+        // 24. Génération des Propositions Commerciales
         $this->command->info('📄 Création des propositions commerciales...');
         $propositionsCrees = [];
         
@@ -887,7 +1064,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($propositionsCrees) . ' propositions commerciales créées');
 
-        // 24. Génération des Notes pour les Leads
+        // 25. Génération des Notes pour les Leads
         $this->command->info('📝 Création des notes pour les leads...');
         $notesCrees = 0;
         $titresNotes = [
@@ -931,7 +1108,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . $notesCrees . ' notes créées');
 
-        // 25. Génération des Contacts pour les Leads
+        // 26. Génération des Contacts pour les Leads
         $this->command->info('👤 Création des contacts pour les leads...');
         $contactsCrees = 0;
         $prenoms = ['Jean', 'Marie', 'Pierre', 'Sophie', 'Luc', 'Emma', 'Thomas', 'Julie', 'Paul', 'Claire', 'Marc', 'Anne'];
@@ -960,7 +1137,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . $contactsCrees . ' contacts créés');
 
-        // 26. Génération des Activités CRM pour les Leads
+        // 27. Génération des Activités CRM pour les Leads
         $this->command->info('📅 Création des activités CRM pour les leads...');
         $activitesCrees = 0;
         $statutsActivites = ['PLANIFIE', 'EN_COURS', 'TERMINE', 'ANNULE'];
@@ -996,7 +1173,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . $activitesCrees . ' activités CRM créées');
 
-        // 27. Génération des Relances pour les Leads
+        // 28. Génération des Relances pour les Leads
         $this->command->info('🔔 Création des relances pour les leads...');
         $relancesCrees = 0;
         $prioritesRelances = ['BASSE', 'NORMALE', 'HAUTE', 'URGENTE'];
@@ -1038,6 +1215,8 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('🎉 ============================================');
         $this->command->info('');
         $this->command->info('📊 Résumé des données créées :');
+        $this->command->info('   • ' . count($paysCrees) . ' pays');
+        $this->command->info('   • ' . count($villesCrees) . ' villes');
         $this->command->info('   • ' . count($categoriesPlanComptable) . ' catégories plan comptable');
         $this->command->info('   • ' . count($plansComptables) . ' comptes du plan comptable');
         $this->command->info('   • ' . count($typesTaxes) . ' types de taxe');

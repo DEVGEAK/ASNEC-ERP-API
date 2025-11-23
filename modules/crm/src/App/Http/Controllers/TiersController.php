@@ -21,7 +21,7 @@ class TiersController extends ApiResponse
     public function index(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $filters = $request->only(['actif', 'type', 'type_tiers', 'type_personne', 'statut', 'search', 'secteur_activite_id', 'source_leads_id', 'ville_id', 'sort_by', 'sort_order']);
+            $filters = $request->only(['actif', 'type', 'type_tiers', 'type_personne', 'search', 'secteur_activite_id', 'source_leads_id', 'ville_id', 'sort_by', 'sort_order']);
             $tiers = $this->tiersService->filterTiers($filters);
             return $this->sendSuccessResponse("Liste des tiers", $tiers);
         } catch (Exception $e) {
@@ -41,7 +41,6 @@ class TiersController extends ApiResponse
                 'type',
                 'type_tiers',
                 'type_personne',
-                'statut',
                 'secteur_activite_id',
                 'source_leads_id',
                 'ville_id',
@@ -164,7 +163,6 @@ class TiersController extends ApiResponse
 
             $tiers->update([
                 'type' => 'CLIENT',
-                'statut' => 'CONVERTI',
                 'date_derniere_action' => now(),
                 'updated_by' => auth()->id()
             ]);

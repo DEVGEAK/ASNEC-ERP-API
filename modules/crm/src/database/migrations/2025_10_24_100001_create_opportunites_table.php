@@ -22,6 +22,7 @@ return new class extends Migration
             $table->string('nom_opportunite')->comment('Titre descriptif de l\'affaire');
             $table->foreignId('lead_id')->nullable()->constrained('leads')->nullOnDelete()->comment('Lien vers le lead d\'origine');
             $table->foreignId('tiers_id')->nullable()->constrained('tiers')->nullOnDelete()->comment('Client/Entreprise concerné');
+            $table->foreignId('categorie_opportunite_id')->nullable()->constrained('categorie_opportunite')->nullOnDelete()->comment('Catégorie de l\'opportunité');
             // Champs de synchronisation (hérités du lead)
             $table->foreignId('source_leads_id')->nullable()->constrained('source_leads')->nullOnDelete()->comment('Source commerciale héritée du lead');
             $table->foreignId('secteur_activite_id')->nullable()->constrained('secteur_activites_tiers')->nullOnDelete()->comment('Secteur hérité du lead');

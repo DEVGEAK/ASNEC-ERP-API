@@ -28,6 +28,7 @@ use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
 use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
 use Asnec\Crm\App\Http\Controllers\FactureConfigurationController;
 use Asnec\Crm\App\Http\Controllers\EquipeController;
+use Asnec\Crm\App\Http\Controllers\CategorieOpportuniteController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -300,6 +301,7 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
             // Gestion des concurrents
             Route::post('/{id}/competitors', [OpportuniteController::class, 'ajouterCompetitor']);
+            Route::put('/{id}/competitors/{competitorId}', [OpportuniteController::class, 'updateCompetitor']);
             Route::delete('/{id}/competitors/{competitorId}', [OpportuniteController::class, 'retirerCompetitor']);
 
             // Gestion des contacts d'opportunité
@@ -379,6 +381,15 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
             // Toggle status actif/inactif
             Route::put('/{id}/toggle-status', [EquipeController::class, 'toggleStatus']);
+        });
+
+        // Routes pour les catégories d'opportunité
+        Route::prefix('categorie-opportunite')->group(function () {
+            Route::get('/', [CategorieOpportuniteController::class, 'index']);
+            Route::get('/{id}', [CategorieOpportuniteController::class, 'show']);
+            Route::post('/', [CategorieOpportuniteController::class, 'store']);
+            Route::put('/{id}', [CategorieOpportuniteController::class, 'update']);
+            Route::delete('/{id}', [CategorieOpportuniteController::class, 'destroy']);
         });
 
     });

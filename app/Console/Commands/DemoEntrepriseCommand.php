@@ -35,6 +35,11 @@ class DemoEntrepriseCommand extends Command
         $this->warn('⚠️  ATTENTION : Cette commande va générer des données de test dans votre base de données.');
         $this->info('');
         $this->info('📋 Données qui seront créées :');
+        $this->info('   • 30 pays avec leurs villes :');
+        $this->info('     - 10 pays Europe/Canada (10 villes chacun = 100 villes)');
+        $this->info('     - 10 pays d\'Afrique (10 villes chacun = 100 villes)');
+        $this->info('     - 10 pays d\'Amérique (20 villes/états chacun = 200 villes)');
+        $this->info('     Total : 400 villes');
         $this->info('   • 10 catégories plan comptable');
         $this->info('   • 10 comptes du plan comptable');
         $this->info('   • 10 types de taxe');
@@ -44,6 +49,7 @@ class DemoEntrepriseCommand extends Command
         $this->info('   • 10 services');
         $this->info('   • 10 tarifications');
         $this->info('   • 20 leads');
+        $this->info('   • 10 catégories d\'opportunité');
         $this->info('   • 30 opportunités');
         $this->info('   • 11 propositions commerciales');
         $this->info('   • Notes pour les leads (1-4 par lead)');

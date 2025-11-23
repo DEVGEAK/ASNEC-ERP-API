@@ -45,8 +45,8 @@ class OpportuniteObserver
         if ($opportunite->budget_estimatif) {
             $details[] = "Budget : " . number_format($opportunite->budget_estimatif, 2, ',', ' ') . ' €';
         }
-        if ($opportunite->type_opportunite) {
-            $details[] = "Type : " . $opportunite->type_opportunite;
+        if ($opportunite->categorieOpportunite) {
+            $details[] = "Catégorie : " . $opportunite->categorieOpportunite->name;
         }
         if ($opportunite->etape_pipeline) {
             $details[] = "Étape : " . $opportunite->etape_pipeline;
@@ -77,7 +77,8 @@ class OpportuniteObserver
                 'nom_opportunite' => $opportunite->nom_opportunite,
                 'budget_estimatif' => $opportunite->budget_estimatif,
                 'budget_valide' => $opportunite->budget_valide,
-                'type_opportunite' => $opportunite->type_opportunite,
+                'categorie_opportunite_id' => $opportunite->categorie_opportunite_id,
+                'categorie_opportunite' => $opportunite->categorieOpportunite ? $opportunite->categorieOpportunite->name : null,
                 'etape_pipeline' => $opportunite->etape_pipeline,
                 'priorite' => $opportunite->priorite,
                 'probabilite' => $opportunite->probabilite,
@@ -263,21 +264,25 @@ class OpportuniteObserver
             );
         }
 
-        // Logger le changement de type d'opportunité
-        if ($opportunite->wasChanged('type_opportunite')) {
-            $description = "Modification du type d'opportunité : " . $opportunite->getOriginal('type_opportunite') . " → " . $opportunite->type_opportunite;
+        // Logger le changement de catégorie d'opportunité
+        if ($opportunite->wasChanged('categorie_opportunite_id')) {
+            $ancienneCategorie = $opportunite->getOriginal('categorie_opportunite_id') 
+                ? \Asnec\Crm\App\Models\CategorieOpportunite::find($opportunite->getOriginal('categorie_opportunite_id'))?->name 
+                : 'Aucune';
+            $nouvelleCategorie = $opportunite->categorieOpportunite?->name ?? 'Aucune';
+            $description = "Modification de la catégorie d'opportunité : " . $ancienneCategorie . " → " . $nouvelleCategorie;
 
             HistoriqueOpportunite::log(
                 $opportunite->id,
-                'modification_type',
+                'modification_categorie',
                 $description,
                 null,
                 null,
                 [
                     'entity_type' => 'opportunite',
                     'entity_id' => $opportunite->id,
-                    'ancien_type' => $opportunite->getOriginal('type_opportunite'),
-                    'nouveau_type' => $opportunite->type_opportunite,
+                    'ancien_categorie_opportunite_id' => $opportunite->getOriginal('categorie_opportunite_id'),
+                    'nouveau_categorie_opportunite_id' => $opportunite->categorie_opportunite_id,
                 ]
             );
         }

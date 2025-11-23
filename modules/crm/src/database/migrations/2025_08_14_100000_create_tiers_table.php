@@ -19,9 +19,10 @@ return new class extends Migration
         Schema::create('tiers', function (Blueprint $table) {
             $table->id();
             $table->string('code_tiers', 20)->unique();
-            $table->enum('type', ['Particulier', 'Entreprise', 'Organisation'])->default('Entreprise');
+            $table->enum('type', ['CLIENT', 'FOURNISSEUR'])->default('CLIENT');
             //Fournisseur ou client enum
             $table->enum("type_tiers", ["CLIENT", "FOURNISSEUR"])->default("CLIENT");
+            $table->enum('type_personne', ['PHYSIQUE', 'MORALE'])->default('MORALE');
             $table->string('raison_sociale', 200);
             $table->string('nom', 100)->nullable();
             $table->string('prenom', 100)->nullable();

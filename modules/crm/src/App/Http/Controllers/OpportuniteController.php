@@ -26,7 +26,7 @@ class OpportuniteController extends ApiResponse
             $filters = $request->only([
                 'etape_pipeline',
                 'priorite',
-                'type_opportunite',
+                'categorie_opportunite_id',
                 'lead_id',
                 'tiers_id',
                 'montant_min',
@@ -53,7 +53,7 @@ class OpportuniteController extends ApiResponse
             // Récupérer tous les filtres, y compris les tableaux
             $filters = [
                 'search' => $request->input('search'),
-                'type_opportunite' => $request->input('type_opportunite'),
+                'categorie_opportunite_id' => $request->input('categorie_opportunite_id'),
                 'etape_pipeline' => $request->input('etape_pipeline'),
                 'priorite' => $request->input('priorite'),
                 'tiers_id' => $request->input('tiers_id'),
@@ -115,7 +115,7 @@ class OpportuniteController extends ApiResponse
                 'nom_opportunite' => 'required|string|max:255',
                 'lead_id' => 'nullable|exists:leads,id',
                 'tiers_id' => 'nullable|exists:tiers,id',
-                'type_opportunite' => 'required|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
+                'categorie_opportunite_id' => 'nullable|exists:categorie_opportunite,id',
                 'date_cloture_prevue' => 'required|date',
                 'budget_estimatif' => 'required|numeric|min:0',
                 'priorite' => 'nullable|in:Critique,Haute,Moyenne,Basse',
@@ -144,7 +144,7 @@ class OpportuniteController extends ApiResponse
                 'nom_opportunite' => 'sometimes|string|max:255',
                 'lead_id' => 'nullable|exists:leads,id',
                 'tiers_id' => 'nullable|exists:tiers,id',
-                'type_opportunite' => 'sometimes|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
+                'categorie_opportunite_id' => 'nullable|exists:categorie_opportunite,id',
                 'date_cloture_prevue' => 'sometimes|date',
                 'budget_estimatif' => 'sometimes|numeric|min:0',
                 'budget_valide' => 'nullable|numeric|min:0',
@@ -188,7 +188,7 @@ class OpportuniteController extends ApiResponse
             $validated = $request->validate([
                 'nom_opportunite' => 'nullable|string|max:255',
                 'tiers_id' => 'nullable|exists:tiers,id',
-                'type_opportunite' => 'nullable|in:Nouveau client,Upsell,Renouvellement,Cross-sell',
+                'categorie_opportunite_id' => 'nullable|exists:categorie_opportunite,id',
                 'date_cloture_prevue' => 'nullable|date',
                 'budget_estimatif' => 'nullable|numeric|min:0',
                 'description' => 'nullable|string',
@@ -245,9 +245,10 @@ class OpportuniteController extends ApiResponse
                 $raisonSociale = $opportunite->nom_opportunite
                     ?: ($sourceLead?->entreprise ?? $sourceLead?->nom_complet ?? 'Client ' . $opportunite->id);
 
-                $typePrincipal = 'Entreprise';
+                // Déterminer le type de personne (PHYSIQUE ou MORALE)
+                $typePersonne = 'MORALE'; // Par défaut
                 if ($sourceLead && $sourceLead->type === 'Particulier') {
-                    $typePrincipal = 'Particulier';
+                    $typePersonne = 'PHYSIQUE';
                 }
 
                 $telephone = $opportunite->telephone
@@ -278,11 +279,12 @@ class OpportuniteController extends ApiResponse
                     if (!$tiers->taille && $taille) {
                         $tiers->taille = $taille;
                     }
-                    if ($tiers->type !== $typePrincipal) {
-                        $tiers->type = $typePrincipal;
+                    // Mettre à jour le type (CLIENT) et type_personne
+                    if ($tiers->type !== 'CLIENT') {
+                        $tiers->type = 'CLIENT';
                     }
-                    if ($tiers->type_tiers !== 'CLIENT') {
-                        $tiers->type_tiers = 'CLIENT';
+                    if ($tiers->type_personne !== $typePersonne) {
+                        $tiers->type_personne = $typePersonne;
                     }
                     $tiers->raison_sociale = $tiers->raison_sociale ?: $raisonSociale;
                     $tiers->notes = $tiers->notes ? trim($tiers->notes . PHP_EOL . $notes) : $notes;
@@ -291,8 +293,8 @@ class OpportuniteController extends ApiResponse
                 } else {
                     Tiers::create([
                         'raison_sociale' => $raisonSociale,
-                        'type' => $typePrincipal,
-                        'type_tiers' => 'CLIENT',
+                        'type' => 'CLIENT', // Toujours CLIENT pour une opportunité gagnée
+                        'type_personne' => $typePersonne, // PHYSIQUE ou MORALE selon le lead
                         'email' => $email,
                         'telephone' => $telephone,
                         'adresse' => $sourceLead?->adresse ?? 'Adresse non renseignée',
@@ -397,6 +399,7 @@ class OpportuniteController extends ApiResponse
                 'prix_concurrent' => 'nullable|numeric',
                 'avantages_concurrent' => 'nullable|string',
                 'nos_avantages' => 'nullable|string',
+                'statut' => 'nullable|in:En compétition,Éliminé,Vainqueur,Inconnu',
                 'notes' => 'nullable|string',
             ]);
 
@@ -421,6 +424,29 @@ class OpportuniteController extends ApiResponse
             return $this->sendSuccessResponse('Concurrent retiré avec succès', $opportunite);
         } catch (\Exception $e) {
             return $this->sendErrorResponse('Erreur lors du retrait du concurrent', $e->getMessage());
+        }
+    }
+
+    /**
+     * Mettre à jour un concurrent
+     */
+    public function updateCompetitor(Request $request, $id, $competitorId): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'phase_identification' => 'required|in:Qualification,Proposition,Négociation',
+                'niveau_menace' => 'nullable|in:Faible,Moyen,Élevé',
+                'prix_concurrent' => 'nullable|numeric',
+                'avantages_concurrent' => 'nullable|string',
+                'nos_avantages' => 'nullable|string',
+                'statut' => 'nullable|in:En compétition,Éliminé,Vainqueur,Inconnu',
+                'notes' => 'nullable|string',
+            ]);
+
+            $opportunite = $this->opportuniteService->updateCompetitor((int)$id, (int)$competitorId, $validated);
+            return $this->sendSuccessResponse('Concurrent mis à jour avec succès', $opportunite);
+        } catch (\Exception $e) {
+            return $this->sendErrorResponse('Erreur lors de la mise à jour du concurrent', $e->getMessage());
         }
     }
 

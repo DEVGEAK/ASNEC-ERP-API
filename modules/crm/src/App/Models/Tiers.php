@@ -36,7 +36,6 @@ class Tiers extends Model
     {
         $prefix = match($type) {
             'CLIENT' => 'CLI',
-            'PROSPECT' => 'PRO',
             'FOURNISSEUR' => 'FOU',
             default => 'TIE'
         };
@@ -74,11 +73,6 @@ class Tiers extends Model
     public function scopeByTypePersonne($query, $typePersonne)
     {
         return $query->where('type_personne', $typePersonne);
-    }
-
-    public function scopeByStatut($query, $statut)
-    {
-        return $query->where('statut', $statut);
     }
 
     public function scopeClients($query)

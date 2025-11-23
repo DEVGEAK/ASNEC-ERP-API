@@ -42,7 +42,11 @@ class TiersService implements TiersInterface
     public function createTiers(array $data): mixed
     {
         return DB::transaction(function () use ($data) {
-            $tiers = Tiers::create(array_merge($data, [
+            // Retirer les champs qui n'existent pas dans la table
+            $filteredData = $data;
+            unset($filteredData['ville'], $filteredData['pays']);
+            
+            $tiers = Tiers::create(array_merge($filteredData, [
                 'created_by' => $this->getAuthenticatedUserId(),
             ]));
 
@@ -193,10 +197,6 @@ class TiersService implements TiersInterface
             $payload['actif'] = true;
         }
 
-        if (Schema::hasColumn('tiers', 'statut')) {
-            $payload['statut'] = 'CONVERTI';
-        }
-
         if (Schema::hasColumn('tiers', 'date_premier_contact')) {
             $payload['date_premier_contact'] = $lead->date_derniere_interaction;
         }
@@ -288,7 +288,12 @@ class TiersService implements TiersInterface
     public function updateTiers(array $data, int $id): mixed
     {
         $tiers = Tiers::findOrFail($id);
-        $tiers->update(array_merge($data, [
+        
+        // Retirer les champs qui n'existent pas dans la table
+        $filteredData = $data;
+        unset($filteredData['ville'], $filteredData['pays']);
+        
+        $tiers->update(array_merge($filteredData, [
             'updated_by' => $this->getAuthenticatedUserId(),
             //'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : $tiers->slug,
         ]));
@@ -401,11 +406,6 @@ class TiersService implements TiersInterface
                 $query->byTypePersonne($filters['type_personne']);
             }
 
-            // Filtrer par statut
-            if (isset($filters['statut']) && !empty($filters['statut'])) {
-                $query->byStatut($filters['statut']);
-            }
-
             // Filtrer par secteur d'activité
             if (isset($filters['secteur_activite_id']) && !empty($filters['secteur_activite_id'])) {
                 $query->where('secteur_activite_id', $filters['secteur_activite_id']);
@@ -481,15 +481,6 @@ class TiersService implements TiersInterface
                     $query->whereIn('type', ['Particulier', 'Entreprise', 'Organisation']); // Adapter selon votre logique
                 } else {
                     $query->byTypePersonne($filters['type_personne']);
-                }
-            }
-
-            // Filtrer par statut
-            if (isset($filters['statut']) && !empty($filters['statut'])) {
-                if (is_array($filters['statut'])) {
-                    $query->whereIn('statut', $filters['statut']);
-                } else {
-                    $query->byStatut($filters['statut']);
                 }
             }
 

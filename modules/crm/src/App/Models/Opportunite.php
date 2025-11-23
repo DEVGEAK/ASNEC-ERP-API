@@ -22,7 +22,7 @@ class Opportunite extends Model
         'secteur_activite_id',
         'taille',
         'interet',
-        'type_opportunite',
+        'categorie_opportunite_id',
         'date_creation',
         'date_conversion_lead',
         'date_cloture_prevue',
@@ -104,6 +104,14 @@ class Opportunite extends Model
     public function secteurActivite(): BelongsTo
     {
         return $this->belongsTo(SecteurActiviteTiers::class, 'secteur_activite_id');
+    }
+
+    /**
+     * Relation avec CategorieOpportunite
+     */
+    public function categorieOpportunite(): BelongsTo
+    {
+        return $this->belongsTo(CategorieOpportunite::class, 'categorie_opportunite_id');
     }
 
     /**

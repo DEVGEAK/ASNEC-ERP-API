@@ -24,6 +24,7 @@ class OpportuniteService implements IOpportuniteService
             'competitorChoisi',
             'raisonPerte:id,name',
             'raisonGagne:id,name',
+            'categorieOpportunite:id,code,name',
         ]);
 
         // Filtres
@@ -35,8 +36,8 @@ class OpportuniteService implements IOpportuniteService
             $query->where('priorite', $filters['priorite']);
         }
 
-        if (isset($filters['type_opportunite'])) {
-            $query->where('type_opportunite', $filters['type_opportunite']);
+        if (isset($filters['categorie_opportunite_id'])) {
+            $query->where('categorie_opportunite_id', $filters['categorie_opportunite_id']);
         }
 
         if (isset($filters['lead_id'])) {
@@ -88,6 +89,7 @@ class OpportuniteService implements IOpportuniteService
         $query = Opportunite::with([
             'sourceLead:id,name',
             'secteurActivite:id,name',
+            'categorieOpportunite:id,code,name',
             'competitorChoisi:id,nom_concurrent',
             'raisonPerte:id,name',
             'raisonGagne:id,name',
@@ -120,12 +122,12 @@ class OpportuniteService implements IOpportuniteService
             });
         }
 
-        // Filtre par type d'opportunité (permet plusieurs types)
-        if (!empty($filters['type_opportunite'])) {
-            if (is_array($filters['type_opportunite'])) {
-                $query->whereIn('type_opportunite', $filters['type_opportunite']);
+        // Filtre par catégorie d'opportunité (permet plusieurs catégories)
+        if (!empty($filters['categorie_opportunite_id'])) {
+            if (is_array($filters['categorie_opportunite_id'])) {
+                $query->whereIn('categorie_opportunite_id', $filters['categorie_opportunite_id']);
             } else {
-                $query->where('type_opportunite', $filters['type_opportunite']);
+                $query->where('categorie_opportunite_id', $filters['categorie_opportunite_id']);
             }
         }
 
@@ -455,7 +457,7 @@ class OpportuniteService implements IOpportuniteService
                 'nom_opportunite' => $additionalData['nom_opportunite'] ?? "Opportunité - {$lead->nom_complet}",
                 'lead_id' => $lead->id,
                 'tiers_id' => $additionalData['tiers_id'] ?? $lead->tiers_id ?? null,
-                'type_opportunite' => $additionalData['type_opportunite'] ?? 'Nouveau client',
+                'categorie_opportunite_id' => $additionalData['categorie_opportunite_id'] ?? null,
                 'budget_estimatif' => $budgetEstimatif,
                 'date_cloture_prevue' => $additionalData['date_cloture_prevue'] ?? now()->addMonth(),
                 'etape_pipeline' => 'QUALIFIE',
@@ -896,17 +898,23 @@ class OpportuniteService implements IOpportuniteService
 
         // 21. Répartition par type
         $parType = [
-            'NOUVEAU_CLIENT' => (clone $query)->where('type_opportunite', 'NOUVEAU_CLIENT')->count(),
-            'UPSELL' => (clone $query)->where('type_opportunite', 'UPSELL')->count(),
-            'RENOUVELLEMENT' => (clone $query)->where('type_opportunite', 'RENOUVELLEMENT')->count(),
-            'CROSS_SELL' => (clone $query)->where('type_opportunite', 'CROSS_SELL')->count(),
+            // Statistiques par catégorie d'opportunité (via relation)
+            'par_categorie' => (clone $query)->with('categorieOpportunite:id,name')
+                ->get()
+                ->groupBy('categorie_opportunite_id')
+                ->map(function ($group) {
+                    return $group->count();
+                }),
         ];
 
         $budgetParType = [
-            'NOUVEAU_CLIENT' => (clone $query)->where('type_opportunite', 'NOUVEAU_CLIENT')->sum('budget_estimatif'),
-            'UPSELL' => (clone $query)->where('type_opportunite', 'UPSELL')->sum('budget_estimatif'),
-            'RENOUVELLEMENT' => (clone $query)->where('type_opportunite', 'RENOUVELLEMENT')->sum('budget_estimatif'),
-            'CROSS_SELL' => (clone $query)->where('type_opportunite', 'CROSS_SELL')->sum('budget_estimatif'),
+            // Budget par catégorie d'opportunité (via relation)
+            'budget_par_categorie' => (clone $query)->with('categorieOpportunite:id,name')
+                ->get()
+                ->groupBy('categorie_opportunite_id')
+                ->map(function ($group) {
+                    return $group->sum('budget_estimatif');
+                }),
         ];
 
         // 24. Probabilité moyenne
