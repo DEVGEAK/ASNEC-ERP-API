@@ -54,6 +54,8 @@ class EmailConfiguration extends Model
         'content_padding_left',
         'content_padding_right',
         'is_active',
+        'proposition_email_subject',
+        'proposition_email_body',
         'created_by',
         'updated_by',
     ];

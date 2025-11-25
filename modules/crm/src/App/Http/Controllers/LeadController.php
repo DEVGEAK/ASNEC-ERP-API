@@ -318,7 +318,9 @@ class LeadController extends ApiResponse
                 }
 
                 $raisonSociale = $lead->entreprise ?: $lead->nom_complet ?: ('Client ' . $lead->id);
-                $typePrincipal = $lead->type === 'Particulier' ? 'Particulier' : 'Entreprise';
+                // Mapper le type du lead vers type_personne du tiers
+                // 'Particulier' -> 'PHYSIQUE', 'Entreprise' ou 'Organisation' -> 'MORALE'
+                $typePersonne = ($lead->type === 'Particulier') ? 'PHYSIQUE' : 'MORALE';
                 $telephone = $lead->telephone ?: 'Non renseigné';
                 $adresse = $lead->adresse ?? 'Adresse non renseignée';
                 $codePostal = $lead->code_postal ?? '00000';
@@ -343,11 +345,16 @@ class LeadController extends ApiResponse
                     if (!$tiers->taille && $lead->taille) {
                         $tiers->taille = $lead->taille;
                     }
-                    if ($tiers->type !== $typePrincipal) {
-                        $tiers->type = $typePrincipal;
+                    // Le type doit être 'CLIENT' ou 'FOURNISSEUR', pas 'Particulier' ou 'Entreprise'
+                    if ($tiers->type !== 'CLIENT') {
+                        $tiers->type = 'CLIENT';
                     }
                     if ($tiers->type_tiers !== 'CLIENT') {
                         $tiers->type_tiers = 'CLIENT';
+                    }
+                    // Mettre à jour type_personne
+                    if ($tiers->type_personne !== $typePersonne) {
+                        $tiers->type_personne = $typePersonne;
                     }
                     if (!$tiers->adresse) {
                         $tiers->adresse = $adresse;
@@ -362,8 +369,9 @@ class LeadController extends ApiResponse
                 } else {
                     Tiers::create([
                         'raison_sociale' => $raisonSociale,
-                        'type' => $typePrincipal,
+                        'type' => 'CLIENT', // Toujours CLIENT pour un lead gagné
                         'type_tiers' => 'CLIENT',
+                        'type_personne' => $typePersonne, // PHYSIQUE ou MORALE selon le type du lead
                         'email' => $lead->email,
                         'telephone' => $telephone,
                         'adresse' => $adresse,

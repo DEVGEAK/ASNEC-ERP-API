@@ -419,4 +419,19 @@ class EmailController extends ApiResponse
             return $this->sendExceptionResponse($e);
         }
     }
+
+    /**
+     * Récupérer les templates de proposition commerciale
+     *
+     * @return JsonResponse
+     */
+    public function getPropositionTemplates(): JsonResponse
+    {
+        try {
+            $templates = $this->emailService->getPropositionTemplates();
+            return $this->sendSuccessResponse($templates);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
 }
