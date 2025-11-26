@@ -56,6 +56,8 @@ class EmailConfiguration extends Model
         'is_active',
         'proposition_email_subject',
         'proposition_email_body',
+        'proposition_table_header_bg_color',
+        'proposition_table_footer_bg_color',
         'created_by',
         'updated_by',
     ];

@@ -2,10 +2,11 @@
 
 ## 📊 Vue d'ensemble
 
-Ce document présente une review complète des indicateurs disponibles et proposés pour le module CRM, incluant les modes de calcul et les champs utilisés.
+Ce document présente une review complète des indicateurs disponibles et proposés pour le module CRM, incluant les modes de calcul et les champs utilisés. Cette version révisée se concentre sur les indicateurs à fort impact.
 
 **Date de création** : 2025-01-XX  
-**Dernière mise à jour** : 2025-01-XX
+**Dernière mise à jour** : 2025-01-XX  
+**Version** : 2.0 (Révisée - Indicateurs à fort impact uniquement)
 
 ---
 
@@ -17,11 +18,24 @@ Ce document présente une review complète des indicateurs disponibles et propos
 4. [Indicateurs Tiers](#indicateurs-tiers)
 5. [Indicateurs Concurrents](#indicateurs-concurrents)
 6. [Indicateurs Activités CRM](#indicateurs-activités-crm)
-7. [Indicateurs Croisés](#indicateurs-croisés)
+7. [Indicateurs Relances](#indicateurs-relances)
+8. [Indicateurs Croisés](#indicateurs-croisés)
+9. [Filtres Globaux Disponibles](#filtres-globaux-disponibles)
+10. [Périodes de Calcul](#périodes-de-calcul)
 
 ---
 
 ## 🎯 Indicateurs Leads
+
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs de Leads peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : `WHERE equipe_id = ?` (via `leads.equipe_id`)
+- **Par utilisateur/agent** : Via table pivot `leads_agents` (relation many-to-many avec `Agent`)
+- **Par état** : `WHERE etat_lead = ?`
+- **Par source** : `WHERE source_leads_id = ?`
+- **Par secteur d'activité** : `WHERE secteur_activite_id = ?`
 
 ### ✅ Indicateurs Existants (Implémentés)
 
@@ -135,7 +149,6 @@ Ce document présente une review complète des indicateurs disponibles et propos
 | **Écart budgétaire moyen** | `AVG(budget_valide - budget_estimatif) WHERE etat_lead = 'GAGNE'` | `leads.budget_valide`, `leads.budget_estimatif` | ⭐⭐⭐ |
 | **Taux de réalisation budgétaire** | `AVG((budget_valide / budget_estimatif) * 100) WHERE etat_lead = 'GAGNE'` | `leads.budget_valide`, `leads.budget_estimatif` | ⭐⭐⭐ |
 | **Valeur moyenne par lead gagné** | `AVG(budget_valide) WHERE etat_lead = 'GAGNE'` | `leads.budget_valide` | ⭐⭐ |
-| **Valeur médiane par lead gagné** | `MEDIAN(budget_valide) WHERE etat_lead = 'GAGNE'` | `leads.budget_valide` | ⭐ |
 
 #### 13. Indicateurs par Type et Taille
 
@@ -144,19 +157,28 @@ Ce document présente une review complète des indicateurs disponibles et propos
 | **Taux conversion par type** | `GROUP BY type: (COUNT(GAGNE) / COUNT(*)) * 100` | `leads.type`, `leads.etat_lead` | ⭐⭐⭐ |
 | **Taux conversion par taille** | `GROUP BY taille: (COUNT(GAGNE) / COUNT(*)) * 100` | `leads.taille`, `leads.etat_lead` | ⭐⭐⭐ |
 | **Taux conversion par secteur** | `GROUP BY secteur_activite_id: (COUNT(GAGNE) / COUNT(*)) * 100` | `leads.secteur_activite_id`, `leads.etat_lead` | ⭐⭐⭐ |
-| **Valeur moyenne par type** | `GROUP BY type: AVG(budget_valide) WHERE etat_lead = 'GAGNE'` | `leads.type`, `leads.budget_valide` | ⭐⭐ |
 
 #### 14. Indicateurs de Performance par Raison de Gain
 
 | Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
 |------------|----------------|-----------------|----------|
 | **Répartition gains par raison** | `GROUP BY raison_gagne_id, COUNT(*) WHERE etat_lead = 'GAGNE'` | `leads.raison_gagne_id`, `leads.etat_lead` | ⭐⭐⭐ |
-| **Valeur moyenne par raison de gain** | `GROUP BY raison_gagne_id: AVG(budget_valide) WHERE etat_lead = 'GAGNE'` | `leads.raison_gagne_id`, `leads.budget_valide` | ⭐⭐ |
-| **Délai moyen par raison de gain** | `GROUP BY raison_gagne_id: AVG(DATEDIFF(date_gagne, created_at))` | `leads.raison_gagne_id`, `leads.date_gagne` | ⭐ |
 
 ---
 
 ## 🎯 Indicateurs Opportunités
+
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs d'Opportunités peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : `WHERE equipe_id = ?` (via `opportunites.equipe_id`)
+- **Par utilisateur/agent** : Via relations avec les leads assignés (relation `opportunites.lead_id` → `leads.agents`)
+- **Par étape pipeline** : `WHERE etape_pipeline = ?`
+- **Par catégorie** : `WHERE categorie_opportunite_id = ?`
+- **Par type opportunité** : `WHERE type_opportunite = ?`
+- **Par priorité** : `WHERE priorite = ?`
+- **Par secteur d'activité** : `WHERE secteur_activite_id = ?`
 
 ### ✅ Indicateurs Existants (Partiellement implémentés via modèles)
 
@@ -172,7 +194,7 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 | **Jours restants** | `DATEDIFF(date_cloture_prevue, NOW())` | `opportunites.date_cloture_prevue` | `jours_restants` |
 | **Statut urgence** | Basé sur `jours_restants` | `opportunites.date_cloture_prevue` | `statut_urgence` |
 
-### 🆕 Indicateurs Proposés pour Opportunités
+### 🆕 Indicateurs Proposés pour Opportunités (À fort impact uniquement)
 
 #### 1. Statistiques Générales Opportunités
 
@@ -191,7 +213,6 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 | **Taux conversion opportunités** | `(COUNT(etape_pipeline = 'GAGNE') / COUNT(*)) * 100` | `opportunites.etape_pipeline` | ⭐⭐⭐ |
 | **Taux perte opportunités** | `(COUNT(etape_pipeline = 'PERDU') / COUNT(*)) * 100` | `opportunites.etape_pipeline` | ⭐⭐⭐ |
 | **Délai moyen conversion** | `AVG(DATEDIFF(date_cloture_reelle, date_creation)) WHERE etape_pipeline = 'GAGNE'` | `opportunites.date_cloture_reelle`, `opportunites.date_creation` | ⭐⭐⭐ |
-| **Taux respect délais** | `(COUNT(ecart_date <= 0) / COUNT(GAGNE)) * 100` | `opportunites.date_cloture_reelle`, `opportunites.date_cloture_prevue` | ⭐⭐ |
 
 #### 3. Indicateurs de Valeur Opportunités
 
@@ -201,7 +222,6 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 | **Valeur pipeline pondérée** | `SUM(budget_estimatif * (probabilite / 100)) WHERE etape_pipeline != 'PERDU'` | `opportunites.budget_estimatif`, `opportunites.probabilite` | ⭐⭐⭐ |
 | **Valeur réelle gagnée** | `SUM(budget_valide) WHERE etape_pipeline = 'GAGNE'` | `opportunites.budget_valide`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
 | **Valeur finale signée** | `SUM(budget_final) WHERE etape_pipeline = 'GAGNE'` | `opportunites.budget_final`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
-| **Écart moyen budgétaire** | `AVG(budget_valide - budget_estimatif) WHERE etate_pipeline = 'GAGNE'` | `opportunites.budget_valide`, `opportunites.budget_estimatif` | ⭐⭐ |
 
 #### 4. Indicateurs de Performance Opportunités
 
@@ -209,9 +229,7 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 |------------|----------------|-----------------|----------|
 | **Taux activité réalisée** | `AVG((nombre_activite_realise / nombre_activite_planifie) * 100)` | `opportunites.nombre_activite_realise`, `opportunites.nombre_activite_planifie` | ⭐⭐⭐ |
 | **Taux relance réalisée** | `AVG((nombre_relance_realise / nombre_relance_planifie) * 100)` | `opportunites.nombre_relance_realise`, `opportunites.nombre_relance_planifie` | ⭐⭐⭐ |
-| **Ratio propositions/relances** | `SUM(nombre_proposition_effectuee) / SUM(nombre_relance_realise)` | `opportunites.nombre_proposition_effectuee`, `opportunites.nombre_relance_realise` | ⭐⭐ |
-| **Probabilité moyenne** | `AVG(probabilite) WHERE etape_pipeline != 'PERDU'` | `opportunites.probabilite`, `opportunites.etape_pipeline` | ⭐⭐ |
-| **Score priorité moyen** | `AVG(score_priorite)` | `opportunites.score_priorite` | ⭐ |
+| **Probabilité moyenne** | `AVG(probabilite) WHERE etape_pipeline != 'PERDU'` | `opportunites.probabilite`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
 
 #### 5. Indicateurs par Source et Secteur
 
@@ -219,8 +237,6 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 |------------|----------------|-----------------|----------|
 | **Conversion par source** | `GROUP BY source_leads_id: (COUNT(GAGNE) / COUNT(*)) * 100` | `opportunites.source_leads_id`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
 | **Conversion par secteur** | `GROUP BY secteur_activite_id: (COUNT(GAGNE) / COUNT(*)) * 100` | `opportunites.secteur_activite_id`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
-| **Valeur moyenne par source** | `GROUP BY source_leads_id: AVG(budget_valide) WHERE etape_pipeline = 'GAGNE'` | `opportunites.source_leads_id`, `opportunites.budget_valide` | ⭐⭐ |
-| **Valeur moyenne par secteur** | `GROUP BY secteur_activite_id: AVG(budget_valide) WHERE etape_pipeline = 'GAGNE'` | `opportunites.secteur_activite_id`, `opportunites.budget_valide` | ⭐⭐ |
 
 #### 6. Indicateurs Concurrents
 
@@ -228,8 +244,6 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 |------------|----------------|-----------------|----------|
 | **Taux opportunités avec concurrents** | `(COUNT(DISTINCT opportunite_id avec competitor) / COUNT(*)) * 100` | `opportunites_competitor.opportunite_id` | ⭐⭐⭐ |
 | **Taux perte face concurrent** | `(COUNT(PERDU avec competitor_choisi_id) / COUNT(PERDU)) * 100` | `opportunites.competitor_choisi_id`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
-| **Concurrent le plus fréquent** | `GROUP BY competitor_choisi_id, COUNT(*) ORDER BY COUNT DESC LIMIT 1` | `opportunites.competitor_choisi_id` | ⭐⭐ |
-| **Valeur moyenne perdue face concurrent** | `AVG(budget_estimatif) WHERE etape_pipeline = 'PERDU' AND competitor_choisi_id IS NOT NULL` | `opportunites.budget_estimatif`, `opportunites.competitor_choisi_id` | ⭐⭐ |
 
 #### 7. Indicateurs Temporels Opportunités
 
@@ -238,13 +252,22 @@ Les opportunités ont des accessors calculés dans le modèle `Opportunite` :
 | **Délai moyen par étape** | `AVG(DATEDIFF(date_creation, date_conversion_lead))`, etc. | `opportunites.date_creation`, `opportunites.date_conversion_lead` | ⭐⭐⭐ |
 | **Taux opportunités en retard** | `(COUNT(statut_urgence = 'EN_RETARD') / COUNT(*)) * 100` | `opportunites.date_cloture_prevue` | ⭐⭐⭐ |
 | **Taux opportunités urgentes** | `(COUNT(statut_urgence = 'URGENT') / COUNT(*)) * 100` | `opportunites.date_cloture_prevue` | ⭐⭐⭐ |
-| **Durée moyenne par type** | `GROUP BY type_opportunite: AVG(DATEDIFF(date_cloture_reelle, date_creation))` | `opportunites.type_opportunite`, `opportunites.date_cloture_reelle` | ⭐⭐ |
 
 ---
 
 ## 📄 Indicateurs Devis
 
-### 🆕 Indicateurs Proposés pour Devis
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs de Devis peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : Via relation avec leads/opportunités (`factures.lead_id` → `leads.equipe_id` ou `factures.opportunite_id` → `opportunites.equipe_id`)
+- **Par utilisateur/agent** : Via relation avec leads/opportunités (`factures.lead_id` → `leads.agents` ou `factures.opportunite_id` → `opportunites.lead_id` → `leads.agents`)
+- **Par statut** : `WHERE status = ?`
+- **Par type** : `WHERE type = 'proforma'` (devis) ou `WHERE type = 'facture'` (factures)
+- **Par tiers** : `WHERE tiers_id = ?`
+
+### 🆕 Indicateurs Proposés pour Devis (Version simplifiée)
 
 Les devis sont stockés dans la table `factures` avec `type = 'proforma'` et sont liés aux leads/opportunités/tiers.
 
@@ -253,92 +276,66 @@ Les devis sont stockés dans la table `factures` avec `type = 'proforma'` et son
 | Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
 |------------|----------------|-----------------|----------|
 | **Total devis** | `COUNT(*) WHERE type = 'proforma' AND created_at BETWEEN date_debut AND date_fin` | `factures.type`, `factures.created_at` | ⭐⭐⭐ |
-| **Par statut** | `GROUP BY status, COUNT(*) WHERE type = 'proforma'` | `factures.status`, `factures.type` | ⭐⭐⭐ |
-| **Devis brouillon** | `COUNT(*) WHERE type = 'proforma' AND status = 'brouillon'` | `factures.type`, `factures.status` | ⭐⭐⭐ |
-| **Devis en attente** | `COUNT(*) WHERE type = 'proforma' AND status = 'en attente'` | `factures.type`, `factures.status` | ⭐⭐⭐ |
-| **Devis validés** | `COUNT(*) WHERE type = 'proforma' AND status IN ('validee', 'commandee')` | `factures.type`, `factures.status` | ⭐⭐⭐ |
+| **Cumul des montants de devis** | `SUM(montant_total) WHERE type = 'proforma'` | `factures.montant_total`, `factures.type` | ⭐⭐⭐ |
 
-#### 2. Indicateurs de Conversion Devis
+#### 2. Indicateurs de Statut Devis
 
 | Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
 |------------|----------------|-----------------|----------|
-| **Taux conversion devis** | `(COUNT(status = 'validee' OU 'commandee') / COUNT(*)) * 100` | `factures.status`, `factures.type` | ⭐⭐⭐ |
-| **Taux devis payés** | `(COUNT(status = 'payée') / COUNT(*)) * 100` | `factures.status`, `factures.type` | ⭐⭐⭐ |
-| **Délai moyen validation** | `AVG(DATEDIFF(date_updated, created_at)) WHERE status IN ('validee', 'commandee')` | `factures.updated_at`, `factures.created_at`, `factures.status` | ⭐⭐ |
-| **Délai moyen paiement** | `AVG(DATEDIFF(date_updated, created_at)) WHERE status = 'payée'` | `factures.updated_at`, `factures.created_at`, `factures.status` | ⭐⭐ |
+| **Devis brouillon ou en attente** | `COUNT(*) WHERE type = 'proforma' AND status IN ('brouillon', 'en attente')` | `factures.type`, `factures.status` | ⭐⭐⭐ |
+| **Devis validés** | `COUNT(*) WHERE type = 'proforma' AND status IN ('validee', 'commandee')` | `factures.type`, `factures.status` | ⭐⭐⭐ |
+| **Taux devis validés** | `(COUNT(status IN ('validee', 'commandee')) / COUNT(*)) * 100 WHERE type = 'proforma'` | `factures.status`, `factures.type` | ⭐⭐⭐ |
 
 #### 3. Indicateurs de Valeur Devis
 
 | Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
 |------------|----------------|-----------------|----------|
-| **Valeur totale devis** | `SUM(montant_total) WHERE type = 'proforma'` | `factures.montant_total`, `factures.type` | ⭐⭐⭐ |
-| **Valeur devis en attente** | `SUM(montant_total) WHERE type = 'proforma' AND status = 'en attente'` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐⭐ |
-| **Valeur devis validés** | `SUM(montant_total) WHERE type = 'proforma' AND status IN ('validee', 'commandee')` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐⭐ |
-| **Valeur devis payés** | `SUM(montant_total) WHERE type = 'proforma' AND status = 'payée'` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐⭐ |
-| **Montant moyen par devis** | `AVG(montant_total) WHERE type = 'proforma'` | `factures.montant_total`, `factures.type` | ⭐⭐ |
-| **Montant moyen validé** | `AVG(montant_total) WHERE type = 'proforma' AND status IN ('validee', 'commandee')` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐ |
-| **Taux encaissement** | `(SUM(montant_paye) / SUM(montant_total)) * 100 WHERE type = 'proforma'` | `factures.montant_paye`, `factures.montant_total`, `factures.type` | ⭐⭐⭐ |
-
-#### 4. Indicateurs de Performance Devis
-
-| Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
-|------------|----------------|-----------------|----------|
-| **Taux validité respectée** | `(COUNT(DATEDIFF(NOW(), date_proposition) <= duree_validite) / COUNT(*)) * 100` | `factures.date_proposition`, `factures.duree_validite` | ⭐⭐ |
-| **Délai moyen expiration** | `AVG(DATEDIFF(NOW(), date_proposition + duree_validite)) WHERE status = 'en attente'` | `factures.date_proposition`, `factures.duree_validite`, `factures.status` | ⭐ |
-| **Répartition par taux applicable** | `GROUP BY taux_applicable, COUNT(*) WHERE type = 'proforma'` | `factures.taux_applicable`, `factures.type` | ⭐⭐ |
-
-#### 5. Indicateurs Devis par Source
-
-| Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
-|------------|----------------|-----------------|----------|
-| **Conversion par lead** | `GROUP BY lead_id: (COUNT(status = 'validee') / COUNT(*)) * 100` | `factures.lead_id`, `factures.status` | ⭐⭐⭐ |
-| **Conversion par opportunité** | `GROUP BY opportunite_id: (COUNT(status = 'validee') / COUNT(*)) * 100` | `factures.opportunite_id`, `factures.status` | ⭐⭐⭐ |
-| **Valeur moyenne par lead** | `GROUP BY lead_id: AVG(montant_total) WHERE type = 'proforma'` | `factures.lead_id`, `factures.montant_total` | ⭐⭐ |
-| **Valeur moyenne par opportunité** | `GROUP BY opportunite_id: AVG(montant_total) WHERE type = 'proforma'` | `factures.opportunite_id`, `factures.montant_total` | ⭐⭐ |
+| **Montant devis en attente** | `SUM(montant_total) WHERE type = 'proforma' AND status IN ('brouillon', 'en attente')` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐⭐ |
+| **Montant facture validée** | `SUM(montant_total) WHERE type = 'facture' AND status = 'validee'` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐⭐ |
+| **Ratio montant devis en attente / montant facture validée** | `(SUM(montant_total) WHERE type='proforma' AND status IN ('brouillon', 'en attente')) / (SUM(montant_total) WHERE type='facture' AND status='validee') * 100` | `factures.montant_total`, `factures.type`, `factures.status` | ⭐⭐⭐ |
 
 ---
 
 ## 👥 Indicateurs Tiers
 
-### 🆕 Indicateurs Proposés pour Tiers
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs de Tiers peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : Via relation avec leads/opportunités associés (`tiers.source_leads_id` → `leads.equipe_id`)
+- **Par utilisateur/agent** : Via relation avec leads/opportunités associés (`tiers.source_leads_id` → `leads.agents`)
+- **Par type** : `WHERE type = ?` (CLIENT, FOURNISSEUR, etc.)
+- **Par secteur d'activité** : `WHERE secteur_activite_id = ?`
+
+### 🆕 Indicateurs Proposés pour Tiers (Version simplifiée)
 
 #### 1. Statistiques Générales Tiers
 
 | Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
 |------------|----------------|-----------------|----------|
 | **Total tiers** | `COUNT(*) WHERE created_at BETWEEN date_debut AND date_fin` | `tiers.created_at` | ⭐⭐⭐ |
-| **Par type** | `GROUP BY type, COUNT(*)` | `tiers.type` | ⭐⭐⭐ |
-| **Par type personne** | `GROUP BY type_personne, COUNT(*)` | `tiers.type_personne` | ⭐⭐⭐ |
-| **Tiers actifs** | `COUNT(*) WHERE actif = true` | `tiers.actif` | ⭐⭐⭐ |
-| **Nouveaux clients** | `COUNT(*) WHERE type = 'CLIENT' AND date_premier_contact BETWEEN date_debut AND date_fin` | `tiers.type`, `tiers.date_premier_contact` | ⭐⭐⭐ |
 
-#### 2. Indicateurs de Conversion Tiers
+#### 2. Indicateurs de Conversion Tiers (Type Client uniquement)
 
 | Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
 |------------|----------------|-----------------|----------|
-| **Taux conversion lead → client** | `(COUNT(tiers créés depuis lead GAGNE) / COUNT(leads GAGNE)) * 100` | `tiers.source_leads_id`, `leads.etat_lead` | ⭐⭐⭐ |
-| **Temps moyen conversion** | `AVG(DATEDIFF(tiers.date_premier_contact, leads.date_gagne))` | `tiers.date_premier_contact`, `leads.date_gagne` | ⭐⭐ |
-
-#### 3. Indicateurs d'Activité Tiers
-
-| Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
-|------------|----------------|-----------------|----------|
-| **Tiers avec opportunités** | `COUNT(DISTINCT tiers_id) FROM opportunites` | `opportunites.tiers_id` | ⭐⭐⭐ |
-| **Tiers avec devis** | `COUNT(DISTINCT tiers_id) FROM factures WHERE type = 'proforma'` | `factures.tiers_id`, `factures.type` | ⭐⭐⭐ |
-| **Tiers actifs récemment** | `COUNT(*) WHERE date_derniere_action >= DATE_SUB(NOW(), INTERVAL 30 DAY)` | `tiers.date_derniere_action` | ⭐⭐⭐ |
-| **Tiers inactifs** | `COUNT(*) WHERE date_derniere_action < DATE_SUB(NOW(), INTERVAL 90 DAY)` | `tiers.date_derniere_action` | ⭐⭐ |
-
-#### 4. Indicateurs par Secteur et Source
-
-| Indicateur | Mode de Calcul | Champs Utilisés | Priorité |
-|------------|----------------|-----------------|----------|
-| **Répartition par secteur** | `GROUP BY secteur_activite_id, COUNT(*)` | `tiers.secteur_activite_id` | ⭐⭐⭐ |
-| **Répartition par source** | `GROUP BY source_leads_id, COUNT(*)` | `tiers.source_leads_id` | ⭐⭐⭐ |
-| **Taux conversion par secteur** | `GROUP BY secteur_activite_id: (COUNT(CLIENT) / COUNT(*)) * 100` | `tiers.secteur_activite_id`, `tiers.type` | ⭐⭐ |
+| **Total tiers type client** | `COUNT(*) WHERE type = 'CLIENT'` | `tiers.type` | ⭐⭐⭐ |
+| **Tiers clients non gagnés** | `COUNT(*) WHERE type = 'CLIENT' AND (source_leads_id IS NULL OR source_leads_id NOT IN (SELECT id FROM leads WHERE etat_lead = 'GAGNE'))` | `tiers.type`, `tiers.source_leads_id`, `leads.etat_lead` | ⭐⭐⭐ |
+| **Rapport tiers non gagné / tiers (type client)** | `(COUNT(tiers clients non gagnés) / COUNT(tiers type client)) * 100` | Relations croisées | ⭐⭐⭐ |
 
 ---
 
 ## 🏆 Indicateurs Concurrents
+
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs de Concurrents peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : Via relation avec opportunités (`opportunites_competitor.opportunite_id` → `opportunites.equipe_id`)
+- **Par utilisateur/agent** : Via relation avec opportunités (`opportunites_competitor.opportunite_id` → `opportunites.lead_id` → `leads.agents`)
+- **Par niveau menace** : `WHERE niveau_menace = ?`
+- **Par phase identification** : `WHERE phase_identification = ?`
+- **Par statut** : `WHERE statut = ?`
 
 ### 🆕 Indicateurs Proposés pour Concurrents
 
@@ -358,12 +355,21 @@ Les devis sont stockés dans la table `factures` avec `type = 'proforma'` et son
 | **Taux opportunités avec concurrents** | `(COUNT(DISTINCT opportunite_id avec competitor) / COUNT(opportunites)) * 100` | `opportunites_competitor.opportunite_id`, `opportunites.id` | ⭐⭐⭐ |
 | **Taux perte face concurrent** | `(COUNT(opportunites PERDU avec competitor_choisi_id) / COUNT(opportunites PERDU)) * 100` | `opportunites.competitor_choisi_id`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
 | **Concurrent le plus fréquent** | `GROUP BY competitor_id, COUNT(*) ORDER BY COUNT DESC LIMIT 1` | `opportunites_competitor.competitor_id` | ⭐⭐⭐ |
-| **Valeur moyenne perdue** | `AVG(opportunites.budget_estimatif) WHERE etape_pipeline = 'PERDU' AND competitor_choisi_id IS NOT NULL` | `opportunites.budget_estimatif`, `opportunites.competitor_choisi_id` | ⭐⭐ |
-| **Prix moyen concurrent** | `AVG(prix_concurrent) FROM opportunites_competitor` | `opportunites_competitor.prix_concurrent` | ⭐⭐ |
 
 ---
 
 ## 📅 Indicateurs Activités CRM
+
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs d'Activités CRM peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : Via relation avec leads/opportunités (`activite_crm.lead_id` → `leads.equipe_id` ou `activite_crm.opportunite_id` → `opportunites.equipe_id`)
+- **Par utilisateur/agent** : Via `activite_crm.user_id` ou via relations avec leads/opportunités
+- **Par statut** : `WHERE statut = ?` (PLANIFIE, EN_COURS, TERMINE, ANNULE)
+- **Par priorité** : `WHERE priorite = ?`
+- **Par type activité** : `WHERE type_activites_tiers_id = ?`
+- **Par entité** : `WHERE lead_id = ?`, `WHERE opportunite_id = ?`, `WHERE tiers_id = ?`
 
 ### 🆕 Indicateurs Proposés pour Activités
 
@@ -380,7 +386,6 @@ Les activités sont stockées dans la table `activite_crm`.
 | **Activités planifiées** | `COUNT(*) WHERE statut = 'PLANIFIE'` | `activite_crm.statut` | ⭐⭐⭐ |
 | **Activités en cours** | `COUNT(*) WHERE statut = 'EN_COURS'` | `activite_crm.statut` | ⭐⭐⭐ |
 | **Activités terminées** | `COUNT(*) WHERE statut = 'TERMINE'` | `activite_crm.statut` | ⭐⭐⭐ |
-| **Activités annulées** | `COUNT(*) WHERE statut = 'ANNULE'` | `activite_crm.statut` | ⭐⭐ |
 
 #### 2. Indicateurs de Performance Activités
 
@@ -388,8 +393,6 @@ Les activités sont stockées dans la table `activite_crm`.
 |------------|----------------|-----------------|----------|
 | **Taux activités réalisées** | `(COUNT(statut = 'TERMINE') / COUNT(*)) * 100` | `activite_crm.statut` | ⭐⭐⭐ |
 | **Taux activités en retard** | `(COUNT(statut IN ('PLANIFIE', 'EN_COURS') AND date_echeance < NOW()) / COUNT(*)) * 100` | `activite_crm.statut`, `activite_crm.date_echeance` | ⭐⭐⭐ |
-| **Délai moyen réalisation** | `AVG(DATEDIFF(date_realisation, date_debut)) WHERE statut = 'TERMINE'` | `activite_crm.date_realisation`, `activite_crm.date_debut` | ⭐⭐ |
-| **Durée moyenne activité** | `AVG(DATEDIFF(date_fin, date_debut)) WHERE statut = 'TERMINE'` | `activite_crm.date_fin`, `activite_crm.date_debut` | ⭐⭐ |
 
 #### 3. Indicateurs par Entité
 
@@ -398,12 +401,21 @@ Les activités sont stockées dans la table `activite_crm`.
 | **Activités par lead** | `GROUP BY lead_id, COUNT(*)` | `activite_crm.lead_id` | ⭐⭐⭐ |
 | **Activités par opportunité** | `GROUP BY opportunite_id, COUNT(*)` | `activite_crm.opportunite_id` | ⭐⭐⭐ |
 | **Activités par tiers** | `GROUP BY tiers_id, COUNT(*)` | `activite_crm.tiers_id` | ⭐⭐⭐ |
-| **Taux réalisation par lead** | `GROUP BY lead_id: (COUNT(TERMINE) / COUNT(*)) * 100` | `activite_crm.lead_id`, `activite_crm.statut` | ⭐⭐ |
-| **Taux réalisation par opportunité** | `GROUP BY opportunite_id: (COUNT(TERMINE) / COUNT(*)) * 100` | `activite_crm.opportunite_id`, `activite_crm.statut` | ⭐⭐ |
 
 ---
 
 ## 📞 Indicateurs Relances
+
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs de Relances peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : Via relation avec tiers → leads → équipe (`suivi_relances_tiers.tiers_id` → `tiers.source_leads_id` → `leads.equipe_id`)
+- **Par utilisateur/agent** : Via relation avec tiers → leads → agents (`suivi_relances_tiers.tiers_id` → `tiers.source_leads_id` → `leads.agents`)
+- **Par statut** : `WHERE statut = ?` (PLANIFIE, REALISE, REPORTE, ANNULE)
+- **Par priorité** : `WHERE priorite = ?`
+- **Par canal communication** : `WHERE canal_communication = ?`
+- **Par tiers** : `WHERE tiers_id = ?`
 
 ### 🆕 Indicateurs Proposés pour Relances
 
@@ -419,8 +431,6 @@ Les relances sont stockées dans la table `suivi_relances_tiers`.
 | **Par canal communication** | `GROUP BY canal_communication, COUNT(*)` | `suivi_relances_tiers.canal_communication` | ⭐⭐⭐ |
 | **Relances planifiées** | `COUNT(*) WHERE statut = 'PLANIFIE'` | `suivi_relances_tiers.statut` | ⭐⭐⭐ |
 | **Relances réalisées** | `COUNT(*) WHERE statut = 'REALISE'` | `suivi_relances_tiers.statut` | ⭐⭐⭐ |
-| **Relances reportées** | `COUNT(*) WHERE statut = 'REPORTE'` | `suivi_relances_tiers.statut` | ⭐⭐ |
-| **Relances annulées** | `COUNT(*) WHERE statut = 'ANNULE'` | `suivi_relances_tiers.statut` | ⭐⭐ |
 
 #### 2. Indicateurs de Performance Relances
 
@@ -428,8 +438,6 @@ Les relances sont stockées dans la table `suivi_relances_tiers`.
 |------------|----------------|-----------------|----------|
 | **Taux relances réalisées** | `(COUNT(statut = 'REALISE') / COUNT(*)) * 100` | `suivi_relances_tiers.statut` | ⭐⭐⭐ |
 | **Taux relances en retard** | `(COUNT(statut = 'PLANIFIE' AND date_prevue < NOW()) / COUNT(*)) * 100` | `suivi_relances_tiers.statut`, `suivi_relances_tiers.date_prevue` | ⭐⭐⭐ |
-| **Délai moyen réalisation** | `AVG(DATEDIFF(date_realisee, date_prevue)) WHERE statut = 'REALISE'` | `suivi_relances_tiers.date_realisee`, `suivi_relances_tiers.date_prevue` | ⭐⭐ |
-| **Fréquence moyenne relances** | `AVG(DATEDIFF(prochaine_relance, date_realisee)) WHERE statut = 'REALISE'` | `suivi_relances_tiers.prochaine_relance`, `suivi_relances_tiers.date_realisee` | ⭐⭐ |
 
 #### 3. Indicateurs par Tiers
 
@@ -437,11 +445,18 @@ Les relances sont stockées dans la table `suivi_relances_tiers`.
 |------------|----------------|-----------------|----------|
 | **Relances par tiers** | `GROUP BY tiers_id, COUNT(*)` | `suivi_relances_tiers.tiers_id` | ⭐⭐⭐ |
 | **Tiers avec relances en retard** | `COUNT(DISTINCT tiers_id) WHERE statut = 'PLANIFIE' AND date_prevue < NOW()` | `suivi_relances_tiers.tiers_id`, `suivi_relances_tiers.date_prevue` | ⭐⭐⭐ |
-| **Taux réalisation par tiers** | `GROUP BY tiers_id: (COUNT(REALISE) / COUNT(*)) * 100` | `suivi_relances_tiers.tiers_id`, `suivi_relances_tiers.statut` | ⭐⭐ |
 
 ---
 
 ## 🔗 Indicateurs Croisés
+
+### 🔍 Filtres Disponibles
+
+Tous les indicateurs croisés peuvent être filtrés par :
+- **Période** : today, week, month, year, last_year, custom (date_debut, date_fin)
+- **Par équipe** : Via `equipe_id` présent dans les tables leads/opportunités
+- **Par utilisateur/agent** : Via table pivot `leads_agents` pour les leads, et via relations pour les opportunités
+- **Autres filtres** : Selon les entités croisées (source, secteur, type, etc.)
 
 ### 🆕 Indicateurs Proposés (Relations entre entités)
 
@@ -453,7 +468,6 @@ Les relances sont stockées dans la table `suivi_relances_tiers`.
 | **Taux opportunité → devis** | `(COUNT(devis depuis opportunite) / COUNT(opportunites)) * 100` | `factures.opportunite_id`, `opportunites.id` | ⭐⭐⭐ |
 | **Taux devis → facture** | `(COUNT(factures depuis devis) / COUNT(devis)) * 100` | `factures.type`, `factures.status` | ⭐⭐⭐ |
 | **Taux conversion complet** | `(COUNT(factures depuis lead) / COUNT(leads)) * 100` | Relations croisées | ⭐⭐⭐ |
-| **Valeur moyenne par conversion** | `AVG(factures.montant_total) pour leads convertis` | Relations croisées | ⭐⭐ |
 
 #### 2. Performance par Équipe
 
@@ -461,7 +475,6 @@ Les relances sont stockées dans la table `suivi_relances_tiers`.
 |------------|----------------|-----------------|----------|
 | **Conversion par équipe (leads)** | `GROUP BY equipe_id: (COUNT(GAGNE) / COUNT(*)) * 100` | `leads.equipe_id`, `leads.etat_lead` | ⭐⭐⭐ |
 | **Conversion par équipe (opportunités)** | `GROUP BY equipe_id: (COUNT(GAGNE) / COUNT(*)) * 100` | `opportunites.equipe_id`, `opportunites.etape_pipeline` | ⭐⭐⭐ |
-| **Valeur moyenne par équipe** | `GROUP BY equipe_id: AVG(budget_valide) WHERE GAGNE` | `leads.equipe_id`, `leads.budget_valide` | ⭐⭐ |
 
 #### 3. Performance par Agent
 
@@ -469,7 +482,6 @@ Les relances sont stockées dans la table `suivi_relances_tiers`.
 |------------|----------------|-----------------|----------|
 | **Conversion par agent** | Via table pivot `leads_agents`: `GROUP BY agent_id: (COUNT(GAGNE) / COUNT(*)) * 100` | `leads_agents.agent_id`, `leads.etat_lead` | ⭐⭐⭐ |
 | **Nombre leads par agent** | `GROUP BY agent_id, COUNT(*) FROM leads_agents` | `leads_agents.agent_id` | ⭐⭐⭐ |
-| **Valeur moyenne par agent** | Via relations: `GROUP BY agent_id: AVG(budget_valide)` | Relations croisées | ⭐⭐ |
 
 ---
 
@@ -483,6 +495,85 @@ Tous les indicateurs peuvent être calculés pour les périodes suivantes :
 - **year** : Cette année
 - **last_year** : Année dernière
 - **custom** : Période personnalisée (date_debut, date_fin)
+
+---
+
+## 🔍 Filtres Globaux Disponibles
+
+### Filtres Communs à Tous les Indicateurs
+
+Tous les indicateurs CRM peuvent être filtrés par les critères suivants, là où ils sont implémentés :
+
+#### 1. Filtres par Utilisateur/Agent
+- **Filtrage par agent individuel** : Via relation `agents` (table pivot `leads_agents` pour les leads)
+- **Filtrage par créateur** : `WHERE created_by = ?` (user_id) - Disponible pour : Opportunités, Concurrents, Activités, Relances
+- **Filtrage par modificateur** : `WHERE updated_by = ?` (user_id) - Disponible pour : Opportunités, Concurrents, Activités, Relances
+- **Application** : 
+  - **Leads** : Via relation `agents` (table pivot `leads_agents`)
+  - **Opportunités** : Via `created_by` et `updated_by` (direct), et via relations avec leads → agents
+  - **Concurrents** : Via `created_by` et `updated_by` (direct)
+  - **Activités CRM** : Via `created_by` et `updated_by` (direct), et via relations avec leads/opportunités → agents
+  - **Relances** : Via `created_by` et `updated_by` (direct), et via relations avec tiers → leads → agents
+
+#### 2. Filtres par Équipe
+- **Filtrage par équipe** : Via `equipe_id` présent dans les tables `leads` et `opportunites` uniquement
+- **Filtrage indirect** : Pour les autres entités via leurs relations avec leads/opportunités
+- **Application** : 
+  - **Leads** : Direct (via `leads.equipe_id`)
+  - **Opportunités** : Direct (via `opportunites.equipe_id`)
+  - **Devis** : Indirect (via `factures.lead_id` → `leads.equipe_id` ou `factures.opportunite_id` → `opportunites.equipe_id`)
+  - **Tiers** : Indirect (via `tiers.source_leads_id` → `leads.equipe_id`)
+  - **Activités** : Indirect (via `activite_crm.lead_id` → `leads.equipe_id` ou `activite_crm.opportunite_id` → `opportunites.equipe_id`)
+  - **Relances** : Indirect (via `suivi_relances_tiers.tiers_id` → `tiers.source_leads_id` → `leads.equipe_id`)
+  - **Concurrents** : Indirect (via `opportunites_competitor.opportunite_id` → `opportunites.equipe_id`)
+
+#### 3. Structure de Filtrage
+
+```sql
+-- Exemple de filtrage par équipe pour les leads
+WHERE leads.equipe_id = ?
+
+-- Exemple de filtrage par agent pour les leads
+WHERE EXISTS (
+    SELECT 1 FROM leads_agents 
+    WHERE leads_agents.lead_id = leads.id 
+    AND leads_agents.agent_id = ?
+)
+
+-- Exemple de filtrage par équipe pour les opportunités
+WHERE opportunites.equipe_id = ?
+
+-- Exemple de filtrage par équipe pour les devis (via leads)
+WHERE factures.type = 'proforma' 
+AND EXISTS (
+    SELECT 1 FROM leads 
+    WHERE leads.id = factures.lead_id 
+    AND leads.equipe_id = ?
+)
+
+-- Exemple de filtrage par créateur pour les opportunités
+WHERE opportunites.created_by = ?
+
+-- Exemple de filtrage par créateur pour les concurrents
+WHERE competitors.created_by = ?
+
+-- Exemple de filtrage par créateur pour les activités
+WHERE activite_crm.created_by = ?
+
+-- Exemple de filtrage par créateur pour les relances
+WHERE suivi_relances_tiers.created_by = ?
+
+-- Exemple de filtrage par modificateur
+WHERE opportunites.updated_by = ?
+```
+
+#### 4. Recommandations d'Implémentation
+
+Les filtres par utilisateur/agent et équipe doivent être :
+- **Optionnels** : Les indicateurs doivent pouvoir être calculés sans ces filtres
+- **Combinables** : Possibilité de combiner plusieurs filtres (équipe + agent + période)
+- **Performants** : Utiliser des index sur `equipe_id`, `created_by`, et les clés étrangères de relations
+- **Documentés** : Indiquer clairement dans les endpoints quels filtres sont disponibles
 
 ---
 
@@ -513,6 +604,9 @@ Tous les indicateurs peuvent être calculés pour les périodes suivantes :
 - `budget_final` : Montant réel signé
 - `type_opportunite` : Type d'opportunité (Nouveau client, Upsell, etc.)
 - `categorie_opportunite_id` : Catégorie d'opportunité
+- `created_by` : ID de l'utilisateur qui a créé l'opportunité
+- `updated_by` : ID de l'utilisateur qui a modifié l'opportunité
+- `equipe_id` : Équipe assignée
 - Relations avec concurrents via `opportunites_competitor`
 
 #### Table `factures` (Devis)
@@ -526,6 +620,8 @@ Tous les indicateurs peuvent être calculés pour les périodes suivantes :
 - `statut` : PLANIFIE, EN_COURS, TERMINE, ANNULE
 - `priorite` : BASSE, NORMALE, HAUTE, URGENTE
 - `date_debut`, `date_fin`, `date_echeance`, `date_realisation`
+- `created_by` : ID de l'utilisateur qui a créé l'activité
+- `updated_by` : ID de l'utilisateur qui a modifié l'activité
 - Relations avec `tiers_id`, `lead_id`, `opportunite_id`
 
 #### Table `suivi_relances_tiers`
@@ -533,11 +629,15 @@ Tous les indicateurs peuvent être calculés pour les périodes suivantes :
 - `priorite` : BASSE, NORMALE, HAUTE, URGENTE
 - `canal_communication` : TEL, EMAIL, SMS, COURRIER, VISITE
 - `date_prevue`, `date_realisee`, `prochaine_relance`
+- `created_by` : ID de l'utilisateur qui a créé la relance
+- `updated_by` : ID de l'utilisateur qui a modifié la relance
 
 #### Table `competitors`
 - `niveau_menace` : Faible, Moyen, Élevé, Très élevé
 - `victoires_total`, `defaites_total`, `taux_victoire`
 - `montant_perdu_total` : CA total perdu face à ce concurrent
+- `created_by` : ID de l'utilisateur qui a créé le concurrent
+- `updated_by` : ID de l'utilisateur qui a modifié le concurrent
 
 #### Table `opportunites_competitor` (Pivot)
 - `phase_identification` : Qualification, Proposition, Négociation
@@ -548,8 +648,8 @@ Tous les indicateurs peuvent être calculés pour les périodes suivantes :
 ### Recommandations
 
 1. **Créer un service `OpportuniteStatistiqueService`** similaire à `LeadStatistiqueService`
-2. **Créer un service `DevisStatistiqueService`** pour les indicateurs devis
-3. **Créer un service `TiersStatistiqueService`** pour les indicateurs tiers
+2. **Créer un service `DevisStatistiqueService`** pour les indicateurs devis simplifiés
+3. **Créer un service `TiersStatistiqueService`** pour les indicateurs tiers simplifiés
 4. **Créer un controller `IndicateursCrmController`** unifié pour tous les indicateurs
 5. **Ajouter des endpoints dédiés** pour chaque catégorie d'indicateurs
 6. **Implémenter le cache** pour les indicateurs lourds (période year, last_year)
@@ -571,3 +671,4 @@ Tous les indicateurs peuvent être calculés pour les périodes suivantes :
 
 **Document généré automatiquement** - À mettre à jour lors de l'ajout de nouveaux champs ou indicateurs.
 
+**Version 2.0** - Révisée pour se concentrer sur les indicateurs à fort impact uniquement.

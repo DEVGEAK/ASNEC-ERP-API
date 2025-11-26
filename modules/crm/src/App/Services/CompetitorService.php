@@ -2,6 +2,7 @@
 
 namespace Asnec\Crm\App\Services;
 
+use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\ICompetitorService;
 use Asnec\Crm\App\Models\Competitor;
 use Asnec\Crm\App\Models\Opportunite;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class CompetitorService implements ICompetitorService
 {
+    use AuthUserTrait;
     /**
      * Récupérer tous les concurrents
      */
@@ -34,7 +36,7 @@ class CompetitorService implements ICompetitorService
             });
         }
 
-        return $query->orderBy('nom_concurrent')->get();
+        return $query->with(['createdBy', 'updatedBy'])->orderBy('nom_concurrent')->get();
     }
 
     /**
@@ -42,7 +44,7 @@ class CompetitorService implements ICompetitorService
      */
     public function getCompetitorById(int $id)
     {
-        return Competitor::with(['opportunites', 'opportunitesGagnees'])->findOrFail($id);
+        return Competitor::with(['opportunites', 'opportunitesGagnees', 'createdBy', 'updatedBy'])->findOrFail($id);
     }
 
     /**
@@ -50,6 +52,8 @@ class CompetitorService implements ICompetitorService
      */
     public function createCompetitor(array $data)
     {
+        // Ajouter l'utilisateur qui crée
+        $data['created_by'] = $this->getAuthenticatedUserId();
         return Competitor::create($data);
     }
 
@@ -59,6 +63,8 @@ class CompetitorService implements ICompetitorService
     public function updateCompetitor(int $id, array $data)
     {
         $competitor = Competitor::findOrFail($id);
+        // Ajouter l'utilisateur qui modifie
+        $data['updated_by'] = $this->getAuthenticatedUserId();
         $competitor->update($data);
         return $competitor;
     }

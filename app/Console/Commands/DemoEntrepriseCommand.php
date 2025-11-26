@@ -56,6 +56,7 @@ class DemoEntrepriseCommand extends Command
         $this->info('   • Contacts pour les leads (1-3 par lead)');
         $this->info('   • Activités CRM pour les leads (1-3 par lead)');
         $this->info('   • Relances pour les leads (1-2 par lead)');
+        $this->info('   • 1 configuration email avec templates de proposition');
         $this->info('');
 
         // Vérifier si l'option --force est passée

@@ -1209,6 +1209,16 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . $relancesCrees . ' relances créées');
 
+        // 29. Configuration Email avec Templates de Proposition
+        $this->command->info('📧 Création de la configuration email...');
+        try {
+            $emailConfigSeeder = new EmailConfigurationSeeder();
+            $emailConfigSeeder->setCommand($this->command);
+            $emailConfigSeeder->run();
+        } catch (\Exception $e) {
+            $this->command->warn('⚠️  Erreur lors de la création de la configuration email : ' . $e->getMessage());
+        }
+
         $this->command->info('');
         $this->command->info('🎉 ============================================');
         $this->command->info('🎉 SEEDING TERMINÉ AVEC SUCCÈS !');
@@ -1239,6 +1249,7 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('   • ' . $contactsCrees . ' contacts pour les leads');
         $this->command->info('   • ' . $activitesCrees . ' activités CRM pour les leads');
         $this->command->info('   • ' . $relancesCrees . ' relances pour les leads');
+        $this->command->info('   • 1 configuration email avec templates de proposition');
         $this->command->info('');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Asnec\Crm\App\Services;
 
+use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\IOpportuniteService;
 use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\Lead;
@@ -12,6 +13,7 @@ use Carbon\Carbon;
 
 class OpportuniteService implements IOpportuniteService
 {
+    use AuthUserTrait;
     /**
      * Récupérer toutes les opportunités avec filtres
      */
@@ -25,6 +27,8 @@ class OpportuniteService implements IOpportuniteService
             'raisonPerte:id,name',
             'raisonGagne:id,name',
             'categorieOpportunite:id,code,name',
+            'createdBy',
+            'updatedBy',
         ]);
 
         // Filtres
@@ -100,7 +104,9 @@ class OpportuniteService implements IOpportuniteService
                 ]);
             },
             'tiers:id,code_tiers,raison_sociale,nom,prenom,type',
-            'competitors:id,nom_concurrent'
+            'competitors:id,nom_concurrent',
+            'createdBy:id,nom,prenom,email',
+            'updatedBy:id,nom,prenom,email'
         ]);
 
         // Recherche globale
@@ -294,7 +300,9 @@ class OpportuniteService implements IOpportuniteService
                     'sourceLead:id,name'
                 ]);
             },
-            'tiers:id,code_tiers,raison_sociale,nom,prenom,type,email,telephone'
+            'tiers:id,code_tiers,raison_sociale,nom,prenom,type,email,telephone',
+            'createdBy:id,nom,prenom,email',
+            'updatedBy:id,nom,prenom,email'
         ])->findOrFail($id);
 
         // Charger les historiques de manière limitée (50 derniers) pour améliorer les performances
@@ -336,13 +344,16 @@ class OpportuniteService implements IOpportuniteService
                 $data['code_opportunite'] = $this->generateUniqueCode();
             }
 
+            // Ajouter l'utilisateur qui crée
+            $data['created_by'] = $this->getAuthenticatedUserId();
+
             // Créer l'opportunité
             // L'observer gérera automatiquement :
             // - La création de l'historique
             // - La synchronisation avec le lead
             $opportunite = Opportunite::create($data);
 
-            return $opportunite->load(['lead', 'tiers', 'competitors']);
+            return $opportunite->load(['lead', 'tiers', 'competitors', 'createdBy', 'updatedBy']);
         });
     }
 
@@ -354,6 +365,9 @@ class OpportuniteService implements IOpportuniteService
         return DB::transaction(function () use ($id, $data) {
             $opportunite = Opportunite::findOrFail($id);
             $oldValues = $opportunite->toArray();
+
+            // Ajouter l'utilisateur qui modifie
+            $data['updated_by'] = $this->getAuthenticatedUserId();
 
             $opportunite->update($data);
 
@@ -465,7 +479,7 @@ class OpportuniteService implements IOpportuniteService
                 'priorite' => 'Moyenne',
             ], $additionalData);
 
-            // Créer l'opportunité
+            // Créer l'opportunité (created_by sera géré par createOpportunite)
             $opportunite = $this->createOpportunite($data);
 
             // Mettre à jour l'état du lead vers QUALIFIE si ce n'est pas déjà le cas ou mieux

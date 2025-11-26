@@ -29,6 +29,7 @@ use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
 use Asnec\Crm\App\Http\Controllers\FactureConfigurationController;
 use Asnec\Crm\App\Http\Controllers\EquipeController;
 use Asnec\Crm\App\Http\Controllers\CategorieOpportuniteController;
+use Asnec\Crm\App\Http\Controllers\CrmParametreController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -390,6 +391,18 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/', [CategorieOpportuniteController::class, 'store']);
             Route::put('/{id}', [CategorieOpportuniteController::class, 'update']);
             Route::delete('/{id}', [CategorieOpportuniteController::class, 'destroy']);
+        });
+
+        // Routes pour les paramètres CRM
+        Route::prefix('parametres')->group(function () {
+            Route::get('/', [CrmParametreController::class, 'index']);
+            Route::get('/active', [CrmParametreController::class, 'getActive']);
+            Route::get('/lead-colors', [CrmParametreController::class, 'getLeadColors']);
+            Route::get('/opportunite-colors', [CrmParametreController::class, 'getOpportuniteColors']);
+            Route::get('/{id}', [CrmParametreController::class, 'show']);
+            Route::post('/', [CrmParametreController::class, 'store']);
+            Route::put('/{id}', [CrmParametreController::class, 'update']);
+            Route::delete('/{id}', [CrmParametreController::class, 'destroy']);
         });
 
     });

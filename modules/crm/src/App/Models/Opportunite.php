@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Asnec\Users\App\Models\User;
 
 class Opportunite extends Model
 {
@@ -46,6 +47,8 @@ class Opportunite extends Model
         'nombre_relance_planifie',
         'nombre_relance_realise',
         'nombre_proposition_effectuee',
+        'created_by',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -181,6 +184,22 @@ class Opportunite extends Model
     public function contacts(): HasMany
     {
         return $this->hasMany(OpportuniteContact::class, 'opportunite_id');
+    }
+
+    /**
+     * Audit - Créé par
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Audit - Modifié par
+     */
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     /**

@@ -26,9 +26,16 @@ return new class extends Migration
             $table->text('argumentaire_contre')->nullable()->comment('Arguments de vente contre ce concurrent');
             $table->date('dernier_benchmark')->nullable()->comment('Date dernière analyse concurrentielle');
             $table->boolean('actif')->default(true);
+            // Champs d'audit (créateur et modificateur)
+            $table->foreignId('created_by')->nullable()->constrained('users')->onDelete('set null')->comment('Utilisateur qui a créé le concurrent');
+            $table->foreignId('updated_by')->nullable()->constrained('users')->onDelete('set null')->comment('Utilisateur qui a modifié le concurrent');
             $table->text('notes')->nullable()->comment('Notes stratégiques');
             $table->timestamps();
             $table->softDeletes();
+            
+            // Index pour les champs d'audit
+            $table->index('created_by', 'idx_competitors_created_by');
+            $table->index('updated_by', 'idx_competitors_updated_by');
         });
     }
 

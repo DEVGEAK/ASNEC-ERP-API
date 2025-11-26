@@ -5,8 +5,10 @@ namespace Asnec\Crm\App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Asnec\Users\App\Models\User;
 
 class Competitor extends Model
 {
@@ -27,6 +29,8 @@ class Competitor extends Model
         'dernier_benchmark',
         'actif',
         'notes',
+        'created_by',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -132,6 +136,22 @@ class Competitor extends Model
             'Très élevé' => 'red',
             default => 'gray',
         };
+    }
+
+    /**
+     * Audit - Créé par
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Audit - Modifié par
+     */
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }
 

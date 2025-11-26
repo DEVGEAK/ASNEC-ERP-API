@@ -87,6 +87,10 @@ N'hésitez pas à nous contacter pour toute question ou précision.
 Cordialement,
 L'équipe ASNEC",
 
+            // Couleurs de la Proposition Commerciale
+            'proposition_table_header_bg_color' => '#b91c1c', // Rouge foncé pour l'entête du tableau
+            'proposition_table_footer_bg_color' => '#b91c1c', // Rouge foncé pour le footer (totaux)
+
             // Status
             'is_active' => true,
             'created_by' => 1,

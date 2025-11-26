@@ -47,6 +47,9 @@ return new class extends Migration
             $table->text('description')->nullable()->comment('Description détaillée de l\'opportunité');
             $table->string('telephone', 20)->nullable()->comment('Téléphone de l\'opportunité (copié depuis lead ou tiers)');
             $table->string('email', 100)->nullable()->comment('Email de l\'opportunité (copié depuis lead ou tiers)');
+            // Champs d'audit (créateur et modificateur)
+            $table->foreignId('created_by')->nullable()->constrained('users')->onDelete('set null')->comment('Utilisateur qui a créé l\'opportunité');
+            $table->foreignId('updated_by')->nullable()->constrained('users')->onDelete('set null')->comment('Utilisateur qui a modifié l\'opportunité');
             // Champs compteurs (comme Lead)
             $table->integer('nombre_activite_planifie')->default(0)->comment('Nombre d\'activités planifiées');
             $table->integer('nombre_activite_realise')->default(0)->comment('Nombre d\'activités réalisées');
@@ -74,6 +77,8 @@ return new class extends Migration
             $table->index('created_at', 'idx_opportunites_created_at');
             $table->index('raison_perte_id', 'idx_opportunites_raison_perte_id');
             $table->index('competitor_choisi_id', 'idx_opportunites_competitor_choisi_id');
+            $table->index('created_by', 'idx_opportunites_created_by');
+            $table->index('updated_by', 'idx_opportunites_updated_by');
             
             // Index composé pour les requêtes fréquentes (étape + date)
             $table->index(['etape_pipeline', 'created_at'], 'idx_opportunites_etape_created');

@@ -140,6 +140,10 @@ class EmailConfigurationController extends ApiResponse
                 'content_padding_left' => 'nullable|integer|min:0',
                 'content_padding_right' => 'nullable|integer|min:0',
                 'is_active' => 'nullable|boolean',
+                'proposition_email_subject' => 'nullable|string|max:500',
+                'proposition_email_body' => 'nullable|string',
+                'proposition_table_header_bg_color' => 'nullable|string|regex:/^#[0-9A-Fa-f]{6}$/i',
+                'proposition_table_footer_bg_color' => 'nullable|string|regex:/^#[0-9A-Fa-f]{6}$/i',
             ]);
 
             if ($validator->fails()) {
@@ -215,6 +219,10 @@ class EmailConfigurationController extends ApiResponse
                 'content_padding_left' => 'nullable|integer|min:0',
                 'content_padding_right' => 'nullable|integer|min:0',
                 'is_active' => 'nullable|boolean',
+                'proposition_email_subject' => 'nullable|string|max:500',
+                'proposition_email_body' => 'nullable|string',
+                'proposition_table_header_bg_color' => 'nullable|string|regex:/^#[0-9A-Fa-f]{6}$/i',
+                'proposition_table_footer_bg_color' => 'nullable|string|regex:/^#[0-9A-Fa-f]{6}$/i',
             ]);
 
             if ($validator->fails()) {
