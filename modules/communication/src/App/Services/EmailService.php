@@ -819,25 +819,6 @@ class EmailService
         return $html;
     }
 
-    /**
-     * Récupérer les templates de proposition commerciale depuis la configuration active
-     */
-    public function getPropositionTemplates(): array
-    {
-        $config = EmailConfiguration::getActive();
-
-        if (!$config) {
-            return [
-                'subject' => 'Proposition Commerciale - {code_opportunite}{code_tiers}',
-                'body' => "Bonjour {nom_complet}{raison_sociale},\n\nVeuillez trouver ci-joint notre proposition commerciale.\n\nCordialement"
-            ];
-        }
-
-        return [
-            'subject' => $config->proposition_email_subject ?: 'Proposition Commerciale - {code_opportunite}{code_tiers}',
-            'body' => $config->proposition_email_body ?: "Bonjour {nom_complet}{raison_sociale},\n\nVeuillez trouver ci-joint notre proposition commerciale.\n\nCordialement"
-        ];
-    }
 
     /**
      * Remplacer les variables dans un template

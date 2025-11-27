@@ -16,7 +16,6 @@ Route::prefix("api/v1/communication")->middleware(['cors'])->group(function(){
         Route::get('/email/logs', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getEmailLogs']);
         Route::get('/email/{id}/status', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getEmailStatus']);
         Route::get('/email/templates', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getTemplates']);
-        Route::get('/email/proposition-templates', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getPropositionTemplates']);
         Route::get('/email/test-connection', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'testConnection']);
         Route::get('/email/providers', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'getProviders']);
 

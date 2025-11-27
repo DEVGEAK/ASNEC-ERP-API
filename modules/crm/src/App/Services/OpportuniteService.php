@@ -27,8 +27,8 @@ class OpportuniteService implements IOpportuniteService
             'raisonPerte:id,name',
             'raisonGagne:id,name',
             'categorieOpportunite:id,code,name',
-            'createdBy',
-            'updatedBy',
+            // Ne pas charger createdBy/updatedBy car les colonnes nom, prenom n'existent pas dans users
+            // Elles sont dans agents->personne
         ]);
 
         // Filtres
@@ -105,8 +105,8 @@ class OpportuniteService implements IOpportuniteService
             },
             'tiers:id,code_tiers,raison_sociale,nom,prenom,type',
             'competitors:id,nom_concurrent',
-            'createdBy:id,nom,prenom,email',
-            'updatedBy:id,nom,prenom,email'
+            // Ne pas charger createdBy/updatedBy car les colonnes nom, prenom n'existent pas dans users
+            // Elles sont dans agents->personne. Si besoin, charger via: 'createdBy:id,username,email,agent_id' puis 'createdBy.agent.personne:id,nom,prenom'
         ]);
 
         // Recherche globale
@@ -301,8 +301,8 @@ class OpportuniteService implements IOpportuniteService
                 ]);
             },
             'tiers:id,code_tiers,raison_sociale,nom,prenom,type,email,telephone',
-            'createdBy:id,nom,prenom,email',
-            'updatedBy:id,nom,prenom,email'
+            // Ne pas charger createdBy/updatedBy car les colonnes nom, prenom n'existent pas dans users
+            // Elles sont dans agents->personne. Si besoin, charger via: 'createdBy:id,username,email,agent_id' puis 'createdBy.agent.personne:id,nom,prenom'
         ])->findOrFail($id);
 
         // Charger les historiques de manière limitée (50 derniers) pour améliorer les performances
@@ -353,7 +353,9 @@ class OpportuniteService implements IOpportuniteService
             // - La synchronisation avec le lead
             $opportunite = Opportunite::create($data);
 
-            return $opportunite->load(['lead', 'tiers', 'competitors', 'createdBy', 'updatedBy']);
+            // Charger les relations sans createdBy/updatedBy pour éviter l'erreur SQL
+            // (les colonnes nom, prenom n'existent pas dans users, elles sont dans agents->personne)
+            return $opportunite->load(['lead', 'tiers', 'competitors']);
         });
     }
 

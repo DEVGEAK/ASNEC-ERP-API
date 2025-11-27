@@ -29,7 +29,17 @@ class DemoEntrepriseSeeder extends Seeder
             DB::table('version_tarifications')->where('version', 'LIKE', 'V1.0-%')->delete();
             DB::table('services')->where('code_service_sys', 'LIKE', 'SRV%')->delete();
             DB::table('articles')->where('code_article_sys', 'LIKE', 'ART%')->delete();
+            // Nettoyer d'abord la table pivot avant de supprimer les taxes
+            DB::table('taxe_categorie_prestation')->whereIn('taxe_id', function($query) {
+                $query->select('id')
+                    ->from('taxes')
+                    ->where(function($q) {
+                        $q->where('code_taxe', 'LIKE', 'TAX-%')
+                          ->orWhere('code_taxe', 'IN', ['TVA-18', 'CA-5']);
+                    });
+            })->delete();
             DB::table('taxes')->where('code_taxe', 'LIKE', 'TAX-%')->delete();
+            DB::table('taxes')->whereIn('code_taxe', ['TVA-18', 'CA-5', 'EXO-0', 'TTE-5'])->delete();
             DB::table('entreprises')->where('identifiant', 'LIKE', 'ENT%')->delete();
             DB::table('type_taxes')->whereIn('code', ['TVA', 'IS', 'IR', 'TP', 'TCA', 'TSS', 'TF', 'DD', 'AIB', 'CFCE'])->delete();
             DB::table('plan_comptable')->where('code_plan_comptable_sys', 'LIKE', 'PC%')->delete();
@@ -37,7 +47,18 @@ class DemoEntrepriseSeeder extends Seeder
             DB::table('statuts_juridiques')->whereIn('code', ['SARL', 'SA', 'SAS'])->delete();
             DB::table('secteur_activites_tiers')->whereIn('code_secteur_activite_tiers', ['SANTE', 'COMM', 'INDUS'])->delete();
             DB::table('prestations')->where('code_prestation', 'LIKE', 'PREST%')->delete();
-            // Ne pas supprimer les catégories de prestations car elles peuvent ne pas avoir de colonne code
+            // Nettoyage des catégories de prestations de démonstration
+            DB::table('taxe_categorie_prestation')->whereIn('categorie_prestation_id', function($query) {
+                $query->select('id')
+                    ->from('categorie_prestations')
+                    ->where('code_categorie_prestation_sys', 'LIKE', 'CATPREST%');
+            })->delete();
+            DB::table('categorie_prestations')->where('code_categorie_prestation_sys', 'LIKE', 'CATPREST%')->delete();
+            DB::table('categorie_prestations')->whereIn('name', [
+                'Produits informatiques', 'Services de maintenance', 'Fournitures de bureau',
+                'Services de conseil', 'Matériel technique', 'Produits et services exonérés',
+                'Équipements énergétiques', 'Solutions énergétiques complètes'
+            ])->delete();
 
             // Nettoyage des données CRM
             DB::table('source_leads')->where('code_source_lead_sys', 'LIKE', 'SRC%')->delete();
@@ -140,29 +161,40 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . count($categoriesPlanComptable) . ' catégories plan comptable créées');
 
-        // 2. Plan Comptable
+        // 2. Plan Comptable (au moins 5 comptes)
         $this->command->info('📚 Création du plan comptable...');
         $plansComptables = [];
         $plansData = [
-            ['code' => '101', 'libelle' => 'Capital social', 'niveau' => 1],
-            ['code' => '211', 'libelle' => 'Terrains', 'niveau' => 1],
-            ['code' => '215', 'libelle' => 'Installations techniques', 'niveau' => 1],
-            ['code' => '218', 'libelle' => 'Matériel de bureau', 'niveau' => 1],
-            ['code' => '401', 'libelle' => 'Fournisseurs', 'niveau' => 1],
-            ['code' => '411', 'libelle' => 'Clients', 'niveau' => 1],
-            ['code' => '512', 'libelle' => 'Banques', 'niveau' => 1],
-            ['code' => '601', 'libelle' => 'Achats de marchandises', 'niveau' => 1],
-            ['code' => '701', 'libelle' => 'Ventes de marchandises', 'niveau' => 1],
-            ['code' => '707', 'libelle' => 'Ventes de prestations de services', 'niveau' => 1],
+            ['code' => '101', 'libelle' => 'Capital social', 'niveau' => 1, 'categorie_id' => null],
+            ['code' => '411', 'libelle' => 'Clients', 'niveau' => 1, 'categorie_id' => null],
+            ['code' => '512', 'libelle' => 'Banques', 'niveau' => 1, 'categorie_id' => null],
+            ['code' => '601', 'libelle' => 'Achats de marchandises', 'niveau' => 1, 'categorie_id' => null],
+            ['code' => '701', 'libelle' => 'Ventes de marchandises', 'niveau' => 1, 'categorie_id' => null],
         ];
 
+        // Assigner les catégories aux comptes
         foreach ($plansData as $index => $plan) {
+            // Trouver la catégorie appropriée
+            $categorieId = null;
+            if (strpos($plan['code'], '101') === 0) {
+                $categorieId = $categoriesPlanComptable[0] ?? null; // Actif Immobilisé ou Résultat
+            } elseif (strpos($plan['code'], '411') === 0) {
+                $categorieId = $categoriesPlanComptable[2] ?? null; // Tiers
+            } elseif (strpos($plan['code'], '512') === 0) {
+                $categorieId = $categoriesPlanComptable[3] ?? null; // Financier
+            } elseif (strpos($plan['code'], '601') === 0) {
+                $categorieId = $categoriesPlanComptable[4] ?? null; // Charges
+            } elseif (strpos($plan['code'], '701') === 0) {
+                $categorieId = $categoriesPlanComptable[5] ?? null; // Produits
+            }
+
             $plansComptables[] = DB::table('plan_comptable')->insertGetId([
                 'code_plan_comptable_sys' => 'PC' . str_pad($index + 1, 6, '0', STR_PAD_LEFT),
                 'code_plan_comptable' => $plan['code'],
                 'code' => $plan['code'],
                 'libelle' => $plan['libelle'],
                 'niveau' => $plan['niveau'],
+                'categorie_plan_comptable_id' => $categorieId,
                 'created_by' => $userId,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -414,77 +446,228 @@ class DemoEntrepriseSeeder extends Seeder
                 'updated_at' => now(),
             ]);
             $entreprises[] = $entrepriseId;
-
-            // 7. Créer les taxes pour chaque entreprise
-            foreach (array_slice($typesTaxes, 0, 3) as $typeTaxeId) {
-                DB::table('taxes')->insert([
-                    'entreprise_id' => $entrepriseId,
-                    'code_taxe' => 'TAX-' . $entrepriseId . '-' . $typeTaxeId,
-                    'nom_taxe' => 'Taxe ' . $typeTaxeId . ' pour ' . $entr['nom'],
-                    'type_taxe_id' => $typeTaxeId,
-                    'taux' => rand(5, 20) + (rand(0, 99) / 100),
-                    'compte_collecte' => $plansComptables[array_rand($plansComptables)],
-                    'compte_deduction' => $plansComptables[array_rand($plansComptables)],
-                    'periodicite' => ['MENSUELLE', 'TRIMESTRIELLE', 'ANNUELLE'][array_rand(['MENSUELLE', 'TRIMESTRIELLE', 'ANNUELLE'])],
-                    'description' => 'Taxe de démonstration',
-                    'statut' => 'ACTIF',
-                    'date_debut_validite' => Carbon::now()->subMonths(6),
-                    'date_fin_validite' => Carbon::now()->addYears(2),
-                    'created_by' => $userId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
         }
-        $this->command->info('✅ ' . count($entreprises) . ' entreprises créées avec leurs taxes');
+        $this->command->info('✅ ' . count($entreprises) . ' entreprises créées');
 
-        // 8. Créer les catégories de prestations
+        // 7. Créer les catégories de prestations (AVANT les taxes pour pouvoir les lier)
         $this->command->info('📦 Création des catégories de prestations...');
         $categoriesPrestations = [];
         $catPrestData = [
-            ['name' => 'Consultations', 'code' => 'CONS'],
-            ['name' => 'Examens', 'code' => 'EXAM'],
-            ['name' => 'Interventions', 'code' => 'INTERV'],
-            ['name' => 'Médicaments', 'code' => 'MEDIC'],
-            ['name' => 'Fournitures', 'code' => 'FOURN'],
+            ['name' => 'Produits informatiques', 'code' => 'INFO', 'avec_taxe' => true],
+            ['name' => 'Services de maintenance', 'code' => 'MAINT', 'avec_taxe' => true],
+            ['name' => 'Fournitures de bureau', 'code' => 'BUREAU', 'avec_taxe' => false],
+            ['name' => 'Services de conseil', 'code' => 'CONSEIL', 'avec_taxe' => true],
+            ['name' => 'Matériel technique', 'code' => 'MATERIEL', 'avec_taxe' => false],
+            ['name' => 'Produits et services exonérés', 'code' => 'EXONERE', 'avec_taxe' => 'exonere'], // Taxe 0%
+            ['name' => 'Équipements énergétiques', 'code' => 'ENERGIE', 'avec_taxe' => 'energie'], // Taxe énergétique uniquement
+            ['name' => 'Solutions énergétiques complètes', 'code' => 'ENERGIE_COMPLETE', 'avec_taxe' => 'energie_tva'], // TVA + Taxe énergétique
         ];
 
         foreach ($catPrestData as $index => $cat) {
-            $existing = DB::table('categorie_prestations')->where('name', $cat['name'])->first();
-            if ($existing) {
-                $categoriesPrestations[] = $existing->id;
-            } else {
-                $categoriesPrestations[] = DB::table('categorie_prestations')->insertGetId([
-                    'code_categorie_prestation_sys' => 'CATPREST' . str_pad($index + 1, 6, '0', STR_PAD_LEFT),
+            $codeSys = 'CATPREST' . str_pad($index + 1, 6, '0', STR_PAD_LEFT);
+            
+            // Utiliser updateOrInsert pour éviter les doublons
+            $categorieId = DB::table('categorie_prestations')->updateOrInsert(
+                [
+                    'code_categorie_prestation_sys' => $codeSys
+                ],
+                [
                     'code_categorie_prestation' => $cat['code'],
                     'name' => $cat['name'],
                     'slug' => strtolower($cat['code']),
                     'created_at' => now(),
                     'updated_at' => now(),
+                ]
+            );
+            
+            // Récupérer l'ID de la catégorie (qu'elle soit nouvelle ou existante)
+            $categorie = DB::table('categorie_prestations')->where('code_categorie_prestation_sys', $codeSys)->first();
+            $categorieId = $categorie->id;
+            
+            $categoriesPrestations[] = ['id' => $categorieId, 'avec_taxe' => $cat['avec_taxe']];
+        }
+        $this->command->info('✅ ' . count($categoriesPrestations) . ' catégories de prestations créées');
+
+        // 8. Créer les taxes TVA et CA pour la première entreprise
+        $this->command->info('💰 Création des taxes TVA et CA...');
+        $premiereEntrepriseId = $entreprises[0];
+        $typeTaxeTvaId = $typesTaxes[0]; // TVA
+        
+        // Créer la taxe mère TVA 18%
+        $taxeTvaId = DB::table('taxes')->insertGetId([
+            'entreprise_id' => $premiereEntrepriseId,
+            'code_taxe' => 'TVA-18',
+            'nom_taxe' => 'TVA',
+            'type_taxe_id' => $typeTaxeTvaId,
+            'parent_id' => null,
+            'taux' => 18.00,
+            'taux_applicable_parent' => null,
+            'compte_collecte' => $plansComptables[1] ?? null, // Clients
+            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'periodicite' => 'MENSUELLE',
+            'description' => 'Taxe sur la Valeur Ajoutée à 18%',
+            'statut' => 'ACTIF',
+            'date_debut_validite' => Carbon::now()->subMonths(6),
+            'date_fin_validite' => Carbon::now()->addYears(2),
+            'created_by' => $userId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        
+        // Créer la taxe enfant CA 5% (enfant de TVA)
+        $taxeCaId = DB::table('taxes')->insertGetId([
+            'entreprise_id' => $premiereEntrepriseId,
+            'code_taxe' => 'CA-5',
+            'nom_taxe' => 'CA',
+            'type_taxe_id' => $typeTaxeTvaId,
+            'parent_id' => $taxeTvaId,
+            'taux' => 5.00,
+            'taux_applicable_parent' => 18.00,
+            'compte_collecte' => $plansComptables[1] ?? null, // Clients
+            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'periodicite' => 'MENSUELLE',
+            'description' => 'Taxe sur le Chiffre d\'Affaires à 5% (enfant de TVA)',
+            'statut' => 'ACTIF',
+            'date_debut_validite' => Carbon::now()->subMonths(6),
+            'date_fin_validite' => Carbon::now()->addYears(2),
+            'created_by' => $userId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        
+        // Créer la taxe exonérée (0%)
+        $taxeExonereeId = DB::table('taxes')->insertGetId([
+            'entreprise_id' => $premiereEntrepriseId,
+            'code_taxe' => 'EXO-0',
+            'nom_taxe' => 'Exonéré',
+            'type_taxe_id' => $typeTaxeTvaId,
+            'parent_id' => null,
+            'taux' => 0.00,
+            'taux_applicable_parent' => null,
+            'compte_collecte' => $plansComptables[1] ?? null, // Clients
+            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'periodicite' => 'MENSUELLE',
+            'description' => 'Taxe exonérée à 0% - Produits et services exonérés de TVA',
+            'statut' => 'ACTIF',
+            'date_debut_validite' => Carbon::now()->subMonths(6),
+            'date_fin_validite' => Carbon::now()->addYears(2),
+            'created_by' => $userId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        
+        // Créer la taxe de transition énergétique (5%)
+        $taxeEnergétiqueId = DB::table('taxes')->insertGetId([
+            'entreprise_id' => $premiereEntrepriseId,
+            'code_taxe' => 'TTE-5',
+            'nom_taxe' => 'Taxe de transition énergétique',
+            'type_taxe_id' => $typeTaxeTvaId,
+            'parent_id' => null,
+            'taux' => 5.00,
+            'taux_applicable_parent' => null,
+            'compte_collecte' => $plansComptables[1] ?? null, // Clients
+            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'periodicite' => 'MENSUELLE',
+            'description' => 'Taxe de transition énergétique à 5%',
+            'statut' => 'ACTIF',
+            'date_debut_validite' => Carbon::now()->subMonths(6),
+            'date_fin_validite' => Carbon::now()->addYears(2),
+            'created_by' => $userId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        
+        // Lier les taxes aux catégories qui doivent avoir des taxes
+        foreach ($categoriesPrestations as $cat) {
+            if ($cat['avec_taxe'] === true) {
+                // Lier uniquement la TVA
+                DB::table('taxe_categorie_prestation')->insert([
+                    'taxe_id' => $taxeTvaId,
+                    'categorie_prestation_id' => $cat['id'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } elseif ($cat['avec_taxe'] === 'exonere') {
+                // Lier la taxe exonérée à la catégorie exonérée
+                DB::table('taxe_categorie_prestation')->insert([
+                    'taxe_id' => $taxeExonereeId,
+                    'categorie_prestation_id' => $cat['id'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } elseif ($cat['avec_taxe'] === 'energie') {
+                // Lier uniquement la taxe énergétique
+                DB::table('taxe_categorie_prestation')->insert([
+                    'taxe_id' => $taxeEnergétiqueId,
+                    'categorie_prestation_id' => $cat['id'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } elseif ($cat['avec_taxe'] === 'energie_tva') {
+                // Lier la TVA ET la taxe énergétique (deux taxes pour cette catégorie)
+                DB::table('taxe_categorie_prestation')->insert([
+                    'taxe_id' => $taxeTvaId,
+                    'categorie_prestation_id' => $cat['id'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('taxe_categorie_prestation')->insert([
+                    'taxe_id' => $taxeEnergétiqueId,
+                    'categorie_prestation_id' => $cat['id'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
             }
         }
-        $this->command->info('✅ ' . count($categoriesPrestations) . ' catégories de prestations disponibles');
+        
+        $this->command->info('✅ Taxes TVA (18%), CA (5%), Exonérée (0%) et Transition Énergétique (5%) créées et liées aux catégories appropriées');
 
         // 9. Créer les prestations
         $this->command->info('🎯 Création des prestations...');
         $prestations = [];
         $prestationsData = [
-            'Consultation générale', 'Analyse sanguine', 'Radiographie',
-            'Échographie', 'Scanner', 'IRM', 'ECG', 'Vaccination',
-            'Pansement', 'Injection'
+            ['name' => 'Ordinateur portable', 'type' => 'ARTICLE', 'categorie_index' => 0],
+            ['name' => 'Imprimante multifonction', 'type' => 'ARTICLE', 'categorie_index' => 0],
+            ['name' => 'Maintenance informatique', 'type' => 'SERVICE', 'categorie_index' => 1],
+            ['name' => 'Support technique', 'type' => 'SERVICE', 'categorie_index' => 1],
+            ['name' => 'Papier A4', 'type' => 'ARTICLE', 'categorie_index' => 2],
+            ['name' => 'Stylos et crayons', 'type' => 'ARTICLE', 'categorie_index' => 2],
+            ['name' => 'Conseil en stratégie', 'type' => 'SERVICE', 'categorie_index' => 3],
+            ['name' => 'Audit organisationnel', 'type' => 'SERVICE', 'categorie_index' => 3],
+            ['name' => 'Serveur informatique', 'type' => 'ARTICLE', 'categorie_index' => 4],
+            ['name' => 'Équipement réseau', 'type' => 'ARTICLE', 'categorie_index' => 4],
         ];
 
+        // Prix par défaut selon le type et la catégorie
+        $prixPrestations = [
+            'Ordinateur portable' => 450000,
+            'Imprimante multifonction' => 180000,
+            'Maintenance informatique' => 50000,
+            'Support technique' => 35000,
+            'Papier A4' => 5000,
+            'Stylos et crayons' => 3000,
+            'Conseil en stratégie' => 150000,
+            'Audit organisationnel' => 200000,
+            'Serveur informatique' => 800000,
+            'Équipement réseau' => 250000,
+        ];
+        
         foreach ($prestationsData as $prest) {
+            $categorieIndex = $prest['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prix = $prixPrestations[$prest['name']] ?? ($prest['type'] === 'ARTICLE' ? rand(10000, 500000) : rand(25000, 300000));
+            
             $prestations[] = DB::table('prestations')->insertGetId([
-                'name' => $prest,
+                'name' => $prest['name'],
                 'code_prestation' => 'PREST' . str_pad(count($prestations) + 1, 6, '0', STR_PAD_LEFT),
-                'designation_commerciale' => $prest,
-                'description' => 'Prestation de démonstration - ' . $prest,
-                'slug' => strtolower(str_replace(' ', '-', $prest)),
-                'type' => ['ARTICLE', 'SERVICE'][array_rand(['ARTICLE', 'SERVICE'])],
-                'tag' => ['EXAMEN', 'SOIN', 'MEDICAMENT', 'PRESTATION'][array_rand(['EXAMEN', 'SOIN', 'MEDICAMENT', 'PRESTATION'])],
-                'module' => 'HEALTH',
+                'designation_commerciale' => $prest['name'],
+                'description' => 'Prestation de démonstration - ' . $prest['name'],
+                'slug' => strtolower(str_replace(' ', '-', $prest['name'])),
+                'type' => $prest['type'],
+                'tag' => $prest['type'] === 'ARTICLE' ? 'PRODUIT' : 'SERVICE',
+                'module' => 'ENTREPRISE',
+                'categorie_prestation_id' => $categorieId,
+                'prix' => $prix,
                 'is_active' => true,
                 'destine_vente' => true,
                 'acompte_autorise' => true,
@@ -492,34 +675,238 @@ class DemoEntrepriseSeeder extends Seeder
                 'updated_at' => now(),
             ]);
         }
-        $this->command->info('✅ ' . count($prestations) . ' prestations créées');
+        $this->command->info('✅ ' . count($prestations) . ' prestations créées avec leurs catégories');
+        
+        // Créer 10 prestations supplémentaires (5 articles et 5 services) avec leurs catégories
+        $this->command->info('📦 Création de 10 prestations supplémentaires...');
+        $prestationsSupplementaires = [
+            // Articles supplémentaires
+            ['name' => 'Tablette graphique Wacom', 'type' => 'ARTICLE', 'categorie_index' => 0], // Produits informatiques
+            ['name' => 'Webcam HD professionnelle', 'type' => 'ARTICLE', 'categorie_index' => 0], // Produits informatiques
+            ['name' => 'Clavier mécanique RGB', 'type' => 'ARTICLE', 'categorie_index' => 0], // Produits informatiques
+            ['name' => 'Agenda 2025 (lot de 5)', 'type' => 'ARTICLE', 'categorie_index' => 2], // Fournitures de bureau
+            ['name' => 'Trousse de bureau complète', 'type' => 'ARTICLE', 'categorie_index' => 2], // Fournitures de bureau
+            // Services supplémentaires
+            ['name' => 'Dépannage informatique urgent', 'type' => 'SERVICE', 'categorie_index' => 1], // Services de maintenance
+            ['name' => 'Mise à jour de sécurité', 'type' => 'SERVICE', 'categorie_index' => 1], // Services de maintenance
+            ['name' => 'Formation aux outils bureautiques', 'type' => 'SERVICE', 'categorie_index' => 3], // Services de conseil
+            ['name' => 'Accompagnement digital', 'type' => 'SERVICE', 'categorie_index' => 3], // Services de conseil
+            ['name' => 'Optimisation de processus', 'type' => 'SERVICE', 'categorie_index' => 3], // Services de conseil
+        ];
+        
+        // Prix pour les prestations supplémentaires
+        $prixSupplementaires = [
+            'Tablette graphique Wacom' => 120000,
+            'Webcam HD professionnelle' => 45000,
+            'Clavier mécanique RGB' => 35000,
+            'Agenda 2025 (lot de 5)' => 15000,
+            'Trousse de bureau complète' => 8000,
+            'Dépannage informatique urgent' => 75000,
+            'Mise à jour de sécurité' => 40000,
+            'Formation aux outils bureautiques' => 100000,
+            'Accompagnement digital' => 125000,
+            'Optimisation de processus' => 150000,
+        ];
+        
+        foreach ($prestationsSupplementaires as $prest) {
+            $categorieIndex = $prest['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prix = $prixSupplementaires[$prest['name']] ?? ($prest['type'] === 'ARTICLE' ? rand(10000, 200000) : rand(30000, 200000));
+            
+            $prestations[] = DB::table('prestations')->insertGetId([
+                'name' => $prest['name'],
+                'code_prestation' => 'PREST' . str_pad(count($prestations) + 1, 6, '0', STR_PAD_LEFT),
+                'designation_commerciale' => $prest['name'],
+                'description' => 'Prestation de démonstration - ' . $prest['name'],
+                'slug' => strtolower(str_replace(' ', '-', $prest['name'])),
+                'type' => $prest['type'],
+                'tag' => $prest['type'] === 'ARTICLE' ? 'PRODUIT' : 'SERVICE',
+                'module' => 'ENTREPRISE',
+                'categorie_prestation_id' => $categorieId,
+                'prix' => $prix,
+                'is_active' => true,
+                'destine_vente' => true,
+                'acompte_autorise' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $this->command->info('✅ ' . count($prestationsSupplementaires) . ' prestations supplémentaires créées avec leurs catégories');
+        
+        // Créer 10 prestations exonérées (5 articles et 5 services)
+        $this->command->info('🆓 Création de 10 prestations exonérées...');
+        $prestationsExonerees = [
+            // Articles exonérés
+            ['name' => 'Livre de référence technique', 'type' => 'ARTICLE', 'categorie_index' => 5], // Produits et services exonérés
+            ['name' => 'Manuel de formation', 'type' => 'ARTICLE', 'categorie_index' => 5],
+            ['name' => 'Documentation imprimée', 'type' => 'ARTICLE', 'categorie_index' => 5],
+            ['name' => 'Revue professionnelle (abonnement)', 'type' => 'ARTICLE', 'categorie_index' => 5],
+            ['name' => 'Guide pratique éducatif', 'type' => 'ARTICLE', 'categorie_index' => 5],
+            // Services exonérés
+            ['name' => 'Formation professionnelle certifiante', 'type' => 'SERVICE', 'categorie_index' => 5],
+            ['name' => 'Consultation éducative', 'type' => 'SERVICE', 'categorie_index' => 5],
+            ['name' => 'Service de recherche documentaire', 'type' => 'SERVICE', 'categorie_index' => 5],
+            ['name' => 'Accompagnement pédagogique', 'type' => 'SERVICE', 'categorie_index' => 5],
+            ['name' => 'Service de traduction officielle', 'type' => 'SERVICE', 'categorie_index' => 5],
+        ];
+        
+        // Prix pour les prestations exonérées
+        $prixExonerees = [
+            'Livre de référence technique' => 25000,
+            'Manuel de formation' => 15000,
+            'Documentation imprimée' => 8000,
+            'Revue professionnelle (abonnement)' => 12000,
+            'Guide pratique éducatif' => 10000,
+            'Formation professionnelle certifiante' => 200000,
+            'Consultation éducative' => 50000,
+            'Service de recherche documentaire' => 35000,
+            'Accompagnement pédagogique' => 75000,
+            'Service de traduction officielle' => 60000,
+        ];
+        
+        foreach ($prestationsExonerees as $prest) {
+            $categorieIndex = $prest['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prix = $prixExonerees[$prest['name']] ?? ($prest['type'] === 'ARTICLE' ? rand(5000, 30000) : rand(30000, 200000));
+            
+            $prestations[] = DB::table('prestations')->insertGetId([
+                'name' => $prest['name'],
+                'code_prestation' => 'PREST' . str_pad(count($prestations) + 1, 6, '0', STR_PAD_LEFT),
+                'designation_commerciale' => $prest['name'],
+                'description' => 'Prestation exonérée de TVA - ' . $prest['name'],
+                'slug' => strtolower(str_replace(' ', '-', $prest['name'])),
+                'type' => $prest['type'],
+                'tag' => $prest['type'] === 'ARTICLE' ? 'PRODUIT' : 'SERVICE',
+                'module' => 'ENTREPRISE',
+                'categorie_prestation_id' => $categorieId,
+                'prix' => $prix,
+                'is_active' => true,
+                'destine_vente' => true,
+                'acompte_autorise' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $this->command->info('✅ ' . count($prestationsExonerees) . ' prestations exonérées créées avec leur catégorie et taxe 0%');
+        
+        // Créer 5 prestations pour la catégorie "Équipements énergétiques" (taxe énergétique uniquement)
+        $this->command->info('⚡ Création de 5 prestations avec taxe énergétique uniquement...');
+        $prestationsEnergie = [
+            ['name' => 'Panneau solaire photovoltaïque', 'type' => 'ARTICLE', 'categorie_index' => 6], // Équipements énergétiques
+            ['name' => 'Batterie de stockage énergétique', 'type' => 'ARTICLE', 'categorie_index' => 6],
+            ['name' => 'Éolienne domestique', 'type' => 'ARTICLE', 'categorie_index' => 6],
+            ['name' => 'Installation panneaux solaires', 'type' => 'SERVICE', 'categorie_index' => 6],
+            ['name' => 'Maintenance équipements renouvelables', 'type' => 'SERVICE', 'categorie_index' => 6],
+        ];
+        
+        // Prix pour les prestations énergétiques
+        $prixEnergie = [
+            'Panneau solaire photovoltaïque' => 350000,
+            'Batterie de stockage énergétique' => 450000,
+            'Éolienne domestique' => 800000,
+            'Installation panneaux solaires' => 150000,
+            'Maintenance équipements renouvelables' => 60000,
+        ];
+        
+        foreach ($prestationsEnergie as $prest) {
+            $categorieIndex = $prest['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prix = $prixEnergie[$prest['name']] ?? ($prest['type'] === 'ARTICLE' ? rand(200000, 1000000) : rand(50000, 200000));
+            
+            $prestations[] = DB::table('prestations')->insertGetId([
+                'name' => $prest['name'],
+                'code_prestation' => 'PREST' . str_pad(count($prestations) + 1, 6, '0', STR_PAD_LEFT),
+                'designation_commerciale' => $prest['name'],
+                'description' => 'Prestation avec taxe de transition énergétique (5%) - ' . $prest['name'],
+                'slug' => strtolower(str_replace(' ', '-', $prest['name'])),
+                'type' => $prest['type'],
+                'tag' => $prest['type'] === 'ARTICLE' ? 'PRODUIT' : 'SERVICE',
+                'module' => 'ENTREPRISE',
+                'categorie_prestation_id' => $categorieId,
+                'prix' => $prix,
+                'is_active' => true,
+                'destine_vente' => true,
+                'acompte_autorise' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $this->command->info('✅ ' . count($prestationsEnergie) . ' prestations avec taxe énergétique créées');
+        
+        // Créer 5 prestations pour la catégorie "Solutions énergétiques complètes" (TVA + taxe énergétique)
+        $this->command->info('⚡🔋 Création de 5 prestations avec TVA + taxe énergétique...');
+        $prestationsEnergieComplete = [
+            ['name' => 'Système énergétique complet sur mesure', 'type' => 'SERVICE', 'categorie_index' => 7], // Solutions énergétiques complètes
+            ['name' => 'Audit énergétique complet', 'type' => 'SERVICE', 'categorie_index' => 7],
+            ['name' => 'Kit solaire complet avec installation', 'type' => 'ARTICLE', 'categorie_index' => 7],
+            ['name' => 'Solution énergétique hybride', 'type' => 'SERVICE', 'categorie_index' => 7],
+            ['name' => 'Équipement énergétique premium avec service', 'type' => 'ARTICLE', 'categorie_index' => 7],
+        ];
+        
+        // Prix pour les prestations énergétiques complètes
+        $prixEnergieComplete = [
+            'Système énergétique complet sur mesure' => 2500000,
+            'Audit énergétique complet' => 300000,
+            'Kit solaire complet avec installation' => 1200000,
+            'Solution énergétique hybride' => 1800000,
+            'Équipement énergétique premium avec service' => 1500000,
+        ];
+        
+        foreach ($prestationsEnergieComplete as $prest) {
+            $categorieIndex = $prest['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prix = $prixEnergieComplete[$prest['name']] ?? ($prest['type'] === 'ARTICLE' ? rand(500000, 2000000) : rand(200000, 3000000));
+            
+            $prestations[] = DB::table('prestations')->insertGetId([
+                'name' => $prest['name'],
+                'code_prestation' => 'PREST' . str_pad(count($prestations) + 1, 6, '0', STR_PAD_LEFT),
+                'designation_commerciale' => $prest['name'],
+                'description' => 'Prestation avec TVA (18%) + Taxe de transition énergétique (5%) - ' . $prest['name'],
+                'slug' => strtolower(str_replace(' ', '-', $prest['name'])),
+                'type' => $prest['type'],
+                'tag' => $prest['type'] === 'ARTICLE' ? 'PRODUIT' : 'SERVICE',
+                'module' => 'ENTREPRISE',
+                'categorie_prestation_id' => $categorieId,
+                'prix' => $prix,
+                'is_active' => true,
+                'destine_vente' => true,
+                'acompte_autorise' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $this->command->info('✅ ' . count($prestationsEnergieComplete) . ' prestations avec TVA + taxe énergétique créées');
 
         // 10. Articles
         $this->command->info('📦 Création des articles...');
         $articlesData = [
-            ['designation' => 'Seringue 5ml', 'code' => 'ART-001', 'stock_min' => 100],
-            ['designation' => 'Compresses stériles', 'code' => 'ART-002', 'stock_min' => 200],
-            ['designation' => 'Gants latex (boîte)', 'code' => 'ART-003', 'stock_min' => 50],
-            ['designation' => 'Masque chirurgical', 'code' => 'ART-004', 'stock_min' => 500],
-            ['designation' => 'Alcool 70°', 'code' => 'ART-005', 'stock_min' => 30],
-            ['designation' => 'Désinfectant', 'code' => 'ART-006', 'stock_min' => 20],
-            ['designation' => 'Pansement adhésif', 'code' => 'ART-007', 'stock_min' => 150],
-            ['designation' => 'Thermomètre digital', 'code' => 'ART-008', 'stock_min' => 25],
-            ['designation' => 'Tensiomètre', 'code' => 'ART-009', 'stock_min' => 10],
-            ['designation' => 'Stéthoscope', 'code' => 'ART-010', 'stock_min' => 15],
+            ['designation' => 'Ordinateur portable Dell', 'code' => 'ART-001', 'stock_min' => 10, 'categorie_index' => 0, 'avec_taxe' => true],
+            ['designation' => 'Imprimante HP LaserJet', 'code' => 'ART-002', 'stock_min' => 5, 'categorie_index' => 0, 'avec_taxe' => true],
+            ['designation' => 'Papier A4 (500 feuilles)', 'code' => 'ART-003', 'stock_min' => 50, 'categorie_index' => 2, 'avec_taxe' => false],
+            ['designation' => 'Stylos Bic (lot de 10)', 'code' => 'ART-004', 'stock_min' => 100, 'categorie_index' => 2, 'avec_taxe' => false],
+            ['designation' => 'Serveur Dell PowerEdge', 'code' => 'ART-005', 'stock_min' => 3, 'categorie_index' => 4, 'avec_taxe' => false],
+            ['designation' => 'Switch réseau 24 ports', 'code' => 'ART-006', 'stock_min' => 8, 'categorie_index' => 4, 'avec_taxe' => false],
+            ['designation' => 'Clavier et souris sans fil', 'code' => 'ART-007', 'stock_min' => 20, 'categorie_index' => 0, 'avec_taxe' => true],
+            ['designation' => 'Écran LED 24 pouces', 'code' => 'ART-008', 'stock_min' => 15, 'categorie_index' => 0, 'avec_taxe' => true],
+            ['designation' => 'Cahiers A4 (pack de 10)', 'code' => 'ART-009', 'stock_min' => 30, 'categorie_index' => 2, 'avec_taxe' => false],
+            ['designation' => 'Routeur WiFi professionnel', 'code' => 'ART-010', 'stock_min' => 12, 'categorie_index' => 4, 'avec_taxe' => false],
         ];
 
         foreach ($articlesData as $index => $art) {
+            $categorieIndex = $art['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prestationId = $prestations[$index] ?? $prestations[array_rand($prestations)];
+            
             DB::table('articles')->insert([
                 'code_article' => $art['code'],
                 'code_article_sys' => 'ART' . str_pad($index + 1, 6, '0', STR_PAD_LEFT),
                 'designation' => $art['designation'],
                 'designation_commerciale' => $art['designation'],
                 'description' => 'Article de démonstration - ' . $art['designation'],
-                'prestation_id' => $prestations[array_rand($prestations)],
-                'categorie_prestation_id' => $categoriesPrestations[array_rand($categoriesPrestations)],
+                'prestation_id' => $prestationId,
+                'categorie_prestation_id' => $categorieId,
                 'destine_vente' => true,
-                'perissable' => rand(0, 1) == 1,
+                'perissable' => false,
                 'acompte_autorise' => true,
                 'stock_minimum' => $art['stock_min'],
                 'unite_mesure' => 'PCS',
@@ -529,41 +916,45 @@ class DemoEntrepriseSeeder extends Seeder
                 'updated_at' => now(),
             ]);
         }
-        $this->command->info('✅ ' . count($articlesData) . ' articles créés');
+        $this->command->info('✅ ' . count($articlesData) . ' articles créés (certains avec taxes, d\'autres sans)');
 
         // 11. Services
         $this->command->info('🛠️ Création des services...');
         $servicesData = [
-            'Consultation spécialisée cardiologie',
-            'Consultation dentaire',
-            'Radiologie standard',
-            'Échographie abdominale',
-            'Analyse biologique complète',
-            'Vaccination enfant',
-            'Soin infirmier à domicile',
-            'Kinésithérapie (séance)',
-            'Consultation ophtalmologique',
-            'Bilan sanguin complet',
+            ['designation' => 'Maintenance informatique mensuelle', 'categorie_index' => 1, 'avec_taxe' => true],
+            ['designation' => 'Support technique à distance', 'categorie_index' => 1, 'avec_taxe' => true],
+            ['designation' => 'Conseil en stratégie d\'entreprise', 'categorie_index' => 3, 'avec_taxe' => true],
+            ['designation' => 'Audit organisationnel complet', 'categorie_index' => 3, 'avec_taxe' => true],
+            ['designation' => 'Formation aux outils informatiques', 'categorie_index' => 3, 'avec_taxe' => true],
+            ['designation' => 'Installation de matériel réseau', 'categorie_index' => 1, 'avec_taxe' => true],
+            ['designation' => 'Configuration de serveurs', 'categorie_index' => 1, 'avec_taxe' => true],
+            ['designation' => 'Conseil en transformation digitale', 'categorie_index' => 3, 'avec_taxe' => true],
+            ['designation' => 'Maintenance préventive', 'categorie_index' => 1, 'avec_taxe' => true],
+            ['designation' => 'Accompagnement au changement', 'categorie_index' => 3, 'avec_taxe' => true],
         ];
 
         foreach ($servicesData as $index => $serv) {
+            $categorieIndex = $serv['categorie_index'];
+            $categorieId = $categoriesPrestations[$categorieIndex]['id'] ?? null;
+            $prestationId = $prestations[$index + 2] ?? $prestations[array_rand($prestations)]; // +2 car les 2 premiers sont des articles
+            
             DB::table('services')->insert([
                 'code_service' => 'SRV-' . str_pad($index + 1, 3, '0', STR_PAD_LEFT),
                 'code_service_sys' => 'SRV' . str_pad($index + 1, 6, '0', STR_PAD_LEFT),
-                'designation' => $serv,
-                'description' => 'Service de démonstration - ' . $serv,
-                'categorie_prestation_id' => $categoriesPrestations[array_rand($categoriesPrestations)],
+                'designation' => $serv['designation'],
+                'description' => 'Service de démonstration - ' . $serv['designation'],
+                'categorie_prestation_id' => $categorieId,
                 'destine_vente' => true,
                 'acompte_autorise' => true,
                 'is_active' => true,
                 'is_free' => false,
-                'prestation_id' => $prestations[array_rand($prestations)],
+                'prestation_id' => $prestationId,
                 'created_by' => $userId,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
         }
-        $this->command->info('✅ ' . count($servicesData) . ' services créés');
+        $this->command->info('✅ ' . count($servicesData) . ' services créés (tous avec taxes)');
 
         // 12. Versions de Tarification
         $this->command->info('💵 Création des versions de tarification...');
@@ -1209,7 +1600,7 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ ' . $relancesCrees . ' relances créées');
 
-        // 29. Configuration Email avec Templates de Proposition
+        // 29. Configuration Email
         $this->command->info('📧 Création de la configuration email...');
         try {
             $emailConfigSeeder = new EmailConfigurationSeeder();
@@ -1217,6 +1608,16 @@ class DemoEntrepriseSeeder extends Seeder
             $emailConfigSeeder->run();
         } catch (\Exception $e) {
             $this->command->warn('⚠️  Erreur lors de la création de la configuration email : ' . $e->getMessage());
+        }
+
+        // 30. Modèles de Facture
+        $this->command->info('📄 Création des modèles de facture...');
+        try {
+            $modeleFactureSeeder = new ModeleFactureSeeder();
+            $modeleFactureSeeder->setCommand($this->command);
+            $modeleFactureSeeder->run();
+        } catch (\Exception $e) {
+            $this->command->warn('⚠️  Erreur lors de la création des modèles de facture : ' . $e->getMessage());
         }
 
         $this->command->info('');
@@ -1249,7 +1650,8 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('   • ' . $contactsCrees . ' contacts pour les leads');
         $this->command->info('   • ' . $activitesCrees . ' activités CRM pour les leads');
         $this->command->info('   • ' . $relancesCrees . ' relances pour les leads');
-        $this->command->info('   • 1 configuration email avec templates de proposition');
+        $this->command->info('   • 1 configuration email');
+        $this->command->info('   • 2 modèles de facture (Classique et Moderne)');
         $this->command->info('');
     }
 }

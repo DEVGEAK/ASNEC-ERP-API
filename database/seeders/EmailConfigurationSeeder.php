@@ -74,23 +74,6 @@ class EmailConfigurationSeeder extends Seeder
             'content_padding_left' => '20',
             'content_padding_right' => '20',
 
-            // Templates de Proposition Commerciale avec VARIABLES
-            'proposition_email_subject' => 'Proposition Commerciale - {code_opportunite}{code_tiers}',
-            'proposition_email_body' => "Bonjour {nom_complet}{raison_sociale},
-
-Nous avons le plaisir de vous transmettre notre proposition commerciale.
-
-Vous trouverez en pièce jointe le détail de notre offre correspondant à votre demande concernant {code_opportunite}{code_tiers}.
-
-N'hésitez pas à nous contacter pour toute question ou précision.
-
-Cordialement,
-L'équipe ASNEC",
-
-            // Couleurs de la Proposition Commerciale
-            'proposition_table_header_bg_color' => '#b91c1c', // Rouge foncé pour l'entête du tableau
-            'proposition_table_footer_bg_color' => '#b91c1c', // Rouge foncé pour le footer (totaux)
-
             // Status
             'is_active' => true,
             'created_by' => 1,
@@ -98,10 +81,5 @@ L'équipe ASNEC",
         ]);
 
         $this->command->info('✅ Configuration email créée avec succès !');
-        $this->command->info('📧 Templates de proposition configurés avec les variables suivantes :');
-        $this->command->info('   - {nom_complet} : Nom complet du lead');
-        $this->command->info('   - {raison_sociale} : Raison sociale du tiers/entreprise');
-        $this->command->info('   - {code_opportunite} : Code de l\'opportunité');
-        $this->command->info('   - {code_tiers} : Code du tiers');
     }
 }

@@ -26,10 +26,10 @@ use Asnec\Crm\App\Http\Controllers\PropositionCommercialeController;
 use Asnec\Crm\App\Http\Controllers\LeadEmailController;
 use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
 use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
-use Asnec\Crm\App\Http\Controllers\FactureConfigurationController;
 use Asnec\Crm\App\Http\Controllers\EquipeController;
 use Asnec\Crm\App\Http\Controllers\CategorieOpportuniteController;
 use Asnec\Crm\App\Http\Controllers\CrmParametreController;
+use Asnec\Crm\App\Http\Controllers\ModeleFactureController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -355,17 +355,6 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::delete('/prestations/{prestationId}', [PropositionCommercialeController::class, 'deletePrestation']);
         });
 
-        // Routes Configuration Facture
-        Route::prefix('facture/configuration')->group(function () {
-            Route::get('/active', [FactureConfigurationController::class, 'getActive']);
-            Route::get('/', [FactureConfigurationController::class, 'index']);
-            Route::get('/{id}', [FactureConfigurationController::class, 'show']);
-            Route::post('/', [FactureConfigurationController::class, 'store']);
-            Route::match(['put', 'post'], '/{id}', [FactureConfigurationController::class, 'update']); // Accepter PUT et POST pour les fichiers
-            Route::delete('/{id}', [FactureConfigurationController::class, 'destroy']);
-            // Proxy CORS-safe logo serving
-            Route::get('/logo', [FactureConfigurationController::class, 'serveLogo']);
-        });
 
         // Routes pour les équipes
         Route::prefix('equipes')->group(function () {
@@ -403,6 +392,17 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/', [CrmParametreController::class, 'store']);
             Route::put('/{id}', [CrmParametreController::class, 'update']);
             Route::delete('/{id}', [CrmParametreController::class, 'destroy']);
+        });
+
+        // Routes pour les modèles de facture
+        Route::prefix('modele-factures')->group(function () {
+            Route::get('/', [ModeleFactureController::class, 'index']);
+            Route::get('/active', [ModeleFactureController::class, 'getActive']);
+            Route::get('/{id}', [ModeleFactureController::class, 'show']);
+            Route::post('/', [ModeleFactureController::class, 'store']);
+            Route::put('/{id}', [ModeleFactureController::class, 'update']);
+            Route::delete('/{id}', [ModeleFactureController::class, 'destroy']);
+            Route::post('/{id}/set-default', [ModeleFactureController::class, 'setDefault']);
         });
 
     });

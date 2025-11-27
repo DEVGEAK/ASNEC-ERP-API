@@ -19,7 +19,7 @@ class DemoEntrepriseCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Génère des données de démonstration pour le module entreprise (catégories plan comptable, plan comptable, types de taxe, taxes, entreprises, articles, services et tarifications)';
+    protected $description = 'Génère des données de démonstration pour le module entreprise (catégories plan comptable, plan comptable avec au moins 5 comptes, types de taxe, taxes TVA 18% et CA 5%, entreprises, articles et services avec taxes sélectives, et tarifications)';
 
     /**
      * Execute the console command.
@@ -41,12 +41,12 @@ class DemoEntrepriseCommand extends Command
         $this->info('     - 10 pays d\'Amérique (20 villes/états chacun = 200 villes)');
         $this->info('     Total : 400 villes');
         $this->info('   • 10 catégories plan comptable');
-        $this->info('   • 10 comptes du plan comptable');
+        $this->info('   • 5 comptes du plan comptable');
         $this->info('   • 10 types de taxe');
-        $this->info('   • 30 taxes (3 par entreprise)');
+        $this->info('   • 2 taxes (TVA 18% et CA 5% - enfant de TVA)');
         $this->info('   • 10 entreprises');
-        $this->info('   • 10 articles');
-        $this->info('   • 10 services');
+        $this->info('   • 10 articles (certains avec taxes, d\'autres sans)');
+        $this->info('   • 10 services (tous avec taxes)');
         $this->info('   • 10 tarifications');
         $this->info('   • 20 leads');
         $this->info('   • 10 catégories d\'opportunité');
@@ -56,7 +56,8 @@ class DemoEntrepriseCommand extends Command
         $this->info('   • Contacts pour les leads (1-3 par lead)');
         $this->info('   • Activités CRM pour les leads (1-3 par lead)');
         $this->info('   • Relances pour les leads (1-2 par lead)');
-        $this->info('   • 1 configuration email avec templates de proposition');
+        $this->info('   • 1 configuration email');
+        $this->info('   • 2 modèles de facture (Classique et Moderne)');
         $this->info('');
 
         // Vérifier si l'option --force est passée
