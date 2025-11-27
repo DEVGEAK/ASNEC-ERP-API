@@ -405,6 +405,12 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/{id}/set-default', [ModeleFactureController::class, 'setDefault']);
         });
 
+        // Route de compatibilité pour l'ancienne route facture/configuration/active
+        // Cette route redirige vers le même contrôleur que modele-factures/active
+        Route::prefix('facture/configuration')->group(function () {
+            Route::get('/active', [ModeleFactureController::class, 'getActive']);
+        });
+
     });
 
 });
