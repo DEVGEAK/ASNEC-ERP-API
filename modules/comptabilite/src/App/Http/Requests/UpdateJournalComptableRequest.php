@@ -19,6 +19,7 @@ class UpdateJournalComptableRequest extends FormRequest
             'entreprise_id' => 'sometimes|exists:entreprises,id',
             'code' => 'sometimes|string|max:10|unique:journaux_comptables,code,' . $journalId . ',id,entreprise_id,' . $this->entreprise_id,
             'libelle' => 'sometimes|string|max:100',
+            'description' => 'nullable|string|max:500',
             'type_journal' => 'sometimes|in:vente,achat,banque,caisse,operations_diverses,a_nouveaux,situation,extourne',
             'compte_contrepartie_id' => 'nullable|exists:plan_comptable,id',
             'compte_banque_id' => 'nullable|exists:comptes_bancaires,id',

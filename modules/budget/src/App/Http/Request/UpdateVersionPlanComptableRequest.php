@@ -28,6 +28,8 @@ class UpdateVersionPlanComptableRequest extends FormRequest
             "name" => "required|string|max:255",
             "description" => "required|string",
             "status" => "nullable|boolean|in:true,false,0,1",
+            "pays_ids" => "nullable|array",
+            "pays_ids.*" => "exists:pays,id",
         ];
     }
 

@@ -4,7 +4,7 @@ namespace Asnec\Referentiels\App\Models;
 
 use Asnec\Users\App\Models\User;
 use Asnec\Comptabilite\App\Models\Taxe;
-use Asnec\Budget\App\Models\PlanComptable;
+use Asnec\Comptabilite\App\Models\PlanComptable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;

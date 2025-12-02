@@ -19,7 +19,7 @@ class DemoEntrepriseCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Génère des données de démonstration pour le module entreprise (catégories plan comptable, plan comptable avec au moins 5 comptes, types de taxe, taxes TVA 18% et CA 5%, entreprises, articles et services avec taxes sélectives, et tarifications)';
+    protected $description = 'Génère des données de démonstration pour le module entreprise (devises, catégories plan comptable, plan comptable avec au moins 5 comptes, types de taxe, taxes TVA 18% et CA 5%, entreprises, articles et services avec taxes sélectives, et tarifications)';
 
     /**
      * Execute the console command.
@@ -40,6 +40,7 @@ class DemoEntrepriseCommand extends Command
         $this->info('     - 10 pays d\'Afrique (10 villes chacun = 100 villes)');
         $this->info('     - 10 pays d\'Amérique (20 villes/états chacun = 200 villes)');
         $this->info('     Total : 400 villes');
+        $this->info('   • 6 devises (XAF, USD, EUR, GBP, CHF, CAD)');
         $this->info('   • 10 catégories plan comptable');
         $this->info('   • 5 comptes du plan comptable');
         $this->info('   • 10 types de taxe');

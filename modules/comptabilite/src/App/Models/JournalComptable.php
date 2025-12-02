@@ -18,6 +18,7 @@ class JournalComptable extends Model
         'entreprise_id',
         'code',
         'libelle',
+        'description',
         'type_journal',
         'compte_contrepartie_id',
         'compte_banque_id',
@@ -76,7 +77,7 @@ class JournalComptable extends Model
      */
     public function compteContrepartie(): BelongsTo
     {
-        return $this->belongsTo('Asnec\Budget\App\Models\PlanComptable', 'compte_contrepartie_id');
+        return $this->belongsTo(\Asnec\Comptabilite\App\Models\PlanComptable::class, 'compte_contrepartie_id');
     }
 
     /**

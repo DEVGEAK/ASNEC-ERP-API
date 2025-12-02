@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Asnec\Crm\App\Models\CategorieOpportunite;
+use Asnec\Comptabilite\Database\Seeders\DeviseSeeder;
 use Asnec\Facades\ASNEC;
 
 class DemoEntrepriseSeeder extends Seeder
@@ -42,10 +43,12 @@ class DemoEntrepriseSeeder extends Seeder
             DB::table('taxes')->whereIn('code_taxe', ['TVA-18', 'CA-5', 'EXO-0', 'TTE-5'])->delete();
             DB::table('entreprises')->where('identifiant', 'LIKE', 'ENT%')->delete();
             DB::table('type_taxes')->whereIn('code', ['TVA', 'IS', 'IR', 'TP', 'TCA', 'TSS', 'TF', 'DD', 'AIB', 'CFCE'])->delete();
-            DB::table('plan_comptable')->where('code_plan_comptable_sys', 'LIKE', 'PC%')->delete();
+            DB::table('modele_plan_comptable')->where('code_plan_comptable_sys', 'LIKE', 'PC%')->delete();
             DB::table('categorie_plan_comptable')->whereIn('name', ['Actif Immobilisé', 'Stocks', 'Tiers', 'Financier', 'Charges', 'Produits', 'Résultat', 'Analytique', 'Engagement', 'Spéciaux'])->delete();
             DB::table('statuts_juridiques')->whereIn('code', ['SARL', 'SA', 'SAS'])->delete();
             DB::table('secteur_activites_tiers')->whereIn('code_secteur_activite_tiers', ['SANTE', 'COMM', 'INDUS'])->delete();
+            // Nettoyage des devises de démonstration (on garde celles qui existent déjà si elles sont utilisées)
+            // On ne supprime pas les devises car elles peuvent être utilisées ailleurs
             DB::table('prestations')->where('code_prestation', 'LIKE', 'PREST%')->delete();
             // Nettoyage des catégories de prestations de démonstration
             DB::table('taxe_categorie_prestation')->whereIn('categorie_prestation_id', function($query) {
@@ -188,7 +191,7 @@ class DemoEntrepriseSeeder extends Seeder
                 $categorieId = $categoriesPlanComptable[5] ?? null; // Produits
             }
 
-            $plansComptables[] = DB::table('plan_comptable')->insertGetId([
+            $plansComptables[] = DB::table('modele_plan_comptable')->insertGetId([
                 'code_plan_comptable_sys' => 'PC' . str_pad($index + 1, 6, '0', STR_PAD_LEFT),
                 'code_plan_comptable' => $plan['code'],
                 'code' => $plan['code'],
@@ -409,6 +412,16 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ Référentiels entreprise créés');
 
+        // 5.5. Créer les devises (AVANT les entreprises car elles en ont besoin)
+        $this->command->info('💱 Création des devises...');
+        try {
+            $deviseSeeder = new DeviseSeeder();
+            $deviseSeeder->setCommand($this->command);
+            $deviseSeeder->run();
+        } catch (\Exception $e) {
+            $this->command->warn('⚠️  Erreur lors de la création des devises : ' . $e->getMessage());
+        }
+
         // 6. Entreprises
         $this->command->info('🏭 Création des entreprises...');
         $entreprises = [];
@@ -434,6 +447,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'numero_identification_fiscale' => $entr['nif'],
                 'numero_tva' => 'TVA-' . str_pad($index + 1, 8, '0', STR_PAD_LEFT),
                 'capital_social' => rand(1000000, 10000000),
+                'devise' => 'XAF', // Devise par défaut (Franc CFA)
                 'statut_juridique_id' => $statutsJuridiques[array_rand($statutsJuridiques)],
                 'debut_exercice_fiscal' => '01-01',
                 'fin_exercice_fiscal' => '12-31',
@@ -1626,6 +1640,7 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('🎉 ============================================');
         $this->command->info('');
         $this->command->info('📊 Résumé des données créées :');
+        $this->command->info('   • 6 devises (XAF, USD, EUR, GBP, CHF, CAD)');
         $this->command->info('   • ' . count($paysCrees) . ' pays');
         $this->command->info('   • ' . count($villesCrees) . ' villes');
         $this->command->info('   • ' . count($categoriesPlanComptable) . ' catégories plan comptable');

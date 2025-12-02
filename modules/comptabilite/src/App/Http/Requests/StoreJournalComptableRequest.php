@@ -17,6 +17,7 @@ class StoreJournalComptableRequest extends FormRequest
             'entreprise_id' => 'required|exists:entreprises,id',
             'code' => 'required|string|max:10|unique:journaux_comptables,code,NULL,id,entreprise_id,' . $this->entreprise_id,
             'libelle' => 'required|string|max:100',
+            'description' => 'nullable|string|max:500',
             'type_journal' => 'required|in:vente,achat,banque,caisse,operations_diverses,a_nouveaux,situation,extourne',
             'compte_contrepartie_id' => 'nullable|exists:plan_comptable,id',
             'compte_banque_id' => 'nullable|exists:comptes_bancaires,id',

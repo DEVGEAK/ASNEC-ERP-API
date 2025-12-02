@@ -35,6 +35,7 @@ use Asnec\Users\database\seeders\RolePermissionSeeder;
 use Asnec\Users\database\seeders\UserGroupSeeder;
 use Asnec\Users\database\seeders\UserRoleSeeder;
 use Asnec\Users\database\seeders\UserSeeder;
+use Asnec\Comptabilite\Database\Seeders\AccountAccountTypeSeeder;
 use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
@@ -87,6 +88,9 @@ class DatabaseSeeder extends Seeder
 
             DepartmentPrestationSeeder::class,
             PrestationTarificationSeeder::class,
+
+            // COMPTABILITE
+            AccountAccountTypeSeeder::class,
         ]);
     }
 }

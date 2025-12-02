@@ -135,7 +135,7 @@ class CompteBancaire extends Model
      */
     public function compteComptable()
     {
-        return $this->belongsTo(\Asnec\Budget\App\Models\PlanComptable::class, 'compte_comptable_id');
+        return $this->belongsTo(\Asnec\Comptabilite\App\Models\PlanComptable::class, 'compte_comptable_id');
     }
 
     /**

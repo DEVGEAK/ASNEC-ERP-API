@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
-use Asnec\Budget\App\Models\PlanComptable;
+use Asnec\Comptabilite\App\Models\PlanComptable;
 use Asnec\Comptabilite\App\Models\Devise;
 use Asnec\Comptabilite\App\Models\Entreprise;
 use Asnec\Comptabilite\App\Models\JournalComptable;

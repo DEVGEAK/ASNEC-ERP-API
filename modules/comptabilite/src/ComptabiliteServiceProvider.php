@@ -28,6 +28,20 @@ use Asnec\Comptabilite\App\Interfaces\ITypeTaxeService;
 use Asnec\Comptabilite\App\Services\TypeTaxeService;
 use Asnec\Comptabilite\App\Interfaces\ITaxeService;
 use Asnec\Comptabilite\App\Services\TaxeService;
+use Asnec\Comptabilite\App\Interfaces\IAccountAccountTypeService;
+use Asnec\Comptabilite\App\Services\AccountAccountTypeService;
+use Asnec\Comptabilite\App\Interfaces\IPaysService;
+use Asnec\Comptabilite\App\Services\PaysService;
+use Asnec\Comptabilite\App\Interfaces\IVilleService;
+use Asnec\Comptabilite\App\Services\VilleService;
+use Asnec\Comptabilite\App\Interfaces\ICategoriePlanComptableService;
+use Asnec\Comptabilite\App\Services\CategoriePlanComptableService;
+use Asnec\Comptabilite\App\Interfaces\IPlanComptableService;
+use Asnec\Comptabilite\App\Services\PlanComptableService;
+use Asnec\Comptabilite\App\Interfaces\IPlanComptableInstanceService;
+use Asnec\Comptabilite\App\Services\PlanComptableInstanceService;
+use Asnec\Comptabilite\App\Interfaces\IVersionPlanComptableService;
+use Asnec\Comptabilite\App\Services\VersionPlanComptableService;
 use Illuminate\Support\ServiceProvider;
 
 class ComptabiliteServiceProvider extends ServiceProvider
@@ -69,6 +83,27 @@ class ComptabiliteServiceProvider extends ServiceProvider
         
         // Bind taxe service interface
         $this->app->bind(ITaxeService::class, TaxeService::class);
+        
+        // Bind account account type service interface
+        $this->app->bind(IAccountAccountTypeService::class, AccountAccountTypeService::class);
+        
+        // Bind pays service interface
+        $this->app->bind(IPaysService::class, PaysService::class);
+        
+        // Bind ville service interface
+        $this->app->bind(IVilleService::class, VilleService::class);
+        
+        // Bind categorie plan comptable service interface
+        $this->app->bind(ICategoriePlanComptableService::class, CategoriePlanComptableService::class);
+        
+        // Bind plan comptable service interface
+        $this->app->bind(IPlanComptableService::class, PlanComptableService::class);
+        
+        // Bind plan comptable instance service interface
+        $this->app->bind(IPlanComptableInstanceService::class, PlanComptableInstanceService::class);
+        
+        // Bind version plan comptable service interface
+        $this->app->bind(IVersionPlanComptableService::class, VersionPlanComptableService::class);
     }
 
     /**

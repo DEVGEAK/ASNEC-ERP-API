@@ -6,8 +6,6 @@ use Asnec\Crm\App\Http\Controllers\SourceLeadController;
 use Asnec\Crm\App\Http\Controllers\SecteurActiviteTiersController;
 use Asnec\Crm\App\Http\Controllers\TypeRelanceTiersController;
 use Asnec\Crm\App\Http\Controllers\TypeNoteTiersController;
-use Asnec\Crm\App\Http\Controllers\PaysController;
-use Asnec\Crm\App\Http\Controllers\VilleController;
 use Asnec\Crm\App\Http\Controllers\LeadController;
 use Asnec\Crm\App\Http\Controllers\LeadAgentController;
 use Asnec\Crm\App\Http\Controllers\LeadContactController;
@@ -78,25 +76,6 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::post('/', [TypeNoteTiersController::class, 'createTypeNoteTiers']);
             Route::put('/{id}', [TypeNoteTiersController::class, 'updateTypeNoteTiers']);
             Route::delete('/{id}', [TypeNoteTiersController::class, 'deleteTypeNoteTiers']);
-        });
-
-        // Routes pour les pays
-        Route::prefix('pays')->group(function () {
-            Route::get('/', [PaysController::class, 'getAllPays']);
-            Route::get('/{id}', [PaysController::class, 'getPays']);
-            Route::post('/', [PaysController::class, 'createPays']);
-            Route::put('/{id}', [PaysController::class, 'updatePays']);
-            Route::delete('/{id}', [PaysController::class, 'deletePays']);
-        });
-
-        // Routes pour les villes
-        Route::prefix('villes')->group(function () {
-            Route::get('/', [VilleController::class, 'getAllVilles']);
-            Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
-            Route::get('/{id}', [VilleController::class, 'getVille']);
-            Route::post('/', [VilleController::class, 'createVille']);
-            Route::put('/{id}', [VilleController::class, 'updateVille']);
-            Route::delete('/{id}', [VilleController::class, 'deleteVille']);
         });
 
         // Routes pour les statistiques des leads

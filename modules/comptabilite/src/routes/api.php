@@ -16,6 +16,13 @@ use Asnec\Comptabilite\App\Http\Controllers\CompteBancaireController;
 use Asnec\Comptabilite\App\Http\Controllers\CaisseController;
 use Asnec\Comptabilite\App\Http\Controllers\TypeTaxeController;
 use Asnec\Comptabilite\App\Http\Controllers\TaxeController;
+use Asnec\Comptabilite\App\Http\Controllers\AccountAccountTypeController;
+use Asnec\Comptabilite\App\Http\Controllers\PaysController;
+use Asnec\Comptabilite\App\Http\Controllers\VilleController;
+use Asnec\Comptabilite\App\Http\Controllers\CategoriePlanComptableController;
+use Asnec\Comptabilite\App\Http\Controllers\PlanComptableController;
+use Asnec\Comptabilite\App\Http\Controllers\PlanComptableInstanceController;
+use Asnec\Comptabilite\App\Http\Controllers\VersionPlanComptableController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -285,5 +292,92 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::post('/{id}/toggle-statut', [TaxeController::class, 'toggleStatut']);
         });
 
+        // Routes pour les types de comptes
+        Route::prefix('account-account-types')->group(function () {
+            // Routes CRUD de base
+            Route::get('/', [AccountAccountTypeController::class, 'index']);
+            Route::post('/', [AccountAccountTypeController::class, 'store']);
+            Route::get('/{id}', [AccountAccountTypeController::class, 'show']);
+            Route::put('/{id}', [AccountAccountTypeController::class, 'update']);
+            Route::delete('/{id}', [AccountAccountTypeController::class, 'destroy']);
+        });
+
+        // Routes pour les pays
+        Route::prefix('pays')->group(function () {
+            Route::get('/', [PaysController::class, 'getAllPays']);
+            Route::get('/{id}', [PaysController::class, 'getPays']);
+            Route::post('/', [PaysController::class, 'createPays']);
+            Route::put('/{id}', [PaysController::class, 'updatePays']);
+            Route::delete('/{id}', [PaysController::class, 'deletePays']);
+        });
+
+        // Routes pour les villes
+        Route::prefix('villes')->group(function () {
+            Route::get('/', [VilleController::class, 'getAllVilles']);
+            Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
+            Route::get('/{id}', [VilleController::class, 'getVille']);
+            Route::post('/', [VilleController::class, 'createVille']);
+            Route::put('/{id}', [VilleController::class, 'updateVille']);
+            Route::delete('/{id}', [VilleController::class, 'deleteVille']);
+        });
+
+        // Routes pour les catégories plan comptable
+        Route::prefix('categorie-plan-comptable')->group(function () {
+            Route::get('/', [CategoriePlanComptableController::class, 'index']);
+            Route::get('/{id}', [CategoriePlanComptableController::class, 'show']);
+            Route::post('/', [CategoriePlanComptableController::class, 'store']);
+            Route::put('/{id}', [CategoriePlanComptableController::class, 'update']);
+            Route::delete('/{id}', [CategoriePlanComptableController::class, 'destroy']);
+        });
+
+        // Routes pour le plan comptable
+        Route::prefix('plan-comptable')->group(function () {
+            Route::get('/', [PlanComptableController::class, 'index']);
+            Route::get('/{id}', [PlanComptableController::class, 'show']);
+            Route::post('/', [PlanComptableController::class, 'store']);
+            Route::put('/{id}', [PlanComptableController::class, 'update']);
+            Route::delete('/{id}', [PlanComptableController::class, 'destroy']);
+            
+            // Routes spécifiques
+            Route::get('/niveau/{niveau}', [PlanComptableController::class, 'getByNiveau']);
+            Route::get('/code/{code}', [PlanComptableController::class, 'getByCode']);
+            Route::get('/code-plan-comptable/{codePlanComptable}', [PlanComptableController::class, 'getByCodePlanComptable']);
+            Route::get('/code-plan-comptable-sys/{codePlanComptableSys}', [PlanComptableController::class, 'getByCodePlanComptableSys']);
+            Route::get('/parents/list', [PlanComptableController::class, 'getParents']);
+            Route::get('/children/list', [PlanComptableController::class, 'getChildren']);
+        });
+
+        // Routes pour les instances de plans comptables
+        Route::prefix('plan-comptable-instance')->group(function () {
+            Route::get('/', [PlanComptableInstanceController::class, 'index']);
+            Route::get('/{id}', [PlanComptableInstanceController::class, 'show']);
+            Route::post('/', [PlanComptableInstanceController::class, 'store']);
+            Route::put('/{id}', [PlanComptableInstanceController::class, 'update']);
+            Route::delete('/{id}', [PlanComptableInstanceController::class, 'destroy']);
+            
+            // Routes spécifiques
+            Route::get('/niveau/{niveau}', [PlanComptableInstanceController::class, 'getByNiveau']);
+            Route::get('/code/{code}', [PlanComptableInstanceController::class, 'getByCode']);
+            Route::get('/code-plan-comptable/{codePlanComptable}', [PlanComptableInstanceController::class, 'getByCodePlanComptable']);
+            Route::get('/code-plan-comptable-sys/{codePlanComptableSys}', [PlanComptableInstanceController::class, 'getByCodePlanComptableSys']);
+            Route::get('/modele/{modeleId}', [PlanComptableInstanceController::class, 'getByModele']);
+            Route::get('/parents/list', [PlanComptableInstanceController::class, 'getParents']);
+            Route::get('/children/list', [PlanComptableInstanceController::class, 'getChildren']);
+        });
+
+        // Routes pour les versions de plans comptables
+        Route::prefix('version-plan-comptable')->group(function () {
+            Route::get('/', [VersionPlanComptableController::class, 'index']);
+            Route::get('/{id}', [VersionPlanComptableController::class, 'show']);
+            Route::post('/', [VersionPlanComptableController::class, 'store']);
+            Route::put('/{id}', [VersionPlanComptableController::class, 'update']);
+            Route::delete('/{id}', [VersionPlanComptableController::class, 'destroy']);
+
+            // Routes spécifiques
+            Route::get('/name/{name}', [VersionPlanComptableController::class, 'getByName']);
+            Route::get('/code-version/{code}', [VersionPlanComptableController::class, 'getByCodeVersion']);
+            Route::get('/code-version-sys/{code}', [VersionPlanComptableController::class, 'getByCodeVersionSys']);
+            Route::post('/search', [VersionPlanComptableController::class, 'search']);
+        });
     });
 });

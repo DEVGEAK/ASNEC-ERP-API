@@ -55,6 +55,16 @@ class VersionPlanComptable extends Model
         return $this->hasMany(PlanComptable::class, 'version_plan_comptable_id');
     }
 
+    public function pays(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(
+            \Asnec\Comptabilite\App\Models\Pays::class,
+            'version_plan_comptable_pays',
+            'version_plan_comptable_id',
+            'pays_id'
+        );
+    }
+
     public function scopeByName($query, $name)
     {
         return $query->where('name', 'LIKE', "%{$name}%");

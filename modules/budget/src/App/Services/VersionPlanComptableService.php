@@ -12,7 +12,7 @@ class VersionPlanComptableService implements VersionPlanComptableInterface
 {
     use AuthUserTrait;
 
-    public $relations = ['created_by', 'updated_by'];
+    public $relations = ['created_by', 'updated_by', 'pays'];
 
     /**
      * @param int|null $id
@@ -38,9 +38,20 @@ class VersionPlanComptableService implements VersionPlanComptableInterface
             $data['status'] = $this->normalizeStatus($data['status']);
         }
         
-        return VersionPlanComptable::create(array_merge($data, [
+        // Extraire les pays_ids si présents
+        $paysIds = $data['pays_ids'] ?? [];
+        unset($data['pays_ids']);
+        
+        $versionPlanComptable = VersionPlanComptable::create(array_merge($data, [
             'created_by' => $this->getAuthenticatedUserId(),
         ]));
+        
+        // Associer les pays
+        if (!empty($paysIds)) {
+            $versionPlanComptable->pays()->sync($paysIds);
+        }
+        
+        return $versionPlanComptable->fresh($this->relations);
     }
 
     /**
@@ -55,11 +66,21 @@ class VersionPlanComptableService implements VersionPlanComptableInterface
             $data['status'] = $this->normalizeStatus($data['status']);
         }
         
+        // Extraire les pays_ids si présents
+        $paysIds = $data['pays_ids'] ?? null;
+        unset($data['pays_ids']);
+        
         $versionPlanComptable = VersionPlanComptable::findOrFail($id);
         $versionPlanComptable->update(array_merge($data, [
             'updated_by' => $this->getAuthenticatedUserId(),
         ]));
-        return $versionPlanComptable;
+        
+        // Mettre à jour les pays si fournis
+        if ($paysIds !== null) {
+            $versionPlanComptable->pays()->sync($paysIds);
+        }
+        
+        return $versionPlanComptable->fresh($this->relations);
     }
 
     /**
