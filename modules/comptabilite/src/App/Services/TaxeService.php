@@ -13,7 +13,7 @@ class TaxeService implements ITaxeService
      */
     public function all(array $filters = []): array
     {
-        $query = Taxe::with(['entreprise', 'typeTaxe', 'parent']);
+        $query = Taxe::with(['entreprise', 'typeTaxe', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte']);
 
         // Filtre par entreprise
         if (isset($filters['entreprise_id'])) {
@@ -57,7 +57,7 @@ class TaxeService implements ITaxeService
      */
     public function show(int $id): ?object
     {
-        return Taxe::with(['entreprise', 'typeTaxe', 'parent'])->find($id);
+        return Taxe::with(['entreprise', 'typeTaxe', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte'])->find($id);
     }
 
     /**
@@ -78,7 +78,7 @@ class TaxeService implements ITaxeService
         return DB::transaction(function () use ($id, $data) {
             $taxe = Taxe::findOrFail($id);
             $taxe->update($data);
-            return $taxe->fresh(['entreprise', 'typeTaxe', 'parent']);
+            return $taxe->fresh(['entreprise', 'typeTaxe', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte']);
         });
     }
 
@@ -99,7 +99,7 @@ class TaxeService implements ITaxeService
     public function getActifs(): array
     {
         return Taxe::actif()
-            ->with(['entreprise', 'typeTaxe', 'parent'])
+            ->with(['entreprise', 'typeTaxe', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte'])
             ->orderBy('nom_taxe')
             ->get()
             ->toArray();
@@ -111,7 +111,7 @@ class TaxeService implements ITaxeService
     public function byEntreprise(int $entrepriseId): array
     {
         return Taxe::byEntreprise($entrepriseId)
-            ->with(['typeTaxe', 'parent'])
+            ->with(['typeTaxe', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte'])
             ->orderBy('nom_taxe')
             ->get()
             ->toArray();
@@ -123,7 +123,7 @@ class TaxeService implements ITaxeService
     public function byTypeTaxe(int $typeTaxeId): array
     {
         return Taxe::byTypeTaxe($typeTaxeId)
-            ->with(['entreprise', 'parent'])
+            ->with(['entreprise', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte'])
             ->orderBy('nom_taxe')
             ->get()
             ->toArray();
@@ -138,7 +138,7 @@ class TaxeService implements ITaxeService
             $taxe = Taxe::findOrFail($id);
             $newStatut = $taxe->statut === 'ACTIF' ? 'INACTIF' : 'ACTIF';
             $taxe->update(['statut' => $newStatut]);
-            return $taxe->fresh(['entreprise', 'typeTaxe', 'parent']);
+            return $taxe->fresh(['entreprise', 'typeTaxe', 'parent', 'compteCollecte', 'compteDeduction', 'compteRefundCollecte']);
         });
     }
 }

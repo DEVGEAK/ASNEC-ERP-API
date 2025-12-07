@@ -450,7 +450,7 @@ class TiersService implements TiersInterface
     public function getTiersWithFilters(array $filters = [], int $perPage = 20): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         try {
-            $query = Tiers::with($this->relations);
+            $query = Tiers::with(array_merge($this->relations, ['ville.pays']));
 
             // Filtrer par statut actif
             if (isset($filters['actif']) && $filters['actif'] !== null) {

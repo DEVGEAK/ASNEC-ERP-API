@@ -5,6 +5,10 @@ use Asnec\Stocks\App\Http\Controllers\ExpressionBesoinController;
 use Asnec\Stocks\App\Http\Controllers\InventaireController;
 use Asnec\Stocks\App\Http\Controllers\LotController;
 use Asnec\Stocks\App\Http\Controllers\SortieController;
+use Asnec\Stocks\App\Http\Controllers\PrestationController;
+use Asnec\Stocks\App\Http\Controllers\ArticleController;
+use Asnec\Stocks\App\Http\Controllers\ServiceController;
+use Asnec\Stocks\App\Http\Controllers\CategoriePrestationController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -174,6 +178,66 @@ Route::prefix("api/v1/stocks")->middleware(['cors'])->group(function(){
             Route::get('/search', [LotController::class, 'search']);            // GET /api/stocks/lots/search
             Route::get('/statistics', [LotController::class, 'statistics']);    // GET /api/stocks/lots/statistics
             Route::get('/{lotId}', [LotController::class, 'show']);            // GET /api/stocks/lots/{id}
+        });
+
+        // Routes pour les prestations
+        Route::prefix('prestations')->group(function () {
+            Route::controller(PrestationController::class)->group(function(){
+                Route::get("/", "getAllPrestations");
+                Route::get("/with-articles-services", "getAllPrestationsWithArticlesAndServices");
+                Route::get("/soins", "getAllPrestationTypeSoin");
+                Route::get("/medicaments", "getAllPrestationTypeMedicament");
+                Route::get("/{id}", "getPrestationById");
+                Route::get("by-type/{id}", "getPrestationByTypePresation");
+                Route::post("create", "createPrestation");
+                Route::put("update/{id}", "updatePrestation");
+                Route::delete("delete/{id}", "deletePrestation");
+            });
+        });
+
+        // Routes pour les articles
+        Route::prefix('articles')->group(function () {
+            Route::get('/', [ArticleController::class, 'index']);
+            Route::post('/', [ArticleController::class, 'store']);
+            
+            // Routes spécifiques aux articles (AVANT les routes avec {id})
+            Route::get('/actifs', [ArticleController::class, 'getActiveArticles']);
+            Route::get('/categorie/{categoryId}', [ArticleController::class, 'getByCategory']);
+            Route::get('/type-usage/{typeUsage}', [ArticleController::class, 'getByTypeUsage']);
+            
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ArticleController::class, 'show']);
+            Route::put('/{id}', [ArticleController::class, 'update']);
+            Route::delete('/{id}', [ArticleController::class, 'destroy']);
+            Route::post('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']);
+        });
+
+        // Routes pour les services
+        Route::prefix('services')->group(function () {
+            Route::get('/', [ServiceController::class, 'index']);
+            Route::post('/', [ServiceController::class, 'store']);
+            
+            // Routes spécifiques aux services (AVANT les routes avec {id})
+            Route::get('/actifs', [ServiceController::class, 'getActive']);
+            Route::get('/gratuits', [ServiceController::class, 'getFree']);
+            Route::get('/categorie/{categoryId}', [ServiceController::class, 'getByCategory']);
+            Route::get('/destination/{destination}', [ServiceController::class, 'getByDestination']);
+            
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ServiceController::class, 'show']);
+            Route::put('/{id}', [ServiceController::class, 'update']);
+            Route::delete('/{id}', [ServiceController::class, 'destroy']);
+        });
+
+        // Routes pour les catégories de prestations
+        Route::prefix('categorie-prestations')->group(function () {
+            Route::controller(CategoriePrestationController::class)->group(function(){
+                Route::get("/", "getAllCategoriePrestations");
+                Route::get("/{id}", "getCategoriePrestationById");
+                Route::post("/", "createCategoriePrestation");
+                Route::put("/{id}", "updateCategoriePrestation");
+                Route::delete("/{id}", "deleteCategoriePrestation");
+            });
         });
 
     });

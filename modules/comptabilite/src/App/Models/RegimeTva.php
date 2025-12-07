@@ -45,13 +45,6 @@ class RegimeTva extends Model
             ->withTimestamps();
     }
 
-    /**
-     * Déclarations TVA pour ce régime
-     */
-    public function declarations(): HasMany
-    {
-        return $this->hasMany(DeclarationTva::class, 'regime_tva_id');
-    }
 
     /**
      * Scope pour obtenir les régimes actifs

@@ -4,8 +4,6 @@ use Asnec\Budget\App\Http\Controllers\PlanComptableController;
 use Asnec\Budget\App\Http\Controllers\VersionPlanComptableController;
 use Asnec\Budget\App\Http\Controllers\CategoriePlanComptableController;
 use Asnec\Budget\App\Http\Controllers\ExercicesController;
-use Asnec\Budget\App\Http\Controllers\ModesReglementController;
-use Asnec\Budget\App\Http\Controllers\ConditionsReglementController;
 
 Route::prefix("api/v1/budget")->middleware(['cors'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
@@ -65,37 +63,6 @@ Route::prefix("api/v1/budget")->middleware(['cors'])->group(function(){
             Route::post('/search', [ExercicesController::class, 'search']);
         });
 
-        // Routes pour les modes de règlement
-        Route::prefix('modes-reglement')->group(function () {
-            Route::get('/', [ModesReglementController::class, 'index']);
-            Route::get('/{id}', [ModesReglementController::class, 'show']);
-            Route::post('/', [ModesReglementController::class, 'store']);
-            Route::put('/{id}', [ModesReglementController::class, 'update']);
-            Route::delete('/{id}', [ModesReglementController::class, 'destroy']);
-
-            // Routes spécifiques
-            Route::get('/name/{name}', [ModesReglementController::class, 'getByName']);
-            Route::get('/type/{type}', [ModesReglementController::class, 'getByType']);
-            Route::get('/status/{status}', [ModesReglementController::class, 'getByStatus']);
-            Route::get('/stats/{id}', [ModesReglementController::class, 'getStats']);
-            Route::post('/search', [ModesReglementController::class, 'search']);
-        });
-
-        // Routes pour les conditions de règlement
-        Route::prefix('conditions-reglement')->group(function () {
-            Route::get('/', [ConditionsReglementController::class, 'index']);
-            Route::get('/{id}', [ConditionsReglementController::class, 'show']);
-            Route::post('/', [ConditionsReglementController::class, 'store']);
-            Route::put('/{id}', [ConditionsReglementController::class, 'update']);
-            Route::delete('/{id}', [ConditionsReglementController::class, 'destroy']);
-
-            // Routes spécifiques
-            Route::get('/name/{name}', [ConditionsReglementController::class, 'getByName']);
-            Route::get('/nombre-jours/{jours}', [ConditionsReglementController::class, 'getByNombreJours']);
-            Route::get('/status/{status}', [ConditionsReglementController::class, 'getByStatus']);
-            Route::get('/stats/{id}', [ConditionsReglementController::class, 'getStats']);
-            Route::post('/search', [ConditionsReglementController::class, 'search']);
-        });
     });
 });
 

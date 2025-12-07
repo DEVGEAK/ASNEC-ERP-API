@@ -10,7 +10,7 @@ use Asnec\Stocks\App\Models\LotArticle;
 use Asnec\Stocks\App\Models\Mouvement;
 use Asnec\Stocks\App\Models\Commande;
 use Asnec\Stocks\App\Models\CommandeArticle;
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Stocks\App\Models\Article;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

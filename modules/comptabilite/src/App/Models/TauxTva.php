@@ -81,13 +81,6 @@ class TauxTva extends Model
         return $this->hasMany(PositionFiscale::class, 'taux_tva_defaut_id');
     }
 
-    /**
-     * Lignes de déclarations TVA utilisant ce taux
-     */
-    public function lignesDeclarations(): HasMany
-    {
-        return $this->hasMany(LigneDeclarationTva::class, 'taux_tva_id');
-    }
 
     /**
      * TVA factures utilisant ce taux

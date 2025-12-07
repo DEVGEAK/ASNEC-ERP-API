@@ -9,7 +9,6 @@ use Asnec\Comptabilite\App\Http\Controllers\JournalComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\TauxTvaController;
 use Asnec\Comptabilite\App\Http\Controllers\RegimeTvaController;
 use Asnec\Comptabilite\App\Http\Controllers\PositionFiscaleController;
-use Asnec\Comptabilite\App\Http\Controllers\DeclarationTvaController;
 use Asnec\Comptabilite\App\Http\Controllers\TaxeSpecifiqueController;
 use Asnec\Comptabilite\App\Http\Controllers\BanqueController;
 use Asnec\Comptabilite\App\Http\Controllers\CompteBancaireController;
@@ -23,6 +22,20 @@ use Asnec\Comptabilite\App\Http\Controllers\CategoriePlanComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\PlanComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\PlanComptableInstanceController;
 use Asnec\Comptabilite\App\Http\Controllers\VersionPlanComptableController;
+use Asnec\Comptabilite\App\Http\Controllers\CategorieTiersController;
+use Asnec\Comptabilite\App\Http\Controllers\EtiquetteTiersController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureCreationController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureModificationController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureEtatController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureEnvoiController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FacturePrestationController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureConversionController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FacturePaiementController;
+use Asnec\Comptabilite\App\Http\Controllers\ModeleFactureController;
+use Asnec\Comptabilite\App\Http\Controllers\ModesReglementController;
+use Asnec\Comptabilite\App\Http\Controllers\ConditionsReglementController;
+use Asnec\Comptabilite\App\Http\Controllers\MoyenPaiementController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -169,27 +182,6 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::post('/{id}/toggle-actif', [PositionFiscaleController::class, 'toggleActif']);
         });
 
-        // Routes pour les déclarations TVA
-        Route::prefix('declarations-tva')->group(function () {
-            // Routes spécifiques AVANT les routes avec {id}
-            Route::get('/statut/{statut}', [DeclarationTvaController::class, 'byStatut']);
-            Route::get('/entreprise/{entrepriseId}', [DeclarationTvaController::class, 'byEntreprise']);
-            Route::get('/exercice/{exerciceId}', [DeclarationTvaController::class, 'byExercice']);
-
-            // Routes CRUD de base
-            Route::get('/', [DeclarationTvaController::class, 'index']);
-            Route::post('/', [DeclarationTvaController::class, 'store']);
-            Route::get('/{id}', [DeclarationTvaController::class, 'show']);
-            Route::put('/{id}', [DeclarationTvaController::class, 'update']);
-            Route::delete('/{id}', [DeclarationTvaController::class, 'destroy']);
-
-            // Routes de workflow
-            Route::post('/{id}/valider', [DeclarationTvaController::class, 'valider']);
-            Route::post('/{id}/teledeclarer', [DeclarationTvaController::class, 'teledeclarer']);
-            Route::post('/{id}/marquer-payee', [DeclarationTvaController::class, 'marquerPayee']);
-            Route::post('/{id}/calculer-montants', [DeclarationTvaController::class, 'calculerMontants']);
-            Route::get('/{id}/generer-pdf', [DeclarationTvaController::class, 'genererPdf']);
-        });
 
         // Routes pour les taxes spécifiques
         Route::prefix('taxes-specifiques')->group(function () {
@@ -378,6 +370,159 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::get('/code-version/{code}', [VersionPlanComptableController::class, 'getByCodeVersion']);
             Route::get('/code-version-sys/{code}', [VersionPlanComptableController::class, 'getByCodeVersionSys']);
             Route::post('/search', [VersionPlanComptableController::class, 'search']);
+        });
+
+        // Routes pour les catégories tiers
+        Route::prefix('categorie-tiers')->group(function () {
+            // Routes spécifiques AVANT les routes avec {id}
+            Route::get('/actifs', [CategorieTiersController::class, 'getActifs']);
+            
+            // Routes CRUD de base
+            Route::get('/', [CategorieTiersController::class, 'index']);
+            Route::post('/', [CategorieTiersController::class, 'store']);
+            Route::get('/{id}', [CategorieTiersController::class, 'show']);
+            Route::put('/{id}', [CategorieTiersController::class, 'update']);
+            Route::delete('/{id}', [CategorieTiersController::class, 'destroy']);
+            
+            // Route pour toggle actif
+            Route::post('/{id}/toggle-actif', [CategorieTiersController::class, 'toggleActif']);
+        });
+
+        // Routes pour les étiquettes tiers
+        Route::prefix('etiquette-tiers')->group(function () {
+            // Routes spécifiques AVANT les routes avec {id}
+            Route::get('/actifs', [EtiquetteTiersController::class, 'getActifs']);
+            
+            // Routes CRUD de base
+            Route::get('/', [EtiquetteTiersController::class, 'index']);
+            Route::post('/', [EtiquetteTiersController::class, 'store']);
+            Route::get('/{id}', [EtiquetteTiersController::class, 'show']);
+            Route::put('/{id}', [EtiquetteTiersController::class, 'update']);
+            Route::delete('/{id}', [EtiquetteTiersController::class, 'destroy']);
+            
+            // Route pour toggle actif
+            Route::post('/{id}/toggle-actif', [EtiquetteTiersController::class, 'toggleActif']);
+        });
+
+        // Routes pour les factures
+        Route::prefix('factures')->group(function () {
+            // Routes de lecture (FactureController)
+            Route::controller(FactureController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::get('/show/{id}', 'show');
+                Route::get('/filtered', 'getFacturesFiltered');
+                Route::get('/en-attente', 'getFactureEnAttentePaiement');
+                Route::get('/a-rembourse', 'getFactureARembourse');
+                Route::get('/partiellement-paye', 'getFacturePartiellementPaye');
+                Route::get('/paye', 'getFacturePaye');
+            });
+
+            // Routes de création
+            Route::controller(FactureCreationController::class)->group(function () {
+                Route::post('/', 'store');
+                Route::post('/{id}/duplicate', 'duplicate');
+            });
+
+            // Routes de modification
+            Route::controller(FactureModificationController::class)->group(function () {
+                Route::put('/{id}', 'update');
+                Route::delete('/{id}', 'destroy');
+            });
+
+            // Routes de gestion des états
+            Route::controller(FactureEtatController::class)->group(function () {
+                Route::post('/{id}/validate-interne', 'validateInterne');
+                Route::post('/{id}/validate-externe', 'validateExterne');
+                Route::post('/{id}/annuler', 'annuler');
+                Route::post('/{id}/archiver', 'archiver');
+            });
+
+            // Routes d'envoi
+            Route::controller(FactureEnvoiController::class)->group(function () {
+                Route::post('/{id}/envoyer-devis', 'envoyerDevis');
+                Route::post('/{id}/envoyer-facture', 'envoyerFacture');
+            });
+
+            // Routes de conversion
+            Route::controller(FactureConversionController::class)->group(function () {
+                Route::post('/{id}/convert-to-facture', 'convertToFacture');
+            });
+
+            // Routes de gestion des prestations
+            Route::prefix('{factureId}/prestations')->controller(FacturePrestationController::class)->group(function () {
+                Route::post('/', 'store');
+                Route::put('/{prestationId}', 'update');
+                Route::delete('/{prestationId}', 'destroy');
+            });
+
+            // Routes de paiement
+            Route::controller(FacturePaiementController::class)->group(function () {
+                Route::post('/{id}/recalculate-montants', 'recalculateMontants');
+                Route::post('/{id}/update-etat-paiement', 'updateEtatPaiement');
+            });
+        });
+
+        // Routes pour les modèles de facture
+        Route::prefix('modele-factures')->group(function () {
+            Route::get('/', [ModeleFactureController::class, 'index']);
+            Route::get('/active', [ModeleFactureController::class, 'getActive']);
+            Route::get('/{id}', [ModeleFactureController::class, 'show']);
+            Route::post('/', [ModeleFactureController::class, 'store']);
+            Route::put('/{id}', [ModeleFactureController::class, 'update']);
+            Route::delete('/{id}', [ModeleFactureController::class, 'destroy']);
+            Route::post('/{id}/set-default', [ModeleFactureController::class, 'setDefault']);
+        });
+
+        // Route de compatibilité pour l'ancienne route facture/configuration/active
+        Route::prefix('facture/configuration')->group(function () {
+            Route::get('/active', [ModeleFactureController::class, 'getActive']);
+        });
+
+        // Routes pour les modes de règlement
+        Route::prefix('modes-reglement')->group(function () {
+            Route::get('/', [ModesReglementController::class, 'index']);
+            Route::get('/{id}', [ModesReglementController::class, 'show']);
+            Route::post('/', [ModesReglementController::class, 'store']);
+            Route::put('/{id}', [ModesReglementController::class, 'update']);
+            Route::delete('/{id}', [ModesReglementController::class, 'destroy']);
+
+            // Routes spécifiques
+            Route::get('/name/{name}', [ModesReglementController::class, 'getByName']);
+            Route::get('/type/{type}', [ModesReglementController::class, 'getByType']);
+            Route::get('/status/{status}', [ModesReglementController::class, 'getByStatus']);
+            Route::get('/stats/{id}', [ModesReglementController::class, 'getStats']);
+            Route::post('/search', [ModesReglementController::class, 'search']);
+        });
+
+        // Routes pour les conditions de règlement
+        Route::prefix('conditions-reglement')->group(function () {
+            Route::get('/', [ConditionsReglementController::class, 'index']);
+            Route::get('/{id}', [ConditionsReglementController::class, 'show']);
+            Route::post('/', [ConditionsReglementController::class, 'store']);
+            Route::put('/{id}', [ConditionsReglementController::class, 'update']);
+            Route::delete('/{id}', [ConditionsReglementController::class, 'destroy']);
+
+            // Routes spécifiques
+            Route::get('/name/{name}', [ConditionsReglementController::class, 'getByName']);
+            Route::get('/nombre-jours/{jours}', [ConditionsReglementController::class, 'getByNombreJours']);
+            Route::get('/status/{status}', [ConditionsReglementController::class, 'getByStatus']);
+            Route::get('/stats/{id}', [ConditionsReglementController::class, 'getStats']);
+            Route::post('/search', [ConditionsReglementController::class, 'search']);
+        });
+
+        // Routes pour les moyens de paiement
+        Route::prefix('moyen-paiement')->group(function () {
+            Route::get('/', [MoyenPaiementController::class, 'index']);
+            Route::get('/{id}', [MoyenPaiementController::class, 'show']);
+            Route::post('/', [MoyenPaiementController::class, 'store']);
+            Route::put('/{id}', [MoyenPaiementController::class, 'update']);
+            Route::delete('/{id}', [MoyenPaiementController::class, 'destroy']);
+
+            // Routes spécifiques
+            Route::get('/name/{name}', [MoyenPaiementController::class, 'getByName']);
+            Route::get('/status/{status}', [MoyenPaiementController::class, 'getByStatus']);
+            Route::get('/stats/{id}', [MoyenPaiementController::class, 'getStats']);
+            Route::post('/search', [MoyenPaiementController::class, 'search']);
         });
     });
 });

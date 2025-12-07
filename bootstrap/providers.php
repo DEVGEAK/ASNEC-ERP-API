@@ -23,4 +23,5 @@ return [
     \Asnec\Ventes\VentesServiceProvider::class,
     \Asnec\Achats\AchatsServiceProvider::class,
     \Asnec\Facturation\FacturationServiceProvider::class,
+    \Asnec\Paiements\PaiementsServiceProvider::class,
 ];

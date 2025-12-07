@@ -21,6 +21,7 @@ return new class extends Migration
             $table->foreignId('entreprise_id')->constrained('entreprises')->onDelete('cascade')->comment('Entreprise concernée');
             $table->foreignId('journal_id')->constrained('journaux_comptables')->onDelete('restrict')->comment('Journal comptable');
             $table->foreignId('exercice_id')->nullable()->constrained('exercices_comptables')->onDelete('set null')->comment('Exercice comptable');
+            $table->unsignedBigInteger('facture_id')->nullable()->comment('Facture associée (si générée depuis une facture)');
             
             // Informations de base
             $table->string('numero_piece', 50)->comment('Numéro de pièce');
@@ -63,11 +64,23 @@ return new class extends Migration
             $table->index('entreprise_id');
             $table->index('journal_id');
             $table->index('exercice_id');
+            $table->index('facture_id');
             $table->index('date_comptable');
             $table->index('numero_piece');
             $table->index('statut');
             $table->index('est_equilibree');
         });
+        
+        // Foreign key pour facture_id (ajoutée conditionnellement si la table factures existe)
+        if (Schema::hasTable('factures')) {
+            Schema::table('ecritures_comptables', function (Blueprint $table) {
+                try {
+                    $table->foreign('facture_id')->references('id')->on('factures')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+            });
+        }
     }
 
     /**

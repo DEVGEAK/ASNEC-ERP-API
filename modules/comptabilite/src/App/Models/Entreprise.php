@@ -86,13 +86,6 @@ class Entreprise extends Model
         return $this->hasMany(PositionFiscale::class, 'entreprise_id');
     }
 
-    /**
-     * Déclarations TVA de l'entreprise
-     */
-    public function declarationsTva()
-    {
-        return $this->hasMany(DeclarationTva::class, 'entreprise_id');
-    }
 
     /**
      * Taxes spécifiques de l'entreprise

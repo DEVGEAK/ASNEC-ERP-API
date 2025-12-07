@@ -36,6 +36,8 @@ use Asnec\Users\database\seeders\UserGroupSeeder;
 use Asnec\Users\database\seeders\UserRoleSeeder;
 use Asnec\Users\database\seeders\UserSeeder;
 use Asnec\Comptabilite\Database\Seeders\AccountAccountTypeSeeder;
+use Asnec\Comptabilite\Database\Seeders\PermissionFactureSeeder;
+use Asnec\Comptabilite\Database\Seeders\ModesReglementSeeder;
 use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
@@ -91,6 +93,8 @@ class DatabaseSeeder extends Seeder
 
             // COMPTABILITE
             AccountAccountTypeSeeder::class,
+            PermissionFactureSeeder::class,
+            ModesReglementSeeder::class,
         ]);
     }
 }

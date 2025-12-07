@@ -100,7 +100,7 @@ class Facture extends Model
 
     public function modeReglement(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(\Asnec\Budget\App\Models\ModesReglement::class, 'mode_reglement_id');
+        return $this->belongsTo(\Asnec\Comptabilite\App\Models\ModesReglement::class, 'mode_reglement_id');
     }
 
     /**

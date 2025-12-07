@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Asnec\Crm\App\Models\Ville;
 use Asnec\Crm\App\Models\SourceLead;
 use Asnec\Crm\App\Models\SecteurActiviteTiers;
+use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 
 class Tiers extends Model
 {
@@ -21,6 +22,8 @@ class Tiers extends Model
         'date_premier_contact' => 'date',
         'date_derniere_action' => 'date',
         'ville_id' => 'integer',
+        'compte_client_id' => 'integer',
+        'compte_fournisseur_id' => 'integer',
     ];
 
     protected static function boot()
@@ -204,6 +207,22 @@ class Tiers extends Model
     public function secteurActivite(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(SecteurActiviteTiers::class, 'secteur_activite_id');
+    }
+
+    /**
+     * Relation avec le compte comptable client (ex: 411xxx)
+     */
+    public function compteClient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_client_id');
+    }
+
+    /**
+     * Relation avec le compte comptable fournisseur (ex: 401xxx)
+     */
+    public function compteFournisseur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_fournisseur_id');
     }
 }
 

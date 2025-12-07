@@ -11,7 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('modele_factures', function (Blueprint $table) {
+        if (!Schema::hasTable('modele_factures')) {
+            Schema::create('modele_factures', function (Blueprint $table) {
             $table->id();
             
             // Informations de base
@@ -84,6 +85,7 @@ return new class extends Migration
             $table->index('is_default');
             $table->index('nom');
         });
+        }
     }
 
     /**

@@ -162,7 +162,7 @@ class ReceptionLaboService
         $facture = new Facture();
         $facture->patient_id = $patientId;
         $facture->reception_id = $receptionId;
-        $facture->status = "en attente";
+        $facture->status = "EN_ATTENTE";
         $facture->taux_assurance = $assurance->taux;
         $facture->taux_applicable = "taux global";
         $facture->created_by = $this->getAuthenticatedUserId();
@@ -206,7 +206,7 @@ class ReceptionLaboService
         $facture = new Facture();
         $facture->patient_id = $patientId;
         $facture->reception_id = $receptionId;
-        $facture->status = "en attente";
+        $facture->status = "EN_ATTENTE";
         $facture->taux_applicable = "taux partiel";
         $facture->created_by = $this->getAuthenticatedUserId();
 
@@ -267,7 +267,7 @@ class ReceptionLaboService
         $facture = new Facture();
         $facture->patient_id = $patientId;
         $facture->reception_id = $receptionId;
-        $facture->status = "en attente";
+        $facture->status = "EN_ATTENTE";
         $facture->taux_applicable = "standard";
         $facture->created_by = $this->getAuthenticatedUserId();
 

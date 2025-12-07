@@ -516,8 +516,9 @@ class DemoEntrepriseSeeder extends Seeder
             'parent_id' => null,
             'taux' => 18.00,
             'taux_applicable_parent' => null,
-            'compte_collecte' => $plansComptables[1] ?? null, // Clients
-            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'compte_collecte_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_deduction_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_refund_collecte_id' => null,
             'periodicite' => 'MENSUELLE',
             'description' => 'Taxe sur la Valeur Ajoutée à 18%',
             'statut' => 'ACTIF',
@@ -537,8 +538,9 @@ class DemoEntrepriseSeeder extends Seeder
             'parent_id' => $taxeTvaId,
             'taux' => 5.00,
             'taux_applicable_parent' => 18.00,
-            'compte_collecte' => $plansComptables[1] ?? null, // Clients
-            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'compte_collecte_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_deduction_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_refund_collecte_id' => null,
             'periodicite' => 'MENSUELLE',
             'description' => 'Taxe sur le Chiffre d\'Affaires à 5% (enfant de TVA)',
             'statut' => 'ACTIF',
@@ -558,8 +560,9 @@ class DemoEntrepriseSeeder extends Seeder
             'parent_id' => null,
             'taux' => 0.00,
             'taux_applicable_parent' => null,
-            'compte_collecte' => $plansComptables[1] ?? null, // Clients
-            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'compte_collecte_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_deduction_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_refund_collecte_id' => null,
             'periodicite' => 'MENSUELLE',
             'description' => 'Taxe exonérée à 0% - Produits et services exonérés de TVA',
             'statut' => 'ACTIF',
@@ -579,8 +582,9 @@ class DemoEntrepriseSeeder extends Seeder
             'parent_id' => null,
             'taux' => 5.00,
             'taux_applicable_parent' => null,
-            'compte_collecte' => $plansComptables[1] ?? null, // Clients
-            'compte_deduction' => $plansComptables[3] ?? null, // Achats
+            'compte_collecte_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_deduction_id' => null, // Sera configuré manuellement depuis plan_comptable
+            'compte_refund_collecte_id' => null,
             'periodicite' => 'MENSUELLE',
             'description' => 'Taxe de transition énergétique à 5%',
             'statut' => 'ACTIF',
@@ -1408,7 +1412,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'patient_id' => null,
                 'reception_id' => null,
                 'type' => 'proforma',
-                'status' => 'en attente', // Statut par défaut pour les propositions commerciales
+                'status' => 'EN_ATTENTE', // Statut par défaut pour les propositions commerciales
                 'taux_applicable' => 'standard',
                 'date_proposition' => $dateProposition->format('Y-m-d'),
                 'duree_validite' => $faker->numberBetween(15, 60),

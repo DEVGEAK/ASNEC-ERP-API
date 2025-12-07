@@ -2,7 +2,7 @@
 
 namespace Asnec\Stocks\App\Models;
 
-use Asnec\Referentiels\App\Models\Prestation;
+use Asnec\Stocks\App\Models\Prestation;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

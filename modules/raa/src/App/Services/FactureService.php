@@ -199,7 +199,7 @@ class FactureService implements FactureInterface
     {
         try {
             $query = Facture::with($this->relations)
-                ->where('status', '=', 'en attente')
+                ->where('status', '=', 'EN_ATTENTE')
                 ->orderBy("created_at", "desc");
             return $query->get();
         } catch (\Exception $e) {

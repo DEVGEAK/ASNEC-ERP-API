@@ -20,6 +20,7 @@ class CategoriePrestation extends Model
         'name',
         'slug',
         'type',
+        'compte_base_id',
         'compte_stock_plan_comptable_id',
         'compte_variation_stock_plan_comptable_id',
         'compte_plan_comptable_vente_id',
@@ -33,6 +34,7 @@ class CategoriePrestation extends Model
      */
     protected $casts = [
         'type' => 'string',
+        'compte_base_id' => 'integer',
         'compte_stock_plan_comptable_id' => 'integer',
         'compte_variation_stock_plan_comptable_id' => 'integer',
         'compte_plan_comptable_vente_id' => 'integer',
@@ -116,6 +118,14 @@ class CategoriePrestation extends Model
             ->whereNull('parent_id')
             ->with('enfants')
             ->withTimestamps();
+    }
+
+    /**
+     * Relation avec le compte comptable de base (HT)
+     */
+    public function compteBasePlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptable::class, 'compte_base_id');
     }
 
     /**

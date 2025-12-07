@@ -20,8 +20,9 @@ class Taxe extends Model
         'parent_id',
         'taux',
         'taux_applicable_parent',
-        'compte_collecte',
-        'compte_deduction',
+        'compte_collecte_id',
+        'compte_deduction_id',
+        'compte_refund_collecte_id',
         'periodicite',
         'description',
         'statut',
@@ -109,6 +110,30 @@ class Taxe extends Model
             'taxe_id',
             'categorie_prestation_id'
         )->withTimestamps();
+    }
+
+    /**
+     * Relation avec le compte comptable de collecte
+     */
+    public function compteCollecte()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_collecte_id');
+    }
+
+    /**
+     * Relation avec le compte comptable de déduction
+     */
+    public function compteDeduction()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_deduction_id');
+    }
+
+    /**
+     * Relation avec le compte comptable de collecte pour avoirs
+     */
+    public function compteRefundCollecte()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_refund_collecte_id');
     }
 }
 

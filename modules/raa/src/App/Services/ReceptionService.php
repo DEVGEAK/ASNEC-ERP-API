@@ -161,7 +161,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture = new Facture();
                                 $facture->patient_id = $receptionData['patient_id'];
                                 $facture->reception_id = $reception->id;
-                                $facture->status = "en attente";
+                                $facture->status = "EN_ATTENTE";
                                 $facture->taux_assurance = $assurance->taux;
                                 $facture->taux_applicable = "taux global";
                                 $facture->created_by = $this->getAuthenticatedUserId();
@@ -209,7 +209,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture = new Facture();
                                 $facture->patient_id = $receptionData['patient_id'];
                                 $facture->reception_id = $reception->id;
-                                $facture->status = "en attente";
+                                $facture->status = "EN_ATTENTE";
                                 $facture->taux_applicable = "taux partiel";
                                 $facture->created_by = $this->getAuthenticatedUserId();
 
@@ -276,7 +276,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture = new Facture();
                                 $facture->patient_id = $receptionData['patient_id'];
                                 $facture->reception_id = $reception->id;
-                                $facture->status = "en attente";
+                                $facture->status = "EN_ATTENTE";
                                 $facture->taux_applicable = "standard";
                                 $facture->created_by = $this->getAuthenticatedUserId();
 
@@ -322,7 +322,7 @@ class ReceptionService implements ReceptionInterface
                                 $facture = new Facture();
                                 $facture->patient_id = $receptionData['patient_id'];
                                 $facture->reception_id = $reception->id;
-                                $facture->status = "en attente";
+                                $facture->status = "EN_ATTENTE";
                                 $facture->taux_applicable = "taux partiel";
                                 $facture->created_by = $this->getAuthenticatedUserId();
 

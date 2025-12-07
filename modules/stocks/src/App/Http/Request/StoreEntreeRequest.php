@@ -5,7 +5,7 @@ namespace Asnec\Stocks\App\Http\Request;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\ValidationException;
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Stocks\App\Models\Article;
 
 class StoreEntreeRequest extends FormRequest
 {

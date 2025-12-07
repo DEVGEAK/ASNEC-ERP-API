@@ -54,12 +54,38 @@ return new class extends Migration
             $table->date('date_derniere_facture')->nullable()->comment('Date de la dernière facture');
             $table->decimal('ca_total', 15, 2)->default(0)->comment('Chiffre d\'affaires total');
             $table->text('notes')->nullable();
+            
+            // Comptes comptables (références vers plan_comptable)
+            $table->unsignedBigInteger('compte_client_id')->nullable()->comment('Compte comptable client (ex: 411xxx) - FK vers plan_comptable');
+            $table->unsignedBigInteger('compte_fournisseur_id')->nullable()->comment('Compte comptable fournisseur (ex: 401xxx) - FK vers plan_comptable');
+            
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->unsignedBigInteger('deleted_by')->nullable();
             $table->timestamps();
             $table->softDeletes();
+            
+            // Index pour améliorer les performances
+            $table->index('compte_client_id', 'compte_client');
+            $table->index('compte_fournisseur_id', 'compte_fournisseur');
         });
+        
+        // Foreign keys pour les comptes comptables (ajoutées conditionnellement si la table plan_comptable existe)
+        if (Schema::hasTable('plan_comptable')) {
+            Schema::table('tiers', function (Blueprint $table) {
+                try {
+                    $table->foreign('compte_client_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+                
+                try {
+                    $table->foreign('compte_fournisseur_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+            });
+        }
     }
 
     /**

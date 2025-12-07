@@ -14,8 +14,6 @@ use Asnec\Comptabilite\App\Interfaces\IRegimeTvaService;
 use Asnec\Comptabilite\App\Services\RegimeTvaService;
 use Asnec\Comptabilite\App\Interfaces\IPositionFiscaleService;
 use Asnec\Comptabilite\App\Services\PositionFiscaleService;
-use Asnec\Comptabilite\App\Interfaces\IDeclarationTvaService;
-use Asnec\Comptabilite\App\Services\DeclarationTvaService;
 use Asnec\Comptabilite\App\Interfaces\ITaxeSpecifiqueService;
 use Asnec\Comptabilite\App\Services\TaxeSpecifiqueService;
 use Asnec\Comptabilite\App\Interfaces\IBanqueService;
@@ -42,6 +40,36 @@ use Asnec\Comptabilite\App\Interfaces\IPlanComptableInstanceService;
 use Asnec\Comptabilite\App\Services\PlanComptableInstanceService;
 use Asnec\Comptabilite\App\Interfaces\IVersionPlanComptableService;
 use Asnec\Comptabilite\App\Services\VersionPlanComptableService;
+use Asnec\Comptabilite\App\Interfaces\ICategorieTiersService;
+use Asnec\Comptabilite\App\Services\CategorieTiersService;
+use Asnec\Comptabilite\App\Interfaces\IEtiquetteTiersService;
+use Asnec\Comptabilite\App\Services\EtiquetteTiersService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
+use Asnec\Comptabilite\App\Services\Facture\FactureService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCreationService;
+use Asnec\Comptabilite\App\Services\Facture\FactureCreationService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureModificationService;
+use Asnec\Comptabilite\App\Services\Facture\FactureModificationService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
+use Asnec\Comptabilite\App\Services\Facture\FactureEtatService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEnvoiService;
+use Asnec\Comptabilite\App\Services\Facture\FactureEnvoiService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
+use Asnec\Comptabilite\App\Services\Facture\FacturePrestationService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
+use Asnec\Comptabilite\App\Services\Facture\FactureCalculService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureConversionService;
+use Asnec\Comptabilite\App\Services\Facture\FactureConversionService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
+use Asnec\Comptabilite\App\Services\Facture\FacturePaiementService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
+use Asnec\Comptabilite\App\Services\Facture\FactureHistoriqueService;
+use Asnec\Comptabilite\App\Interfaces\ModesReglementInterface;
+use Asnec\Comptabilite\App\Services\ModesReglementService;
+use Asnec\Comptabilite\App\Interfaces\ConditionsReglementInterface;
+use Asnec\Comptabilite\App\Services\ConditionsReglementService;
+use Asnec\Comptabilite\App\Interfaces\MoyenPaiementInterface;
+use Asnec\Comptabilite\App\Services\MoyenPaiementService;
 use Illuminate\Support\ServiceProvider;
 
 class ComptabiliteServiceProvider extends ServiceProvider
@@ -66,7 +94,6 @@ class ComptabiliteServiceProvider extends ServiceProvider
         $this->app->bind(ITauxTvaService::class, TauxTvaService::class);
         $this->app->bind(IRegimeTvaService::class, RegimeTvaService::class);
         $this->app->bind(IPositionFiscaleService::class, PositionFiscaleService::class);
-        $this->app->bind(IDeclarationTvaService::class, DeclarationTvaService::class);
         $this->app->bind(ITaxeSpecifiqueService::class, TaxeSpecifiqueService::class);
         
         // Bind banque service interface
@@ -104,6 +131,35 @@ class ComptabiliteServiceProvider extends ServiceProvider
         
         // Bind version plan comptable service interface
         $this->app->bind(IVersionPlanComptableService::class, VersionPlanComptableService::class);
+        
+        // Bind categorie tiers service interface
+        $this->app->bind(ICategorieTiersService::class, CategorieTiersService::class);
+        
+        // Bind etiquette tiers service interface
+        $this->app->bind(IEtiquetteTiersService::class, EtiquetteTiersService::class);
+        
+        // Bind facture service interface (service principal)
+        $this->app->bind(IFactureService::class, FactureService::class);
+        
+        // Bind services spécialisés
+        $this->app->bind(IFactureCreationService::class, FactureCreationService::class);
+        $this->app->bind(IFactureModificationService::class, FactureModificationService::class);
+        $this->app->bind(IFactureEtatService::class, FactureEtatService::class);
+        $this->app->bind(IFactureEnvoiService::class, FactureEnvoiService::class);
+        $this->app->bind(IFacturePrestationService::class, FacturePrestationService::class);
+        $this->app->bind(IFactureCalculService::class, FactureCalculService::class);
+        $this->app->bind(IFactureConversionService::class, FactureConversionService::class);
+        $this->app->bind(IFacturePaiementService::class, FacturePaiementService::class);
+        $this->app->bind(IFactureHistoriqueService::class, FactureHistoriqueService::class);
+        
+        // Bind modes de règlement service interface
+        $this->app->bind(ModesReglementInterface::class, ModesReglementService::class);
+        
+        // Bind conditions de règlement service interface
+        $this->app->bind(ConditionsReglementInterface::class, ConditionsReglementService::class);
+        
+        // Bind moyen de paiement service interface
+        $this->app->bind(MoyenPaiementInterface::class, MoyenPaiementService::class);
     }
 
     /**

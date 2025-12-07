@@ -2,6 +2,10 @@
 
 Module de gestion comptable pour l'ERP ASNEC.
 
+## 📚 Documentation
+
+- **[Documentation complète du système Facture](./DOCUMENTATION_FACTURE.md)** : Architecture, interfaces, services et interactions
+
 ## 📋 Entités
 
 ### Statuts Juridiques

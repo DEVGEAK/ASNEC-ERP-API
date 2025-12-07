@@ -1,0 +1,164 @@
+<?php
+
+namespace Asnec\Comptabilite\App\Http\Controllers\Facture;
+
+use App\Http\Controllers\ApiResponse;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
+use Illuminate\Http\Request;
+
+class FactureController extends ApiResponse
+{
+    protected IFactureService $factureService;
+
+    public function __construct(IFactureService $factureService)
+    {
+        $this->factureService = $factureService;
+    }
+
+    public function getAllFactures(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $factures = $this->factureService->getAllFactures();
+            return $this->sendSuccessResponse("Liste des factures", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getFactureByID($id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $factures = $this->factureService->getAllFactures($id);
+            return $this->sendSuccessResponse("Detail d'une facture", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getFacturesFiltered(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'search',
+                'etat_validation_interne',
+                'statut_envoie_devis',
+                'etat_validation_externe',
+                'statut_envoie_facture',
+                'etat_paiement',
+                'type',
+                'taux_applicable',
+                'tiers_id',
+                'lead_id',
+                'opportunite_id',
+                'reception_id',
+                'patient_id',
+                'mode_reglement_id',
+                'created_by',
+                'updated_by',
+                'date_start',
+                'date_end',
+                'proposition_start',
+                'proposition_end',
+                'date_facture_start',
+                'date_facture_end',
+                'montant_min',
+                'montant_max',
+                'prestation_id',
+                'sort_by',
+                'sort_order',
+            ]);
+
+            $perPage = (int) $request->input('per_page', 20);
+
+            $factures = $this->factureService->getFacturesWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse("Liste des factures filtrées", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getFacturePartiellementPaye(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $factures = $this->factureService->getFacturePartiellementPaye();
+            return $this->sendSuccessResponse("Liste des acomptes", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getFactureEnAttentePaiement(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $factures = $this->factureService->getFactureEnAttentePaiement();
+            return $this->sendSuccessResponse("Liste des factures en attente", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getFacturePaye(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $factures = $this->factureService->getFacturePaye();
+            return $this->sendSuccessResponse("Liste des factures payées", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function getFactureARembourse(): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $factures = $this->factureService->getFactureARembourse();
+            return $this->sendSuccessResponse("Liste des factures à rembourser", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Récupérer un document par son ID
+     */
+    public function show(int $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $facture = $this->factureService->get($id);
+            return $this->sendSuccessResponse("Détail du document", $facture);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Récupérer tous les documents avec filtres et pagination
+     */
+    public function index(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'type',
+                'etat_validation_interne',
+                'statut_envoie_devis',
+                'etat_validation_externe',
+                'statut_envoie_facture',
+                'etat_paiement',
+                'tiers_id',
+                'lead_id',
+                'opportunite_id',
+                'reception_id',
+                'patient_id',
+            ]);
+            
+            $perPage = (int) $request->input('per_page', 20);
+            
+            $factures = $this->factureService->getAll($filters, $perPage);
+            
+            return $this->sendSuccessResponse("Liste des documents", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+}
+
