@@ -42,6 +42,8 @@ class FactureModificationRequest extends FormRequest
             ],
             'duree_validite' => 'nullable|integer|min:1',
             'mode_reglement_id' => 'nullable|exists:modes_reglement,id',
+            'condition_reglement_id' => 'nullable|exists:conditions_reglement,id',
+            'moyen_paiement_id' => 'nullable|exists:moyen_paiement,id',
             'date_expedition' => 'nullable|date',
             'date_livraison' => 'nullable|date',
             'taux_assurance' => 'nullable|numeric|min:0|max:100',
@@ -66,6 +68,7 @@ class FactureModificationRequest extends FormRequest
             'prestations.*.montant_prestation' => 'required_with:prestations|numeric|min:0',
             'prestations.*.taux_applicable' => 'nullable|numeric',
             'prestations.*.contenu' => 'nullable|string',
+            'prestations.*.compte_comptable_id' => 'nullable|exists:plan_comptable,id',
             
             // Taxes des prestations
             'prestations.*.taxes' => 'nullable|array',

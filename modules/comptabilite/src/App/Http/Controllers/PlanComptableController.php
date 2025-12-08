@@ -139,5 +139,45 @@ class PlanComptableController extends ApiResponse
             return $this->sendErrorResponse($e);
         }
     }
+
+    /**
+     * Rechercher les comptes par catégorie (CHARGE ou IMMOBILISATION)
+     */
+    public function getByCategorieCodes(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $search = $request->get('search', '');
+            
+            // Récupérer les IDs des catégories CHARGE et IMMOBILISATION
+            $categorieCodes = ['CHARGE', 'IMMOBILISATION'];
+            $categorieIds = \Asnec\Comptabilite\App\Models\CategoriePlanComptable::whereIn('code', $categorieCodes)
+                ->pluck('id')
+                ->toArray();
+            
+            if (empty($categorieIds)) {
+                return $this->sendSuccessResponse("Aucun compte trouvé", []);
+            }
+            
+            // Construire la requête avec filtres (utiliser PlanComptableInstance qui utilise la table plan_comptable)
+            $query = \Asnec\Comptabilite\App\Models\PlanComptableInstance::with('categorie')
+                ->whereIn('categorie_plan_comptable_id', $categorieIds);
+            
+            // Recherche textuelle
+            if (!empty($search)) {
+                $query->where(function($q) use ($search) {
+                    $q->where('libelle', 'LIKE', "%{$search}%")
+                      ->orWhere('code', 'LIKE', "%{$search}%")
+                      ->orWhere('code_plan_comptable', 'LIKE', "%{$search}%")
+                      ->orWhere('code_plan_comptable_sys', 'LIKE', "%{$search}%");
+                });
+            }
+            
+            $planComptable = $query->orderBy('code', 'asc')->get();
+            return $this->sendSuccessResponse("Comptes par catégories CHARGE et IMMOBILISATION", $planComptable);
+        } catch (Exception $e) {
+            Log::error("PlanComptableController::getByCategorieCodes - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+            return $this->sendErrorResponse($e);
+        }
+    }
 }
 

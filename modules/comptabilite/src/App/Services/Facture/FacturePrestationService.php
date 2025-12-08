@@ -35,6 +35,7 @@ class FacturePrestationService implements IFacturePrestationService
                 'montant_prestation' => $prestationData['montant_prestation'] ?? 0,
                 'taux_applicable' => $prestationData['taux_applicable'] ?? null,
                 'contenu' => $prestationData['contenu'] ?? null,
+                'compte_comptable_id' => $prestationData['compte_comptable_id'] ?? null,
                 'created_by' => Auth::id()
             ]);
 
@@ -77,7 +78,7 @@ class FacturePrestationService implements IFacturePrestationService
             $factureId = $prestation->facture_id;
 
             $updateData = [];
-            $allowedFields = ['prestation_id', 'quantity', 'montant_prestation', 'taux_applicable', 'contenu'];
+            $allowedFields = ['prestation_id', 'quantity', 'montant_prestation', 'taux_applicable', 'contenu', 'compte_comptable_id'];
             foreach ($allowedFields as $field) {
                 if (isset($data[$field])) {
                     $updateData[$field] = $data[$field];

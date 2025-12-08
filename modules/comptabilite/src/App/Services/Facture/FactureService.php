@@ -60,6 +60,8 @@ class FactureService implements IFactureService
             ]
         ],
         "facture_prestations.prestation.current_tarification",
+        "facture_prestations.prestation.categoriePrestation.compteAchatPlanComptable",
+        "facture_prestations.compteComptable",
         "facture_prestations.taxes.taxe",
         "facture_prestations.taxes.enfantsTaxes.taxe",
         "prestations.current_tarification",

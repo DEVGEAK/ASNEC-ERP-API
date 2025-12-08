@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('categorie_plan_comptable', function (Blueprint $table) {
             $table->id();
             $table->string('name', 255);
+            $table->string('code', 50)->nullable()->unique();
             $table->text('description')->nullable();
             $table->unsignedBigInteger('created_by');
             $table->unsignedBigInteger('updated_by')->nullable();

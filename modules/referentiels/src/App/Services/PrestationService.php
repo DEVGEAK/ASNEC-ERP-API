@@ -14,13 +14,11 @@ class PrestationService implements PrestationInterface
 
     public $relations = [
         'departments',
-        'categoriePrestation'=>[
-            'taxes',
-            'compteStockPlanComptable',
-            'compteVariationStockPlanComptable',
-            'compteVentePlanComptable',
-            'compteAchatPlanComptable',
-        ],
+        'categoriePrestation.taxes',
+        'categoriePrestation.compteStockPlanComptable',
+        'categoriePrestation.compteVariationStockPlanComptable',
+        'categoriePrestation.compteVentePlanComptable',
+        'categoriePrestation.compteAchatPlanComptable',
         'article' => [
             'categoriePrestation',
             'createdBy',

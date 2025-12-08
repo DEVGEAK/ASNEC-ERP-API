@@ -41,8 +41,8 @@ class DemoEntrepriseCommand extends Command
         $this->info('     - 10 pays d\'Amérique (20 villes/états chacun = 200 villes)');
         $this->info('     Total : 400 villes');
         $this->info('   • 6 devises (XAF, USD, EUR, GBP, CHF, CAD)');
-        $this->info('   • 10 catégories plan comptable');
-        $this->info('   • 5 comptes du plan comptable');
+        $this->info('   • 8 catégories plan comptable (OHADA)');
+        $this->info('   • Plan comptable OHADA complet (Classes 1 à 8, ~110 comptes)');
         $this->info('   • 10 types de taxe');
         $this->info('   • 2 taxes (TVA 18% et CA 5% - enfant de TVA)');
         $this->info('   • 10 entreprises');

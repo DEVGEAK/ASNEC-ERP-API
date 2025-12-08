@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Asnec\Crm\App\Models\CategorieOpportunite;
 use Asnec\Comptabilite\Database\Seeders\DeviseSeeder;
+use Asnec\Comptabilite\Database\Seeders\PlanComptableCompletSeeder;
 use Asnec\Facades\ASNEC;
 
 class DemoEntrepriseSeeder extends Seeder
@@ -43,7 +44,10 @@ class DemoEntrepriseSeeder extends Seeder
             DB::table('taxes')->whereIn('code_taxe', ['TVA-18', 'CA-5', 'EXO-0', 'TTE-5'])->delete();
             DB::table('entreprises')->where('identifiant', 'LIKE', 'ENT%')->delete();
             DB::table('type_taxes')->whereIn('code', ['TVA', 'IS', 'IR', 'TP', 'TCA', 'TSS', 'TF', 'DD', 'AIB', 'CFCE'])->delete();
-            DB::table('modele_plan_comptable')->where('code_plan_comptable_sys', 'LIKE', 'PC%')->delete();
+            // Nettoyer le plan comptable complet (créé par PlanComptableCompletSeeder)
+            DB::table('plan_comptable')->whereNotNull('code_plan_comptable')->delete();
+            DB::table('categorie_plan_comptable')->whereIn('code', ['FINANCEMENT', 'IMMOBILISATION', 'STOCK', 'TIERS', 'FINANCIER', 'CHARGE', 'PRODUIT', 'SPECIAL'])->delete();
+            // Nettoyer aussi les anciennes catégories si elles existent
             DB::table('categorie_plan_comptable')->whereIn('name', ['Actif Immobilisé', 'Stocks', 'Tiers', 'Financier', 'Charges', 'Produits', 'Résultat', 'Analytique', 'Engagement', 'Spéciaux'])->delete();
             DB::table('statuts_juridiques')->whereIn('code', ['SARL', 'SA', 'SAS'])->delete();
             DB::table('secteur_activites_tiers')->whereIn('code_secteur_activite_tiers', ['SANTE', 'COMM', 'INDUS'])->delete();
@@ -137,73 +141,21 @@ class DemoEntrepriseSeeder extends Seeder
             $userId = $user->id;
         }
 
-        // 1. Catégories Plan Comptable
-        $this->command->info('📊 Création des catégories plan comptable...');
-        $categoriesPlanComptable = [];
-        $categoriesData = [
-            ['name' => 'Actif Immobilisé', 'description' => 'Comptes de classe 2 - Immobilisations'],
-            ['name' => 'Stocks', 'description' => 'Comptes de classe 3 - Stocks et en-cours'],
-            ['name' => 'Tiers', 'description' => 'Comptes de classe 4 - Comptes de tiers'],
-            ['name' => 'Financier', 'description' => 'Comptes de classe 5 - Comptes financiers'],
-            ['name' => 'Charges', 'description' => 'Comptes de classe 6 - Comptes de charges'],
-            ['name' => 'Produits', 'description' => 'Comptes de classe 7 - Comptes de produits'],
-            ['name' => 'Résultat', 'description' => 'Comptes de classe 8 - Comptes de résultats'],
-            ['name' => 'Analytique', 'description' => 'Comptes de classe 9 - Comptabilité analytique'],
-            ['name' => 'Engagement', 'description' => 'Comptes hors bilan - Engagements'],
-            ['name' => 'Spéciaux', 'description' => 'Comptes spéciaux et comptes transitoires'],
-        ];
-
-        foreach ($categoriesData as $cat) {
-            $categoriesPlanComptable[] = DB::table('categorie_plan_comptable')->insertGetId([
-                'name' => $cat['name'],
-                'description' => $cat['description'],
-                'created_by' => $userId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        // 1. Plan Comptable Complet OHADA (Classes 1 à 8)
+        $this->command->info('📚 Création du plan comptable OHADA complet...');
+        try {
+            $planComptableSeeder = new PlanComptableCompletSeeder();
+            $planComptableSeeder->setCommand($this->command);
+            $planComptableSeeder->run();
+            $this->command->info('✅ Plan comptable OHADA complet créé avec succès');
+        } catch (\Exception $e) {
+            $this->command->warn('⚠️  Erreur lors de la création du plan comptable complet : ' . $e->getMessage());
+            $this->command->warn('   Continuons avec les autres données...');
         }
-        $this->command->info('✅ ' . count($categoriesPlanComptable) . ' catégories plan comptable créées');
-
-        // 2. Plan Comptable (au moins 5 comptes)
-        $this->command->info('📚 Création du plan comptable...');
-        $plansComptables = [];
-        $plansData = [
-            ['code' => '101', 'libelle' => 'Capital social', 'niveau' => 1, 'categorie_id' => null],
-            ['code' => '411', 'libelle' => 'Clients', 'niveau' => 1, 'categorie_id' => null],
-            ['code' => '512', 'libelle' => 'Banques', 'niveau' => 1, 'categorie_id' => null],
-            ['code' => '601', 'libelle' => 'Achats de marchandises', 'niveau' => 1, 'categorie_id' => null],
-            ['code' => '701', 'libelle' => 'Ventes de marchandises', 'niveau' => 1, 'categorie_id' => null],
-        ];
-
-        // Assigner les catégories aux comptes
-        foreach ($plansData as $index => $plan) {
-            // Trouver la catégorie appropriée
-            $categorieId = null;
-            if (strpos($plan['code'], '101') === 0) {
-                $categorieId = $categoriesPlanComptable[0] ?? null; // Actif Immobilisé ou Résultat
-            } elseif (strpos($plan['code'], '411') === 0) {
-                $categorieId = $categoriesPlanComptable[2] ?? null; // Tiers
-            } elseif (strpos($plan['code'], '512') === 0) {
-                $categorieId = $categoriesPlanComptable[3] ?? null; // Financier
-            } elseif (strpos($plan['code'], '601') === 0) {
-                $categorieId = $categoriesPlanComptable[4] ?? null; // Charges
-            } elseif (strpos($plan['code'], '701') === 0) {
-                $categorieId = $categoriesPlanComptable[5] ?? null; // Produits
-            }
-
-            $plansComptables[] = DB::table('modele_plan_comptable')->insertGetId([
-                'code_plan_comptable_sys' => 'PC' . str_pad($index + 1, 6, '0', STR_PAD_LEFT),
-                'code_plan_comptable' => $plan['code'],
-                'code' => $plan['code'],
-                'libelle' => $plan['libelle'],
-                'niveau' => $plan['niveau'],
-                'categorie_plan_comptable_id' => $categorieId,
-                'created_by' => $userId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-        $this->command->info('✅ ' . count($plansComptables) . ' comptes créés');
+        
+        // Récupérer le nombre de comptes créés pour le résumé
+        $nombreComptes = DB::table('plan_comptable')->count();
+        $nombreCategories = DB::table('categorie_plan_comptable')->whereIn('code', ['FINANCEMENT', 'IMMOBILISATION', 'STOCK', 'TIERS', 'FINANCIER', 'CHARGE', 'PRODUIT', 'SPECIAL'])->count();
 
         // 3. Types de Taxe
         $this->command->info('💰 Création des types de taxe...');
@@ -480,6 +432,15 @@ class DemoEntrepriseSeeder extends Seeder
         foreach ($catPrestData as $index => $cat) {
             $codeSys = 'CATPREST' . str_pad($index + 1, 6, '0', STR_PAD_LEFT);
             
+            // Déterminer le type (ARTICLE ou SERVICE)
+            $type = 'SERVICE';
+            if (strpos($cat['name'], 'Produit') !== false || 
+                strpos($cat['name'], 'Matériel') !== false || 
+                strpos($cat['name'], 'Équipement') !== false ||
+                strpos($cat['name'], 'Fournitures') !== false) {
+                $type = 'ARTICLE';
+            }
+            
             // Utiliser updateOrInsert pour éviter les doublons
             $categorieId = DB::table('categorie_prestations')->updateOrInsert(
                 [
@@ -489,6 +450,7 @@ class DemoEntrepriseSeeder extends Seeder
                     'code_categorie_prestation' => $cat['code'],
                     'name' => $cat['name'],
                     'slug' => strtolower($cat['code']),
+                    'type' => $type,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]
@@ -498,9 +460,127 @@ class DemoEntrepriseSeeder extends Seeder
             $categorie = DB::table('categorie_prestations')->where('code_categorie_prestation_sys', $codeSys)->first();
             $categorieId = $categorie->id;
             
-            $categoriesPrestations[] = ['id' => $categorieId, 'avec_taxe' => $cat['avec_taxe']];
+            $categoriesPrestations[] = ['id' => $categorieId, 'avec_taxe' => $cat['avec_taxe'], 'type' => $type];
         }
         $this->command->info('✅ ' . count($categoriesPrestations) . ' catégories de prestations créées');
+
+        // 7.1. Assigner les comptes comptables aux catégories de prestations
+        $this->command->info('📊 Assignment des comptes comptables aux catégories de prestations...');
+        
+        // Récupérer les comptes du plan comptable (chercher par code et niveau pour être sûr)
+        $compteVenteService = DB::table('plan_comptable')->where('code', '704')->where('niveau', '>=', 1)->first(); // Prestations de services
+        $compteVenteMarchandise = DB::table('plan_comptable')->where('code', '707')->where('niveau', '>=', 1)->first(); // Ventes de marchandises
+        $compteVenteProduit = DB::table('plan_comptable')->where('code', '701')->where('niveau', '>=', 1)->first(); // Ventes de produits finis
+        
+        $compteAchatMarchandise = DB::table('plan_comptable')->where('code', '607')->where('niveau', '>=', 1)->first(); // Achats de marchandises
+        $compteAchatAutres = DB::table('plan_comptable')->where('code', '608')->where('niveau', '>=', 1)->first(); // Achats non stockés - Autres
+        $compteAchatMatiere = DB::table('plan_comptable')->where('code', '601')->where('niveau', '>=', 1)->first(); // Achats stockés - Matières premières
+        
+        $compteStockMarchandise = DB::table('plan_comptable')->where('code', '37')->where('niveau', '>=', 1)->first(); // Stocks de marchandises
+        $compteStockProduit = DB::table('plan_comptable')->where('code', '35')->where('niveau', '>=', 1)->first(); // Stocks de produits
+        $compteStockMatiere = DB::table('plan_comptable')->where('code', '31')->where('niveau', '>=', 1)->first(); // Matières premières et fournitures
+        
+        $compteVariationStock = DB::table('plan_comptable')->where('code', '603')->where('niveau', '>=', 1)->first(); // Variations des stocks
+        $compteEnCours = DB::table('plan_comptable')->where('code', '33')->where('niveau', '>=', 1)->first(); // En-cours de production de biens
+        
+        // Si les comptes de niveau 2 n'existent pas, utiliser les comptes de niveau 1
+        if (!$compteVenteService) {
+            $compteVenteService = DB::table('plan_comptable')->where('code', '70')->where('niveau', 1)->first();
+        }
+        if (!$compteVenteMarchandise) {
+            $compteVenteMarchandise = DB::table('plan_comptable')->where('code', '70')->where('niveau', 1)->first();
+        }
+        if (!$compteAchatMarchandise) {
+            $compteAchatMarchandise = DB::table('plan_comptable')->where('code', '60')->where('niveau', 1)->first();
+        }
+        if (!$compteAchatAutres) {
+            $compteAchatAutres = DB::table('plan_comptable')->where('code', '60')->where('niveau', 1)->first();
+        }
+        if (!$compteStockMarchandise) {
+            $compteStockMarchandise = DB::table('plan_comptable')->where('code', '37')->where('niveau', 1)->first();
+        }
+        if (!$compteStockProduit) {
+            $compteStockProduit = DB::table('plan_comptable')->where('code', '35')->where('niveau', 1)->first();
+        }
+        if (!$compteVariationStock) {
+            $compteVariationStock = DB::table('plan_comptable')->where('code', '603')->where('niveau', 1)->first();
+        }
+        
+        // Comptes de base (HT) - utiliser les mêmes que les comptes d'achat/vente selon le type
+        $compteBaseService = $compteVenteService;
+        $compteBaseArticle = $compteAchatMarchandise;
+        
+        $comptesAssignes = 0;
+        foreach ($categoriesPrestations as $catPrest) {
+            $categorie = DB::table('categorie_prestations')->where('id', $catPrest['id'])->first();
+            if (!$categorie) {
+                continue;
+            }
+            
+            $type = $catPrest['type'] ?? ($categorie->type ?? 'SERVICE');
+            
+            $updateData = [];
+            
+            // Compte de base (HT) - selon le type
+            if ($type === 'ARTICLE') {
+                if ($compteBaseArticle) {
+                    $updateData['compte_base_id'] = $compteBaseArticle->id;
+                }
+                if ($compteVenteMarchandise) {
+                    $updateData['compte_plan_comptable_vente_id'] = $compteVenteMarchandise->id;
+                } elseif ($compteVenteProduit) {
+                    $updateData['compte_plan_comptable_vente_id'] = $compteVenteProduit->id;
+                }
+                if ($compteAchatMarchandise) {
+                    $updateData['compte_plan_comptable_achat_id'] = $compteAchatMarchandise->id;
+                } elseif ($compteAchatAutres) {
+                    $updateData['compte_plan_comptable_achat_id'] = $compteAchatAutres->id;
+                }
+                if ($compteStockMarchandise) {
+                    $updateData['compte_stock_plan_comptable_id'] = $compteStockMarchandise->id;
+                } elseif ($compteStockProduit) {
+                    $updateData['compte_stock_plan_comptable_id'] = $compteStockProduit->id;
+                }
+                if ($compteVariationStock) {
+                    $updateData['compte_variation_stock_plan_comptable_id'] = $compteVariationStock->id;
+                } elseif ($compteEnCours) {
+                    $updateData['compte_variation_stock_plan_comptable_id'] = $compteEnCours->id;
+                }
+            } else { // SERVICE
+                if ($compteBaseService) {
+                    $updateData['compte_base_id'] = $compteBaseService->id;
+                }
+                if ($compteVenteService) {
+                    $updateData['compte_plan_comptable_vente_id'] = $compteVenteService->id;
+                }
+                if ($compteAchatAutres) {
+                    $updateData['compte_plan_comptable_achat_id'] = $compteAchatAutres->id;
+                } elseif ($compteAchatMatiere) {
+                    $updateData['compte_plan_comptable_achat_id'] = $compteAchatMatiere->id;
+                }
+                // Les services n'ont généralement pas de stock
+                $updateData['compte_stock_plan_comptable_id'] = null;
+                $updateData['compte_variation_stock_plan_comptable_id'] = null;
+            }
+            
+            // Mettre à jour la catégorie avec les comptes comptables
+            if (!empty($updateData)) {
+                DB::table('categorie_prestations')
+                    ->where('id', $catPrest['id'])
+                    ->update($updateData);
+                $comptesAssignes++;
+            }
+        }
+        $this->command->info('✅ Comptes comptables assignés à ' . $comptesAssignes . ' catégories de prestations');
+        
+        // 7.2. Assigner les comptes comptables à toutes les autres catégories de prestations existantes
+        try {
+            $assignComptesSeeder = new \Asnec\Stocks\database\seeders\AssignComptesComptablesCategoriePrestationSeeder();
+            $assignComptesSeeder->setCommand($this->command);
+            $assignComptesSeeder->run();
+        } catch (\Exception $e) {
+            $this->command->warn('⚠️  Erreur lors de l\'assignment des comptes aux autres catégories : ' . $e->getMessage());
+        }
 
         // 8. Créer les taxes TVA et CA pour la première entreprise
         $this->command->info('💰 Création des taxes TVA et CA...');
@@ -1647,8 +1727,8 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('   • 6 devises (XAF, USD, EUR, GBP, CHF, CAD)');
         $this->command->info('   • ' . count($paysCrees) . ' pays');
         $this->command->info('   • ' . count($villesCrees) . ' villes');
-        $this->command->info('   • ' . count($categoriesPlanComptable) . ' catégories plan comptable');
-        $this->command->info('   • ' . count($plansComptables) . ' comptes du plan comptable');
+        $this->command->info('   • ' . $nombreCategories . ' catégories plan comptable');
+        $this->command->info('   • ' . $nombreComptes . ' comptes du plan comptable OHADA (Classes 1 à 8)');
         $this->command->info('   • ' . count($typesTaxes) . ' types de taxe');
         $this->command->info('   • ' . (count($entreprises) * 3) . ' taxes');
         $this->command->info('   • ' . count($entreprises) . ' entreprises');

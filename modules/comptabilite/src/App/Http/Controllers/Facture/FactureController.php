@@ -125,6 +125,14 @@ class FactureController extends ApiResponse
     {
         try {
             $facture = $this->factureService->get($id);
+            // Debug: vérifier que les relations sont bien chargées
+            \Log::info('Facture chargée', [
+                'id' => $facture->id,
+                'has_condition_reglement' => $facture->relationLoaded('conditionReglement'),
+                'has_moyen_paiement' => $facture->relationLoaded('moyenPaiement'),
+                'condition_reglement_id' => $facture->condition_reglement_id,
+                'moyen_paiement_id' => $facture->moyen_paiement_id,
+            ]);
             return $this->sendSuccessResponse("Détail du document", $facture);
         } catch (\Exception $e) {
             return $this->sendExceptionResponse($e);

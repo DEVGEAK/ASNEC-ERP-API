@@ -50,7 +50,11 @@ class PlanComptableInstanceService implements IPlanComptableInstanceService
     {
         $planComptable = PlanComptableInstance::with($this->relations);
         if ($id) {
-            return $planComptable->findOrFail($id);
+            $result = $planComptable->find($id);
+            if (!$result) {
+                throw new \Illuminate\Database\Eloquent\ModelNotFoundException("Plan comptable avec l'ID {$id} non trouvé");
+            }
+            return $result;
         }
         return $planComptable->orderBy('id', 'desc')->get();
     }

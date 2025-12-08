@@ -41,5 +41,13 @@ class FacturePrestation extends Model
         return $this->hasMany(FacturePrestationTaxe::class, 'facture_prestation_id')
             ->where('is_parent', true);
     }
+
+    /**
+     * Relation avec le compte comptable sélectionné
+     */
+    public function compteComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_comptable_id');
+    }
 }
 

@@ -325,18 +325,21 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
         // Routes pour le plan comptable
         Route::prefix('plan-comptable')->group(function () {
             Route::get('/', [PlanComptableController::class, 'index']);
-            Route::get('/{id}', [PlanComptableController::class, 'show']);
             Route::post('/', [PlanComptableController::class, 'store']);
-            Route::put('/{id}', [PlanComptableController::class, 'update']);
-            Route::delete('/{id}', [PlanComptableController::class, 'destroy']);
             
-            // Routes spécifiques
+            // Routes spécifiques (doivent être définies AVANT la route /{id})
+            Route::get('/by-categorie-codes', [PlanComptableController::class, 'getByCategorieCodes']);
             Route::get('/niveau/{niveau}', [PlanComptableController::class, 'getByNiveau']);
             Route::get('/code/{code}', [PlanComptableController::class, 'getByCode']);
             Route::get('/code-plan-comptable/{codePlanComptable}', [PlanComptableController::class, 'getByCodePlanComptable']);
             Route::get('/code-plan-comptable-sys/{codePlanComptableSys}', [PlanComptableController::class, 'getByCodePlanComptableSys']);
             Route::get('/parents/list', [PlanComptableController::class, 'getParents']);
             Route::get('/children/list', [PlanComptableController::class, 'getChildren']);
+            
+            // Routes génériques (doivent être définies APRÈS les routes spécifiques)
+            Route::get('/{id}', [PlanComptableController::class, 'show']);
+            Route::put('/{id}', [PlanComptableController::class, 'update']);
+            Route::delete('/{id}', [PlanComptableController::class, 'destroy']);
         });
 
         // Routes pour les instances de plans comptables
