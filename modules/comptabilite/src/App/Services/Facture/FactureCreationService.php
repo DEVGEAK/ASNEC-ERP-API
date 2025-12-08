@@ -60,7 +60,8 @@ class FactureCreationService implements IFactureCreationService
                 'type' => $type,
                 'taux_applicable' => $data['taux_applicable'] ?? 'standard',
                 'date_proposition' => $data['date_proposition'] ?? ($type === 'proforma' ? now()->format('Y-m-d') : null),
-                'date_facture' => $data['date_facture'] ?? ($type === 'facture' ? now()->format('Y-m-d') : null),
+                // date_facture sera renseignée automatiquement lors de la validation pour les factures
+                'date_facture' => $data['date_facture'] ?? null,
                 'date_echeance' => $data['date_echeance'] ?? null,
                 'duree_validite' => $data['duree_validite'] ?? ($type === 'proforma' ? 30 : null),
                 'mode_reglement_id' => $data['mode_reglement_id'] ?? null,
@@ -74,6 +75,7 @@ class FactureCreationService implements IFactureCreationService
                 'note_privee' => $data['note_privee'] ?? null,
                 'titre' => $data['titre'] ?? null,
                 'code' => $data['code'],
+                'numero_facture' => $data['numero_facture'] ?? null,
                 'montant_total' => 0,
                 'montant_ht' => 0,
                 'montant_tva' => 0,

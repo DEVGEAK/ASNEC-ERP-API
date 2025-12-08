@@ -25,12 +25,19 @@ class FactureEtatService implements IFactureEtatService
         try {
             $facture = Facture::findOrFail($id);
 
-            $facture->update([
+            $updateData = [
                 'etat_validation_interne' => 'valide_par_hierarchie',
                 'date_validation_interne' => now(),
                 'validated_by' => $userId,
                 'updated_by' => $userId
-            ]);
+            ];
+
+            // Si c'est une facture et que date_facture n'est pas encore définie, la définir automatiquement
+            if ($facture->type === 'facture' && !$facture->date_facture) {
+                $updateData['date_facture'] = now()->format('Y-m-d');
+            }
+
+            $facture->update($updateData);
 
             // Logger dans l'historique
             $this->historiqueService->log($id, 'validation_interne', [

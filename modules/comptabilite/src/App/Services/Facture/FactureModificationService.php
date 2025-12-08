@@ -62,7 +62,7 @@ class FactureModificationService implements IFactureModificationService
                 'date_proposition', 'date_facture', 'date_echeance', 'duree_validite', 
                 'mode_reglement_id', 'condition_reglement_id', 'moyen_paiement_id',
                 'date_expedition', 'date_livraison', 'taux_assurance',
-                'montant_reduction', 'note_public', 'note_privee', 'titre',
+                'montant_reduction', 'note_public', 'note_privee', 'titre', 'numero_facture',
                 'etat_validation_interne', 'statut_envoie_devis', 'etat_validation_externe',
                 'statut_envoie_facture', 'etat_paiement'
             ];

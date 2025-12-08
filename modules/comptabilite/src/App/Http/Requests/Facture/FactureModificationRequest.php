@@ -52,6 +52,7 @@ class FactureModificationRequest extends FormRequest
             'note_privee' => 'nullable|string',
             'titre' => 'nullable|string|max:255',
             'code' => 'nullable|string|max:255|unique:factures,code,' . $factureId,
+            'numero_facture' => 'nullable|string|max:255|unique:factures,numero_facture,' . $factureId,
             'taux_applicable' => 'nullable|in:taux global,taux partiel,standard',
             
             // Statuts

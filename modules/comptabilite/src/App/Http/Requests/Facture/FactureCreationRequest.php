@@ -51,6 +51,7 @@ class FactureCreationRequest extends FormRequest
             'note_privee' => 'nullable|string',
             'titre' => 'nullable|string|max:255',
             'code' => 'nullable|string|max:255|unique:factures,code',
+            'numero_facture' => 'nullable|string|max:255|unique:factures,numero_facture',
             'taux_applicable' => 'nullable|in:taux global,taux partiel,standard',
             
             // Statuts (optionnels, le service les initialise par défaut)
