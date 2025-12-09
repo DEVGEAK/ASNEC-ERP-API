@@ -19,7 +19,7 @@ return new class extends Migration
             
             // Contrainte conditionnelle : seulement si la table regimes_tva existe
             if (Schema::hasTable('regimes_tva')) {
-                $table->foreignId('regime_tva_id')->constrained('regimes_tva')->onDelete('restrict')->comment('Référence vers le régime TVA');
+            $table->foreignId('regime_tva_id')->constrained('regimes_tva')->onDelete('restrict')->comment('Référence vers le régime TVA');
             } else {
                 $table->unsignedBigInteger('regime_tva_id')->nullable()->comment('Référence vers le régime TVA (table regimes_tva non disponible)');
             }

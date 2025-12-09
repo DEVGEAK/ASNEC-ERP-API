@@ -78,35 +78,52 @@ public function genererEcritureComptable(Facture $facture): EcritureComptable
 #### **LIGNE 1 - DÉBIT (Fournisseur)**
 ```
 Compte: tiers.compte_fournisseur_id OU entreprise.compte_fournisseur_par_defaut_id
-Débit: facture.montant_ttc
+Débit: Charges HT + TVA comptabilisée (calculé, pas facture.montant_ttc)
 Crédit: 0
 Libellé: "Facture {numero_facture}"
 ```
 
-#### **LIGNES 2-N - CRÉDIT (Charges par prestation)**
+**Note importante :** Le débit est calculé comme la somme des charges HT et de la TVA comptabilisée, et non pas directement depuis `facture.montant_ttc`. Cela permet d'équilibrer l'écriture même si la facture contient d'autres taxes non comptabilisées (ex: CA, IS, etc.).
+
+#### **LIGNES 2-N - CRÉDIT (Charges groupées par compte)**
 ```
 Compte: categorie_prestation.compte_plan_comptable_achat_id
         └─> Si vide → entreprise.compte_achat_par_defaut_id
 Débit: 0
-Crédit: facture_prestation.montant_ht
-Libellé: "{prestation.nom}"
-Prestation ID: prestation.id
+Crédit: Somme des (facture_prestation.montant_prestation × quantity) pour toutes les prestations avec le même compte
+Libellé: "Achats" (générique, regroupé)
 ```
 
-**Note :** Une ligne est créée pour chaque prestation. Si la catégorie n'a pas de compte défini, le compte par défaut de l'entreprise est utilisé.
+**Note :** 
+- Les prestations sont **regroupées par compte comptable** (même compte = une seule ligne)
+- Le montant HT est la somme de toutes les prestations ayant le même compte
+- Le montant HT est calculé comme `montant_prestation × quantity` (pas depuis `montant_ht` qui peut être vide)
+- Si la catégorie n'a pas de compte défini, le compte par défaut de l'entreprise est utilisé
+- **Comportement Odoo/Sage** : Une seule ligne par compte unique, même si plusieurs prestations utilisent ce compte
 
-#### **LIGNES TVA - CRÉDIT (TVA déductible)**
+#### **LIGNES TAXES - CRÉDIT (Taxes groupées par taxe + compte)**
 ```
-Filtre: Seules les taxes avec "TVA" dans code_taxe sont prises en compte
-Compte: taxe.compte_deduction_id
-        └─> Si vide → entreprise.compte_tva_deductible_par_defaut_id
+Filtre: 
+  - taxe.est_comptabilisable = true (sinon ignorée)
+  - Si taxe enfant → vérifie aussi que taxe parente.est_comptabilisable = true
+Compte: 
+  - Si code_taxe contient "TVA" → taxe.compte_deduction_id
+  - Sinon → taxe.compte_collecte_id
+  └─> Si vide → entreprise.compte_tva_deductible_par_defaut_id (pour TVA) ou compte_collecte_id du parent (pour enfants)
 Débit: 0
-Crédit: facture_taxe.montant_taxe (regroupé par compte)
-Libellé: "TVA {nom_taxe} {taux}%"
+Crédit: Somme des facture_taxe.montant_taxe pour toutes les occurrences de la même taxe avec le même compte
+Libellé: "{nom_taxe} ({code_taxe})" (simplifié, sans "TVA" par défaut)
 Taxe ID: taxe.id
 ```
 
-**Note :** Les taxes sont filtrées pour ne garder que celles dont le `code_taxe` contient "TVA" (insensible à la casse). Les taxes sont regroupées par compte TVA (une ligne par compte unique).
+**Note :** 
+- **Toutes les taxes** sont prises en compte (pas seulement TVA), si `est_comptabilisable = true`
+- Les taxes sont **regroupées par taxe_id + compte_id** (même taxe + même compte = une seule ligne)
+- Le montant est la somme de toutes les occurrences de cette taxe sur toutes les prestations
+- **Comportement Odoo/Sage** : Une seule ligne par taxe unique, même si elle apparaît sur plusieurs prestations
+- Si une taxe parente a `est_comptabilisable = false`, toutes ses taxes enfants sont aussi ignorées
+- Les taxes enfants utilisent le compte de leur parent si elles n'ont pas de compte défini
+- Format du libellé simplifié : `{nom_taxe} ({code_taxe})` (ex: "TVA (TVA-18)" au lieu de "TVA TVA 18.00%")
 
 ---
 
@@ -157,32 +174,57 @@ Veuillez configurer le compte d'achat sur la catégorie de prestation
 ou définir un compte d'achat par défaut sur l'entreprise."
 ```
 
-### **3. Compte TVA (par taxe)**
+### **3. Compte Taxes (par taxe, toutes taxes confondues)**
 
 **Filtre préalable :**
 ```
-✅ Seules les taxes dont le code_taxe contient "TVA" sont prises en compte
-   └─> Vérification insensible à la casse (ex: "TVA18", "tva_20", "TVA_NORMALE")
-   └─> Les autres taxes (IS, autres impôts) sont ignorées
+✅ taxe.est_comptabilisable = true (sinon ignorée)
+✅ Si taxe enfant → vérifie aussi que taxe parente.est_comptabilisable = true
+   └─> Si parent non comptabilisable → ignore aussi les enfants
 ```
 
-**Ordre de priorité :**
+**Détermination du type de compte :**
+```
+1. Si code_taxe contient "TVA" (insensible à la casse) → TVA
+   └─> Utilise compte_deduction_id
+   
+2. Sinon → Autre taxe (CA, IS, etc.)
+   └─> Utilise compte_collecte_id
+```
+
+**Ordre de priorité pour TVA :**
 ```
 1. taxe.compte_deduction_id
    └─> Si défini → ✅ Utilise ce compte
    
-2. entreprise.compte_tva_deductible_par_defaut_id
+2. Si taxe enfant → taxe_parente.compte_deduction_id
+   └─> Si taxe enfant sans compte → ✅ Utilise le compte du parent
+   
+3. entreprise.compte_tva_deductible_par_defaut_id
    └─> Si vide sur la taxe → ✅ Utilise le compte par défaut de l'entreprise
    
-3. Sinon → ❌ ERREUR (bloque la validation)
+4. Sinon → ❌ ERREUR (bloque la validation)
+```
+
+**Ordre de priorité pour autres taxes :**
+```
+1. taxe.compte_collecte_id
+   └─> Si défini → ✅ Utilise ce compte
+   
+2. Si taxe enfant → taxe_parente.compte_collecte_id
+   └─> Si taxe enfant sans compte → ✅ Utilise le compte du parent
+   
+3. Sinon → ⚠️ IGNORÉE (pas d'erreur, juste ignorée)
 ```
 
 **Logique :**
-- Seules les taxes avec "TVA" dans leur `code_taxe` sont comptabilisées
-- Les taxes sont regroupées par compte TVA (plusieurs taxes peuvent utiliser le même compte)
-- Le montant total est additionné pour chaque compte TVA unique
+- **Toutes les taxes** avec `est_comptabilisable = true` sont comptabilisées (pas seulement TVA)
+- Les taxes sont **regroupées par taxe_id + compte_id** (même taxe + même compte = une seule ligne)
+- Le montant total est additionné pour chaque combinaison taxe + compte unique
+- Si une taxe parente a `est_comptabilisable = false`, toutes ses taxes enfants sont ignorées
+- Les taxes enfants utilisent le compte de leur parent si elles n'ont pas de compte défini
 
-**Message d'erreur :**
+**Message d'erreur (TVA uniquement) :**
 ```
 "Le compte TVA déductible n'est pas défini pour la taxe '{nom}' (code: {code_taxe}). 
 Veuillez configurer le compte de déduction sur la taxe 
@@ -207,10 +249,14 @@ ou définir un compte TVA déductible par défaut sur l'entreprise."
 
 8. ✅ **Compte fournisseur** : Doit être défini (tiers ou entreprise)
 9. ✅ **Compte charge** : Doit être défini pour chaque catégorie (catégorie ou entreprise par défaut)
-10. ✅ **Compte TVA** : Doit être défini pour chaque taxe TVA (taxe ou entreprise par défaut)
-    - Seules les taxes avec "TVA" dans `code_taxe` sont prises en compte
+10. ✅ **Compte taxes** : Doit être défini pour chaque taxe comptabilisable
+    - Toutes les taxes avec `est_comptabilisable = true` sont prises en compte
+    - TVA : `compte_deduction_id` (taxe, parent, ou entreprise par défaut)
+    - Autres taxes : `compte_collecte_id` (taxe ou parent, sinon ignorée)
+    - Si taxe parente a `est_comptabilisable = false`, les enfants sont aussi ignorés
 11. ✅ **Journal "AC"** : Doit exister et être actif
-12. ✅ **Équilibre** : Débit doit égaler Crédit (tolérance 0.01€)
+12. ✅ **Équilibre** : Débit (Charges HT + Taxes comptabilisées) doit égaler Crédit (Charges HT + Taxes comptabilisées) (tolérance 0.01€)
+    - Le débit est calculé depuis les prestations et taxes comptabilisées, pas depuis `facture.montant_ttc`
 
 ---
 
@@ -223,7 +269,7 @@ Toutes les erreurs suivantes empêchent la validation de la facture et annulent 
 1. **Compte manquant :**
    - Compte fournisseur non défini (ni sur le tiers, ni sur l'entreprise)
    - Compte achat non défini (ni sur la catégorie, ni sur l'entreprise par défaut)
-   - Compte TVA non défini pour une taxe TVA (ni sur la taxe, ni sur l'entreprise par défaut)
+   - Compte TVA non défini pour une taxe TVA comptabilisable (ni sur la taxe, ni sur le parent, ni sur l'entreprise par défaut)
 
 2. **Données manquantes :**
    - Date de facture absente
@@ -269,13 +315,24 @@ ou définir un compte d'achat par défaut sur l'entreprise."
 
 **Prestations :**
 1. Ordinateurs (Catégorie: "Matériel IT" → compte 607000)
-   - Montant HT: 8 000€
+   - Montant unitaire: 8 000€
+   - Quantité: 1
+   - Montant HT: 8 000€ (8 000 × 1)
 2. Maintenance (Catégorie: "Services IT" → compte 606500)
-   - Montant HT: 2 000€
+   - Montant unitaire: 2 000€
+   - Quantité: 1
+   - Montant HT: 2 000€ (2 000 × 1)
+3. Claviers (Catégorie: "Matériel IT" → compte 607000)
+   - Montant unitaire: 500€
+   - Quantité: 2
+   - Montant HT: 1 000€ (500 × 2)
 
-**Taxe :**
-- TVA Normale 20% (compte déduction: 44566)
-- Montant: 2 000€
+**Taxes :**
+- TVA Normale 20% (compte déduction: 44566, code_taxe: "TVA-20", est_comptabilisable: true)
+  - Sur Ordinateurs: 1 600€
+  - Sur Maintenance: 400€
+  - Sur Claviers: 200€
+  - **Total groupé: 2 200€** (une seule ligne d'écriture)
 
 ### **Écriture Générée**
 
@@ -292,30 +349,28 @@ ou définir un compte d'achat par défaut sur l'entreprise."
 
 LIGNE 1 - DÉBIT:
 ├─> Compte: 401200 (Fournisseurs - HP France)
-├─> Débit: 12 000,00€
+├─> Débit: 12 000,00€ (10 000€ HT + 2 000€ TVA, calculé)
 └─> Libellé: Facture FACT-HP-2024-001
 
 LIGNE 2 - CRÉDIT:
 ├─> Compte: 607000 (Achats marchandises)
-├─> Crédit: 8 000,00€
-├─> Prestation: Ordinateurs
-└─> Libellé: Ordinateurs
+├─> Crédit: 9 000,00€ (8 000€ Ordinateurs + 1 000€ Claviers, groupés)
+└─> Libellé: Achats
 
 LIGNE 3 - CRÉDIT:
 ├─> Compte: 606500 (Sous-traitance informatique)
 ├─> Crédit: 2 000,00€
-├─> Prestation: Maintenance Serveurs
-└─> Libellé: Maintenance Serveurs
+└─> Libellé: Achats
 
 LIGNE 4 - CRÉDIT:
 ├─> Compte: 44566 (TVA déductible)
-├─> Crédit: 2 000,00€
+├─> Crédit: 2 200,00€ (1 600€ + 400€ + 200€, groupés)
 ├─> Taxe: TVA Normale 20%
-└─> Libellé: TVA TVA Normale 20% 20.00%
+└─> Libellé: TVA (TVA-20)
 
 ───────────────────────────────────────────────────────────
-TOTAL DÉBIT:  12 000,00€
-TOTAL CRÉDIT: 12 000,00€
+TOTAL DÉBIT:  13 200,00€
+TOTAL CRÉDIT: 13 200,00€
 ÉCART: 0,00€ ✅ ÉQUILIBRÉE
 ```
 
@@ -383,10 +438,13 @@ TOTAL CRÉDIT: 12 000,00€
    - `compte_plan_comptable_achat_id` pour chaque catégorie
    - Si non défini, le compte par défaut de l'entreprise sera utilisé
 
-4. ✅ **Configurer les comptes TVA sur les taxes**
-   - `compte_deduction_id` pour chaque taxe dont le `code_taxe` contient "TVA"
-   - Si non défini, le compte par défaut de l'entreprise sera utilisé
-   - **Important :** Seules les taxes avec "TVA" dans leur code sont comptabilisées
+4. ✅ **Configurer les comptes sur les taxes**
+   - `compte_deduction_id` pour les taxes TVA (code contient "TVA")
+   - `compte_collecte_id` pour les autres taxes (CA, IS, etc.)
+   - `est_comptabilisable` : `true` pour comptabiliser, `false` pour ignorer
+   - Si non défini, le compte par défaut de l'entreprise sera utilisé (pour TVA uniquement)
+   - **Important :** Seules les taxes avec `est_comptabilisable = true` sont comptabilisées
+   - Si une taxe parente a `est_comptabilisable = false`, ses enfants sont aussi ignorés
 
 5. ✅ **Vérifier que le journal "AC" existe et est actif**
    - Code: "AC"
@@ -419,7 +477,7 @@ TOTAL CRÉDIT: 12 000,00€
 - `tiers` → Fournisseur
 - `entreprises` → Entreprise et comptes par défaut
 - `categorie_prestations` → Comptes d'achat
-- `taxes` → Comptes TVA
+- `taxes` → Comptes taxes (TVA et autres), champ `est_comptabilisable`
 - `journaux_comptables` → Journal "AC"
 - `exercices_comptables` → Exercice
 - `plan_comptable` → Comptes comptables
@@ -468,6 +526,7 @@ TOTAL CRÉDIT: 12 000,00€
 - `src/App/Models/LigneEcritureComptable.php` - Modèle ligne
 - `src/database/migrations/2025_12_18_100000_add_comptes_defaut_to_entreprises_table.php` - Migration comptes
 - `src/database/migrations/2025_12_18_100000_add_entreprise_id_to_tiers_table.php` - Migration entreprise
+- `src/database/migrations/2025_12_09_150000_add_est_comptabilisable_to_taxes_table.php` - Migration champ est_comptabilisable
 
 ### **Documentation Associée**
 
@@ -538,18 +597,65 @@ L'identifiant de l'écriture est généré avec un format unique :
 - Si toujours pas trouvé, l'écriture est créée sans exercice (nullable)
 - Un warning est loggé mais ne bloque pas la création
 
-### **4. Filtrage et Regroupement des TVA**
+### **4. Filtrage et Regroupement des Taxes**
 
 **Filtrage :**
-- Seules les taxes dont le `code_taxe` contient "TVA" sont prises en compte
-- Vérification insensible à la casse (ex: "TVA18", "tva_20", "TVA_NORMALE")
-- Les autres taxes (IS, autres impôts) sont ignorées et ne génèrent pas de ligne d'écriture
+- Seules les taxes avec `est_comptabilisable = true` sont prises en compte
+- Si une taxe parente a `est_comptabilisable = false`, toutes ses taxes enfants sont aussi ignorées
+- **Toutes les taxes** peuvent être comptabilisées (TVA, CA, IS, etc.), pas seulement TVA
+- Les taxes non comptabilisables ne génèrent pas de ligne d'écriture
+
+**Détermination du compte :**
+- Si `code_taxe` contient "TVA" → utilise `compte_deduction_id`
+- Sinon → utilise `compte_collecte_id`
+- Les taxes enfants utilisent le compte de leur parent si elles n'ont pas de compte défini
 
 **Regroupement :**
-- Les taxes TVA sont regroupées par compte TVA
-- Plusieurs taxes peuvent utiliser le même compte
-- Le montant total est additionné pour chaque compte
-- Une seule ligne par compte TVA est créée
+- **Prestations** : Regroupées par `compte_id` (même compte = une seule ligne avec montant total)
+- **Taxes** : Regroupées par `taxe_id + compte_id` (même taxe + même compte = une seule ligne avec montant total)
+- Le montant total est additionné pour chaque combinaison unique
+- **Comportement Odoo/Sage** : Une seule ligne par compte/taxe unique, même si elle apparaît sur plusieurs prestations
+
+### **5. Calcul du Montant TTC pour l'Écriture**
+
+**Important :** Le débit (montant fournisseur) n'utilise pas directement `facture.montant_ttc` car :
+- `facture.montant_ttc` peut inclure d'autres taxes non comptabilisées (CA, IS, etc.)
+- L'écriture doit être équilibrée avec uniquement les montants comptabilisés
+
+**Calcul utilisé :**
+```
+Débit = Charges HT (somme des montant_prestation × quantity, groupées par compte) 
+      + Taxes comptabilisées (somme des montant_taxe des taxes avec est_comptabilisable = true, groupées par taxe + compte)
+```
+
+Cela garantit que l'écriture est toujours équilibrée, même si la facture contient des taxes non comptabilisables.
+
+### **6. Taxes Non Comptabilisées**
+
+**Taxes ignorées :**
+- Les taxes avec `est_comptabilisable = false` ne sont pas comptabilisées
+- Si une taxe parente a `est_comptabilisable = false`, toutes ses taxes enfants sont aussi ignorées
+- Les taxes sans compte défini (pour non-TVA) sont ignorées (pas d'erreur)
+- Ces taxes peuvent être présentes dans `facture.montant_tva` et `facture.montant_ttc`, mais ne génèrent pas de ligne d'écriture
+
+**Impact sur l'équilibre :**
+- Le débit de l'écriture est calculé comme `Charges HT + Taxes comptabilisées` (pas `facture.montant_ttc`)
+- Cela garantit que l'écriture est toujours équilibrée, même si la facture contient d'autres taxes
+- Les taxes non comptabilisables restent dans la facture mais ne sont pas reflétées dans l'écriture comptable
+
+**Exemple :**
+```
+Facture avec :
+- Charges HT: 630 000€
+- TVA 18%: 113 400€ (est_comptabilisable: true)
+- CA 5%: 5 670€ (est_comptabilisable: false)
+- Total TTC facture: 749 070€
+
+Écriture générée :
+- Débit: 743 400€ (630 000 + 113 400, pas 749 070)
+- Crédit: 743 400€ (630 000 + 113 400)
+- La CA (5 670€) n'est pas comptabilisée car est_comptabilisable = false
+```
 
 ---
 
@@ -577,3 +683,24 @@ Pour toute question ou problème :
 
 *Documentation créée le: Décembre 2024*  
 *Dernière mise à jour: Décembre 2024*
+
+---
+
+## 📝 Changelog
+
+### **Décembre 2024 - Version 2.0**
+
+**Nouvelles fonctionnalités :**
+- ✅ Ajout du champ `est_comptabilisable` dans la table `taxes`
+- ✅ Support de toutes les taxes (pas seulement TVA) avec comptes dynamiques
+- ✅ Gestion des taxes enfants avec héritage du compte parent
+- ✅ Regroupement des prestations par compte comptable (comportement Odoo/Sage)
+- ✅ Regroupement des taxes par taxe + compte (une ligne par taxe unique)
+- ✅ Simplification des libellés (suppression de "TVA" par défaut)
+
+**Améliorations :**
+- Les prestations avec le même compte sont regroupées en une seule ligne
+- Les taxes identiques (même taxe + même compte) sont regroupées en une seule ligne
+- Format de libellé simplifié : `{nom_taxe} ({code_taxe})`
+- Les taxes enfants utilisent le compte de leur parent si non défini
+- Si une taxe parente a `est_comptabilisable = false`, ses enfants sont aussi ignorés

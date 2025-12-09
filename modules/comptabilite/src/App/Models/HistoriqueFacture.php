@@ -11,6 +11,12 @@ class HistoriqueFacture extends Model
 
     protected $table = 'historique_factures';
 
+    /**
+     * Désactiver updated_at car l'historique ne doit pas être modifié
+     */
+    public $timestamps = false;
+    const UPDATED_AT = null;
+
     protected $fillable = [
         'facture_id',
         'action',

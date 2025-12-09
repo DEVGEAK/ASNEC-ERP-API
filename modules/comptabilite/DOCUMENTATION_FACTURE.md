@@ -414,16 +414,28 @@ Lors de la validation interne d'une **facture fournisseur**, le système génèr
 
 **Ce qui est créé automatiquement :**
 - ✅ Écriture comptable dans le journal "AC"
-- ✅ Ligne débit : Compte fournisseur (montant TTC)
-- ✅ Lignes crédit : Comptes charges (par prestation/catégorie)
-- ✅ Lignes crédit : Comptes TVA déductible (regroupées par compte)
+- ✅ Ligne débit : Compte fournisseur (montant TTC calculé)
+- ✅ Lignes crédit : Comptes charges (groupées par compte, pas par prestation)
+- ✅ Lignes crédit : Comptes taxes (groupées par taxe + compte, toutes taxes confondues)
 - ✅ Vérification de l'équilibre (Débit = Crédit)
 
 **Résolution des comptes (hiérarchie) :**
 1. Compte fournisseur : `tiers.compte_fournisseur_id` → `entreprise.compte_fournisseur_par_defaut_id`
 2. Compte charge : `categorie_prestation.compte_plan_comptable_achat_id` (si vide → `entreprise.compte_achat_par_defaut_id`)
-3. Compte TVA : `taxe.compte_deduction_id` (si vide → `entreprise.compte_tva_deductible_par_defaut_id`)
-   - **Filtre :** Seules les taxes dont le `code_taxe` contient "TVA" sont prises en compte
+   - **Regroupement :** Les prestations avec le même compte sont regroupées en une seule ligne
+3. Compte taxes : 
+   - TVA : `taxe.compte_deduction_id` (si vide → `taxe_parente.compte_deduction_id` → `entreprise.compte_tva_deductible_par_defaut_id`)
+   - Autres taxes : `taxe.compte_collecte_id` (si vide → `taxe_parente.compte_collecte_id`)
+   - **Filtre :** Seules les taxes avec `est_comptabilisable = true` sont prises en compte
+   - **Regroupement :** Les taxes identiques (même taxe + même compte) sont regroupées en une seule ligne
+
+**Calcul des montants :**
+- Charges HT : `facture_prestation.montant_prestation × quantity` (pas `montant_ht`)
+  - **Groupées par compte** : Une ligne par compte unique avec montant total
+- Taxes : `facture_prestation_taxe.montant_taxe` pour chaque taxe comptabilisable
+  - **Groupées par taxe + compte** : Une ligne par combinaison taxe + compte unique avec montant total
+- Débit fournisseur : `Charges HT groupées + Taxes comptabilisées groupées` (pas `facture.montant_ttc` directement)
+   - Cela garantit l'équilibre même si la facture contient d'autres taxes non comptabilisables
 
 **En cas d'erreur :**
 - ❌ Si un compte est manquant → Validation bloquée avec message explicite
@@ -1070,10 +1082,14 @@ Lors de la **validation interne** d'une **facture fournisseur**, le système gé
 
 - ✅ Résolution automatique des comptes selon la hiérarchie (Tiers → Catégorie → Entreprise)
 - ✅ Création de l'écriture comptable dans le journal "AC"
-- ✅ Génération de toutes les lignes (Fournisseur, Charges, TVA)
+- ✅ Génération de toutes les lignes (Fournisseur, Charges groupées, Taxes groupées)
+- ✅ **Regroupement intelligent** : Une ligne par compte unique (charges) et par taxe + compte unique (taxes)
+- ✅ Support de toutes les taxes (TVA, CA, IS, etc.) avec `est_comptabilisable`
+- ✅ Gestion des taxes enfants avec héritage du compte parent
 - ✅ Vérification de l'équilibre (Débit = Crédit)
 - ✅ Blocage de la validation si un compte est manquant
 - ✅ Messages d'erreur explicites indiquant où configurer les comptes
+- ✅ **Comportement Odoo/Sage** : Regroupement automatique pour éviter les lignes multiples
 
 ### Intégration
 

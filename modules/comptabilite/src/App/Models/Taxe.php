@@ -26,6 +26,7 @@ class Taxe extends Model
         'periodicite',
         'description',
         'statut',
+        'est_comptabilisable',
         'date_debut_validite',
         'date_fin_validite',
         'created_by',
@@ -36,6 +37,7 @@ class Taxe extends Model
     protected $casts = [
         'taux' => 'decimal:2',
         'taux_applicable_parent' => 'decimal:2',
+        'est_comptabilisable' => 'boolean',
         'date_debut_validite' => 'date',
         'date_fin_validite' => 'date',
         'created_at' => 'datetime',

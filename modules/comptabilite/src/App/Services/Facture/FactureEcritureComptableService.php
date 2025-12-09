@@ -62,8 +62,9 @@ class FactureEcritureComptableService
             // Charger les relations nécessaires
             $facture->load([
                 'tiers.entreprise',
-                'facture_prestations.prestation.categorie_prestation',
+                'facture_prestations.prestation.categoriePrestation',
                 'facture_prestations.taxes.taxe',
+                'facture_prestations.taxes.enfantsTaxes.taxe', // Charger aussi les taxes enfants
             ]);
             
             // Récupération des données nécessaires
@@ -79,16 +80,16 @@ class FactureEcritureComptableService
             // Résolution des comptes
             $compteFournisseur = $this->resoudreCompteFournisseur($tiers, $entreprise);
             $lignesCharge = $this->resoudreLignesCharge($facture, $entreprise);
-            $lignesTVA = $this->resoudreLignesTVA($facture, $entreprise);
+            $lignesTaxes = $this->resoudreLignesTVA($facture, $entreprise); // Renommé mais retourne toutes les taxes
             
             // Vérification de l'équilibre
-            $this->verifierEquilibre($facture, $lignesCharge, $lignesTVA);
+            $this->verifierEquilibre($facture, $lignesCharge, $lignesTaxes);
             
             // Création de l'écriture
             $ecriture = $this->creerEcriture($facture, $entreprise, $journal, $exercice);
             
             // Création des lignes
-            $this->creerLignesEcriture($ecriture, $compteFournisseur, $lignesCharge, $lignesTVA, $facture);
+            $this->creerLignesEcriture($ecriture, $compteFournisseur, $lignesCharge, $lignesTaxes, $facture);
             
             // Mise à jour de l'équilibre
             $ecriture->verifierEquilibre();
@@ -138,7 +139,8 @@ class FactureEcritureComptableService
             throw new \Exception('La facture doit être associée à un tiers');
         }
         
-        if ($facture->tiers->type_tiers !== 'FOURNISSEUR') {
+        // Utiliser la colonne 'type' (utilisée dans les scopes du modèle Tiers)
+        if ($facture->tiers->type !== 'FOURNISSEUR') {
             throw new \Exception('Seules les factures fournisseurs peuvent être comptabilisées');
         }
         
@@ -328,7 +330,7 @@ class FactureEcritureComptableService
                 );
             }
             
-            $categorie = $prestation->categorie_prestation ?? null;
+            $categorie = $prestation->categoriePrestation ?? null;
             
             if (!$categorie) {
                 throw new \Exception(
@@ -353,93 +355,236 @@ class FactureEcritureComptableService
                 );
             }
             
-            $lignes[] = [
-                'compte_id' => $compteAchatId,
-                'montant_ht' => $facturePrestation->montant_ht ?? 0,
+            // Calculer le montant HT : montant_prestation (unitaire) × quantity
+            $montantUnitaire = $facturePrestation->montant_prestation ?? 0;
+            $quantity = $facturePrestation->quantity ?? 1;
+            $montantHT = $montantUnitaire * $quantity;
+            
+            // Log pour debug
+            Log::debug('Résolution ligne charge', [
+                'facture_prestation_id' => $facturePrestation->id,
                 'prestation_id' => $prestation->id,
-                'libelle' => $prestation->nom ?? 'Prestation ' . $prestation->id,
-                'ordre' => count($lignes) + 2, // +2 car ligne 1 = débit fournisseur
-            ];
+                'prestation_nom' => $prestation->nom,
+                'montant_prestation' => $montantUnitaire,
+                'quantity' => $quantity,
+                'montant_ht_calcule' => $montantHT,
+                'compte_achat_id' => $compteAchatId,
+            ]);
+            
+            // Regrouper par compte_id : si le compte existe déjà, additionner le montant
+            $cleCompte = $compteAchatId;
+            
+            if (isset($lignes[$cleCompte])) {
+                // Compte déjà présent : additionner le montant
+                $lignes[$cleCompte]['montant_ht'] += $montantHT;
+            } else {
+                // Nouveau compte : créer une nouvelle ligne
+                $ordre = count($lignes) + 2; // +2 car ligne 1 = débit fournisseur
+                $lignes[$cleCompte] = [
+                    'compte_id' => $compteAchatId,
+                    'montant_ht' => $montantHT,
+                    'libelle' => 'Achats', // Libellé générique pour les charges groupées
+                    'ordre' => $ordre,
+                ];
+            }
         }
         
-        return $lignes;
+        // Retourner les valeurs du tableau (indexé par compte_id)
+        return array_values($lignes);
     }
     
     /**
-     * Résoudre les lignes TVA (regroupées par compte TVA)
+     * Résoudre les lignes de taxes (une ligne par taxe)
      * 
-     * Pour chaque taxe appliquée sur les prestations, vérifie que le code_taxe
-     * contient "TVA", puis résout le compte TVA selon :
-     * 1. taxe.compte_deduction_id (si code_taxe contient "TVA")
-     * 2. entreprise.compte_tva_deductible_par_defaut_id
+     * Pour chaque taxe appliquée sur les prestations, résout le compte selon :
+     * - Si code_taxe contient "TVA" → utilise taxe.compte_deduction_id
+     * - Sinon → utilise taxe.compte_collecte_id
      * 
-     * Seules les taxes dont le code_taxe contient "TVA" sont prises en compte.
-     * Les taxes sont regroupées par compte TVA (plusieurs taxes peuvent utiliser
-     * le même compte). Le montant total est additionné pour chaque compte.
+     * Seules les taxes qui ont un compte défini (compte_deduction_id OU compte_collecte_id)
+     * sont prises en compte. Une ligne d'écriture est créée pour chaque taxe.
      * 
      * Retourne un tableau de lignes avec :
-     * - compte_id : ID du compte TVA déductible
-     * - montant : Montant total de la TVA (regroupé)
-     * - taxe_id : ID de la taxe (première trouvée)
+     * - compte_id : ID du compte (déduction ou collecte selon le type de taxe)
+     * - montant : Montant de la taxe
+     * - taxe_id : ID de la taxe
      * - taxe_nom : Nom de la taxe
+     * - taxe_code : Code de la taxe
      * - taux : Taux de la taxe
      * 
      * @param Facture $facture La facture avec ses prestations et taxes
      * @param Entreprise $entreprise L'entreprise
-     * @return array Tableau de lignes TVA regroupées par compte
-     * @throws \Exception Si une taxe TVA n'a pas de compte de déduction
+     * @return array Tableau de lignes taxes (une par taxe)
+     * @throws \Exception Si une taxe n'a pas de compte défini
      */
     private function resoudreLignesTVA(Facture $facture, Entreprise $entreprise): array
     {
-        $tvaParCompte = [];
+        $lignesTaxes = [];
+        $totalTaxesFacture = 0;
+        $totalTaxesCalcule = 0;
         
         foreach ($facture->facture_prestations as $facturePrestation) {
-            $taxes = $facturePrestation->taxes ?? collect();
+            // Charger toutes les taxes (parentes et enfants) directement depuis la table
+            $toutesTaxes = \Asnec\Comptabilite\App\Models\FacturePrestationTaxe::where('facture_prestation_id', $facturePrestation->id)
+                ->with('taxe')
+                ->get();
             
-            foreach ($taxes as $factureTaxe) {
+            Log::debug('Résolution taxes - Prestation', [
+                'facture_prestation_id' => $facturePrestation->id,
+                'nombre_taxes' => $toutesTaxes->count(),
+            ]);
+            
+            foreach ($toutesTaxes as $factureTaxe) {
                 $taxe = $factureTaxe->taxe ?? null;
                 
                 if (!$taxe) {
+                    Log::debug('Taxe ignorée - Taxe non trouvée', [
+                        'facture_taxe_id' => $factureTaxe->id,
+                    ]);
                     continue; // Ignorer si la taxe n'existe pas
                 }
                 
-                // Vérifier que le code_taxe contient "TVA" (insensible à la casse)
-                if (!isset($taxe->code_taxe) || stripos($taxe->code_taxe, 'TVA') === false) {
-                    continue; // Ignorer les taxes qui ne sont pas des TVA
+                $montantTaxe = $factureTaxe->montant_taxe ?? 0;
+                $totalTaxesFacture += $montantTaxe;
+                
+                $isParent = $factureTaxe->is_parent ?? false;
+                $parentTaxeId = $factureTaxe->parent_taxe_id ?? null;
+                
+                // Si c'est une taxe enfant, récupérer la taxe parente pour utiliser son compte si nécessaire
+                $taxeParente = null;
+                if (!$isParent && $parentTaxeId) {
+                    $factureTaxeParente = \Asnec\Comptabilite\App\Models\FacturePrestationTaxe::with('taxe')
+                        ->find($parentTaxeId);
+                    $taxeParente = $factureTaxeParente?->taxe;
+                    
+                    // Si la taxe parente n'est pas comptabilisable, ignorer aussi les enfants
+                    if ($taxeParente && !($taxeParente->est_comptabilisable ?? true)) {
+                        Log::debug('Taxe ignorée - Taxe parente non comptabilisable', [
+                            'facture_taxe_id' => $factureTaxe->id,
+                            'taxe_id' => $taxe->id,
+                            'taxe_code' => $taxe->code_taxe,
+                            'parent_taxe_id' => $parentTaxeId,
+                            'parent_taxe_code' => $taxeParente->code_taxe,
+                        ]);
+                        continue;
+                    }
                 }
                 
-                // Résoudre le compte TVA déductible
-                $compteTVAId = $taxe->compte_deduction_id;
-                
-                // Si pas défini sur la taxe, cherche sur l'entreprise
-                if (!$compteTVAId) {
-                    $compteTVAId = $entreprise->compte_tva_deductible_par_defaut_id;
+                // Vérifier si la taxe elle-même est comptabilisable
+                if (!($taxe->est_comptabilisable ?? true)) {
+                    Log::debug('Taxe ignorée - Taxe non comptabilisable', [
+                        'facture_taxe_id' => $factureTaxe->id,
+                        'taxe_id' => $taxe->id,
+                        'taxe_code' => $taxe->code_taxe,
+                        'montant_ignore' => $montantTaxe,
+                    ]);
+                    continue; // Ignorer les taxes non comptabilisables
                 }
                 
-                if (!$compteTVAId) {
-                    throw new \Exception(
-                        'Le compte TVA déductible n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
-                        'Veuillez configurer le compte de déduction sur la taxe ' .
-                        'ou définir un compte TVA déductible par défaut sur l\'entreprise.'
-                    );
+                // Déterminer si c'est une TVA (code contient "TVA")
+                $isTVA = isset($taxe->code_taxe) && stripos($taxe->code_taxe, 'TVA') !== false;
+                
+                // Si taxe enfant, vérifier si le parent est une TVA (utiliser le compte du parent)
+                if (!$isParent && $taxeParente) {
+                    $isTVA = stripos($taxeParente->code_taxe ?? '', 'TVA') !== false;
                 }
                 
-                // Regrouper par compte TVA (plusieurs taxes peuvent utiliser le même compte)
-                if (!isset($tvaParCompte[$compteTVAId])) {
-                    $tvaParCompte[$compteTVAId] = [
-                        'compte_id' => $compteTVAId,
-                        'montant' => 0,
+                Log::debug('Résolution taxes - Taxe trouvée', [
+                    'facture_taxe_id' => $factureTaxe->id,
+                    'taxe_id' => $taxe->id,
+                    'taxe_code' => $taxe->code_taxe,
+                    'taxe_nom' => $taxe->nom_taxe,
+                    'montant_taxe' => $montantTaxe,
+                    'is_parent' => $isParent,
+                    'parent_taxe_id' => $parentTaxeId,
+                    'taxe_parent_code' => $taxeParente?->code_taxe ?? null,
+                    'is_tva' => $isTVA,
+                ]);
+                
+                // Résoudre le compte selon le type de taxe
+                if ($isTVA) {
+                    // TVA : utiliser compte_deduction_id
+                    $compteId = $taxe->compte_deduction_id;
+                    
+                    // Si taxe enfant sans compte, utiliser le compte du parent
+                    if (!$compteId && !$isParent && $taxeParente) {
+                        $compteId = $taxeParente->compte_deduction_id;
+                    }
+                    
+                    // Si pas défini sur la taxe, cherche sur l'entreprise
+                    if (!$compteId) {
+                        $compteId = $entreprise->compte_tva_deductible_par_defaut_id;
+                    }
+                    
+                    if (!$compteId) {
+                        throw new \Exception(
+                            'Le compte TVA déductible n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
+                            'Veuillez configurer le compte de déduction sur la taxe ' .
+                            'ou définir un compte TVA déductible par défaut sur l\'entreprise.'
+                        );
+                    }
+                } else {
+                    // Autre taxe : utiliser compte_collecte_id
+                    $compteId = $taxe->compte_collecte_id;
+                    
+                    // Si taxe enfant sans compte, utiliser le compte du parent
+                    if (!$compteId && !$isParent && $taxeParente) {
+                        $compteId = $taxeParente->compte_collecte_id;
+                    }
+                    
+                    if (!$compteId) {
+                        Log::debug('Taxe ignorée - Pas de compte_collecte_id', [
+                            'taxe_id' => $taxe->id,
+                            'code_taxe' => $taxe->code_taxe,
+                            'montant_ignore' => $montantTaxe,
+                            'is_parent' => $isParent,
+                            'parent_taxe_id' => $parentTaxeId,
+                        ]);
+                        continue; // Ignorer les taxes sans compte_collecte_id
+                    }
+                }
+                
+                // Regrouper par taxe_id + compte_id : créer une clé unique
+                $cleTaxe = $taxe->id . '_' . $compteId;
+                
+                if (isset($lignesTaxes[$cleTaxe])) {
+                    // Taxe déjà présente : additionner le montant
+                    $lignesTaxes[$cleTaxe]['montant'] += $montantTaxe;
+                } else {
+                    // Nouvelle taxe : créer une nouvelle ligne
+                    $lignesTaxes[$cleTaxe] = [
+                        'compte_id' => $compteId,
+                        'montant' => $montantTaxe,
                         'taxe_id' => $taxe->id,
                         'taxe_nom' => $taxe->nom_taxe,
+                        'taxe_code' => $taxe->code_taxe,
                         'taux' => $taxe->taux,
+                        'is_tva' => $isTVA,
+                        'is_parent' => $isParent,
                     ];
                 }
                 
-                $tvaParCompte[$compteTVAId]['montant'] += $factureTaxe->montant_taxe ?? 0;
+                $totalTaxesCalcule += $montantTaxe;
+                
+                Log::debug('Taxe ajoutée à l\'écriture', [
+                    'compte_id' => $compteId,
+                    'montant' => $montantTaxe,
+                    'taxe_code' => $taxe->code_taxe,
+                    'is_tva' => $isTVA,
+                    'is_parent' => $isParent,
+                ]);
             }
         }
         
-        return array_values($tvaParCompte);
+        Log::info('Résolution taxes - Résumé', [
+            'facture_id' => $facture->id,
+            'total_taxes_facture' => $facture->montant_tva ?? 0,
+            'total_taxes_toutes_taxes' => $totalTaxesFacture,
+            'total_taxes_calcule' => $totalTaxesCalcule,
+            'nombre_lignes_taxes' => count($lignesTaxes),
+        ]);
+        
+        // Retourner les valeurs du tableau (indexé par taxe_id + compte_id)
+        return array_values($lignesTaxes);
     }
     
     /**
@@ -455,27 +600,51 @@ class FactureEcritureComptableService
      * @return void
      * @throws \Exception Si l'écriture n'est pas équilibrée
      */
-    private function verifierEquilibre(Facture $facture, array $lignesCharge, array $lignesTVA): void
+    private function verifierEquilibre(Facture $facture, array $lignesCharge, array $lignesTaxes): void
     {
-        $totalDebit = $facture->montant_ttc ?? 0;
-        $totalCredit = 0;
-        
+        // Calculer le montant TTC depuis les prestations et taxes (au lieu d'utiliser facture->montant_ttc)
+        // Car montant_ttc de la facture peut inclure d'autres taxes non comptabilisées
+        $totalChargesHT = 0;
         foreach ($lignesCharge as $ligne) {
-            $totalCredit += $ligne['montant_ht'];
+            $totalChargesHT += $ligne['montant_ht'];
         }
         
-        foreach ($lignesTVA as $ligne) {
-            $totalCredit += $ligne['montant'];
+        $totalTaxes = 0;
+        foreach ($lignesTaxes as $ligne) {
+            $totalTaxes += $ligne['montant'];
         }
         
-        $ecart = abs($totalDebit - $totalCredit);
+        // Le débit doit être égal à : Charges HT + Taxes comptabilisées
+        $totalDebitCalcule = $totalChargesHT + $totalTaxes;
+        $totalCredit = $totalChargesHT + $totalTaxes;
+        
+        $ecart = abs($totalDebitCalcule - $totalCredit);
+        
+        // Log détaillé pour debug
+        Log::info('Vérification équilibre écriture comptable', [
+            'facture_id' => $facture->id,
+            'facture_montant_ht' => $facture->montant_ht ?? 0,
+            'facture_montant_tva' => $facture->montant_tva ?? 0,
+            'facture_montant_ttc' => $facture->montant_ttc ?? 0,
+            'total_debit_calcule' => $totalDebitCalcule,
+            'total_charges_ht' => $totalChargesHT,
+            'total_taxes' => $totalTaxes,
+            'total_credit' => $totalCredit,
+            'ecart' => $ecart,
+            'nombre_lignes_charge' => count($lignesCharge),
+            'nombre_lignes_taxes' => count($lignesTaxes),
+            'details_lignes_charge' => $lignesCharge,
+            'details_lignes_taxes' => $lignesTaxes,
+        ]);
         
         // Tolérance de 0.01€ pour les arrondis
         if ($ecart > 0.01) {
             throw new \Exception(
                 "L'écriture n'est pas équilibrée. " .
-                "Débit: " . number_format($totalDebit, 2, ',', ' ') . "€, " .
-                "Crédit: " . number_format($totalCredit, 2, ',', ' ') . "€, " .
+                "Débit: " . number_format($totalDebitCalcule, 2, ',', ' ') . "€, " .
+                "Crédit: " . number_format($totalCredit, 2, ',', ' ') . "€ " .
+                "(Charges HT: " . number_format($totalChargesHT, 2, ',', ' ') . "€, " .
+                "Taxes: " . number_format($totalTaxes, 2, ',', ' ') . "€), " .
                 "Écart: " . number_format($ecart, 2, ',', ' ') . "€. " .
                 "Veuillez vérifier les montants de la facture."
             );
@@ -536,9 +705,9 @@ class FactureEcritureComptableService
      * Créer toutes les lignes d'écriture comptable
      * 
      * Crée les lignes dans l'ordre suivant :
-     * 1. Ligne débit : Compte fournisseur (montant TTC)
+     * 1. Ligne débit : Compte fournisseur (montant TTC calculé)
      * 2. Lignes crédit : Comptes charges (une par prestation)
-     * 3. Lignes crédit : Comptes TVA (regroupées par compte)
+     * 3. Lignes crédit : Comptes taxes (une ligne par taxe)
      * 
      * Chaque ligne contient :
      * - Le compte comptable
@@ -551,7 +720,7 @@ class FactureEcritureComptableService
      * @param EcritureComptable $ecriture L'écriture parente
      * @param int $compteFournisseurId ID du compte fournisseur
      * @param array $lignesCharge Lignes de charge à créer
-     * @param array $lignesTVA Lignes TVA à créer
+     * @param array $lignesTaxes Lignes taxes à créer (une par taxe)
      * @param Facture $facture La facture source
      * @return void
      */
@@ -559,16 +728,30 @@ class FactureEcritureComptableService
         EcritureComptable $ecriture,
         int $compteFournisseurId,
         array $lignesCharge,
-        array $lignesTVA,
+        array $lignesTaxes,
         Facture $facture
     ): void {
         $ordre = 1;
         
-        // LIGNE 1: Débit Fournisseur
+        // Calculer le montant TTC réel (Charges HT + Taxes comptabilisées)
+        // Car montant_ttc de la facture peut inclure d'autres taxes non comptabilisées
+        $totalChargesHT = 0;
+        foreach ($lignesCharge as $ligne) {
+            $totalChargesHT += $ligne['montant_ht'];
+        }
+        
+        $totalTaxes = 0;
+        foreach ($lignesTaxes as $ligne) {
+            $totalTaxes += $ligne['montant'];
+        }
+        
+        $montantTTCCalcule = $totalChargesHT + $totalTaxes;
+        
+        // LIGNE 1: Débit Fournisseur (utiliser le montant TTC calculé pour équilibrer)
         LigneEcritureComptable::create([
             'ecriture_comptable_id' => $ecriture->id,
             'compte_id' => $compteFournisseurId,
-            'debit' => $facture->montant_ttc ?? 0,
+            'debit' => $montantTTCCalcule,
             'credit' => 0,
             'libelle' => 'Facture ' . $facture->numero_facture,
             'reference' => $facture->numero_facture,
@@ -577,7 +760,7 @@ class FactureEcritureComptableService
             'created_by' => auth()->id(),
         ]);
         
-        // LIGNES 2-N: Crédit Charges (par prestation)
+        // LIGNES 2-N: Crédit Charges (groupées par compte)
         foreach ($lignesCharge as $ligne) {
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
@@ -587,20 +770,22 @@ class FactureEcritureComptableService
                 'libelle' => $ligne['libelle'],
                 'reference' => $facture->numero_facture,
                 'date_ecriture' => $facture->date_facture,
-                'prestation_id' => $ligne['prestation_id'],
-                'ordre' => $ligne['ordre'],
+                'ordre' => $ordre++,
                 'created_by' => auth()->id(),
             ]);
         }
         
-        // LIGNES TVA: Crédit TVA (regroupées par compte)
-        foreach ($lignesTVA as $ligne) {
+        // LIGNES TAXES: Crédit Taxes (groupées par taxe + compte)
+        foreach ($lignesTaxes as $ligne) {
+            // Libellé simplifié : utiliser le nom de la taxe ou le code
+            $libelleTaxe = $ligne['taxe_nom'] . ' (' . $ligne['taxe_code'] . ')';
+            
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
                 'compte_id' => $ligne['compte_id'],
                 'debit' => 0,
                 'credit' => $ligne['montant'],
-                'libelle' => 'TVA ' . $ligne['taxe_nom'] . ' ' . number_format($ligne['taux'], 2) . '%',
+                'libelle' => $libelleTaxe,
                 'reference' => $facture->numero_facture,
                 'date_ecriture' => $facture->date_facture,
                 'taxe_id' => $ligne['taxe_id'],

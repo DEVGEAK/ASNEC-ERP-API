@@ -27,7 +27,7 @@ return new class extends Migration
             
             // Contrainte conditionnelle : seulement si la table modes_reglement existe
             if (Schema::hasTable('modes_reglement')) {
-                $table->foreignId('mode_reglement_id')->nullable()->constrained('modes_reglement')->nullOnDelete();
+            $table->foreignId('mode_reglement_id')->nullable()->constrained('modes_reglement')->nullOnDelete();
             } else {
                 $table->unsignedBigInteger('mode_reglement_id')->nullable()->comment('Mode de règlement (table modes_reglement non disponible)');
             }

@@ -44,7 +44,7 @@ class FactureEtatService implements IFactureEtatService
             // Charger les relations nécessaires pour la comptabilisation
             $facture = Facture::with([
                 'tiers',
-                'facture_prestations.prestation.categorie_prestation',
+                'facture_prestations.prestation.categoriePrestation',
                 'facture_prestations.taxes.taxe',
             ])->findOrFail($id);
 
@@ -71,15 +71,38 @@ class FactureEtatService implements IFactureEtatService
             $ecritureId = null;
             $ecritureIdentifiant = null;
             
+            // Debug: Vérifier les conditions pour la génération d'écriture
+            \Log::info('Validation facture - Vérification conditions écriture comptable', [
+                'facture_id' => $facture->id,
+                'facture_tiers_id' => $facture->tiers_id, // ID du tiers dans la facture
+                'facture_type' => $facture->type,
+                'tiers_exists' => $facture->tiers ? true : false,
+                'tiers_id' => $facture->tiers?->id,
+                'tiers_raison_sociale' => $facture->tiers?->raison_sociale,
+                'tiers_type' => $facture->tiers?->type, // Colonne 'type' (pas type_tiers)
+                'tiers_type_tiers' => $facture->tiers?->type_tiers, // Colonne 'type_tiers'
+            ]);
+            
+            // Utiliser la colonne 'type' (utilisée dans les scopes du modèle Tiers)
             if ($facture->type === 'facture' 
                 && $facture->tiers 
-                && $facture->tiers->type_tiers === 'FOURNISSEUR') {
+                && $facture->tiers->type === 'FOURNISSEUR') {
+                \Log::info('Validation facture - Conditions remplies, génération de l\'écriture comptable', [
+                    'facture_id' => $facture->id,
+                ]);
+                
                 try {
                     $ecritureService = app(\Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService::class);
                     $ecriture = $ecritureService->genererEcritureComptable($facture->fresh());
                     
                     $ecritureId = $ecriture->id;
                     $ecritureIdentifiant = $ecriture->identifiant;
+                    
+                    \Log::info('Validation facture - Écriture comptable créée avec succès', [
+                        'facture_id' => $facture->id,
+                        'ecriture_id' => $ecritureId,
+                        'ecriture_identifiant' => $ecritureIdentifiant,
+                    ]);
                     
                     // Logger dans l'historique avec référence à l'écriture
                     $this->historiqueService->log($id, 'validation_interne', [
@@ -90,6 +113,12 @@ class FactureEtatService implements IFactureEtatService
                     ], $userId);
                 } catch (\Exception $e) {
                     // En cas d'erreur de comptabilisation, rollback et relancer l'exception
+                    \Log::error('Validation facture - Erreur lors de la création de l\'écriture comptable', [
+                        'facture_id' => $facture->id,
+                        'erreur' => $e->getMessage(),
+                        'trace' => $e->getTraceAsString(),
+                    ]);
+                    
                     DB::rollBack();
                     throw new \Exception(
                         'Erreur lors de la création de l\'écriture comptable: ' . $e->getMessage(),
@@ -99,6 +128,15 @@ class FactureEtatService implements IFactureEtatService
                 }
             } else {
                 // Logger sans écriture comptable (devis ou facture client)
+                \Log::info('Validation facture - Écriture comptable non générée (conditions non remplies)', [
+                    'facture_id' => $facture->id,
+                    'raison' => [
+                        'type_est_facture' => $facture->type === 'facture',
+                        'tiers_existe' => $facture->tiers ? true : false,
+                        'tiers_est_fournisseur' => $facture->tiers && $facture->tiers->type === 'FOURNISSEUR',
+                    ],
+                ]);
+                
             $this->historiqueService->log($id, 'validation_interne', [
                 'description' => 'Document validé par la hiérarchie',
                 'validated_by' => $userId
