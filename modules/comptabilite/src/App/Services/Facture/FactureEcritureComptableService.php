@@ -15,9 +15,21 @@ use Illuminate\Support\Facades\Log;
  * Service de génération automatique des écritures comptables
  * 
  * Ce service génère une écriture comptable complète lors de la validation
- * interne d'une facture fournisseur. Il résout automatiquement les comptes
+ * interne d'une facture (fournisseur ou client). Il résout automatiquement les comptes
  * comptables selon la hiérarchie (Tiers → Catégorie → Entreprise) et crée
- * toutes les lignes d'écriture nécessaires (Fournisseur, Charges, TVA).
+ * toutes les lignes d'écriture nécessaires :
+ * 
+ * **Pour les FACTURES FOURNISSEURS (Achats)** :
+ * - Fournisseur en CRÉDIT
+ * - Charges en DÉBIT
+ * - Taxes récupérables en DÉBIT
+ * - Journal "AC" (Achats)
+ * 
+ * **Pour les FACTURES CLIENTS (Ventes)** :
+ * - Client en DÉBIT
+ * - Produits/Ventes en CRÉDIT
+ * - Taxes collectées en CRÉDIT
+ * - Journal "VE" (Ventes)
  * 
  * @see DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md pour la documentation complète
  * 
@@ -26,13 +38,20 @@ use Illuminate\Support\Facades\Log;
 class FactureEcritureComptableService
 {
     /**
-     * Générer l'écriture comptable pour une facture fournisseur
+     * Générer l'écriture comptable pour une facture (fournisseur ou client)
      * 
-     * Cette méthode crée automatiquement une écriture comptable dans le journal
-     * "AC" (Achats) avec toutes ses lignes :
-     * - Ligne débit : Compte fournisseur (montant TTC)
-     * - Lignes crédit : Comptes charges (par prestation/catégorie)
-     * - Lignes crédit : Comptes TVA déductible (regroupées par compte)
+     * Cette méthode crée automatiquement une écriture comptable dans le journal approprié
+     * ("AC" pour achats, "VE" pour ventes) avec toutes ses lignes selon la logique :
+     * 
+     * **Achats** :
+     * - Ligne crédit : Compte fournisseur (montant TTC calculé)
+     * - Lignes débit : Comptes charges (groupées par compte)
+     * - Lignes débit : Comptes taxes récupérables (groupées par taxe + compte)
+     * 
+     * **Ventes** :
+     * - Ligne débit : Compte client (montant TTC calculé)
+     * - Lignes crédit : Comptes produits/ventes (groupées par compte)
+     * - Lignes crédit : Comptes taxes collectées (groupées par taxe + compte)
      * 
      * La méthode vérifie :
      * - Que la facture peut être comptabilisée (type, tiers, dates)
@@ -73,23 +92,40 @@ class FactureEcritureComptableService
                 throw new \Exception('Le tiers associé à la facture est introuvable');
             }
             
+            // Déterminer le type de facture (achat ou vente)
+            $isAchat = $tiers->type === 'FOURNISSEUR';
+            $isVente = $tiers->type === 'CLIENT';
+            
+            if (!$isAchat && !$isVente) {
+                throw new \Exception('Le tiers doit être de type FOURNISSEUR ou CLIENT pour être comptabilisé');
+            }
+            
             $entreprise = $this->getEntreprise($tiers);
-            $journal = $this->getJournalAchat($entreprise->id);
             $exercice = $this->getExerciceComptable($entreprise->id, $facture->date_facture);
             
-            // Résolution des comptes
-            $compteFournisseur = $this->resoudreCompteFournisseur($tiers, $entreprise);
-            $lignesCharge = $this->resoudreLignesCharge($facture, $entreprise);
-            $lignesTaxes = $this->resoudreLignesTVA($facture, $entreprise); // Renommé mais retourne toutes les taxes
+            // Résolution des comptes et journal selon le type
+            if ($isAchat) {
+                // Logique ACHAT
+                $journal = $this->getJournalAchat($entreprise->id);
+                $compteTiers = $this->resoudreCompteFournisseur($tiers, $entreprise);
+                $lignesProduits = $this->resoudreLignesCharge($facture, $entreprise); // Charges pour achats
+                $lignesTaxes = $this->resoudreLignesTaxes($facture, $entreprise, 'achat');
+            } else {
+                // Logique VENTE
+                $journal = $this->getJournalVente($entreprise->id);
+                $compteTiers = $this->resoudreCompteClient($tiers, $entreprise);
+                $lignesProduits = $this->resoudreLignesVente($facture, $entreprise); // Produits pour ventes
+                $lignesTaxes = $this->resoudreLignesTaxes($facture, $entreprise, 'vente');
+            }
             
             // Vérification de l'équilibre
-            $this->verifierEquilibre($facture, $lignesCharge, $lignesTaxes);
+            $this->verifierEquilibre($facture, $lignesProduits, $lignesTaxes, $isAchat);
             
             // Création de l'écriture
-            $ecriture = $this->creerEcriture($facture, $entreprise, $journal, $exercice);
+            $ecriture = $this->creerEcriture($facture, $entreprise, $journal, $exercice, $isAchat);
             
-            // Création des lignes
-            $this->creerLignesEcriture($ecriture, $compteFournisseur, $lignesCharge, $lignesTaxes, $facture);
+            // Création des lignes (logique différente selon achat/vente)
+            $this->creerLignesEcriture($ecriture, $compteTiers, $lignesProduits, $lignesTaxes, $facture, $isAchat);
             
             // Mise à jour de l'équilibre
             $ecriture->verifierEquilibre();
@@ -120,7 +156,7 @@ class FactureEcritureComptableService
      * Vérifie que la facture respecte toutes les conditions nécessaires
      * pour la génération d'une écriture comptable :
      * - Type doit être 'facture' (pas 'proforma')
-     * - Tiers doit exister et être de type 'FOURNISSEUR'
+     * - Tiers doit exister et être de type 'FOURNISSEUR' ou 'CLIENT'
      * - Date de facture obligatoire
      * - Numéro de facture obligatoire
      * - Au moins une prestation requise
@@ -140,8 +176,8 @@ class FactureEcritureComptableService
         }
         
         // Utiliser la colonne 'type' (utilisée dans les scopes du modèle Tiers)
-        if ($facture->tiers->type !== 'FOURNISSEUR') {
-            throw new \Exception('Seules les factures fournisseurs peuvent être comptabilisées');
+        if (!in_array($facture->tiers->type, ['FOURNISSEUR', 'CLIENT'])) {
+            throw new \Exception('Le tiers doit être de type FOURNISSEUR ou CLIENT pour être comptabilisé');
         }
         
         if (!$facture->date_facture) {
@@ -210,6 +246,33 @@ class FactureEcritureComptableService
         if (!$journal) {
             throw new \Exception(
                 'Le journal comptable "AC" (Achats) n\'existe pas ou n\'est pas actif pour cette entreprise. ' .
+                'Veuillez créer ce journal dans la configuration comptable.'
+            );
+        }
+        
+        return $journal;
+    }
+    
+    /**
+     * Récupérer le journal "Ventes" (code "VE")
+     * 
+     * Récupère le journal comptable "VE" (Ventes) pour l'entreprise donnée.
+     * Le journal doit être actif pour être utilisé.
+     * 
+     * @param int $entrepriseId ID de l'entreprise
+     * @return JournalComptable Le journal "VE" (Ventes)
+     * @throws \Exception Si le journal n'existe pas ou n'est pas actif
+     */
+    private function getJournalVente(int $entrepriseId): JournalComptable
+    {
+        $journal = JournalComptable::where('entreprise_id', $entrepriseId)
+            ->where('code', 'VE')
+            ->where('actif', true)
+            ->first();
+            
+        if (!$journal) {
+            throw new \Exception(
+                'Le journal comptable "VE" (Ventes) n\'existe pas ou n\'est pas actif pour cette entreprise. ' .
                 'Veuillez créer ce journal dans la configuration comptable.'
             );
         }
@@ -298,6 +361,41 @@ class FactureEcritureComptableService
     }
     
     /**
+     * Résoudre le compte client selon la hiérarchie
+     * 
+     * Ordre de priorité :
+     * 1. tiers.compte_client_id (compte spécifique au tiers)
+     * 2. entreprise.compte_client_par_defaut_id (compte par défaut)
+     * 
+     * Si aucun compte n'est trouvé, lève une exception avec un message
+     * explicite indiquant où configurer le compte.
+     * 
+     * @param mixed $tiers Le tiers associé à la facture
+     * @param Entreprise $entreprise L'entreprise
+     * @return int ID du compte client
+     * @throws \Exception Si le compte n'est pas défini
+     */
+    private function resoudreCompteClient($tiers, Entreprise $entreprise): int
+    {
+        // 1. Cherche sur le tiers
+        if ($tiers->compte_client_id) {
+            return $tiers->compte_client_id;
+        }
+        
+        // 2. Cherche sur l'entreprise (compte par défaut)
+        if ($entreprise->compte_client_par_defaut_id) {
+            return $entreprise->compte_client_par_defaut_id;
+        }
+        
+        // 3. Si toujours pas trouvé, erreur
+        throw new \Exception(
+            'Le compte client n\'est pas défini. ' .
+            'Veuillez configurer le compte client sur le tiers "' . $tiers->raison_sociale . '" ' .
+            'ou définir un compte client par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
+        );
+    }
+    
+    /**
      * Résoudre les lignes de charge (par prestation)
      * 
      * Pour chaque prestation de la facture, résout le compte d'achat selon :
@@ -379,7 +477,7 @@ class FactureEcritureComptableService
                 $lignes[$cleCompte]['montant_ht'] += $montantHT;
             } else {
                 // Nouveau compte : créer une nouvelle ligne
-                $ordre = count($lignes) + 2; // +2 car ligne 1 = débit fournisseur
+                $ordre = count($lignes) + 2; // +2 car ligne 1 = crédit fournisseur
                 $lignes[$cleCompte] = [
                     'compte_id' => $compteAchatId,
                     'montant_ht' => $montantHT,
@@ -394,17 +492,119 @@ class FactureEcritureComptableService
     }
     
     /**
+     * Résoudre les lignes de vente (par prestation)
+     * 
+     * Pour chaque prestation de la facture, résout le compte de vente selon :
+     * 1. categorie_prestation.compte_plan_comptable_vente_id
+     * 2. entreprise.compte_vente_par_defaut_id
+     * 
+     * Retourne un tableau de lignes avec :
+     * - compte_id : ID du compte de vente
+     * - montant_ht : Montant HT de la prestation
+     * - prestation_id : ID de la prestation
+     * - libelle : Nom de la prestation
+     * - ordre : Ordre d'affichage dans l'écriture
+     * 
+     * @param Facture $facture La facture avec ses prestations
+     * @param Entreprise $entreprise L'entreprise
+     * @return array Tableau de lignes de vente
+     * @throws \Exception Si une catégorie n'a pas de compte ou si une prestation n'a pas de catégorie
+     */
+    private function resoudreLignesVente(Facture $facture, Entreprise $entreprise): array
+    {
+        $lignes = [];
+        
+        foreach ($facture->facture_prestations as $facturePrestation) {
+            $prestation = $facturePrestation->prestation;
+            
+            if (!$prestation) {
+                throw new \Exception(
+                    'La prestation associée à la ligne de facture est introuvable (ID: ' . 
+                    $facturePrestation->prestation_id . ')'
+                );
+            }
+            
+            $categorie = $prestation->categoriePrestation ?? null;
+            
+            if (!$categorie) {
+                throw new \Exception(
+                    'La prestation "' . ($prestation->nom ?? 'ID: ' . $prestation->id) . '" n\'a pas de catégorie associée. ' .
+                    'Impossible de déterminer le compte comptable. Veuillez associer une catégorie à cette prestation.'
+                );
+            }
+            
+            // Résoudre le compte vente
+            $compteVenteId = $categorie->compte_plan_comptable_vente_id;
+            
+            // Si pas défini sur la catégorie, cherche sur l'entreprise
+            if (!$compteVenteId) {
+                $compteVenteId = $entreprise->compte_vente_par_defaut_id;
+            }
+            
+            if (!$compteVenteId) {
+                throw new \Exception(
+                    'Le compte de vente n\'est pas défini pour la catégorie "' . $categorie->name . '". ' .
+                    'Veuillez configurer le compte de vente sur la catégorie de prestation ' .
+                    'ou définir un compte de vente par défaut sur l\'entreprise.'
+                );
+            }
+            
+            // Calculer le montant HT : montant_prestation (unitaire) × quantity
+            $montantUnitaire = $facturePrestation->montant_prestation ?? 0;
+            $quantity = $facturePrestation->quantity ?? 1;
+            $montantHT = $montantUnitaire * $quantity;
+            
+            // Log pour debug
+            Log::debug('Résolution ligne vente', [
+                'facture_prestation_id' => $facturePrestation->id,
+                'prestation_id' => $prestation->id,
+                'prestation_nom' => $prestation->nom,
+                'montant_prestation' => $montantUnitaire,
+                'quantity' => $quantity,
+                'montant_ht_calcule' => $montantHT,
+                'compte_vente_id' => $compteVenteId,
+            ]);
+            
+            // Regrouper par compte_id : si le compte existe déjà, additionner le montant
+            $cleCompte = $compteVenteId;
+            
+            if (isset($lignes[$cleCompte])) {
+                // Compte déjà présent : additionner le montant
+                $lignes[$cleCompte]['montant_ht'] += $montantHT;
+            } else {
+                // Nouveau compte : créer une nouvelle ligne
+                $ordre = count($lignes) + 2; // +2 car ligne 1 = débit client
+                $lignes[$cleCompte] = [
+                    'compte_id' => $compteVenteId,
+                    'montant_ht' => $montantHT,
+                    'libelle' => 'Ventes', // Libellé générique pour les ventes groupées
+                    'ordre' => $ordre,
+                ];
+            }
+        }
+        
+        // Retourner les valeurs du tableau (indexé par compte_id)
+        return array_values($lignes);
+    }
+    
+    /**
      * Résoudre les lignes de taxes (une ligne par taxe)
      * 
      * Pour chaque taxe appliquée sur les prestations, résout le compte selon :
-     * - Si code_taxe contient "TVA" → utilise taxe.compte_deduction_id
+     * 
+     * **Pour ACHAT** :
+     * - Si code_taxe contient "TVA" → utilise taxe.compte_deduction_id (TVA déductible)
      * - Sinon → utilise taxe.compte_collecte_id
      * 
-     * Seules les taxes qui ont un compte défini (compte_deduction_id OU compte_collecte_id)
+     * **Pour VENTE** :
+     * - Si code_taxe contient "TVA" → utilise taxe.compte_collecte_id (TVA collectée)
+     * - Sinon → utilise taxe.compte_collecte_id
+     * 
+     * Seules les taxes qui ont un compte défini et est_comptabilisable = true
      * sont prises en compte. Une ligne d'écriture est créée pour chaque taxe.
      * 
      * Retourne un tableau de lignes avec :
-     * - compte_id : ID du compte (déduction ou collecte selon le type de taxe)
+     * - compte_id : ID du compte (déduction ou collecte selon le type et achat/vente)
      * - montant : Montant de la taxe
      * - taxe_id : ID de la taxe
      * - taxe_nom : Nom de la taxe
@@ -413,10 +613,11 @@ class FactureEcritureComptableService
      * 
      * @param Facture $facture La facture avec ses prestations et taxes
      * @param Entreprise $entreprise L'entreprise
+     * @param string $type Type : 'achat' ou 'vente'
      * @return array Tableau de lignes taxes (une par taxe)
      * @throws \Exception Si une taxe n'a pas de compte défini
      */
-    private function resoudreLignesTVA(Facture $facture, Entreprise $entreprise): array
+    private function resoudreLignesTaxes(Facture $facture, Entreprise $entreprise, string $type = 'achat'): array
     {
         $lignesTaxes = [];
         $totalTaxesFacture = 0;
@@ -498,32 +699,56 @@ class FactureEcritureComptableService
                     'parent_taxe_id' => $parentTaxeId,
                     'taxe_parent_code' => $taxeParente?->code_taxe ?? null,
                     'is_tva' => $isTVA,
+                    'type' => $type,
                 ]);
                 
-                // Résoudre le compte selon le type de taxe
-                if ($isTVA) {
-                    // TVA : utiliser compte_deduction_id
-                    $compteId = $taxe->compte_deduction_id;
-                    
-                    // Si taxe enfant sans compte, utiliser le compte du parent
-                    if (!$compteId && !$isParent && $taxeParente) {
-                        $compteId = $taxeParente->compte_deduction_id;
-                    }
-                    
-                    // Si pas défini sur la taxe, cherche sur l'entreprise
-                    if (!$compteId) {
-                        $compteId = $entreprise->compte_tva_deductible_par_defaut_id;
-                    }
-                    
-                    if (!$compteId) {
-                        throw new \Exception(
-                            'Le compte TVA déductible n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
-                            'Veuillez configurer le compte de déduction sur la taxe ' .
-                            'ou définir un compte TVA déductible par défaut sur l\'entreprise.'
-                        );
+                // Résoudre le compte selon le type (achat ou vente) et le type de taxe
+                if ($type === 'achat') {
+                    // LOGIQUE ACHAT
+                    if ($isTVA) {
+                        // TVA : utiliser compte_deduction_id (TVA déductible)
+                        $compteId = $taxe->compte_deduction_id;
+                        
+                        // Si taxe enfant sans compte, utiliser le compte du parent
+                        if (!$compteId && !$isParent && $taxeParente) {
+                            $compteId = $taxeParente->compte_deduction_id;
+                        }
+                        
+                        // Si pas défini sur la taxe, cherche sur l'entreprise
+                        if (!$compteId) {
+                            $compteId = $entreprise->compte_tva_deductible_par_defaut_id;
+                        }
+                        
+                        if (!$compteId) {
+                            throw new \Exception(
+                                'Le compte TVA déductible n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
+                                'Veuillez configurer le compte de déduction sur la taxe ' .
+                                'ou définir un compte TVA déductible par défaut sur l\'entreprise.'
+                            );
+                        }
+                    } else {
+                        // Autre taxe : utiliser compte_collecte_id
+                        $compteId = $taxe->compte_collecte_id;
+                        
+                        // Si taxe enfant sans compte, utiliser le compte du parent
+                        if (!$compteId && !$isParent && $taxeParente) {
+                            $compteId = $taxeParente->compte_collecte_id;
+                        }
+                        
+                        if (!$compteId) {
+                            Log::debug('Taxe ignorée - Pas de compte_collecte_id', [
+                                'taxe_id' => $taxe->id,
+                                'code_taxe' => $taxe->code_taxe,
+                                'montant_ignore' => $montantTaxe,
+                                'is_parent' => $isParent,
+                                'parent_taxe_id' => $parentTaxeId,
+                            ]);
+                            continue; // Ignorer les taxes sans compte_collecte_id
+                        }
                     }
                 } else {
-                    // Autre taxe : utiliser compte_collecte_id
+                    // LOGIQUE VENTE
+                    // Pour les ventes, toutes les taxes utilisent compte_collecte_id (TVA collectée, etc.)
                     $compteId = $taxe->compte_collecte_id;
                     
                     // Si taxe enfant sans compte, utiliser le compte du parent
@@ -531,13 +756,17 @@ class FactureEcritureComptableService
                         $compteId = $taxeParente->compte_collecte_id;
                     }
                     
+                    // Si TVA et pas défini, utiliser le compte par défaut de l'entreprise
+                    if (!$compteId && $isTVA) {
+                        $compteId = $entreprise->compte_tva_collectee_par_defaut_id;
+                    }
+                    
                     if (!$compteId) {
                         Log::debug('Taxe ignorée - Pas de compte_collecte_id', [
                             'taxe_id' => $taxe->id,
                             'code_taxe' => $taxe->code_taxe,
                             'montant_ignore' => $montantTaxe,
-                            'is_parent' => $isParent,
-                            'parent_taxe_id' => $parentTaxeId,
+                            'type' => $type,
                         ]);
                         continue; // Ignorer les taxes sans compte_collecte_id
                     }
@@ -600,13 +829,13 @@ class FactureEcritureComptableService
      * @return void
      * @throws \Exception Si l'écriture n'est pas équilibrée
      */
-    private function verifierEquilibre(Facture $facture, array $lignesCharge, array $lignesTaxes): void
+    private function verifierEquilibre(Facture $facture, array $lignesProduits, array $lignesTaxes, bool $isAchat = true): void
     {
         // Calculer le montant TTC depuis les prestations et taxes (au lieu d'utiliser facture->montant_ttc)
         // Car montant_ttc de la facture peut inclure d'autres taxes non comptabilisées
-        $totalChargesHT = 0;
-        foreach ($lignesCharge as $ligne) {
-            $totalChargesHT += $ligne['montant_ht'];
+        $totalProduitsHT = 0;
+        foreach ($lignesProduits as $ligne) {
+            $totalProduitsHT += $ligne['montant_ht'];
         }
         
         $totalTaxes = 0;
@@ -614,26 +843,36 @@ class FactureEcritureComptableService
             $totalTaxes += $ligne['montant'];
         }
         
-        // Le débit doit être égal à : Charges HT + Taxes comptabilisées
-        $totalDebitCalcule = $totalChargesHT + $totalTaxes;
-        $totalCredit = $totalChargesHT + $totalTaxes;
+        $montantTTCCalcule = $totalProduitsHT + $totalTaxes;
         
-        $ecart = abs($totalDebitCalcule - $totalCredit);
+        if ($isAchat) {
+            // LOGIQUE ACHAT : Débit = Charges HT + Taxes, Crédit = Fournisseur (TTC)
+            $totalDebit = $totalProduitsHT + $totalTaxes;
+            $totalCredit = $montantTTCCalcule;
+        } else {
+            // LOGIQUE VENTE : Débit = Client (TTC), Crédit = Produits HT + Taxes
+            $totalDebit = $montantTTCCalcule;
+            $totalCredit = $totalProduitsHT + $totalTaxes;
+        }
+        
+        $ecart = abs($totalDebit - $totalCredit);
         
         // Log détaillé pour debug
         Log::info('Vérification équilibre écriture comptable', [
             'facture_id' => $facture->id,
+            'type' => $isAchat ? 'achat' : 'vente',
             'facture_montant_ht' => $facture->montant_ht ?? 0,
             'facture_montant_tva' => $facture->montant_tva ?? 0,
             'facture_montant_ttc' => $facture->montant_ttc ?? 0,
-            'total_debit_calcule' => $totalDebitCalcule,
-            'total_charges_ht' => $totalChargesHT,
-            'total_taxes' => $totalTaxes,
+            'total_debit' => $totalDebit,
             'total_credit' => $totalCredit,
+            'total_produits_ht' => $totalProduitsHT,
+            'total_taxes' => $totalTaxes,
+            'montant_ttc_calcule' => $montantTTCCalcule,
             'ecart' => $ecart,
-            'nombre_lignes_charge' => count($lignesCharge),
+            'nombre_lignes_produits' => count($lignesProduits),
             'nombre_lignes_taxes' => count($lignesTaxes),
-            'details_lignes_charge' => $lignesCharge,
+            'details_lignes_produits' => $lignesProduits,
             'details_lignes_taxes' => $lignesTaxes,
         ]);
         
@@ -641,9 +880,9 @@ class FactureEcritureComptableService
         if ($ecart > 0.01) {
             throw new \Exception(
                 "L'écriture n'est pas équilibrée. " .
-                "Débit: " . number_format($totalDebitCalcule, 2, ',', ' ') . "€, " .
+                "Débit: " . number_format($totalDebit, 2, ',', ' ') . "€, " .
                 "Crédit: " . number_format($totalCredit, 2, ',', ' ') . "€ " .
-                "(Charges HT: " . number_format($totalChargesHT, 2, ',', ' ') . "€, " .
+                "(" . ($isAchat ? "Charges" : "Produits") . " HT: " . number_format($totalProduitsHT, 2, ',', ' ') . "€, " .
                 "Taxes: " . number_format($totalTaxes, 2, ',', ' ') . "€), " .
                 "Écart: " . number_format($ecart, 2, ',', ' ') . "€. " .
                 "Veuillez vérifier les montants de la facture."
@@ -660,21 +899,26 @@ class FactureEcritureComptableService
      * 
      * @param Facture $facture La facture source
      * @param Entreprise $entreprise L'entreprise
-     * @param JournalComptable $journal Le journal "AC" (Achats)
+     * @param JournalComptable $journal Le journal ("AC" pour achats, "VE" pour ventes)
      * @param ExerciceComptable|null $exercice L'exercice comptable (peut être null)
+     * @param bool $isAchat true si achat, false si vente
      * @return EcritureComptable L'écriture créée
      */
     private function creerEcriture(
         Facture $facture,
         Entreprise $entreprise,
         JournalComptable $journal,
-        ?ExerciceComptable $exercice
+        ?ExerciceComptable $exercice,
+        bool $isAchat = true
     ): EcritureComptable {
         // Générer l'identifiant unique
         $identifiant = $this->genererIdentifiant();
         
-        // Utiliser le numéro de facture fournisseur comme numéro de pièce
+        // Utiliser le numéro de facture comme numéro de pièce
         $numeroPiece = $facture->numero_facture;
+        
+        // Déterminer le type de pièce
+        $typePiece = $isAchat ? 'facture_fournisseur' : 'facture_client';
         
         $ecriture = EcritureComptable::create([
             'identifiant' => $identifiant,
@@ -689,7 +933,7 @@ class FactureEcritureComptableService
             'statut' => 'validee',
             'est_equilibree' => false, // Sera mis à jour après création des lignes
             'piece_justificative' => $facture->numero_facture,
-            'type_piece' => 'facture_fournisseur',
+            'type_piece' => $typePiece,
             'total_debit' => 0, // Sera calculé
             'total_credit' => 0, // Sera calculé
             'ecart' => 0,
@@ -704,13 +948,21 @@ class FactureEcritureComptableService
     /**
      * Créer toutes les lignes d'écriture comptable
      * 
-     * Crée les lignes dans l'ordre suivant :
-     * 1. Ligne débit : Compte fournisseur (montant TTC calculé)
-     * 2. Lignes crédit : Comptes charges (une par prestation)
-     * 3. Lignes crédit : Comptes taxes (une ligne par taxe)
+     * Crée les lignes selon la logique (achat ou vente) :
+     * 
+     * **ACHAT** :
+     * 1. Ligne crédit : Compte fournisseur (montant TTC calculé)
+     * 2. Lignes débit : Comptes charges (groupées par compte)
+     * 3. Lignes débit : Comptes taxes (groupées par taxe + compte)
+     * 
+     * **VENTE** :
+     * 1. Ligne débit : Compte client (montant TTC calculé)
+     * 2. Lignes crédit : Comptes produits/ventes (groupées par compte)
+     * 3. Lignes crédit : Comptes taxes (groupées par taxe + compte)
      * 
      * Chaque ligne contient :
-     * - Le compte comptable
+     * - Le compte comptable (compte_id)
+     * - Le numéro de compte (numero_compte)
      * - Le montant débit ou crédit
      * - Le libellé descriptif
      * - La référence (numéro de facture)
@@ -718,26 +970,28 @@ class FactureEcritureComptableService
      * - Les références optionnelles (prestation_id, taxe_id)
      * 
      * @param EcritureComptable $ecriture L'écriture parente
-     * @param int $compteFournisseurId ID du compte fournisseur
-     * @param array $lignesCharge Lignes de charge à créer
+     * @param int $compteTiersId ID du compte tiers (fournisseur ou client)
+     * @param array $lignesProduits Lignes produits (charges pour achat, ventes pour vente)
      * @param array $lignesTaxes Lignes taxes à créer (une par taxe)
      * @param Facture $facture La facture source
+     * @param bool $isAchat true si achat, false si vente
      * @return void
      */
     private function creerLignesEcriture(
         EcritureComptable $ecriture,
-        int $compteFournisseurId,
-        array $lignesCharge,
+        int $compteTiersId,
+        array $lignesProduits,
         array $lignesTaxes,
-        Facture $facture
+        Facture $facture,
+        bool $isAchat = true
     ): void {
         $ordre = 1;
         
-        // Calculer le montant TTC réel (Charges HT + Taxes comptabilisées)
+        // Calculer le montant TTC réel (Produits HT + Taxes comptabilisées)
         // Car montant_ttc de la facture peut inclure d'autres taxes non comptabilisées
-        $totalChargesHT = 0;
-        foreach ($lignesCharge as $ligne) {
-            $totalChargesHT += $ligne['montant_ht'];
+        $totalProduitsHT = 0;
+        foreach ($lignesProduits as $ligne) {
+            $totalProduitsHT += $ligne['montant_ht'];
         }
         
         $totalTaxes = 0;
@@ -745,29 +999,48 @@ class FactureEcritureComptableService
             $totalTaxes += $ligne['montant'];
         }
         
-        $montantTTCCalcule = $totalChargesHT + $totalTaxes;
+        $montantTTCCalcule = $totalProduitsHT + $totalTaxes;
         
-        // LIGNE 1: Débit Fournisseur (utiliser le montant TTC calculé pour équilibrer)
-        LigneEcritureComptable::create([
-            'ecriture_comptable_id' => $ecriture->id,
-            'compte_id' => $compteFournisseurId,
-            'debit' => $montantTTCCalcule,
-            'credit' => 0,
-            'libelle' => 'Facture ' . $facture->numero_facture,
-            'reference' => $facture->numero_facture,
-            'date_ecriture' => $facture->date_facture,
-            'ordre' => $ordre++,
-            'created_by' => auth()->id(),
-        ]);
+        // Récupérer les numéros de comptes pour toutes les lignes
+        $compteIds = array_merge(
+            [$compteTiersId],
+            array_column($lignesProduits, 'compte_id'),
+            array_column($lignesTaxes, 'compte_id')
+        );
+        $compteIds = array_unique($compteIds);
         
-        // LIGNES 2-N: Crédit Charges (groupées par compte)
-        foreach ($lignesCharge as $ligne) {
+        // Charger tous les comptes avec leur code
+        $comptes = \Asnec\Comptabilite\App\Models\PlanComptableInstance::whereIn('id', $compteIds)
+            ->pluck('code', 'id')
+            ->toArray();
+        
+        // LIGNE 1: Tiers (Fournisseur ou Client)
+        $raisonSociale = $facture->tiers->raison_sociale ?? ($isAchat ? 'Fournisseur' : 'Client');
+        $libelleTiers = $raisonSociale . ' - Facture ' . $facture->numero_facture;
+        
+        if ($isAchat) {
+            // ACHAT : Fournisseur en CRÉDIT
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $ligne['compte_id'],
+                'compte_id' => $compteTiersId,
+                'numero_compte' => $comptes[$compteTiersId] ?? null,
                 'debit' => 0,
-                'credit' => $ligne['montant_ht'],
-                'libelle' => $ligne['libelle'],
+                'credit' => $montantTTCCalcule,
+                'libelle' => $libelleTiers,
+                'reference' => $facture->numero_facture,
+                'date_ecriture' => $facture->date_facture,
+                'ordre' => $ordre++,
+                'created_by' => auth()->id(),
+            ]);
+        } else {
+            // VENTE : Client en DÉBIT
+            LigneEcritureComptable::create([
+                'ecriture_comptable_id' => $ecriture->id,
+                'compte_id' => $compteTiersId,
+                'numero_compte' => $comptes[$compteTiersId] ?? null,
+                'debit' => $montantTTCCalcule,
+                'credit' => 0,
+                'libelle' => $libelleTiers,
                 'reference' => $facture->numero_facture,
                 'date_ecriture' => $facture->date_facture,
                 'ordre' => $ordre++,
@@ -775,23 +1048,75 @@ class FactureEcritureComptableService
             ]);
         }
         
-        // LIGNES TAXES: Crédit Taxes (groupées par taxe + compte)
+        // LIGNES PRODUITS: Charges (achat) ou Ventes (vente)
+        foreach ($lignesProduits as $ligne) {
+            if ($isAchat) {
+                // ACHAT : Charges en DÉBIT
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $ligne['compte_id'],
+                    'numero_compte' => $comptes[$ligne['compte_id']] ?? null,
+                    'debit' => $ligne['montant_ht'],
+                    'credit' => 0,
+                    'libelle' => $ligne['libelle'],
+                    'reference' => $facture->numero_facture,
+                    'date_ecriture' => $facture->date_facture,
+                    'ordre' => $ordre++,
+                    'created_by' => auth()->id(),
+                ]);
+            } else {
+                // VENTE : Produits en CRÉDIT
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $ligne['compte_id'],
+                    'numero_compte' => $comptes[$ligne['compte_id']] ?? null,
+                    'debit' => 0,
+                    'credit' => $ligne['montant_ht'],
+                    'libelle' => $ligne['libelle'],
+                    'reference' => $facture->numero_facture,
+                    'date_ecriture' => $facture->date_facture,
+                    'ordre' => $ordre++,
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        }
+        
+        // LIGNES TAXES
         foreach ($lignesTaxes as $ligne) {
             // Libellé simplifié : utiliser le nom de la taxe ou le code
             $libelleTaxe = $ligne['taxe_nom'] . ' (' . $ligne['taxe_code'] . ')';
             
-            LigneEcritureComptable::create([
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $ligne['compte_id'],
-                'debit' => 0,
-                'credit' => $ligne['montant'],
-                'libelle' => $libelleTaxe,
-                'reference' => $facture->numero_facture,
-                'date_ecriture' => $facture->date_facture,
-                'taxe_id' => $ligne['taxe_id'],
-                'ordre' => $ordre++,
-                'created_by' => auth()->id(),
-            ]);
+            if ($isAchat) {
+                // ACHAT : Taxes récupérables en DÉBIT
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $ligne['compte_id'],
+                    'numero_compte' => $comptes[$ligne['compte_id']] ?? null,
+                    'debit' => $ligne['montant'],
+                    'credit' => 0,
+                    'libelle' => $libelleTaxe,
+                    'reference' => $facture->numero_facture,
+                    'date_ecriture' => $facture->date_facture,
+                    'taxe_id' => $ligne['taxe_id'],
+                    'ordre' => $ordre++,
+                    'created_by' => auth()->id(),
+                ]);
+            } else {
+                // VENTE : Taxes collectées en CRÉDIT
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $ligne['compte_id'],
+                    'numero_compte' => $comptes[$ligne['compte_id']] ?? null,
+                    'debit' => 0,
+                    'credit' => $ligne['montant'],
+                    'libelle' => $libelleTaxe,
+                    'reference' => $facture->numero_facture,
+                    'date_ecriture' => $facture->date_facture,
+                    'taxe_id' => $ligne['taxe_id'],
+                    'ordre' => $ordre++,
+                    'created_by' => auth()->id(),
+                ]);
+            }
         }
     }
     

@@ -20,14 +20,15 @@ class FactureEtatService implements IFactureEtatService
      * Valider un document par la hiérarchie (validation interne)
      * 
      * Cette méthode valide une facture ou un devis par la hiérarchie interne.
-     * Lors de la validation d'une facture fournisseur, une écriture comptable
+     * Lors de la validation d'une facture (fournisseur ou client), une écriture comptable
      * est automatiquement générée.
      * 
      * Workflow :
      * 1. Vérifie que le document est en brouillon
      * 2. Met à jour l'état de validation interne
-     * 3. Si facture fournisseur → Génère l'écriture comptable automatiquement
-     * 4. Enregistre l'historique avec référence à l'écriture
+     * 3. Si facture fournisseur → Génère l'écriture comptable automatiquement (journal "AC")
+     * 4. Si facture client → Génère l'écriture comptable automatiquement (journal "VE")
+     * 5. Enregistre l'historique avec référence à l'écriture
      * 
      * @param int $id ID de la facture/devis
      * @param int $userId ID de l'utilisateur validant
@@ -67,7 +68,7 @@ class FactureEtatService implements IFactureEtatService
 
             $facture->update($updateData);
 
-            // Générer l'écriture comptable si c'est une facture fournisseur
+            // Générer l'écriture comptable si c'est une facture (fournisseur ou client)
             $ecritureId = null;
             $ecritureIdentifiant = null;
             
@@ -83,12 +84,13 @@ class FactureEtatService implements IFactureEtatService
                 'tiers_type_tiers' => $facture->tiers?->type_tiers, // Colonne 'type_tiers'
             ]);
             
-            // Utiliser la colonne 'type' (utilisée dans les scopes du modèle Tiers)
+            // Générer l'écriture comptable si c'est une facture (fournisseur ou client)
             if ($facture->type === 'facture' 
                 && $facture->tiers 
-                && $facture->tiers->type === 'FOURNISSEUR') {
+                && in_array($facture->tiers->type, ['FOURNISSEUR', 'CLIENT'])) {
                 \Log::info('Validation facture - Conditions remplies, génération de l\'écriture comptable', [
                     'facture_id' => $facture->id,
+                    'tiers_type' => $facture->tiers->type,
                 ]);
                 
                 try {

@@ -16,6 +16,7 @@ class LigneEcritureComptable extends Model
     protected $fillable = [
         'ecriture_comptable_id',
         'compte_id',
+        'numero_compte',
         'debit',
         'credit',
         'libelle',

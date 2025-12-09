@@ -28,6 +28,12 @@ return new class extends Migration
                   ->nullable()
                   ->after('compte_fournisseur_par_defaut_id')
                   ->comment('Compte d\'achat par défaut (ex: 607000)');
+                  
+            // Compte vente/produit par défaut
+            $table->unsignedBigInteger('compte_vente_par_defaut_id')
+                  ->nullable()
+                  ->after('compte_achat_par_defaut_id')
+                  ->comment('Compte de vente par défaut (ex: 707000)');
             
             // Comptes TVA par défaut
             $table->unsignedBigInteger('compte_tva_collectee_par_defaut_id')
@@ -44,6 +50,7 @@ return new class extends Migration
             $table->index('compte_client_par_defaut_id');
             $table->index('compte_fournisseur_par_defaut_id');
             $table->index('compte_achat_par_defaut_id');
+            $table->index('compte_vente_par_defaut_id');
             $table->index('compte_tva_collectee_par_defaut_id');
             $table->index('compte_tva_deductible_par_defaut_id');
         });
@@ -67,6 +74,13 @@ return new class extends Migration
                 
                 try {
                     $table->foreign('compte_achat_par_defaut_id')
+                          ->references('id')->on('plan_comptable')->nullOnDelete();
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+                
+                try {
+                    $table->foreign('compte_vente_par_defaut_id')
                           ->references('id')->on('plan_comptable')->nullOnDelete();
                 } catch (\Exception $e) {
                     // Ignorer si la clé existe déjà
@@ -99,6 +113,7 @@ return new class extends Migration
             $table->dropForeign(['compte_client_par_defaut_id']);
             $table->dropForeign(['compte_fournisseur_par_defaut_id']);
             $table->dropForeign(['compte_achat_par_defaut_id']);
+            $table->dropForeign(['compte_vente_par_defaut_id']);
             $table->dropForeign(['compte_tva_collectee_par_defaut_id']);
             $table->dropForeign(['compte_tva_deductible_par_defaut_id']);
             
@@ -107,6 +122,7 @@ return new class extends Migration
                 'compte_client_par_defaut_id',
                 'compte_fournisseur_par_defaut_id',
                 'compte_achat_par_defaut_id',
+                'compte_vente_par_defaut_id',
                 'compte_tva_collectee_par_defaut_id',
                 'compte_tva_deductible_par_defaut_id',
             ]);

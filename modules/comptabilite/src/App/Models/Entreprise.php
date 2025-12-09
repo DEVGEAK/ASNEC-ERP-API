@@ -38,6 +38,7 @@ class Entreprise extends Model
         'compte_client_par_defaut_id',
         'compte_fournisseur_par_defaut_id',
         'compte_achat_par_defaut_id',
+        'compte_vente_par_defaut_id',
         'compte_tva_collectee_par_defaut_id',
         'compte_tva_deductible_par_defaut_id',
     ];
@@ -150,6 +151,14 @@ class Entreprise extends Model
     public function compteAchatParDefaut()
     {
         return $this->belongsTo(PlanComptableInstance::class, 'compte_achat_par_defaut_id');
+    }
+
+    /**
+     * Relation avec le compte vente par défaut
+     */
+    public function compteVenteParDefaut()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_vente_par_defaut_id');
     }
 
     /**

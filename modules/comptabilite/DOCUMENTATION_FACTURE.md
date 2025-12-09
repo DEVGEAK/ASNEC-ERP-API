@@ -413,28 +413,49 @@ Lors de la validation interne d'une **facture fournisseur**, le système génèr
 **Service utilisé :** `FactureEcritureComptableService::genererEcritureComptable()`
 
 **Ce qui est créé automatiquement :**
-- ✅ Écriture comptable dans le journal "AC"
-- ✅ Ligne débit : Compte fournisseur (montant TTC calculé)
-- ✅ Lignes crédit : Comptes charges (groupées par compte, pas par prestation)
-- ✅ Lignes crédit : Comptes taxes (groupées par taxe + compte, toutes taxes confondues)
+
+**Pour FACTURES FOURNISSEURS (Achats) :**
+- ✅ Écriture comptable dans le journal "AC" (Achats)
+- ✅ Ligne crédit : Compte fournisseur (montant TTC calculé)
+- ✅ Lignes débit : Comptes charges (groupées par compte)
+- ✅ Lignes débit : Comptes taxes récupérables (groupées par taxe + compte)
+
+**Pour FACTURES CLIENTS (Ventes) :**
+- ✅ Écriture comptable dans le journal "VE" (Ventes)
+- ✅ Ligne débit : Compte client (montant TTC calculé)
+- ✅ Lignes crédit : Comptes produits/ventes (groupées par compte)
+- ✅ Lignes crédit : Comptes taxes collectées (groupées par taxe + compte)
+
+**Commun :**
 - ✅ Vérification de l'équilibre (Débit = Crédit)
+- ✅ Regroupement intelligent (une ligne par compte/taxe unique)
 
 **Résolution des comptes (hiérarchie) :**
+
+**Achats :**
 1. Compte fournisseur : `tiers.compte_fournisseur_id` → `entreprise.compte_fournisseur_par_defaut_id`
 2. Compte charge : `categorie_prestation.compte_plan_comptable_achat_id` (si vide → `entreprise.compte_achat_par_defaut_id`)
-   - **Regroupement :** Les prestations avec le même compte sont regroupées en une seule ligne
 3. Compte taxes : 
    - TVA : `taxe.compte_deduction_id` (si vide → `taxe_parente.compte_deduction_id` → `entreprise.compte_tva_deductible_par_defaut_id`)
    - Autres taxes : `taxe.compte_collecte_id` (si vide → `taxe_parente.compte_collecte_id`)
-   - **Filtre :** Seules les taxes avec `est_comptabilisable = true` sont prises en compte
-   - **Regroupement :** Les taxes identiques (même taxe + même compte) sont regroupées en une seule ligne
+
+**Ventes :**
+1. Compte client : `tiers.compte_client_id` → `entreprise.compte_client_par_defaut_id`
+2. Compte vente : `categorie_prestation.compte_plan_comptable_vente_id` (si vide → `entreprise.compte_vente_par_defaut_id`)
+3. Compte taxes : 
+   - Toutes les taxes : `taxe.compte_collecte_id` (si vide → `taxe_parente.compte_collecte_id` → `entreprise.compte_tva_collectee_par_defaut_id` pour TVA)
+
+**Filtres et regroupements (commun) :**
+- **Filtre :** Seules les taxes avec `est_comptabilisable = true` sont prises en compte
+- **Regroupement :** Les prestations avec le même compte sont regroupées en une seule ligne
+- **Regroupement :** Les taxes identiques (même taxe + même compte) sont regroupées en une seule ligne
 
 **Calcul des montants :**
-- Charges HT : `facture_prestation.montant_prestation × quantity` (pas `montant_ht`)
+- Produits HT : `facture_prestation.montant_prestation × quantity` (pas `montant_ht`)
   - **Groupées par compte** : Une ligne par compte unique avec montant total
 - Taxes : `facture_prestation_taxe.montant_taxe` pour chaque taxe comptabilisable
   - **Groupées par taxe + compte** : Une ligne par combinaison taxe + compte unique avec montant total
-- Débit fournisseur : `Charges HT groupées + Taxes comptabilisées groupées` (pas `facture.montant_ttc` directement)
+- Tiers (Fournisseur/Client) : `Produits HT groupées + Taxes comptabilisées groupées` (pas `facture.montant_ttc` directement)
    - Cela garantit l'équilibre même si la facture contient d'autres taxes non comptabilisables
 
 **En cas d'erreur :**
