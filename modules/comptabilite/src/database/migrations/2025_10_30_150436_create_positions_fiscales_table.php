@@ -26,7 +26,13 @@ return new class extends Migration
             // Type et application
             $table->enum('type_position', ['nationale', 'export', 'cemac', 'import', 'intracommunautaire'])->comment('Type de position fiscale');
             $table->boolean('tva_applicable')->default(true)->comment('TVA applicable ou non');
-            $table->foreignId('taux_tva_defaut_id')->nullable()->constrained('taux_tva')->onDelete('set null')->comment('Taux de TVA par défaut');
+            
+            // Contrainte conditionnelle : seulement si la table taux_tva existe
+            if (Schema::hasTable('taux_tva')) {
+                $table->foreignId('taux_tva_defaut_id')->nullable()->constrained('taux_tva')->onDelete('set null')->comment('Taux de TVA par défaut');
+            } else {
+                $table->unsignedBigInteger('taux_tva_defaut_id')->nullable()->comment('Taux de TVA par défaut (table taux_tva non disponible)');
+            }
 
             // Paramètres spécifiques
             $table->boolean('auto_liquidation')->default(false)->comment('Auto-liquidation de la TVA');

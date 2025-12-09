@@ -7,6 +7,7 @@ use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
 use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\HistoriqueOpportunite;
@@ -47,6 +48,21 @@ class FactureCreationService implements IFactureCreationService
                 $data['code'] = $this->generateCode($type);
             }
 
+            // Générer le numéro de facture ou devis automatiquement selon le type
+            if ($type === 'facture') {
+                // Pour les factures : générer numero_facture et s'assurer que numero_devis est null
+                if (!isset($data['numero_facture'])) {
+                    $data['numero_facture'] = NumeroFacture::generateNumeroFacture();
+                }
+                $data['numero_devis'] = null; // Toujours null pour les factures
+            } elseif ($type === 'proforma') {
+                // Pour les devis : générer numero_devis et s'assurer que numero_facture est null
+                if (!isset($data['numero_devis'])) {
+                    $data['numero_devis'] = NumeroFacture::generateNumeroDevis();
+                }
+                $data['numero_facture'] = null; // Toujours null pour les devis
+            }
+
             // Initialiser les statuts selon le type
             $statuts = $this->initializeStatuts($type, $data);
 
@@ -76,6 +92,7 @@ class FactureCreationService implements IFactureCreationService
                 'titre' => $data['titre'] ?? null,
                 'code' => $data['code'],
                 'numero_facture' => $data['numero_facture'] ?? null,
+                'numero_devis' => $data['numero_devis'] ?? null,
                 'montant_total' => 0,
                 'montant_ht' => 0,
                 'montant_tva' => 0,
@@ -201,6 +218,7 @@ class FactureCreationService implements IFactureCreationService
 
         return $prefix . $year . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
+
 
     /**
      * Mettre à jour les entités liées

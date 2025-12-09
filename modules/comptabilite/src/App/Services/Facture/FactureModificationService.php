@@ -7,6 +7,7 @@ use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -62,7 +63,8 @@ class FactureModificationService implements IFactureModificationService
                 'date_proposition', 'date_facture', 'date_echeance', 'duree_validite', 
                 'mode_reglement_id', 'condition_reglement_id', 'moyen_paiement_id',
                 'date_expedition', 'date_livraison', 'taux_assurance',
-                'montant_reduction', 'note_public', 'note_privee', 'titre', 'numero_facture',
+                'montant_reduction', 'note_public', 'note_privee', 'titre', 
+                'numero_facture', 'numero_devis',
                 'etat_validation_interne', 'statut_envoie_devis', 'etat_validation_externe',
                 'statut_envoie_facture', 'etat_paiement'
             ];
@@ -70,6 +72,23 @@ class FactureModificationService implements IFactureModificationService
             foreach ($allowedFields as $field) {
                 if (isset($data[$field])) {
                     $updateData[$field] = $data[$field];
+                }
+            }
+
+            // S'assurer que les numéros sont cohérents avec le type
+            if ($facture->type === 'facture') {
+                // Pour les factures : numero_facture doit être défini, numero_devis doit être null
+                $updateData['numero_devis'] = null;
+                // Si numero_facture n'est pas fourni et qu'il n'existe pas encore, le générer
+                if (!isset($updateData['numero_facture']) && !$facture->numero_facture) {
+                    $updateData['numero_facture'] = NumeroFacture::generateNumeroFacture();
+                }
+            } elseif ($facture->type === 'proforma') {
+                // Pour les devis : numero_devis doit être défini, numero_facture doit être null
+                $updateData['numero_facture'] = null;
+                // Si numero_devis n'est pas fourni et qu'il n'existe pas encore, le générer
+                if (!isset($updateData['numero_devis']) && !$facture->numero_devis) {
+                    $updateData['numero_devis'] = NumeroFacture::generateNumeroDevis();
                 }
             }
 

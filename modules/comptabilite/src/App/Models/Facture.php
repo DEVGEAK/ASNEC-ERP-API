@@ -48,6 +48,7 @@ class Facture extends Model
         'titre',
         'code',
         'numero_facture',
+        'numero_devis',
         // Nouveaux champs de statut séparés
         'etat_validation_interne',
         'statut_envoie_devis',
@@ -232,6 +233,30 @@ class Facture extends Model
     public function envoyeFacturePar(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(\Asnec\Users\App\Models\User::class, 'envoye_facture_par');
+    }
+
+    /**
+     * Relation avec l'historique des actions sur cette facture
+     */
+    public function historique(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(HistoriqueFacture::class, 'facture_id')->orderBy('created_at', 'desc');
+    }
+
+    /**
+     * Relation avec les écritures comptables générées
+     */
+    public function ecrituresComptables(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(EcritureComptable::class, 'facture_id');
+    }
+
+    /**
+     * Relation avec la première écriture comptable (si plusieurs écritures)
+     */
+    public function ecritureComptable(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(EcritureComptable::class, 'facture_id')->latest();
     }
 }
 

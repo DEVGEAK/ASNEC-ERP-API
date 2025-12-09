@@ -34,6 +34,12 @@ class Entreprise extends Model
         'assujetti_taxe_ca',
         'ca',
         'actif',
+        // Comptes comptables par défaut
+        'compte_client_par_defaut_id',
+        'compte_fournisseur_par_defaut_id',
+        'compte_achat_par_defaut_id',
+        'compte_tva_collectee_par_defaut_id',
+        'compte_tva_deductible_par_defaut_id',
     ];
 
     protected $casts = [
@@ -119,6 +125,47 @@ class Entreprise extends Model
                       ->orWherePivot('date_fin', '>=', now());
             })
             ->withTimestamps();
+    }
+
+    /**
+     * Relation avec le compte client par défaut
+     */
+    public function compteClientParDefaut()
+    {
+        // Utiliser PlanComptableInstance car c'est le modèle pour la table plan_comptable
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_client_par_defaut_id');
+    }
+
+    /**
+     * Relation avec le compte fournisseur par défaut
+     */
+    public function compteFournisseurParDefaut()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_fournisseur_par_defaut_id');
+    }
+
+    /**
+     * Relation avec le compte achat par défaut
+     */
+    public function compteAchatParDefaut()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_achat_par_defaut_id');
+    }
+
+    /**
+     * Relation avec le compte TVA collectée par défaut
+     */
+    public function compteTvaCollecteeParDefaut()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_tva_collectee_par_defaut_id');
+    }
+
+    /**
+     * Relation avec le compte TVA déductible par défaut
+     */
+    public function compteTvaDeductibleParDefaut()
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_tva_deductible_par_defaut_id');
     }
 }
 

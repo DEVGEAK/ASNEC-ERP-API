@@ -18,12 +18,40 @@ class FactureEtatService implements IFactureEtatService
 
     /**
      * Valider un document par la hiérarchie (validation interne)
+     * 
+     * Cette méthode valide une facture ou un devis par la hiérarchie interne.
+     * Lors de la validation d'une facture fournisseur, une écriture comptable
+     * est automatiquement générée.
+     * 
+     * Workflow :
+     * 1. Vérifie que le document est en brouillon
+     * 2. Met à jour l'état de validation interne
+     * 3. Si facture fournisseur → Génère l'écriture comptable automatiquement
+     * 4. Enregistre l'historique avec référence à l'écriture
+     * 
+     * @param int $id ID de la facture/devis
+     * @param int $userId ID de l'utilisateur validant
+     * @return Facture La facture mise à jour
+     * @throws \Exception Si le document ne peut pas être validé ou si l'écriture échoue
+     * 
+     * @see FactureEcritureComptableService Pour la génération de l'écriture comptable
+     * @see DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md Pour la documentation complète
      */
     public function validateInterne(int $id, int $userId)
     {
         DB::beginTransaction();
         try {
-            $facture = Facture::findOrFail($id);
+            // Charger les relations nécessaires pour la comptabilisation
+            $facture = Facture::with([
+                'tiers',
+                'facture_prestations.prestation.categorie_prestation',
+                'facture_prestations.taxes.taxe',
+            ])->findOrFail($id);
+
+            // Vérifier que le document est en brouillon
+            if ($facture->etat_validation_interne !== 'brouillon') {
+                throw new \Exception('Document déjà validé ou dans un état non modifiable');
+            }
 
             $updateData = [
                 'etat_validation_interne' => 'valide_par_hierarchie',
@@ -39,11 +67,43 @@ class FactureEtatService implements IFactureEtatService
 
             $facture->update($updateData);
 
-            // Logger dans l'historique
+            // Générer l'écriture comptable si c'est une facture fournisseur
+            $ecritureId = null;
+            $ecritureIdentifiant = null;
+            
+            if ($facture->type === 'facture' 
+                && $facture->tiers 
+                && $facture->tiers->type_tiers === 'FOURNISSEUR') {
+                try {
+                    $ecritureService = app(\Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService::class);
+                    $ecriture = $ecritureService->genererEcritureComptable($facture->fresh());
+                    
+                    $ecritureId = $ecriture->id;
+                    $ecritureIdentifiant = $ecriture->identifiant;
+                    
+                    // Logger dans l'historique avec référence à l'écriture
+                    $this->historiqueService->log($id, 'validation_interne', [
+                        'description' => 'Document validé par la hiérarchie - Écriture comptable créée',
+                        'validated_by' => $userId,
+                        'ecriture_comptable_id' => $ecritureId,
+                        'ecriture_identifiant' => $ecritureIdentifiant,
+                    ], $userId);
+                } catch (\Exception $e) {
+                    // En cas d'erreur de comptabilisation, rollback et relancer l'exception
+                    DB::rollBack();
+                    throw new \Exception(
+                        'Erreur lors de la création de l\'écriture comptable: ' . $e->getMessage(),
+                        0,
+                        $e
+                    );
+                }
+            } else {
+                // Logger sans écriture comptable (devis ou facture client)
             $this->historiqueService->log($id, 'validation_interne', [
                 'description' => 'Document validé par la hiérarchie',
                 'validated_by' => $userId
             ], $userId);
+            }
 
             DB::commit();
             return $facture->fresh();

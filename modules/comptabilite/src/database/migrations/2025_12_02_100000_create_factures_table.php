@@ -24,7 +24,14 @@ return new class extends Migration
             $table->date('date_facture')->nullable();
             $table->date('date_echeance')->nullable();
             $table->integer('duree_validite')->nullable()->comment('Durée de validité en jours');
-            $table->foreignId('mode_reglement_id')->nullable()->constrained('modes_reglement')->nullOnDelete();
+            
+            // Contrainte conditionnelle : seulement si la table modes_reglement existe
+            if (Schema::hasTable('modes_reglement')) {
+                $table->foreignId('mode_reglement_id')->nullable()->constrained('modes_reglement')->nullOnDelete();
+            } else {
+                $table->unsignedBigInteger('mode_reglement_id')->nullable()->comment('Mode de règlement (table modes_reglement non disponible)');
+            }
+            
             $table->unsignedBigInteger('condition_reglement_id')->nullable()->comment('Condition de règlement associée');
             $table->unsignedBigInteger('moyen_paiement_id')->nullable()->comment('Moyen de paiement associé');
             $table->date('date_expedition')->nullable();
@@ -34,6 +41,7 @@ return new class extends Migration
             $table->string('titre')->nullable();
             $table->string('code')->nullable()->unique();
             $table->string('numero_facture')->nullable()->unique();
+            $table->string('numero_devis')->nullable()->unique();
             $table->double("montant_total")->nullable();
             $table->double("montant_ht")->nullable();
             $table->double("montant_tva")->nullable();

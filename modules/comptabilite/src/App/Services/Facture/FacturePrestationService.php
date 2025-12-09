@@ -41,19 +41,14 @@ class FacturePrestationService implements IFacturePrestationService
 
             // Ajouter les taxes si fournies
             if (isset($prestationData['taxes']) && is_array($prestationData['taxes']) && !empty($prestationData['taxes'])) {
-                \Log::info('FacturePrestationService: Adding taxes to prestation', [
+                // Log seulement en mode debug
+                if (config('app.debug')) {
+                    \Log::debug('FacturePrestationService: Adding taxes to prestation', [
                     'prestation_id' => $prestation->id,
-                    'taxes_count' => count($prestationData['taxes']),
-                    'taxes_data' => $prestationData['taxes']
+                        'taxes_count' => count($prestationData['taxes'])
                 ]);
+                }
                 $this->addTaxesToPrestation($prestation->id, $prestationData['taxes'], $prestationData['montant_prestation'] ?? 0, $prestationData['quantity'] ?? 1);
-            } else {
-                \Log::info('FacturePrestationService: No taxes provided', [
-                    'prestation_id' => $prestation->id,
-                    'has_taxes_key' => isset($prestationData['taxes']),
-                    'taxes_is_array' => isset($prestationData['taxes']) && is_array($prestationData['taxes']),
-                    'prestation_data_keys' => array_keys($prestationData)
-                ]);
             }
 
             // Recalculer les montants
@@ -143,14 +138,14 @@ class FacturePrestationService implements IFacturePrestationService
     {
         try {
             $montantLigne = $montantHT * $quantity;
+            $isDebugMode = config('app.debug');
             
-            \Log::info('FacturePrestationService: addTaxesToPrestation called', [
+            if ($isDebugMode) {
+                \Log::debug('FacturePrestationService: addTaxesToPrestation called', [
                 'prestation_id' => $prestationId,
-                'montantHT' => $montantHT,
-                'quantity' => $quantity,
-                'montantLigne' => $montantLigne,
                 'taxes_count' => count($taxesData)
             ]);
+            }
             
             foreach ($taxesData as $taxeData) {
                 // Vérifier que les données nécessaires sont présentes
@@ -161,13 +156,6 @@ class FacturePrestationService implements IFacturePrestationService
                 
                 // Calculer le montant de la taxe parente sur le HT
                 $montantTaxeParente = ($montantLigne * (float)$taxeData['taux']) / 100;
-                
-                \Log::info('FacturePrestationService: Creating parent tax', [
-                    'prestation_id' => $prestationId,
-                    'taxe_id' => $taxeData['id'],
-                    'taux' => $taxeData['taux'],
-                    'montant_taxe' => $montantTaxeParente
-                ]);
                 
                 // Créer la taxe parente
                 $taxeParente = FacturePrestationTaxe::create([
@@ -180,8 +168,6 @@ class FacturePrestationService implements IFacturePrestationService
                     'created_by' => Auth::id()
                 ]);
                 
-                \Log::info('FacturePrestationService: Parent tax created', ['taxe_id' => $taxeParente->id]);
-                
                 // Traiter les taxes enfants si elles existent
                 if (isset($taxeData['enfants']) && is_array($taxeData['enfants']) && !empty($taxeData['enfants'])) {
                     foreach ($taxeData['enfants'] as $taxeEnfantData) {
@@ -193,16 +179,8 @@ class FacturePrestationService implements IFacturePrestationService
                         // Calculer le montant de la taxe enfant sur le montant de la taxe parente
                         $montantTaxeEnfant = ($montantTaxeParente * (float)$taxeEnfantData['taux']) / 100;
                         
-                        \Log::info('FacturePrestationService: Creating child tax', [
-                            'prestation_id' => $prestationId,
-                            'parent_taxe_id' => $taxeParente->id,
-                            'taxe_id' => $taxeEnfantData['id'],
-                            'taux' => $taxeEnfantData['taux'],
-                            'montant_taxe' => $montantTaxeEnfant
-                        ]);
-                        
                         // Créer la taxe enfant
-                        $taxeEnfant = FacturePrestationTaxe::create([
+                        FacturePrestationTaxe::create([
                             'facture_prestation_id' => $prestationId,
                             'taxe_id' => $taxeEnfantData['id'],
                             'montant_taxe' => $montantTaxeEnfant,
@@ -211,13 +189,9 @@ class FacturePrestationService implements IFacturePrestationService
                             'parent_taxe_id' => $taxeParente->id,
                             'created_by' => Auth::id()
                         ]);
-                        
-                        \Log::info('FacturePrestationService: Child tax created', ['taxe_id' => $taxeEnfant->id]);
                     }
                 }
             }
-            
-            \Log::info('FacturePrestationService: addTaxesToPrestation completed', ['prestation_id' => $prestationId]);
         } catch (\Exception $e) {
             \Log::error('FacturePrestationService: Error in addTaxesToPrestation', [
                 'prestation_id' => $prestationId,

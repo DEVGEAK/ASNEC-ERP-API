@@ -7,6 +7,7 @@ use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCreationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -39,7 +40,7 @@ class FactureConversionService implements IFactureConversionService
 
             // Générer un numéro de facture si non fourni
             if (!isset($options['numero_facture']) && !$devis->numero_facture) {
-                $options['numero_facture'] = $this->generateFactureNumber();
+                $options['numero_facture'] = NumeroFacture::generateNumeroFacture();
             }
 
             // Préparer les données pour la nouvelle facture
@@ -59,6 +60,7 @@ class FactureConversionService implements IFactureConversionService
                 'note_privee' => $devis->note_privee,
                 'titre' => $devis->titre,
                 'numero_facture' => $options['numero_facture'] ?? $devis->numero_facture,
+                'numero_devis' => null, // Toujours null pour une facture (type = 'facture')
                 'etat_validation_interne' => $options['etat_validation_interne'] ?? 'brouillon',
                 'statut_envoie_facture' => 'en_attente',
                 'etat_paiement' => 'non_paye',
@@ -103,24 +105,5 @@ class FactureConversionService implements IFactureConversionService
         }
     }
 
-    /**
-     * Générer un numéro de facture unique
-     */
-    private function generateFactureNumber(): string
-    {
-        $prefix = 'FAC-';
-        $year = date('Y');
-        $lastFacture = Facture::where('numero_facture', 'like', $prefix . $year . '%')
-            ->orderBy('numero_facture', 'desc')
-            ->first();
-
-        if ($lastFacture && preg_match('/' . $prefix . $year . '-(\d+)/', $lastFacture->numero_facture, $matches)) {
-            $nextNumber = intval($matches[1]) + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        return $prefix . $year . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
-    }
 }
 

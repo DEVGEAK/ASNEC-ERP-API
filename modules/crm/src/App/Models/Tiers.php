@@ -224,5 +224,13 @@ class Tiers extends Model
     {
         return $this->belongsTo(PlanComptableInstance::class, 'compte_fournisseur_id');
     }
+
+    /**
+     * Relation avec l'entreprise
+     */
+    public function entreprise(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Comptabilite\App\Models\Entreprise::class, 'entreprise_id');
+    }
 }
 

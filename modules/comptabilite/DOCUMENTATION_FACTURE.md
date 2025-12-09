@@ -10,6 +10,7 @@
 6. [Flux de données](#flux-de-données)
 7. [Diagrammes](#diagrammes)
 8. [Système de taxes](#système-de-taxes)
+9. [Génération automatique des écritures comptables](#génération-automatique-des-écritures-comptables)
 
 ---
 
@@ -56,6 +57,7 @@ modules/comptabilite/src/App/
 │       ├── FactureCreationService.php
 │       ├── FactureModificationService.php
 │       ├── FactureEtatService.php
+│       ├── FactureEcritureComptableService.php  # Génération écritures comptables
 │       ├── FactureEnvoiService.php
 │       ├── FacturePrestationService.php
 │       ├── FactureCalculService.php
@@ -391,7 +393,8 @@ Le système suit le pattern **Service Layer** avec :
 2. Vérification des permissions de transition
 3. Mise à jour des champs d'état
 4. Enregistrement des dates et utilisateurs
-5. Logging dans l'historique
+5. **Génération automatique de l'écriture comptable** (si facture fournisseur)
+6. Logging dans l'historique
 
 **Transitions d'état** :
 
@@ -403,7 +406,34 @@ Brouillon → Validé par hiérarchie → Envoyé → Validé par client → Con
   Archivé
 ```
 
+**Génération Automatique des Écritures Comptables** :
+
+Lors de la validation interne d'une **facture fournisseur**, le système génère automatiquement une écriture comptable dans le journal "AC" (Achats).
+
+**Service utilisé :** `FactureEcritureComptableService::genererEcritureComptable()`
+
+**Ce qui est créé automatiquement :**
+- ✅ Écriture comptable dans le journal "AC"
+- ✅ Ligne débit : Compte fournisseur (montant TTC)
+- ✅ Lignes crédit : Comptes charges (par prestation/catégorie)
+- ✅ Lignes crédit : Comptes TVA déductible (regroupées par compte)
+- ✅ Vérification de l'équilibre (Débit = Crédit)
+
+**Résolution des comptes (hiérarchie) :**
+1. Compte fournisseur : `tiers.compte_fournisseur_id` → `entreprise.compte_fournisseur_par_defaut_id`
+2. Compte charge : `categorie_prestation.compte_plan_comptable_achat_id` (si vide → `entreprise.compte_achat_par_defaut_id`)
+3. Compte TVA : `taxe.compte_deduction_id` (si vide → `entreprise.compte_tva_deductible_par_defaut_id`)
+   - **Filtre :** Seules les taxes dont le `code_taxe` contient "TVA" sont prises en compte
+
+**En cas d'erreur :**
+- ❌ Si un compte est manquant → Validation bloquée avec message explicite
+- ❌ Si l'écriture n'est pas équilibrée → Validation bloquée
+- ✅ Rollback complet de la transaction (facture non validée, aucune écriture créée)
+
+**Documentation complète :** Voir `DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md`
+
 **Interactions** :
+- Appelle `FactureEcritureComptableService` pour générer l'écriture (si facture fournisseur)
 - Appelle `FactureHistoriqueService` pour logger chaque transition
 
 ---
@@ -1024,6 +1054,38 @@ Total TTC : 2000 + 378 = 2378 FCFA
 
 ---
 
+## Génération automatique des écritures comptables
+
+### Vue d'ensemble
+
+Lors de la **validation interne** d'une **facture fournisseur**, le système génère automatiquement une écriture comptable complète dans le journal "AC" (Achats).
+
+### Service dédié
+
+**Fichier :** `src/App/Services/Facture/FactureEcritureComptableService.php`
+
+**Méthode principale :** `genererEcritureComptable(Facture $facture)`
+
+### Fonctionnalités
+
+- ✅ Résolution automatique des comptes selon la hiérarchie (Tiers → Catégorie → Entreprise)
+- ✅ Création de l'écriture comptable dans le journal "AC"
+- ✅ Génération de toutes les lignes (Fournisseur, Charges, TVA)
+- ✅ Vérification de l'équilibre (Débit = Crédit)
+- ✅ Blocage de la validation si un compte est manquant
+- ✅ Messages d'erreur explicites indiquant où configurer les comptes
+
+### Intégration
+
+La génération est appelée automatiquement depuis `FactureEtatService::validateInterne()` lors de la validation d'une facture fournisseur.
+
+### Documentation complète
+
+Pour tous les détails, exemples, et configuration, voir :
+- **[DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md](./DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md)**
+
+---
+
 ## Support
 
 Pour toute question ou problème, consulter :
@@ -1031,4 +1093,5 @@ Pour toute question ou problème, consulter :
 - Les interfaces pour comprendre les contrats
 - Les tests unitaires (à venir)
 - **[CAS_UTILISATION_TAXES.md](./CAS_UTILISATION_TAXES.md)** : Pour les questions sur les taxes
+- **[DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md](./DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md)** : Pour la génération automatique des écritures comptables
 
