@@ -42,12 +42,15 @@ return new class extends Migration
             $table->string('responsable_telephone', 20)->nullable();
             $table->unsignedBigInteger("parent_id")->nullable();
             $table->unsignedBigInteger("tiers_id")->nullable();
+            $table->unsignedBigInteger("entreprise_id")->nullable();
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             $table->unsignedBigInteger("delete_by")->nullable();
 
             $table->foreign("parent_id")
                 ->references("id")->on("departments")->onDelete("cascade");
+            // Note: La clé étrangère entreprise_id sera ajoutée dans une migration ultérieure
+            // après la création de la table entreprises
             $table->timestamps();
             $table->softDeletes();
         });

@@ -22,8 +22,45 @@ class StoreTiersRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "raison_sociale" => "required_if:type_personne,MORALE|nullable|string|max:255",
-            "nom" => "required_if:type_personne,PHYSIQUE|nullable|string|max:100",
+            // Pour les fournisseurs et clients, raison_sociale est toujours requise
+            // Pour les autres types, raison_sociale est requise seulement si type_personne = MORALE
+            "raison_sociale" => [
+                function ($attribute, $value, $fail) {
+                    $type = request()->input('type');
+                    $typePersonne = request()->input('type_personne');
+                    
+                    // Pour FOURNISSEUR et CLIENT, raison_sociale est toujours obligatoire
+                    if (in_array($type, ['FOURNISSEUR', 'CLIENT']) && empty($value)) {
+                        $fail('La raison sociale est obligatoire.');
+                    }
+                    // Pour les autres types, raison_sociale est requise si type_personne = MORALE
+                    elseif ($typePersonne === 'MORALE' && empty($value)) {
+                        $fail('La raison sociale est obligatoire pour une personne morale.');
+                    }
+                },
+                "nullable",
+                "string",
+                "max:255"
+            ],
+            // Le nom n'est requis que pour les personnes physiques qui ne sont pas FOURNISSEUR ou CLIENT
+            "nom" => [
+                function ($attribute, $value, $fail) {
+                    $type = request()->input('type');
+                    $typePersonne = request()->input('type_personne');
+                    
+                    // Pour FOURNISSEUR et CLIENT, le nom n'est jamais requis (on utilise raison_sociale)
+                    if (in_array($type, ['FOURNISSEUR', 'CLIENT'])) {
+                        return; // Pas de validation pour le nom
+                    }
+                    // Pour les autres types, nom est requis si type_personne = PHYSIQUE
+                    if ($typePersonne === 'PHYSIQUE' && empty($value)) {
+                        $fail('Le nom est obligatoire pour une personne physique.');
+                    }
+                },
+                "nullable",
+                "string",
+                "max:100"
+            ],
             "prenom" => "nullable|string|max:100",
             "code_tiers" => "nullable|string|max:50|unique:tiers",
             "type" => "required|in:CLIENT,FOURNISSEUR",
@@ -59,7 +96,9 @@ class StoreTiersRequest extends FormRequest
             "ca_total" => "nullable|numeric|min:0",
             "source" => "nullable|string|max:100",
             "notes" => "nullable|string",
-            "actif" => "boolean", //
+            "actif" => "boolean",
+            "compte_client_id" => "nullable|exists:plan_comptable,id",
+            "compte_fournisseur_id" => "nullable|exists:plan_comptable,id",
         ];
     }
 
