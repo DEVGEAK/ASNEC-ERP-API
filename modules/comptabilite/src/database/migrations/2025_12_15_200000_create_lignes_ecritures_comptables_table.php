@@ -17,7 +17,7 @@ return new class extends Migration
             // Références principales
             $table->foreignId('ecriture_comptable_id')->constrained('ecritures_comptables')->onDelete('cascade')->comment('Écriture comptable parente');
             $table->foreignId('compte_id')->constrained('plan_comptable')->onDelete('restrict')->comment('Compte comptable');
-            $table->string('numero_compte', 50)->nullable()->after('compte_id')->comment('Numéro du compte comptable (code du plan comptable)');
+            $table->string('numero_compte', 50)->nullable()->comment('Numéro du compte comptable (code du plan comptable)');
             
             // Montants
             $table->decimal('debit', 15, 2)->default(0)->comment('Montant débit');
