@@ -141,15 +141,22 @@ class PlanComptableController extends ApiResponse
     }
 
     /**
-     * Rechercher les comptes par catégorie (CHARGE ou IMMOBILISATION)
+     * Rechercher les comptes par catégorie (CHARGE, IMMOBILISATION, PRODUIT, REVENU)
      */
     public function getByCategorieCodes(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
             $search = $request->get('search', '');
             
-            // Récupérer les IDs des catégories CHARGE et IMMOBILISATION
-            $categorieCodes = ['CHARGE', 'IMMOBILISATION'];
+            // Récupérer les codes de catégories depuis la requête, par défaut CHARGE et IMMOBILISATION
+            $requestCodes = $request->get('codes', []);
+            if (empty($requestCodes) || !is_array($requestCodes)) {
+                // Par défaut, utiliser CHARGE et IMMOBILISATION pour compatibilité
+                $categorieCodes = ['CHARGE', 'IMMOBILISATION'];
+            } else {
+                $categorieCodes = $requestCodes;
+            }
+            
             $categorieIds = \Asnec\Comptabilite\App\Models\CategoriePlanComptable::whereIn('code', $categorieCodes)
                 ->pluck('id')
                 ->toArray();
@@ -173,7 +180,8 @@ class PlanComptableController extends ApiResponse
             }
             
             $planComptable = $query->orderBy('code', 'asc')->get();
-            return $this->sendSuccessResponse("Comptes par catégories CHARGE et IMMOBILISATION", $planComptable);
+            $codesStr = implode(' et ', $categorieCodes);
+            return $this->sendSuccessResponse("Comptes par catégories {$codesStr}", $planComptable);
         } catch (Exception $e) {
             Log::error("PlanComptableController::getByCategorieCodes - Erreur", ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
             return $this->sendErrorResponse($e);
