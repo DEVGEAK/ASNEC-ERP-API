@@ -16,12 +16,15 @@ return new class extends Migration
             
             // Identifiant unique
             $table->string('identifiant', 50)->unique()->comment('Identifiant unique de l\'écriture');
+            $table->string('numero', 100)->nullable()->comment('Numéro de la facture ou du paiement selon le contexte');
             
             // Références principales
             $table->foreignId('entreprise_id')->constrained('entreprises')->onDelete('cascade')->comment('Entreprise concernée');
             $table->foreignId('journal_id')->constrained('journaux_comptables')->onDelete('restrict')->comment('Journal comptable');
             $table->foreignId('exercice_id')->nullable()->constrained('exercices_comptables')->onDelete('set null')->comment('Exercice comptable');
             $table->unsignedBigInteger('facture_id')->nullable()->comment('Facture associée (si générée depuis une facture)');
+            $table->unsignedBigInteger('tiers_id')->nullable()->comment('Tiers associé (client ou fournisseur)');
+            $table->enum('type_ecriture', ['facture', 'paiement'])->nullable()->comment('Type d\'écriture : facture ou paiement');
             
             // Informations de base
             $table->string('numero_piece', 50)->comment('Numéro de pièce');
@@ -65,17 +68,30 @@ return new class extends Migration
             $table->index('journal_id');
             $table->index('exercice_id');
             $table->index('facture_id');
+            $table->index('tiers_id');
             $table->index('date_comptable');
             $table->index('numero_piece');
+            $table->index('numero');
             $table->index('statut');
             $table->index('est_equilibree');
+            $table->index('type_ecriture');
         });
         
-        // Foreign key pour facture_id (ajoutée conditionnellement si la table factures existe)
+        // Foreign keys (ajoutées conditionnellement si les tables existent)
         if (Schema::hasTable('factures')) {
             Schema::table('ecritures_comptables', function (Blueprint $table) {
                 try {
                     $table->foreign('facture_id')->references('id')->on('factures')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+            });
+        }
+        
+        if (Schema::hasTable('tiers')) {
+            Schema::table('ecritures_comptables', function (Blueprint $table) {
+                try {
+                    $table->foreign('tiers_id')->references('id')->on('tiers')->onDelete('set null');
                 } catch (\Exception $e) {
                     // Ignorer si la clé existe déjà
                 }

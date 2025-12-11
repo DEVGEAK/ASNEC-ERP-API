@@ -462,6 +462,7 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::controller(FacturePaiementController::class)->group(function () {
                 Route::post('/{id}/recalculate-montants', 'recalculateMontants');
                 Route::post('/{id}/update-etat-paiement', 'updateEtatPaiement');
+                Route::post('/{id}/marquer-paye', 'marquerPaye');
             });
         });
 

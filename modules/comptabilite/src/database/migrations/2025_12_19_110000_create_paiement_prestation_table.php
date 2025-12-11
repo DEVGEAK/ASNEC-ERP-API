@@ -15,18 +15,24 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('paiement_id')->nullable();
             $table->unsignedBigInteger('prestation_id')->nullable();
-            $table->integer('quantity');
-            $table->double("montant_paye")->default(0);
-            $table->foreign('paiement_id')->references('id')->on('paiements')->cascadeOnDelete();
-            $table->foreign('prestation_id')->references('id')->on('prestations')->cascadeOnDelete();
+            $table->integer('qte')->default(0);
+            $table->decimal('montant_paye', 20, 2)->default(0);
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             $table->unsignedBigInteger("deleted_by")->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+
+            // Clés étrangères
+            $table->foreign('paiement_id')->references('id')->on('paiements')->cascadeOnDelete();
+            $table->foreign('prestation_id')->references('id')->on('prestations')->cascadeOnDelete();
             $table->foreign('created_by')->references('id')->on('users')->cascadeOnDelete();
             $table->foreign('updated_by')->references('id')->on('users')->cascadeOnDelete();
             $table->foreign('deleted_by')->references('id')->on('users')->cascadeOnDelete();
-            $table->timestamps();
-            $table->softDeletes();
+
+            // Index
+            $table->index('paiement_id');
+            $table->index('prestation_id');
         });
     }
 
@@ -38,3 +44,4 @@ return new class extends Migration
         Schema::dropIfExists('paiement_prestation');
     }
 };
+
