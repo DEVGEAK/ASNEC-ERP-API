@@ -77,19 +77,21 @@ Table pivot qui lie les écritures comptables aux lettres de lettrage.
 - **Débit** : Comptes charges + Taxes récupérables
 - Journal : "AC" (Achats)
 
-#### Pour les Paiements (À IMPLÉMENTER)
+#### Pour les Paiements (✅ IMPLÉMENTÉ)
 
 **Paiements Clients (entrants) :**
-- Écriture à créer lors de l'enregistrement d'un paiement
+- Écriture créée automatiquement via `PaiementEcritureComptableService` lors de l'enregistrement d'un paiement
 - **Crédit** : Compte client (411xxx) - Montant du paiement
 - **Débit** : Compte de trésorerie (banque, caisse, etc.) selon le moyen de paiement
 - Journal : Selon le moyen de paiement (BQ pour banque, CA pour caisse, etc.)
+- **Service** : `PaiementEcritureComptableService::genererEcritureComptable()`
 
 **Paiements Fournisseurs (sortants) :**
-- Écriture à créer lors de l'enregistrement d'un paiement
+- Écriture créée automatiquement via `PaiementEcritureComptableService` lors de l'enregistrement d'un paiement
 - **Débit** : Compte fournisseur (401xxx) - Montant du paiement
 - **Crédit** : Compte de trésorerie (banque, caisse, etc.) selon le moyen de paiement
 - Journal : Selon le moyen de paiement
+- **Service** : `PaiementEcritureComptableService::genererEcritureComptable()`
 
 ### 2. Processus de Lettrage
 
@@ -346,7 +348,7 @@ $soldeNonLettre = $debitsNonLettres - $creditsNonLettres;
 ## 🚀 Prochaines Étapes
 
 1. ✅ **Migrations créées** : Tables `lettrages`, `lettrage_ecritures`, champs dans `ecritures_comptables`
-2. ⏳ **Service de génération d'écritures de paiement** : `PaiementEcritureComptableService`
+2. ✅ **Service de génération d'écritures de paiement** : `PaiementEcritureComptableService` (voir `DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE_PAIEMENT.md`)
 3. ⏳ **Service de lettrage** : `LettrageService` avec méthodes automatique et manuelle
 4. ⏳ **Service de calcul** : `LettrageCalculService`
 5. ⏳ **Interface utilisateur** : Vues de lettrage, détails, suivi

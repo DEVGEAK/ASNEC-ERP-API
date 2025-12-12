@@ -120,7 +120,15 @@ class Facture extends Model
 
     public function paiments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(\Asnec\Raa\App\Models\Paiement::class, "facture_id");
+        return $this->hasMany(\Asnec\Comptabilite\App\Models\Paiement::class, 'facture_id');
+    }
+    
+    /**
+     * Relation avec les paiements (alias correct)
+     */
+    public function paiements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\Asnec\Comptabilite\App\Models\Paiement::class, 'facture_id');
     }
 
     /**

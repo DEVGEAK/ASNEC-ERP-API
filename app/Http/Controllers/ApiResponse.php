@@ -44,6 +44,11 @@ class ApiResponse extends Controller
      */
     public function sendErrorResponse($message, $data = [], $status = 400): \Illuminate\Http\JsonResponse
     {
+        // Si $message est une Exception, extraire le message
+        if ($message instanceof \Exception) {
+            $message = $message->getMessage();
+        }
+        
         return response()->json([
             "status" => false,
             "msg" => $message,

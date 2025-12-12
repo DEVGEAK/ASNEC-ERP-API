@@ -15,10 +15,13 @@ class EcritureComptable extends Model
 
     protected $fillable = [
         'identifiant',
+        'numero',
         'entreprise_id',
         'journal_id',
         'exercice_id',
         'facture_id',
+        'tiers_id',
+        'type_ecriture',
         'numero_piece',
         'date_comptable',
         'date_piece',
@@ -30,6 +33,11 @@ class EcritureComptable extends Model
         'total_debit',
         'total_credit',
         'ecart',
+        'paiement_id',
+        'montant_lettre',
+        'montant_non_lettre',
+        'statut_lettrage',
+        'date_lettrage',
         'validee_par',
         'date_validation',
         'pointage_par',
@@ -45,10 +53,13 @@ class EcritureComptable extends Model
         'date_validation' => 'datetime',
         'date_pointage' => 'datetime',
         'date_creation' => 'datetime',
+        'date_lettrage' => 'datetime',
         'est_equilibree' => 'boolean',
         'total_debit' => 'decimal:2',
         'total_credit' => 'decimal:2',
         'ecart' => 'decimal:2',
+        'montant_lettre' => 'decimal:2',
+        'montant_non_lettre' => 'decimal:2',
     ];
 
     /**
@@ -81,6 +92,22 @@ class EcritureComptable extends Model
     public function facture()
     {
         return $this->belongsTo(Facture::class, 'facture_id');
+    }
+
+    /**
+     * Relation avec le tiers (client ou fournisseur)
+     */
+    public function tiers()
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Tiers::class, 'tiers_id');
+    }
+
+    /**
+     * Relation avec le paiement (si l'écriture provient d'un paiement)
+     */
+    public function paiement()
+    {
+        return $this->belongsTo(Paiement::class, 'paiement_id');
     }
 
     /**

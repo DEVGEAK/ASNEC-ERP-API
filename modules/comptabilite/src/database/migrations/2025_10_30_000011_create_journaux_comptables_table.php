@@ -34,7 +34,7 @@ return new class extends Migration
             
             // Comptes de contrepartie
             $table->unsignedBigInteger('compte_contrepartie_id')->nullable();
-            $table->unsignedBigInteger('compte_banque_id')->nullable();
+            $table->unsignedBigInteger('compte_tresorerie_id')->nullable()->comment('Compte de trésorerie (banque/caisse) depuis plan_comptable');
             
             // Paramètres de numérotation
             $table->string('prefixe_piece', 10)->nullable();
@@ -74,6 +74,42 @@ return new class extends Migration
             $table->index('type_journal');
             $table->index('actif');
             $table->index('code');
+        });
+        
+        // Ajouter les clés étrangères pour les comptes après la création de la table
+        // (car plan_comptable peut ne pas exister au moment de la création de journaux_comptables)
+        Schema::table('journaux_comptables', function (Blueprint $table) {
+            // Clé étrangère pour compte_tresorerie_id vers plan_comptable (compte de trésorerie)
+            if (Schema::hasTable('plan_comptable')) {
+                try {
+                    $table->foreign('compte_tresorerie_id')
+                        ->references('id')
+                        ->on('plan_comptable')
+                        ->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+            }
+            
+            // Clé étrangère pour compte_contrepartie_id vers plan_comptable
+            if (Schema::hasTable('plan_comptable')) {
+                try {
+                    $table->foreign('compte_contrepartie_id')
+                        ->references('id')
+                        ->on('plan_comptable')
+                        ->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+            }
+            
+            // Index pour les comptes
+            if (Schema::hasColumn('journaux_comptables', 'compte_tresorerie_id')) {
+                $table->index('compte_tresorerie_id');
+            }
+            if (Schema::hasColumn('journaux_comptables', 'compte_contrepartie_id')) {
+                $table->index('compte_contrepartie_id');
+            }
         });
     }
 

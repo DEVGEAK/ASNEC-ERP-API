@@ -48,33 +48,34 @@ return new class extends Migration
         Schema::table('ecritures_comptables', function (Blueprint $table) {
             // Clé étrangère pour paiement_id
             if (Schema::hasTable('paiements') && Schema::hasColumn('ecritures_comptables', 'paiement_id')) {
-                // Vérifier si la clé étrangère n'existe pas déjà
-                $foreignKeys = Schema::getConnection()
-                    ->getDoctrineSchemaManager()
-                    ->listTableForeignKeys('ecritures_comptables');
-                
-                $hasForeignKey = false;
-                foreach ($foreignKeys as $foreignKey) {
-                    if ($foreignKey->getColumns() === ['paiement_id']) {
-                        $hasForeignKey = true;
-                        break;
-                    }
-                }
-                
-                if (!$hasForeignKey) {
+                try {
                     $table->foreign('paiement_id')->references('id')->on('paiements')->nullOnDelete();
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
                 }
             }
             
             // Index
             if (Schema::hasColumn('ecritures_comptables', 'paiement_id')) {
-                $table->index('paiement_id');
+                try {
+                    $table->index('paiement_id');
+                } catch (\Exception $e) {
+                    // Ignorer si l'index existe déjà
+                }
             }
             if (Schema::hasColumn('ecritures_comptables', 'statut_lettrage')) {
-                $table->index('statut_lettrage');
+                try {
+                    $table->index('statut_lettrage');
+                } catch (\Exception $e) {
+                    // Ignorer si l'index existe déjà
+                }
             }
             if (Schema::hasColumn('ecritures_comptables', 'montant_non_lettre')) {
-                $table->index('montant_non_lettre');
+                try {
+                    $table->index('montant_non_lettre');
+                } catch (\Exception $e) {
+                    // Ignorer si l'index existe déjà
+                }
             }
         });
     }

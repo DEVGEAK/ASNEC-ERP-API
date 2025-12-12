@@ -129,6 +129,16 @@ class FactureEcritureComptableService
             
             // Mise à jour de l'équilibre
             $ecriture->verifierEquilibre();
+            
+            // Mise à jour du montant non lettré selon le type de facture
+            // Pour factures clients (vente) : montant_non_lettre = total_debit (client en débit)
+            // Pour factures fournisseurs (achat) : montant_non_lettre = total_credit (fournisseur en crédit)
+            if ($isAchat) {
+                $ecriture->montant_non_lettre = $ecriture->total_credit; // Fournisseur en crédit
+            } else {
+                $ecriture->montant_non_lettre = $ecriture->total_debit; // Client en débit
+            }
+            
             $ecriture->save();
             
             Log::info("Écriture comptable créée pour la facture {$facture->id}", [
@@ -593,12 +603,12 @@ class FactureEcritureComptableService
      * Pour chaque taxe appliquée sur les prestations, résout le compte selon :
      * 
      * **Pour ACHAT** :
-     * - Si code_taxe contient "TVA" → utilise taxe.compte_deduction_id (TVA déductible)
-     * - Sinon → utilise taxe.compte_collecte_id
+     * - TOUTES les taxes récupérables (TVA, CA, etc.) → utilise taxe.compte_deduction_id
+     * - Logique : En achat, toutes les taxes récupérables sont des créances sur l'État → elles vont en DÉBIT
      * 
      * **Pour VENTE** :
-     * - Si code_taxe contient "TVA" → utilise taxe.compte_collecte_id (TVA collectée)
-     * - Sinon → utilise taxe.compte_collecte_id
+     * - TOUTES les taxes (TVA, CA, etc.) → utilise taxe.compte_collecte_id
+     * - Logique : En vente, toutes les taxes collectées sont des dettes envers l'État → elles vont en CRÉDIT
      * 
      * Seules les taxes qui ont un compte défini et est_comptabilisable = true
      * sont prises en compte. Une ligne d'écriture est créée pour chaque taxe.
@@ -705,45 +715,35 @@ class FactureEcritureComptableService
                 // Résoudre le compte selon le type (achat ou vente) et le type de taxe
                 if ($type === 'achat') {
                     // LOGIQUE ACHAT
-                    if ($isTVA) {
-                        // TVA : utiliser compte_deduction_id (TVA déductible)
-                        $compteId = $taxe->compte_deduction_id;
-                        
-                        // Si taxe enfant sans compte, utiliser le compte du parent
-                        if (!$compteId && !$isParent && $taxeParente) {
-                            $compteId = $taxeParente->compte_deduction_id;
-                        }
-                        
-                        // Si pas défini sur la taxe, cherche sur l'entreprise
-                        if (!$compteId) {
-                            $compteId = $entreprise->compte_tva_deductible_par_defaut_id;
-                        }
-                        
-                        if (!$compteId) {
+                    // Pour les ACHATS, TOUTES les taxes récupérables (TVA, CA, etc.) utilisent compte_deduction_id
+                    // Car ce sont des créances sur l'État (actif) → elles vont en DÉBIT
+                    $compteId = $taxe->compte_deduction_id;
+                    
+                    // Si taxe enfant sans compte, utiliser le compte du parent
+                    if (!$compteId && !$isParent && $taxeParente) {
+                        $compteId = $taxeParente->compte_deduction_id;
+                    }
+                    
+                    // Si pas défini sur la taxe, cherche sur l'entreprise (pour TVA uniquement)
+                    if (!$compteId && $isTVA) {
+                        $compteId = $entreprise->compte_tva_deductible_par_defaut_id;
+                    }
+                    
+                    if (!$compteId) {
+                        // Pour TVA, erreur explicite
+                        if ($isTVA) {
                             throw new \Exception(
                                 'Le compte TVA déductible n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
                                 'Veuillez configurer le compte de déduction sur la taxe ' .
                                 'ou définir un compte TVA déductible par défaut sur l\'entreprise.'
                             );
-                        }
-                    } else {
-                        // Autre taxe : utiliser compte_collecte_id
-                        $compteId = $taxe->compte_collecte_id;
-                        
-                        // Si taxe enfant sans compte, utiliser le compte du parent
-                        if (!$compteId && !$isParent && $taxeParente) {
-                            $compteId = $taxeParente->compte_collecte_id;
-                        }
-                        
-                        if (!$compteId) {
-                            Log::debug('Taxe ignorée - Pas de compte_collecte_id', [
-                                'taxe_id' => $taxe->id,
-                                'code_taxe' => $taxe->code_taxe,
-                                'montant_ignore' => $montantTaxe,
-                                'is_parent' => $isParent,
-                                'parent_taxe_id' => $parentTaxeId,
-                            ]);
-                            continue; // Ignorer les taxes sans compte_collecte_id
+                        } else {
+                            // Pour autres taxes récupérables (CA, etc.), erreur aussi car elles doivent avoir compte_deduction_id
+                            throw new \Exception(
+                                'Le compte de déduction n\'est pas défini pour la taxe récupérable "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
+                                'Veuillez configurer le compte de déduction sur la taxe. ' .
+                                'En achat, toutes les taxes récupérables (TVA, CA, etc.) doivent utiliser compte_deduction_id.'
+                            );
                         }
                     }
                 } else {
@@ -920,12 +920,20 @@ class FactureEcritureComptableService
         // Déterminer le type de pièce
         $typePiece = $isAchat ? 'facture_fournisseur' : 'facture_client';
         
+        // Calculer le montant non lettré initial
+        // Pour les factures clients (vente) : montant_non_lettre = total_debit (client en débit)
+        // Pour les factures fournisseurs (achat) : montant_non_lettre = total_credit (fournisseur en crédit)
+        // On initialise à 0, sera mis à jour après calcul des totaux
+        
         $ecriture = EcritureComptable::create([
             'identifiant' => $identifiant,
+            'numero' => $facture->numero_facture, // Numéro de la facture
             'entreprise_id' => $entreprise->id,
             'journal_id' => $journal->id,
             'exercice_id' => $exercice?->id,
             'facture_id' => $facture->id,
+            'tiers_id' => $facture->tiers_id, // Tiers associé (client ou fournisseur)
+            'type_ecriture' => 'facture', // Type d'écriture : facture
             'numero_piece' => $numeroPiece,
             'date_comptable' => $facture->date_facture,
             'date_piece' => $facture->date_facture,
@@ -937,6 +945,11 @@ class FactureEcritureComptableService
             'total_debit' => 0, // Sera calculé
             'total_credit' => 0, // Sera calculé
             'ecart' => 0,
+            // Champs de lettrage initialisés
+            'montant_lettre' => 0, // Aucun montant lettré au départ
+            'montant_non_lettre' => 0, // Sera mis à jour après calcul des totaux
+            'statut_lettrage' => 'non_lettre', // Statut initial : non lettré
+            'date_lettrage' => null, // Pas de date de lettrage au départ
             'validee_par' => auth()->id(),
             'date_validation' => now(),
             'cree_par' => auth()->id(),

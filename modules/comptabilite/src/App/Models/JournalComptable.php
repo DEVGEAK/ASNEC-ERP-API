@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Asnec\Users\App\Models\User;
+use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 
 class JournalComptable extends Model
 {
@@ -21,7 +22,7 @@ class JournalComptable extends Model
         'description',
         'type_journal',
         'compte_contrepartie_id',
-        'compte_banque_id',
+        'compte_tresorerie_id',
         'prefixe_piece',
         'numero_piece_actuel',
         'format_numero',
@@ -73,20 +74,21 @@ class JournalComptable extends Model
 
     /**
      * Relation avec le compte de contrepartie
-     * Note: Référence vers le plan comptable (module budget)
+     * Note: Référence vers plan_comptable (PlanComptableInstance)
      */
     public function compteContrepartie(): BelongsTo
     {
-        return $this->belongsTo(\Asnec\Comptabilite\App\Models\PlanComptable::class, 'compte_contrepartie_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_contrepartie_id');
     }
 
     /**
-     * Relation avec le compte bancaire
-     * Note: Référence vers les comptes bancaires (module comptabilite)
+     * Relation avec le compte de trésorerie (banque/caisse)
+     * Note: Référence vers plan_comptable (PlanComptableInstance) pour le compte de trésorerie
+     * Exemples: 512000 (Banque), 531000 (Caisse), etc.
      */
-    public function compteBancaire(): BelongsTo
+    public function compteTresorerie(): BelongsTo
     {
-        return $this->belongsTo(CompteBancaire::class, 'compte_banque_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_tresorerie_id');
     }
 
     /**

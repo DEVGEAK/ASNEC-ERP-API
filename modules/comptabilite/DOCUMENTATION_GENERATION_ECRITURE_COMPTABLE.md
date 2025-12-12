@@ -73,10 +73,13 @@ public function genererEcritureComptable(Facture $facture): EcritureComptable
 | Champ | Source | Description |
 |-------|--------|-------------|
 | `identifiant` | Généré | Format: `EC-YYYY-NNNNNN` (ex: EC-2024-000001) |
+| `numero` | `facture->numero_facture` | Numéro de la facture (pour traçabilité) |
 | `entreprise_id` | `tiers->entreprise_id` ou entreprise principale | Entreprise propriétaire |
 | `journal_id` | Journal "AC" ou "VE" | Journal des Achats (AC) ou Ventes (VE) selon le type |
 | `exercice_id` | Déterminé depuis `date_facture` | Exercice comptable |
 | `facture_id` | `facture->id` | Référence à la facture |
+| `tiers_id` | `facture->tiers_id` | Tiers associé (client ou fournisseur) |
+| `type_ecriture` | `'facture'` | Type d'écriture : facture (fixe pour les écritures générées depuis une facture) |
 | `numero_piece` | `facture->numero_facture` | Numéro de pièce justificative |
 | `date_comptable` | `facture->date_facture` | Date comptable |
 | `date_piece` | `facture->date_facture` | Date de la pièce |
@@ -84,6 +87,10 @@ public function genererEcritureComptable(Facture $facture): EcritureComptable
 | `statut` | `'validee'` | Écriture déjà validée |
 | `piece_justificative` | `facture->numero_facture` | Référence pièce |
 | `type_piece` | `'facture_fournisseur'` ou `'facture_client'` | Type de document |
+| `montant_lettre` | `0` | Montant lettré (initialisé à 0, sera mis à jour lors du lettrage) |
+| `montant_non_lettre` | Calculé | Montant non lettré : `total_debit` (facture client) ou `total_credit` (facture fournisseur) |
+| `statut_lettrage` | `'non_lettre'` | Statut de lettrage initial : non_lettre (sera mis à jour lors du lettrage) |
+| `date_lettrage` | `null` | Date de lettrage (null au départ, sera remplie lors du lettrage) |
 
 ### **Lignes d'Écriture**
 
@@ -125,9 +132,9 @@ Filtre:
   - taxe.est_comptabilisable = true (sinon ignorée)
   - Si taxe enfant → vérifie aussi que taxe parente.est_comptabilisable = true
 Compte ID: 
-  - Si code_taxe contient "TVA" → taxe.compte_deduction_id (TVA récupérable)
-  - Sinon → taxe.compte_collecte_id
-  └─> Si vide → entreprise.compte_tva_deductible_par_defaut_id (pour TVA) ou compte_collecte_id du parent (pour enfants)
+  - TOUTES les taxes récupérables (TVA, CA, etc.) → taxe.compte_deduction_id
+  - Logique : En achat, toutes les taxes récupérables sont des créances sur l'État → elles vont en DÉBIT
+  └─> Si vide → entreprise.compte_tva_deductible_par_defaut_id (pour TVA uniquement) ou compte_deduction_id du parent (pour enfants)
 Numéro Compte: code du plan_comptable (ex: "44566", "4451", "4452")
 Débit: Somme des facture_taxe.montant_taxe pour toutes les occurrences de la même taxe avec le même compte
 Crédit: 0
@@ -135,11 +142,11 @@ Libellé: "{nom_taxe} ({code_taxe})" (simplifié, sans "TVA" par défaut)
 Taxe ID: taxe.id
 ```
 
-**Logique d'achat :** Les taxes récupérables (TVA déductible, centimes additionnels, etc.) sont débitées car elles augmentent l'actif de l'entreprise.
+**Logique d'achat :** Les taxes récupérables (TVA déductible, centimes additionnels, etc.) sont débitées car elles augmentent l'actif de l'entreprise (créances sur l'État).
 
 **Note :** 
 - **Toutes les taxes** sont prises en compte (pas seulement TVA), si `est_comptabilisable = true`
-- Pour les **achats** : TVA utilise `compte_deduction_id`, autres taxes utilisent `compte_collecte_id`
+- Pour les **achats** : **TOUTES les taxes récupérables** (TVA, CA, etc.) utilisent `compte_deduction_id`
 - Les taxes sont **regroupées par taxe_id + compte_id** (même taxe + même compte = une seule ligne)
 - Le montant est la somme de toutes les occurrences de cette taxe sur toutes les prestations
 - **Comportement Odoo/Sage** : Une seule ligne par taxe unique, même si elle apparaît sur plusieurs prestations
@@ -319,14 +326,11 @@ ou définir un compte de vente par défaut sur l'entreprise."
 
 **Détermination du type de compte pour ACHAT :**
 ```
-1. Si code_taxe contient "TVA" (insensible à la casse) → TVA
-   └─> Utilise compte_deduction_id
-   
-2. Sinon → Autre taxe (CA, IS, etc.)
-   └─> Utilise compte_collecte_id
+TOUTES les taxes récupérables (TVA, CA, IS, etc.) → Utilise compte_deduction_id
+Logique : En achat, toutes les taxes récupérables sont des créances sur l'État → elles vont en DÉBIT
 ```
 
-**Ordre de priorité pour TVA (ACHAT) :**
+**Ordre de priorité pour toutes taxes récupérables (ACHAT) :**
 ```
 1. taxe.compte_deduction_id
    └─> Si défini → ✅ Utilise ce compte
@@ -334,21 +338,12 @@ ou définir un compte de vente par défaut sur l'entreprise."
 2. Si taxe enfant → taxe_parente.compte_deduction_id
    └─> Si taxe enfant sans compte → ✅ Utilise le compte du parent
    
-3. entreprise.compte_tva_deductible_par_defaut_id
-   └─> Si vide sur la taxe → ✅ Utilise le compte par défaut de l'entreprise
+3. Si TVA et pas défini → entreprise.compte_tva_deductible_par_defaut_id
+   └─> Si TVA → ✅ Utilise le compte par défaut de l'entreprise
    
 4. Sinon → ❌ ERREUR (bloque la validation)
-```
-
-**Ordre de priorité pour autres taxes (ACHAT) :**
-```
-1. taxe.compte_collecte_id
-   └─> Si défini → ✅ Utilise ce compte
-   
-2. Si taxe enfant → taxe_parente.compte_collecte_id
-   └─> Si taxe enfant sans compte → ✅ Utilise le compte du parent
-   
-3. Sinon → ⚠️ IGNORÉE (pas d'erreur, juste ignorée)
+   └─> Pour TVA : message explicite avec compte TVA déductible
+   └─> Pour autres taxes : message avec compte de déduction
 ```
 
 **Détermination du type de compte pour VENTE :**
@@ -377,11 +372,18 @@ Toutes les taxes (y compris TVA) → Utilise compte_collecte_id
 - Si une taxe parente a `est_comptabilisable = false`, toutes ses taxes enfants sont ignorées
 - Les taxes enfants utilisent le compte de leur parent si elles n'ont pas de compte défini
 
-**Message d'erreur (TVA achat uniquement) :**
+**Message d'erreur (TVA achat) :**
 ```
 "Le compte TVA déductible n'est pas défini pour la taxe '{nom}' (code: {code_taxe}). 
 Veuillez configurer le compte de déduction sur la taxe 
 ou définir un compte TVA déductible par défaut sur l'entreprise."
+```
+
+**Message d'erreur (autres taxes récupérables achat) :**
+```
+"Le compte de déduction n'est pas défini pour la taxe récupérable '{nom}' (code: {code_taxe}). 
+Veuillez configurer le compte de déduction sur la taxe. 
+En achat, toutes les taxes récupérables (TVA, CA, etc.) doivent utiliser compte_deduction_id."
 ```
 
 ---
@@ -405,8 +407,8 @@ ou définir un compte TVA déductible par défaut sur l'entreprise."
 9. ✅ **Compte charge** : Doit être défini pour chaque catégorie (catégorie ou entreprise par défaut)
 10. ✅ **Compte taxes** : Doit être défini pour chaque taxe comptabilisable
     - Toutes les taxes avec `est_comptabilisable = true` sont prises en compte
-    - TVA : `compte_deduction_id` (taxe, parent, ou entreprise par défaut)
-    - Autres taxes : `compte_collecte_id` (taxe ou parent, sinon ignorée)
+    - **TOUTES les taxes récupérables** (TVA, CA, etc.) : `compte_deduction_id` (taxe, parent, ou entreprise par défaut pour TVA)
+    - Logique : En achat, toutes les taxes récupérables sont des créances sur l'État → elles vont en DÉBIT
     - Si taxe parente a `est_comptabilisable = false`, les enfants sont aussi ignorés
 11. ✅ **Journal "AC"** : Doit exister et être actif
 12. ✅ **Équilibre** : Total Débit (Charges HT + Taxes) = Total Crédit (Fournisseur TTC) (tolérance 0.01€)
@@ -428,44 +430,80 @@ ou définir un compte TVA déductible par défaut sur l'entreprise."
 
 ## 🚨 Gestion des Erreurs
 
-### **Erreurs qui Bloquent la Validation**
+### **Erreurs Bloquantes (Validation Impossible)**
 
 Toutes les erreurs suivantes empêchent la validation de la facture et annulent la transaction :
 
-1. **Compte manquant (Achats) :**
-   - Compte fournisseur non défini (ni sur le tiers, ni sur l'entreprise)
-   - Compte achat non défini (ni sur la catégorie, ni sur l'entreprise par défaut)
-   - Compte TVA déductible non défini pour une taxe TVA comptabilisable (ni sur la taxe, ni sur le parent, ni sur l'entreprise par défaut)
+| Code | Erreur | Description | Solution |
+|------|--------|-------------|----------|
+| **ERR_001** | Aucun compte fournisseur/client trouvé | Le tiers n'a pas de compte configuré et l'entreprise n'a pas de compte par défaut | Configurer `compte_fournisseur_id` sur le tiers ou `compte_fournisseur_par_defaut_id` sur l'entreprise (achats)<br>Configurer `compte_client_id` sur le tiers ou `compte_client_par_defaut_id` sur l'entreprise (ventes) |
+| **ERR_002** | Aucun compte d'achat/vente trouvé | La catégorie de prestation n'a pas de compte et l'entreprise n'a pas de compte par défaut | Configurer `compte_plan_comptable_achat_id` sur la catégorie ou `compte_achat_par_defaut_id` sur l'entreprise (achats)<br>Configurer `compte_plan_comptable_vente_id` sur la catégorie ou `compte_vente_par_defaut_id` sur l'entreprise (ventes) |
+| **ERR_003** | Taxe récupérable sans compte de déduction | Une taxe récupérable (TVA, CA, etc.) n'a pas de `compte_deduction_id` configuré | Configurer `compte_deduction_id` sur la taxe (ou sur le parent si taxe enfant)<br>Pour TVA uniquement : configurer `compte_tva_deductible_par_defaut_id` sur l'entreprise |
+| **ERR_004** | Journal comptable introuvable ou inactif | Le journal "AC" (achats) ou "VE" (ventes) n'existe pas ou n'est pas actif | Vérifier que les journaux "AC" et "VE" existent et ont `actif = true` |
+| **ERR_005** | Exercice comptable introuvable | Aucun exercice ne couvre la date de la facture et aucun exercice courant n'est défini | Créer un exercice comptable pour la date de la facture ou définir un exercice courant |
+| **ERR_006** | Écriture déséquilibrée | Le total débit ≠ total crédit (écart > 0.01€) | Vérifier les calculs des taxes et prestations<br>Vérifier que tous les montants sont corrects |
+| **ERR_007** | Facture déjà validée | Tentative de re-générer une écriture pour une facture déjà validée | Impossible de re-générer l'écriture. La facture doit être en brouillon pour être validée |
+| **ERR_008** | Données manquantes | Date de facture, numéro de facture ou prestations absents | Vérifier que la facture a une date, un numéro et au moins une prestation |
+| **ERR_009** | Entreprise introuvable | Aucune entreprise trouvée (ni sur le tiers, ni entreprise active) | Créer une entreprise ou associer le tiers à une entreprise |
+| **ERR_010** | Prestation sans catégorie | Une prestation n'a pas de catégorie associée | Associer une catégorie à la prestation pour déterminer le compte comptable |
 
-2. **Compte manquant (Ventes) :**
-   - Compte client non défini (ni sur le tiers, ni sur l'entreprise)
-   - Compte vente non défini (ni sur la catégorie, ni sur l'entreprise par défaut)
-   - Compte taxe non défini (pour les taxes sans compte_collecte_id, elles sont ignorées, sauf erreur de configuration)
+### **Avertissements (Non Bloquants)**
 
-2. **Données manquantes :**
-   - Date de facture absente
-   - Numéro de facture absent
-   - Aucune prestation
+Les avertissements suivants n'empêchent pas la validation mais peuvent indiquer des problèmes de configuration :
 
-3. **Configuration manquante :**
-   - Journal "AC" inexistant ou inactif
-   - Entreprise introuvable
-
-4. **Équilibre non respecté :**
-   - Débit ≠ Crédit (écart > 0.01€)
+| Code | Avertissement | Description | Impact |
+|------|---------------|-------------|--------|
+| **WARN_001** | Taxe non comptabilisable | Une taxe a `est_comptabilisable = false` | La taxe est ignorée dans l'écriture comptable mais reste dans la facture |
+| **WARN_002** | Taxe parente non comptabilisable | Une taxe parente a `est_comptabilisable = false` | Toutes les taxes enfants sont aussi ignorées |
+| **WARN_003** | Prestation sans catégorie (compte par défaut utilisé) | Une prestation n'a pas de catégorie, le compte par défaut de l'entreprise est utilisé | Le compte par défaut est utilisé, mais il est recommandé de configurer la catégorie |
+| **WARN_004** | Exercice comptable non trouvé (écriture sans exercice) | Aucun exercice ne couvre la date, l'écriture est créée sans exercice | L'écriture est créée mais sans exercice associé (nullable) |
 
 ### **Messages d'Erreur Explicites**
 
 Tous les messages d'erreur indiquent :
-- ✅ Le problème identifié
+- ✅ Le problème identifié (code d'erreur)
 - ✅ L'élément concerné (tiers, catégorie, taxe, etc.)
 - ✅ La solution (où configurer le compte manquant)
 
-**Exemple :**
+**Exemples de messages d'erreur :**
+
+**ERR_001 - Compte fournisseur manquant :**
+```
+"Le compte fournisseur n'est pas défini. 
+Veuillez configurer le compte fournisseur sur le tiers '{nom}' 
+ou définir un compte fournisseur par défaut sur l'entreprise '{nom}'."
+```
+
+**ERR_002 - Compte achat manquant :**
 ```
 "Le compte d'achat n'est pas défini pour la catégorie 'Matériel Informatique'. 
 Veuillez configurer le compte d'achat sur la catégorie de prestation 
 ou définir un compte d'achat par défaut sur l'entreprise."
+```
+
+**ERR_003 - Taxe sans compte de déduction :**
+```
+"Le compte de déduction n'est pas défini pour la taxe récupérable 'CA 5%' (code: CA-5). 
+Veuillez configurer le compte de déduction sur la taxe. 
+En achat, toutes les taxes récupérables (TVA, CA, etc.) doivent utiliser compte_deduction_id."
+```
+
+**ERR_004 - Journal introuvable :**
+```
+"Le journal comptable 'Journal des achats' (code: AC) n'existe pas ou n'est pas actif. 
+Veuillez créer le journal 'AC' ou l'activer dans la configuration comptable."
+```
+
+**ERR_005 - Exercice introuvable :**
+```
+"Aucun exercice comptable trouvé pour la date de la facture (2024-12-19). 
+Veuillez créer un exercice comptable pour l'entreprise '{nom}'."
+```
+
+**ERR_006 - Écriture déséquilibrée :**
+```
+"L'écriture comptable n'est pas équilibrée. 
+Débit: 12 000,00€, Crédit: 11 999,50€, Écart: 0,50€."
 ```
 
 ---
@@ -694,12 +732,12 @@ TOTAL CRÉDIT: 60 000,00€
 
 4. ✅ **Configurer les comptes sur les taxes**
    - **Pour les achats :**
-     - `compte_deduction_id` pour les taxes TVA (code contient "TVA")
-     - `compte_collecte_id` pour les autres taxes (CA, IS, etc.)
+     - `compte_deduction_id` pour **TOUTES les taxes récupérables** (TVA, CA, IS, etc.)
+     - Logique : En achat, toutes les taxes récupérables sont des créances sur l'État → elles vont en DÉBIT
    - **Pour les ventes :**
      - `compte_collecte_id` pour toutes les taxes (y compris TVA)
    - `est_comptabilisable` : `true` pour comptabiliser, `false` pour ignorer
-   - Si non défini, le compte par défaut de l'entreprise sera utilisé (pour TVA uniquement)
+   - Si non défini, le compte par défaut de l'entreprise sera utilisé (pour TVA uniquement en achat)
    - **Important :** Seules les taxes avec `est_comptabilisable = true` sont comptabilisées
    - Si une taxe parente a `est_comptabilisable = false`, ses enfants sont aussi ignorés
 
@@ -862,9 +900,10 @@ L'identifiant de l'écriture est généré avec un format unique :
 - Les taxes non comptabilisables ne génèrent pas de ligne d'écriture
 
 **Détermination du compte :**
-- Si `code_taxe` contient "TVA" → utilise `compte_deduction_id`
-- Sinon → utilise `compte_collecte_id`
+- **Pour ACHATS** : TOUTES les taxes récupérables (TVA, CA, etc.) → utilise `compte_deduction_id`
+- **Pour VENTES** : TOUTES les taxes → utilise `compte_collecte_id`
 - Les taxes enfants utilisent le compte de leur parent si elles n'ont pas de compte défini
+- Logique : En achat, toutes les taxes récupérables sont des créances sur l'État → elles vont en DÉBIT
 
 **Regroupement :**
 - **Prestations** : Regroupées par `compte_id` (même compte = une seule ligne avec montant total)
@@ -913,6 +952,41 @@ Facture avec :
 - Débit: 743 400€ (630 000 + 113 400, pas 749 070)
 - Crédit: 743 400€ (630 000 + 113 400)
 - La CA (5 670€) n'est pas comptabilisée car est_comptabilisable = false
+```
+
+### **7. Initialisation des Champs de Lettrage**
+
+Lors de la création de l'écriture comptable depuis une facture, les champs de lettrage sont initialisés pour préparer le système de lettrage :
+
+**Champs initialisés :**
+- `numero` : Copie de `facture->numero_facture` pour faciliter la traçabilité
+- `tiers_id` : Copie de `facture->tiers_id` pour faciliter les requêtes de lettrage
+- `type_ecriture` : Fixé à `'facture'` pour distinguer des écritures de paiement
+- `montant_lettre` : Initialisé à `0` (aucun montant lettré au départ)
+- `montant_non_lettre` : Calculé après création des lignes :
+  - **Factures clients (vente)** : `montant_non_lettre = total_debit` (client en débit)
+  - **Factures fournisseurs (achat)** : `montant_non_lettre = total_credit` (fournisseur en crédit)
+- `statut_lettrage` : Initialisé à `'non_lettre'` (sera mis à jour lors du lettrage)
+- `date_lettrage` : Initialisé à `null` (sera rempli lors du lettrage)
+
+**Logique :**
+- Le `montant_non_lettre` représente le montant disponible pour le lettrage
+- Pour une facture client, c'est le montant en débit (créance à recouvrer)
+- Pour une facture fournisseur, c'est le montant en crédit (dette à payer)
+- Ces valeurs seront mises à jour automatiquement lors du lettrage avec les paiements
+
+**Exemple :**
+```
+Facture client créée :
+- total_debit: 60 000€ (client)
+- montant_lettre: 0€
+- montant_non_lettre: 60 000€ (initialisé = total_debit)
+- statut_lettrage: 'non_lettre'
+
+Après paiement partiel de 30 000€ :
+- montant_lettre: 30 000€
+- montant_non_lettre: 30 000€ (60 000 - 30 000)
+- statut_lettrage: 'partiel'
 ```
 
 ---

@@ -5,37 +5,111 @@ namespace Asnec\Comptabilite\App\Services\Facture;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
 use Asnec\Comptabilite\App\Models\Facture;
-use Asnec\Raa\App\Models\Paiement;
+use Asnec\Comptabilite\App\Models\Paiement;
+use Asnec\Comptabilite\App\Services\Facture\PaiementEcritureComptableService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class FacturePaiementService implements IFacturePaiementService
 {
     protected IFactureCalculService $calculService;
+    protected PaiementEcritureComptableService $ecritureService;
 
-    public function __construct(IFactureCalculService $calculService)
-    {
+    public function __construct(
+        IFactureCalculService $calculService,
+        PaiementEcritureComptableService $ecritureService
+    ) {
         $this->calculService = $calculService;
+        $this->ecritureService = $ecritureService;
     }
 
     /**
      * Enregistrer un paiement pour une facture
+     * 
+     * Crée le paiement, met à jour la facture, et génère automatiquement
+     * l'écriture comptable associée.
      */
     public function enregistrerPaiement(int $factureId, array $paiementData)
     {
         DB::beginTransaction();
         try {
             $facture = Facture::where('type', 'facture')->findOrFail($factureId);
+            
+            // Charger les relations nécessaires
+            $facture->load(['tiers', 'moyenPaiement']);
 
+            // Déterminer le type de paiement selon le type de facture
+            // Si la facture est une facture client (tiers type CLIENT), le paiement est entrant
+            // Si la facture est une facture fournisseur (tiers type FOURNISSEUR), le paiement est sortant
+            $typePaiement = 'entrant'; // Par défaut
+            if ($facture->tiers && $facture->tiers->type === 'FOURNISSEUR') {
+                $typePaiement = 'sortant';
+            }
+
+            // Utiliser le moyen de paiement de la facture si non fourni dans les données
+            $moyenPaiementId = $paiementData['moyen_paiement_id'] ?? $facture->moyen_paiement_id ?? null;
+            
             // Créer le paiement
             $paiement = Paiement::create([
+                'ref' => $paiementData['ref'] ?? null,
                 'facture_id' => $factureId,
-                'montant' => $paiementData['montant'] ?? 0,
+                'moyen_paiement_id' => $moyenPaiementId,
                 'date_paiement' => $paiementData['date_paiement'] ?? now(),
-                'mode_paiement_id' => $paiementData['mode_paiement_id'] ?? null,
+                'created_by' => Auth::id(),
+                'tiers_id' => $facture->tiers_id,
+                'journal_id' => $paiementData['journal_id'] ?? null, // Sera déterminé depuis le moyen de paiement
+                'etat' => $paiementData['etat'] ?? 'brouillon',
+                'entreprise_id' => $facture->tiers->entreprise_id ?? null,
+                'type' => $typePaiement,
+                'montant' => $paiementData['montant'] ?? 0,
+                'mode' => $paiementData['mode'] ?? 'NA',
                 'note' => $paiementData['note'] ?? null,
-                'created_by' => Auth::id()
+                'updated_by' => Auth::id(),
             ]);
+
+            // Générer l'écriture comptable automatiquement
+            // Seulement si le moyen de paiement est configuré
+            if ($moyenPaiementId) {
+                try {
+                    $ecriture = $this->ecritureService->genererEcritureComptable($paiement);
+                    Log::info('Écriture comptable générée automatiquement pour le paiement', [
+                        'paiement_id' => $paiement->id,
+                        'facture_id' => $factureId,
+                        'ecriture_id' => $ecriture->id,
+                        'moyen_paiement_id' => $moyenPaiementId,
+                    ]);
+                } catch (\Exception $e) {
+                    // Log l'erreur avec tous les détails
+                    Log::error('Impossible de générer l\'écriture comptable pour le paiement', [
+                        'paiement_id' => $paiement->id,
+                        'facture_id' => $factureId,
+                        'moyen_paiement_id' => $moyenPaiementId,
+                        'tiers_id' => $paiement->tiers_id,
+                        'type' => $paiement->type,
+                        'montant' => $paiement->montant,
+                        'erreur' => $e->getMessage(),
+                        'fichier' => $e->getFile(),
+                        'ligne' => $e->getLine(),
+                        'trace' => $e->getTraceAsString(),
+                    ]);
+                    // Relancer l'exception pour que l'utilisateur voie l'erreur
+                    throw new \Exception(
+                        'Impossible de générer l\'écriture comptable : ' . $e->getMessage() . 
+                        '. Veuillez vérifier la configuration du moyen de paiement, du journal comptable et des comptes.',
+                        $e->getCode(),
+                        $e
+                    );
+                }
+            } else {
+                $message = 'Écriture comptable non générée : moyen de paiement non configuré. ' .
+                          'Veuillez configurer un moyen de paiement sur la facture ou lors de l\'enregistrement du paiement.';
+                Log::warning($message, [
+                    'paiement_id' => $paiement->id,
+                    'facture_id' => $factureId,
+                ]);
+                throw new \Exception($message);
+            }
 
             // Recalculer le montant payé de la facture
             $this->updateMontantPaye($facture);
@@ -96,7 +170,7 @@ class FacturePaiementService implements IFacturePaiementService
      */
     private function updateMontantPaye(Facture $facture)
     {
-        $montantPaye = $facture->paiments()
+        $montantPaye = Paiement::where('facture_id', $facture->id)
             ->whereNull('deleted_at')
             ->sum('montant');
 

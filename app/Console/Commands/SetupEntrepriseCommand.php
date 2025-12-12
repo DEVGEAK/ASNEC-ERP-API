@@ -132,7 +132,22 @@ class SetupEntrepriseCommand extends Command
             $departmentId = $this->createDepartment($entrepriseId);
             $this->info('✅ Département créé (ID: ' . $departmentId . ')');
 
-            // 7.1. Créer les types de taxes et taxes
+            // 8. Créer les utilisateurs et agents
+            $this->info('👤 Création des utilisateurs et agents...');
+            $usersAgents = $this->createUsersAndAgents($roles);
+            $this->info('✅ ' . count($usersAgents) . ' utilisateurs et agents créés');
+
+            // 9. Assigner les rôles aux utilisateurs
+            $this->info('🎭 Assignment des rôles aux utilisateurs...');
+            $this->assignRolesToUsers($usersAgents);
+            $this->info('✅ Rôles assignés aux utilisateurs');
+
+            // 10. Créer le plan comptable complet (après création des utilisateurs pour created_by)
+            $this->info('📚 Création du plan comptable complet...');
+            $planComptableCount = $this->createPlanComptableComplet();
+            $this->info('✅ Plan comptable créé (' . $planComptableCount . ' comptes)');
+
+            // 7.1. Créer les types de taxes et taxes (après plan comptable pour les comptes TVA)
             $this->info('💰 Création des types de taxes et taxes...');
             $taxesCount = $this->createTypesTaxesEtTaxes($entrepriseId);
             $this->info('✅ Types de taxes et taxes créés (' . $taxesCount . ' taxes)');
@@ -151,21 +166,6 @@ class SetupEntrepriseCommand extends Command
             $this->info('📋 Création des conditions de règlement...');
             $conditionsCount = $this->createConditionsReglement();
             $this->info('✅ ' . $conditionsCount . ' conditions de règlement créées');
-
-            // 8. Créer les utilisateurs et agents
-            $this->info('👤 Création des utilisateurs et agents...');
-            $usersAgents = $this->createUsersAndAgents($roles);
-            $this->info('✅ ' . count($usersAgents) . ' utilisateurs et agents créés');
-
-            // 9. Assigner les rôles aux utilisateurs
-            $this->info('🎭 Assignment des rôles aux utilisateurs...');
-            $this->assignRolesToUsers($usersAgents);
-            $this->info('✅ Rôles assignés aux utilisateurs');
-
-            // 10. Créer le plan comptable complet (après création des utilisateurs pour created_by)
-            $this->info('📚 Création du plan comptable complet...');
-            $planComptableCount = $this->createPlanComptableComplet();
-            $this->info('✅ Plan comptable créé (' . $planComptableCount . ' comptes)');
 
             // 11. Créer les catégories de prestations, prestations, articles et services (après plan comptable pour les comptes)
             $this->info('📦 Création des catégories de prestations, prestations, articles et services...');
@@ -1135,14 +1135,27 @@ class SetupEntrepriseCommand extends Command
         );
 
         // 2. Récupérer les comptes comptables pour les taxes
+        // Les comptes sont globaux (pas de entreprise_id dans plan_comptable)
         // Compte TVA collectée (441100)
         $compteTvaCollectee = PlanComptableInstance::where('code_plan_comptable', '441100')->first();
+        
         // Compte TVA déductible (441200)
         $compteTvaDeductible = PlanComptableInstance::where('code_plan_comptable', '441200')->first();
+        
+        // Vérifier que les comptes existent, sinon afficher un avertissement
+        if (!$compteTvaCollectee) {
+            $this->warn('   ⚠️  Compte TVA collectée (441100) non trouvé. Assurez-vous que le plan comptable a été créé.');
+        }
+        if (!$compteTvaDeductible) {
+            $this->warn('   ⚠️  Compte TVA déductible (441200) non trouvé. Assurez-vous que le plan comptable a été créé.');
+        }
+        
+        // Si les comptes n'existent pas, on ne peut pas créer les taxes avec les comptes
+        // Mais on les crée quand même sans comptes pour ne pas bloquer la commande
 
         // 3. Créer les taxes principales
-        // TVA-18
-        $taxeTVA18 = Taxe::firstOrCreate(
+        // TVA-18 - Utiliser updateOrCreate pour mettre à jour les comptes si la taxe existe déjà
+        $taxeTVA18 = Taxe::updateOrCreate(
             [
                 'entreprise_id' => $entrepriseId,
                 'code_taxe' => 'TVA-18'
@@ -1164,8 +1177,8 @@ class SetupEntrepriseCommand extends Command
             ]
         );
 
-        // TVA-0
-        $taxeTVA0 = Taxe::firstOrCreate(
+        // TVA-0 - Utiliser updateOrCreate pour mettre à jour les comptes si la taxe existe déjà
+        $taxeTVA0 = Taxe::updateOrCreate(
             [
                 'entreprise_id' => $entrepriseId,
                 'code_taxe' => 'TVA-0'
@@ -1187,8 +1200,8 @@ class SetupEntrepriseCommand extends Command
             ]
         );
 
-        // TVA-10
-        $taxeTVA10 = Taxe::firstOrCreate(
+        // TVA-10 - Utiliser updateOrCreate pour mettre à jour les comptes si la taxe existe déjà
+        $taxeTVA10 = Taxe::updateOrCreate(
             [
                 'entreprise_id' => $entrepriseId,
                 'code_taxe' => 'TVA-10'
@@ -1211,7 +1224,8 @@ class SetupEntrepriseCommand extends Command
         );
 
         // 4. Créer la taxe enfant CA 5 (parent = TVA-18, taux_applicable_parent = 5%)
-        $taxeCA5 = Taxe::firstOrCreate(
+        // Utiliser updateOrCreate pour mettre à jour les comptes si la taxe existe déjà
+        $taxeCA5 = Taxe::updateOrCreate(
             [
                 'entreprise_id' => $entrepriseId,
                 'code_taxe' => 'CA-5'
@@ -1220,8 +1234,8 @@ class SetupEntrepriseCommand extends Command
                 'nom_taxe' => 'CA 5%',
                 'type_taxe_id' => $typeCA->id,
                 'parent_id' => $taxeTVA18->id,
-                'taux' => 0.00, // Le taux de la taxe enfant est généralement 0, c'est le taux_applicable_parent qui compte
-                'taux_applicable_parent' => 5.00,
+                'taux' => 5, // Le taux de la taxe enfant est généralement 0, c'est le taux_applicable_parent qui compte
+                'taux_applicable_parent' => 5,
                 'compte_collecte_id' => $compteTvaCollectee ? $compteTvaCollectee->id : null,
                 'compte_deduction_id' => $compteTvaDeductible ? $compteTvaDeductible->id : null,
                 'compte_refund_collecte_id' => $compteTvaCollectee ? $compteTvaCollectee->id : null,
@@ -1624,6 +1638,26 @@ class SetupEntrepriseCommand extends Command
             // Générer un identifiant unique
             $identifiant = 'JRN' . str_pad($journalNumber, 6, '0', STR_PAD_LEFT);
 
+            // Récupérer le compte de trésorerie approprié selon le type de journal
+            $compteTresorerieId = null;
+            if (in_array($journalData['type_journal'], ['banque', 'caisse'])) {
+                // Pour les journaux de banque : utiliser 512000 (Banque secondaire)
+                // Pour les journaux de caisse : utiliser 541000 (Caisse principale)
+                if ($journalData['type_journal'] === 'banque') {
+                    $compteTresorerie = PlanComptableInstance::where('code', '512000')->first();
+                    if (!$compteTresorerie) {
+                        // Si 512000 n'existe pas, essayer 511000
+                        $compteTresorerie = PlanComptableInstance::where('code', '511000')->first();
+                    }
+                } else { // caisse
+                    $compteTresorerie = PlanComptableInstance::where('code', '541000')->first();
+                }
+                
+                if ($compteTresorerie) {
+                    $compteTresorerieId = $compteTresorerie->id;
+                }
+            }
+
             // Créer le journal
             JournalComptable::create([
                 'identifiant' => $identifiant,
@@ -1640,6 +1674,7 @@ class SetupEntrepriseCommand extends Command
                 'autoriser_saisie_manuelle' => $journalData['autoriser_saisie_manuelle'],
                 'obliger_equilibre' => $journalData['obliger_equilibre'],
                 'obliger_piece_justificative' => $journalData['obliger_piece_justificative'],
+                'compte_tresorerie_id' => $compteTresorerieId,
                 'actif' => true,
                 'cloture' => false,
                 'cree_par' => $userId,
