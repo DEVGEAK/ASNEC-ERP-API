@@ -25,6 +25,60 @@ Lorsqu'une facture est validée par la hiérarchie, le système :
 **Commun aux deux :**
 5. ✅ Enregistre l'historique avec référence à l'écriture créée
 
+### **Schéma Visuel - Logique Comptable**
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    LOGIQUE COMPTABLE                                │
+└─────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  FACTURE FOURNISSEUR (ACHAT)                                        │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ┌──────────────────────┐              ┌──────────────────────┐   │
+│  │      DÉBIT           │              │      CRÉDIT          │   │
+│  │  (Actif augmente)    │              │  (Passif augmente)   │   │
+│  └──────────────────────┘              └──────────────────────┘   │
+│           │                                    │                    │
+│           ├─> Charges HT                       ├─> Fournisseur     │
+│           │   (Comptes 6xxx)                  │   (Compte 401xxx) │
+│           │                                    │                    │
+│           └─> Taxes récupérables               │                    │
+│               (TVA, CA, etc.)                  │                    │
+│               (Comptes 445xxx)                 │                    │
+│                                                                     │
+│  Logique :                                                          │
+│  • Fournisseur en CRÉDIT = Dette envers lui (passif)              │
+│  • Charges en DÉBIT = Augmentation des charges (actif)             │
+│  • Taxes en DÉBIT = Créances sur l'État (actif)                    │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  FACTURE CLIENT (VENTE)                                             │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ┌──────────────────────┐              ┌──────────────────────┐   │
+│  │      DÉBIT           │              │      CRÉDIT          │   │
+│  │  (Actif augmente)    │              │  (Produit augmente)   │   │
+│  └──────────────────────┘              └──────────────────────┘   │
+│           │                                    │                    │
+│           ├─> Client                          ├─> Ventes HT        │
+│           │   (Compte 411xxx)                 │   (Comptes 7xxx)  │
+│           │                                    │                    │
+│           │                                    └─> Taxes collectées │
+│           │                                        (TVA, CA, etc.)  │
+│           │                                        (Comptes 445xxx) │
+│           │                                                         │
+│  Logique :                                                          │
+│  • Client en DÉBIT = Créance sur lui (actif)                       │
+│  • Ventes en CRÉDIT = Augmentation des produits (revenus)          │
+│  • Taxes en CRÉDIT = Dette envers l'État (passif)                  │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
 ---
 
 ## 🔧 Architecture Technique
@@ -92,7 +146,90 @@ public function genererEcritureComptable(Facture $facture): EcritureComptable
 | `statut_lettrage` | `'non_lettre'` | Statut de lettrage initial : non_lettre (sera mis à jour lors du lettrage) |
 | `date_lettrage` | `null` | Date de lettrage (null au départ, sera remplie lors du lettrage) |
 
+### **Schéma Visuel - Structure des Données**
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    FACTURE                                          │
+│  ┌──────────────────────────────────────────────────────────────┐   │
+│  │ • numero_facture                                             │   │
+│  │ • date_facture                                               │   │
+│  │ • tiers_id → Tiers (FOURNISSEUR ou CLIENT)                   │   │
+│  │ • facture_prestations → [Prestation 1, Prestation 2, ...]    │   │
+│  │   └─> Chaque prestation a des taxes                          │   │
+│  └──────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────┘
+                              │
+                              │ génère
+                              ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│              ÉCRITURE COMPTABLE                                    │
+│  ┌──────────────────────────────────────────────────────────────┐  │
+│  │ • identifiant: EC-YYYY-NNNNNN                               │  │
+│  │ • numero: numero_facture                                    │  │
+│  │ • journal_id: "AC" ou "VE"                                  │  │
+│  │ • facture_id: ID de la facture                              │  │
+│  │ • tiers_id: ID du tiers                                      │  │
+│  │ • type_ecriture: 'facture'                                  │  │
+│  │ • montant_lettre: 0                                          │  │
+│  │ • montant_non_lettre: calculé                               │  │
+│  │ • statut_lettrage: 'non_lettre'                              │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+│                              │                                       │
+│                              │ contient                              │
+│                              ▼                                       │
+│  ┌──────────────────────────────────────────────────────────────┐  │
+│  │         LIGNES D'ÉCRITURE COMPTABLE                          │  │
+│  │  ┌────────────────────────────────────────────────────────┐  │  │
+│  │  │ Ligne 1: Tiers (Débit ou Crédit selon type)            │  │  │
+│  │  │ Ligne 2-N: Charges/Ventes (Débit ou Crédit)           │  │  │
+│  │  │ Ligne Taxes: Taxes (Débit ou Crédit)                  │  │  │
+│  │  └────────────────────────────────────────────────────────┘  │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
 ### **Lignes d'Écriture**
+
+### **Schéma Visuel - Structure d'une Écriture Comptable**
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    ÉCRITURE COMPTABLE                               │
+│  Identifiant: EC-2024-000001                                        │
+│  Journal: AC (Achats) / VE (Ventes)                                 │
+│  Date: 2024-12-19                                                   │
+│  Statut: validée                                                    │
+└─────────────────────────────────────────────────────────────────────┘
+                              │
+                              │
+        ┌─────────────────────┴─────────────────────┐
+        │                                             │
+        ▼                                             ▼
+┌───────────────────────┐              ┌───────────────────────┐
+│   LIGNES DÉBIT        │              │   LIGNES CRÉDIT       │
+│   (Actif / Charges)   │              │   (Passif / Produits) │
+└───────────────────────┘              └───────────────────────┘
+        │                                             │
+        │                                             │
+        ├─> Ligne 1: Charges HT                       ├─> Ligne 1: Tiers
+        ├─> Ligne 2: Charges HT                       │   (Fournisseur/Crédit
+        ├─> ...                                        │    ou Client/Débit)
+        └─> Ligne N: Taxes                            │
+            (TVA, CA, etc.)                           │
+                                                       │
+                                                       ├─> Ligne 2: Ventes HT
+                                                       ├─> Ligne 3: Ventes HT
+                                                       ├─> ...
+                                                       └─> Ligne N: Taxes
+                                                           (TVA, CA, etc.)
+                              │
+                              ▼
+                    ┌──────────────────┐
+                    │  ÉQUILIBRE        │
+                    │  Débit = Crédit   │
+                    └──────────────────┘
+```
 
 ## 📊 FACTURES FOURNISSEURS (Achats)
 
@@ -218,6 +355,70 @@ Taxe ID: taxe.id
 ---
 
 ## 🔍 Hiérarchie de Résolution des Comptes
+
+### **Schéma Visuel - Hiérarchie de Résolution**
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│              HIÉRARCHIE DE RÉSOLUTION DES COMPTES                   │
+└─────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  COMPTE FOURNISSEUR / CLIENT                                       │
+└─────────────────────────────────────────────────────────────────────┘
+         │
+         ├─> 1️⃣ tiers.compte_fournisseur_id
+         │   └─> ✅ Utilisé si défini
+         │
+         ├─> 2️⃣ entreprise.compte_fournisseur_par_defaut_id
+         │   └─> ✅ Utilisé si tiers n'a pas de compte
+         │
+         └─> 3️⃣ ❌ ERREUR si aucun compte trouvé
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  COMPTE CHARGE / VENTE (par prestation)                            │
+└─────────────────────────────────────────────────────────────────────┘
+         │
+         ├─> 1️⃣ categorie_prestation.compte_plan_comptable_achat_id
+         │   │   (ou compte_plan_comptable_vente_id pour ventes)
+         │   └─> ✅ Utilisé si défini
+         │
+         ├─> 2️⃣ entreprise.compte_achat_par_defaut_id
+         │   │   (ou compte_vente_par_defaut_id pour ventes)
+         │   └─> ✅ Utilisé si catégorie n'a pas de compte
+         │
+         └─> 3️⃣ ❌ ERREUR si aucun compte trouvé
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  COMPTE TAXES                                                       │
+└─────────────────────────────────────────────────────────────────────┘
+         │
+         ├─> ACHAT (toutes taxes récupérables)
+         │   │
+         │   ├─> 1️⃣ taxe.compte_deduction_id
+         │   │   └─> ✅ Utilisé si défini
+         │   │
+         │   ├─> 2️⃣ taxe_parente.compte_deduction_id (si taxe enfant)
+         │   │   └─> ✅ Utilisé si taxe enfant sans compte
+         │   │
+         │   ├─> 3️⃣ entreprise.compte_tva_deductible_par_defaut_id
+         │   │   └─> ✅ Utilisé si TVA et pas de compte sur taxe
+         │   │
+         │   └─> 4️⃣ ❌ ERREUR si aucun compte trouvé
+         │
+         └─> VENTE (toutes taxes)
+             │
+             ├─> 1️⃣ taxe.compte_collecte_id
+             │   └─> ✅ Utilisé si défini
+             │
+             ├─> 2️⃣ taxe_parente.compte_collecte_id (si taxe enfant)
+             │   └─> ✅ Utilisé si taxe enfant sans compte
+             │
+             ├─> 3️⃣ entreprise.compte_tva_collectee_par_defaut_id
+             │   └─> ✅ Utilisé si TVA et pas de compte sur taxe
+             │
+             └─> 4️⃣ ⚠️ IGNORÉE si aucun compte trouvé (non-TVA)
+```
 
 ### **FACTURES FOURNISSEURS (Achats)**
 
@@ -620,46 +821,184 @@ TOTAL CRÉDIT: 13 200,00€
 ### **Écriture Générée**
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│ ÉCRITURE COMPTABLE                                       │
-│ Identifiant: EC-2024-000002                              │
-│ Journal: VE (Ventes)                                     │
-│ Date: 2024-12-18                                         │
-│ Pièce: FACT-CL-2024-001                                  │
-│ Libellé: Facture ACME Corp - FACT-CL-2024-001            │
-│ Statut: validée                                           │
-└─────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                    ÉCRITURE COMPTABLE                               │
+│  Identifiant: EC-2024-000002                                        │
+│  Journal: VE (Ventes)                                               │
+│  Date: 2024-12-18                                                   │
+│  Pièce: FACT-CL-2024-001                                             │
+│  Libellé: Facture ACME Corp - FACT-CL-2024-001                       │
+│  Statut: validée                                                    │
+└─────────────────────────────────────────────────────────────────────┘
 
-LIGNE 1 - DÉBIT:
-├─> Compte ID: 411200
-├─> Numéro Compte: "411200" (Clients - ACME Corp)
-├─> Débit: 60 000,00€ (50 000€ HT + 10 000€ TVA, calculé)
-└─> Libellé: ACME Corp - Facture FACT-CL-2024-001
+┌─────────────────────────────────────────────────────────────────────┐
+│                         LIGNES D'ÉCRITURE                            │
+└─────────────────────────────────────────────────────────────────────┘
 
-LIGNE 2 - CRÉDIT:
-├─> Compte ID: 706500
-├─> Numéro Compte: "706500" (Services Conseil)
-├─> Crédit: 50 000,00€ (30 000€ Consultation + 20 000€ Formation, groupés)
-└─> Libellé: Ventes
+┌─────────────────────────────────────────────────────────────────────┐
+│  LIGNE 1 - DÉBIT (Client)                                           │
+├─────────────────────────────────────────────────────────────────────┤
+│  Compte ID: 411200                                                  │
+│  Numéro Compte: "411200" (Clients - ACME Corp)                      │
+│  Débit: 60 000,00€ (50 000€ HT + 10 000€ TVA, calculé)              │
+│  Crédit: 0,00€                                                      │
+│  Libellé: ACME Corp - Facture FACT-CL-2024-001                      │
+└─────────────────────────────────────────────────────────────────────┘
 
-LIGNE 3 - CRÉDIT:
-├─> Compte ID: 44571
-├─> Numéro Compte: "44571" (TVA collectée)
-├─> Crédit: 10 000,00€ (6 000€ + 4 000€, groupés)
-├─> Taxe: TVA Normale 20%
-└─> Libellé: TVA (TVA-20)
+┌─────────────────────────────────────────────────────────────────────┐
+│  LIGNE 2 - CRÉDIT (Ventes - Compte 706500)                          │
+├─────────────────────────────────────────────────────────────────────┤
+│  Compte ID: 706500                                                  │
+│  Numéro Compte: "706500" (Services Conseil)                         │
+│  Débit: 0,00€                                                       │
+│  Crédit: 50 000,00€ (30 000€ Consultation + 20 000€ Formation,     │
+│                      groupés)                                       │
+│  Libellé: Ventes                                                    │
+└─────────────────────────────────────────────────────────────────────┘
 
-───────────────────────────────────────────────────────────
-TOTAL DÉBIT:  60 000,00€
-TOTAL CRÉDIT: 60 000,00€
-ÉCART: 0,00€ ✅ ÉQUILIBRÉE
+┌─────────────────────────────────────────────────────────────────────┐
+│  LIGNE 3 - CRÉDIT (Taxes - TVA)                                     │
+├─────────────────────────────────────────────────────────────────────┤
+│  Compte ID: 44571                                                   │
+│  Numéro Compte: "44571" (TVA collectée)                              │
+│  Débit: 0,00€                                                       │
+│  Crédit: 10 000,00€ (6 000€ + 4 000€, groupés)                      │
+│  Taxe ID: [ID de la taxe TVA-20]                                    │
+│  Libellé: TVA (TVA-20)                                              │
+└─────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                            TOTAUX                                   │
+├─────────────────────────────────────────────────────────────────────┤
+│  TOTAL DÉBIT:  60 000,00€                                           │
+│  TOTAL CRÉDIT: 60 000,00€                                           │
+│  ÉCART: 0,00€                                                       │
+│  ✅ ÉQUILIBRÉE                                                      │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## 🔄 Workflow Complet
 
-### **Étape par Étape**
+### **Schéma Visuel du Workflow**
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         WORKFLOW DE VALIDATION                          │
+└─────────────────────────────────────────────────────────────────────────┘
+
+    [UTILISATEUR]
+         │
+         │ POST /comptabilite/factures/{id}/validate-interne
+         ▼
+    ┌─────────────────────────────────────┐
+    │  FactureEtatService::validateInterne() │
+    │  ┌─────────────────────────────────┐  │
+    │  │ 1. Charger relations             │  │
+    │  │    - tiers                       │  │
+    │  │    - facture_prestations         │  │
+    │  │    - taxes                       │  │
+    │  └─────────────────────────────────┘  │
+    │  ┌─────────────────────────────────┐  │
+    │  │ 2. Vérifications                │  │
+    │  │    ✓ Document en brouillon      │  │
+    │  │    ✓ Tiers existe               │  │
+    │  │    ✓ Prestations présentes      │  │
+    │  └─────────────────────────────────┘  │
+    │  ┌─────────────────────────────────┐  │
+    │  │ 3. Mise à jour état             │  │
+    │  │    etat_validation_interne =    │  │
+    │  │    'valide_par_hierarchie'      │  │
+    │  └─────────────────────────────────┘  │
+    └─────────────────┬─────────────────────┘
+                      │
+                      │ Si facture (fournisseur ou client)
+                      ▼
+    ┌─────────────────────────────────────────────────────┐
+    │  FactureEcritureComptableService::                  │
+    │  genererEcritureComptable()                         │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 1: Vérifications                        │ │
+    │  │  ✓ Type = 'facture'                            │ │
+    │  │  ✓ Tiers existe (FOURNISSEUR ou CLIENT)      │ │
+    │  │  ✓ Date facture présente                      │ │
+    │  │  ✓ Numéro facture présent                      │ │
+    │  └───────────────────────────────────────────────┘ │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 2: Détection du type                    │ │
+    │  │  Si tiers.type = 'FOURNISSEUR' → ACHAT       │ │
+    │  │  Si tiers.type = 'CLIENT' → VENTE            │ │
+    │  └───────────────────────────────────────────────┘ │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 3: Récupération contexte               │ │
+    │  │  • Entreprise (tiers → entreprise active)    │ │
+    │  │  • Journal ("AC" pour achat, "VE" pour vente) │ │
+    │  │  • Exercice (selon date facture)              │ │
+    │  └───────────────────────────────────────────────┘ │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 4: Résolution des comptes               │ │
+    │  │  ┌─────────────────────────────────────────┐  │ │
+    │  │  │ ACHAT                                   │  │ │
+    │  │  │ • Compte fournisseur                    │  │ │
+    │  │  │ • Comptes charges (par catégorie)       │  │ │
+    │  │  │ • Comptes taxes (compte_deduction_id)    │  │ │
+    │  │  └─────────────────────────────────────────┘  │ │
+    │  │  ┌─────────────────────────────────────────┐  │ │
+    │  │  │ VENTE                                    │  │ │
+    │  │  │ • Compte client                         │  │ │
+    │  │  │ • Comptes ventes (par catégorie)        │  │ │
+    │  │  │ • Comptes taxes (compte_collecte_id)    │  │ │
+    │  │  └─────────────────────────────────────────┘  │ │
+    │  └───────────────────────────────────────────────┘ │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 5: Création écriture comptable         │ │
+    │  │  • Génération identifiant unique             │ │
+    │  │  • Initialisation champs lettrage            │ │
+    │  │  • Statut = 'validee'                        │ │
+    │  └───────────────────────────────────────────────┘ │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 6: Création lignes d'écriture           │ │
+    │  │  ┌─────────────────────────────────────────┐  │ │
+    │  │  │ ACHAT                                   │  │ │
+    │  │  │ Ligne 1: CRÉDIT Fournisseur (TTC)       │  │ │
+    │  │  │ Lignes 2-N: DÉBIT Charges (HT)          │  │ │
+    │  │  │ Lignes Taxes: DÉBIT Taxes              │  │ │
+    │  │  └─────────────────────────────────────────┘  │ │
+    │  │  ┌─────────────────────────────────────────┐  │ │
+    │  │  │ VENTE                                    │  │ │
+    │  │  │ Ligne 1: DÉBIT Client (TTC)            │  │ │
+    │  │  │ Lignes 2-N: CRÉDIT Ventes (HT)         │  │ │
+    │  │  │ Lignes Taxes: CRÉDIT Taxes             │  │ │
+    │  │  └─────────────────────────────────────────┘  │ │
+    │  └───────────────────────────────────────────────┘ │
+    │  ┌───────────────────────────────────────────────┐ │
+    │  │ PHASE 7: Vérification équilibre              │ │
+    │  │  ✓ Total Débit = Total Crédit                │ │
+    │  │  ✓ Écart < 0.01€                             │ │
+    │  └───────────────────────────────────────────────┘ │
+    └─────────────────┬───────────────────────────────────┘
+                      │
+                      │ Transaction commitée
+                      ▼
+    ┌─────────────────────────────────────┐
+    │  Historique                         │
+    │  • action: 'validation_interne'      │
+    │  • ecriture_comptable_id            │
+    │  • ecriture_identifiant             │
+    └─────────────────────────────────────┘
+                      │
+                      ▼
+    ┌─────────────────────────────────────┐
+    │  RÉSULTAT                            │
+    │  ✓ Facture validée                  │
+    │  ✓ Écriture comptable créée         │
+    │  ✓ Toutes les lignes créées          │
+    │  ✓ Écriture équilibrée              │
+    └─────────────────────────────────────┘
+```
+
+### **Étape par Étape (Détaillé)**
 
 ```
 1. UTILISATEUR VALIDE LA FACTURE
@@ -677,7 +1016,7 @@ TOTAL CRÉDIT: 60 000,00€
    ├─> Détecte le type (Achat si tiers FOURNISSEUR, Vente si tiers CLIENT)
    ├─> Récupère: Entreprise, Journal ("AC" ou "VE"), Exercice ✅
    ├─> Résout les comptes selon le type:
-   │   ├─> **Achat** : Compte fournisseur, Comptes charge, Comptes taxes (déduction/collecte)
+   │   ├─> **Achat** : Compte fournisseur, Comptes charge, Comptes taxes (déduction)
    │   └─> **Vente** : Compte client, Comptes vente, Comptes taxes (collecte)
    ├─> Vérifie équilibre (Débit = Crédit) ✅
    ├─> Crée l'écriture comptable
