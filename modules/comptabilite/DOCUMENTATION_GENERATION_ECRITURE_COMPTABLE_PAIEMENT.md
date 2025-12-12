@@ -139,7 +139,7 @@ public function genererEcritureComptable(Paiement $paiement): EcritureComptable
 │                                                                     │
 │  ┌──────────────────────┐              ┌──────────────────────┐   │
 │  │      DÉBIT           │              │      CRÉDIT          │   │
-│  │  (Actif augmente)    │              │  (Passif diminue)    │   │
+│  │  (Actif augmente)    │              │  (Actif diminue)      │   │
 │  └──────────────────────┘              └──────────────────────┘   │
 │           │                                    │                    │
 │           ├─> Trésorerie                       ├─> Client          │
@@ -147,7 +147,7 @@ public function genererEcritureComptable(Paiement $paiement): EcritureComptable
 │           │   (Compte 512xxx, 531xxx)         │                    │
 │                                                                     │
 │  Logique :                                                          │
-│  • Client en CRÉDIT = Diminution de la créance (passif diminue)   │
+│  • Client en CRÉDIT = Diminution de la créance (actif diminue)   │
 │  • Trésorerie en DÉBIT = Augmentation de la trésorerie (actif)    │
 │                                                                     │
 └─────────────────────────────────────────────────────────────────────┘
@@ -242,6 +242,25 @@ Journal : CA (Caisse)
 1. `moyen_paiement->journal_id` (depuis le moyen de paiement)
 2. ❌ **Exception** si le journal n'est pas défini ou n'est pas actif
 
+### **Tableau Récapitulatif - Comptes Utilisés**
+
+| Type Paiement | Compte Tiers | Sens | Compte Trésorerie | Sens | Résultat |
+|---------------|--------------|------|-------------------|------|----------|
+| **Client (entrant)** | 411 Client | CRÉDIT | 521 Banque / 571 Caisse | DÉBIT | Trésorerie ↑, Créance ↓ |
+| **Fournisseur (sortant)** | 401 Fournisseur | DÉBIT | 521 Banque / 571 Caisse | CRÉDIT | Trésorerie ↓, Dette ↓ |
+
+**Mnémotechnique :**
+
+```
+Paiement ENTRANT (je reçois) :
+→ Ma trésorerie AUGMENTE (DÉBIT)
+→ Ma créance DIMINUE (CRÉDIT)
+
+Paiement SORTANT (je paie) :
+→ Ma trésorerie DIMINUE (CRÉDIT)
+→ Ma dette DIMINUE (DÉBIT)
+```
+
 ---
 
 ## ⚙️ Processus de Génération
@@ -314,10 +333,108 @@ Lors de la création de l'écriture comptable pour un paiement, les champs de le
 | `date_lettrage` | `null` | Pas de date de lettrage au départ |
 
 **Calcul de `montant_non_lettre` :**
-- **Paiements clients (entrants)** : `montant_non_lettre = total_credit` (client en crédit)
-- **Paiements fournisseurs (sortants)** : `montant_non_lettre = total_debit` (fournisseur en débit)
+- **Paiements clients (entrants)** : `montant_non_lettre = total_credit` (montant de la ligne client en crédit)
+- **Paiements fournisseurs (sortants)** : `montant_non_lettre = total_debit` (montant de la ligne fournisseur en débit)
+
+**Note :** Le `total_credit` et le `total_debit` sont égaux (écriture équilibrée), donc techniquement les deux formules donnent le même résultat. Cependant, pour la clarté et la cohérence avec le lettrage, on utilise :
+- Pour les paiements clients : le montant de la ligne client (qui est en crédit)
+- Pour les paiements fournisseurs : le montant de la ligne fournisseur (qui est en débit)
 
 Ces valeurs seront mises à jour lors du processus de lettrage comptable.
+
+---
+
+## 📊 Exemples Concrets
+
+### **Exemple 1 : Paiement Client par Virement Bancaire**
+
+**Contexte :**
+- Client : ENTREPRISE ABC
+- Montant : 1 189 000 FCFA
+- Moyen de paiement : Virement bancaire
+- Date : 20/12/2025
+- Référence : VIR-2025-001
+
+**Écriture générée :**
+
+| # | Compte | Libellé | Débit | Crédit |
+|---|--------|---------|-------|--------|
+| 1 | 521-BQ1 | Banque BGFI | 1 189 000 | |
+| 2 | 411-ABC | ENTREPRISE ABC | | 1 189 000 |
+| | | **TOTAUX** | **1 189 000** | **1 189 000** |
+
+**Journal :** BQ (Banque)  
+**Type d'écriture :** paiement  
+**Type de pièce :** paiement_client
+
+---
+
+### **Exemple 2 : Paiement Fournisseur par Chèque**
+
+**Contexte :**
+- Fournisseur : TECHNO SARL
+- Montant : 749 070 FCFA
+- Moyen de paiement : Chèque bancaire
+- Date : 22/12/2025
+- Référence : CHQ-123456
+
+**Écriture générée :**
+
+| # | Compte | Libellé | Débit | Crédit |
+|---|--------|---------|-------|--------|
+| 1 | 401-TECHNO | TECHNO SARL | 749 070 | |
+| 2 | 521-BQ1 | Banque BGFI | | 749 070 |
+| | | **TOTAUX** | **749 070** | **749 070** |
+
+**Journal :** BQ (Banque)  
+**Type d'écriture :** paiement  
+**Type de pièce :** paiement_fournisseur
+
+---
+
+### **Exemple 3 : Paiement Client en Espèces**
+
+**Contexte :**
+- Client : CLIENT RETAIL
+- Montant : 50 000 FCFA
+- Moyen de paiement : Espèces
+- Date : 23/12/2025
+- Référence : ESP-2025-045
+
+**Écriture générée :**
+
+| # | Compte | Libellé | Débit | Crédit |
+|---|--------|---------|-------|--------|
+| 1 | 571-CA1 | Caisse principale | 50 000 | |
+| 2 | 411-RETAIL | CLIENT RETAIL | | 50 000 |
+| | | **TOTAUX** | **50 000** | **50 000** |
+
+**Journal :** CA (Caisse)  
+**Type d'écriture :** paiement  
+**Type de pièce :** paiement_client
+
+---
+
+### **Exemple 4 : Paiement Fournisseur par Mobile Money**
+
+**Contexte :**
+- Fournisseur : SERVICES +
+- Montant : 250 000 FCFA
+- Moyen de paiement : Airtel Money
+- Date : 24/12/2025
+- Référence : AMO-2025-012
+
+**Écriture générée :**
+
+| # | Compte | Libellé | Débit | Crédit |
+|---|--------|---------|-------|--------|
+| 1 | 401-SERVICES | SERVICES + | 250 000 | |
+| 2 | 521-AIRTEL | Airtel Money | | 250 000 |
+| | | **TOTAUX** | **250 000** | **250 000** |
+
+**Journal :** BQ (Banque) ou MM (Mobile Money)  
+**Type d'écriture :** paiement  
+**Type de pièce :** paiement_fournisseur
 
 ---
 
@@ -392,6 +509,61 @@ try {
 - **Module CRM** : Utilise `Tiers` pour récupérer les comptes clients/fournisseurs
 - **Module Comptabilité** : Utilise `JournalComptable`, `PlanComptableInstance`, `ExerciceComptable`, `Entreprise`
 - **Module Référentiels** : Utilise `MoyenPaiement` pour déterminer le journal
+
+---
+
+## ❓ FAQ - Questions Fréquentes
+
+### **Q1 : Que se passe-t-il si le moyen de paiement n'a pas de journal associé ?**
+
+**R :** L'enregistrement du paiement **échouera** avec une erreur. Vous devez :
+1. Configurer un journal comptable sur le moyen de paiement
+2. S'assurer que le journal est actif
+3. S'assurer que le journal a un compte de trésorerie
+
+### **Q2 : Peut-on avoir plusieurs paiements pour une même facture ?**
+
+**R :** Oui, absolument. Chaque paiement génère une écriture séparée. Le lettrage permet ensuite de :
+- Lier tous les paiements à la facture
+- Suivre le solde restant à payer/encaisser
+- Gérer les paiements partiels
+
+### **Q3 : Quelle est la différence entre montant_lettre et montant_non_lettre ?**
+
+**R :** 
+- `montant_lettre` : Montant déjà rapproché avec des factures (via lettrage)
+- `montant_non_lettre` : Montant disponible pour lettrage futur
+- `montant_lettre + montant_non_lettre = montant total du paiement`
+
+### **Q4 : Que faire si l'écriture est déséquilibrée ?**
+
+**R :** C'est un bug. Vérifiez :
+1. Le montant du paiement est correct
+2. Les comptes sont bien configurés
+3. Les logs Laravel pour identifier l'erreur
+4. Contactez le support technique
+
+### **Q5 : Peut-on annuler un paiement après sa comptabilisation ?**
+
+**R :** Non, selon le principe d'intangibilité des écritures. Pour corriger :
+1. Créer une écriture d'extourne (inversion débit/crédit)
+2. Enregistrer un nouveau paiement correct
+
+### **Q6 : Quels journaux sont utilisés pour les paiements ?**
+
+**R :** Cela dépend du moyen de paiement :
+- **Virement/Chèque** → Journal BQ (Banque)
+- **Espèces** → Journal CA (Caisse)
+- **Carte bancaire** → Journal BQ (Banque)
+- **Mobile Money** → Journal BQ ou MM (selon configuration)
+
+### **Q7 : Le paiement est enregistré même si l'écriture échoue ?**
+
+**R :** Oui, selon votre code (ligne 376-383), l'erreur est loggée mais n'empêche pas l'enregistrement du paiement. C'est une bonne pratique pour ne pas bloquer le processus métier.
+
+### **Q8 : Comment lettrer un paiement avec une facture ?**
+
+**R :** Le lettrage se fait via le module de lettrage comptable. Consultez la [Documentation Lettrage Comptable](./DOCUMENTATION_LETTRAGE_COMPTABLE.md).
 
 ---
 

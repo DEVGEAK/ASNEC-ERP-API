@@ -19,13 +19,13 @@ use Illuminate\Support\Facades\Log;
  * comptables selon la hiérarchie et crée toutes les lignes d'écriture nécessaires :
  * 
  * **Pour les PAIEMENTS CLIENTS (entrants)** :
- * - Client en CRÉDIT (diminution de la créance)
- * - Trésorerie (banque, caisse) en DÉBIT
+ * - Client en CRÉDIT (diminution de la créance - actif diminue)
+ * - Trésorerie (banque, caisse) en DÉBIT (augmentation de la trésorerie - actif augmente)
  * - Journal selon le moyen de paiement (BQ, CA, etc.)
  * 
  * **Pour les PAIEMENTS FOURNISSEURS (sortants)** :
- * - Fournisseur en DÉBIT (diminution de la dette)
- * - Trésorerie (banque, caisse) en CRÉDIT
+ * - Fournisseur en DÉBIT (diminution de la dette - passif diminue)
+ * - Trésorerie (banque, caisse) en CRÉDIT (diminution de la trésorerie - actif diminue)
  * - Journal selon le moyen de paiement
  * 
  * @see DOCUMENTATION_LETTRAGE_COMPTABLE.md pour la documentation complète
@@ -41,12 +41,12 @@ class PaiementEcritureComptableService
      * (selon le moyen de paiement) avec toutes ses lignes selon la logique :
      * 
      * **Paiements Clients (entrants)** :
-     * - Ligne crédit : Compte client (montant du paiement)
-     * - Ligne débit : Compte de trésorerie (banque, caisse, etc.)
+     * - Ligne crédit : Compte client (montant du paiement) - diminution de la créance (actif diminue)
+     * - Ligne débit : Compte de trésorerie (banque, caisse, etc.) - augmentation de la trésorerie (actif augmente)
      * 
      * **Paiements Fournisseurs (sortants)** :
-     * - Ligne débit : Compte fournisseur (montant du paiement)
-     * - Ligne crédit : Compte de trésorerie (banque, caisse, etc.)
+     * - Ligne débit : Compte fournisseur (montant du paiement) - diminution de la dette (passif diminue)
+     * - Ligne crédit : Compte de trésorerie (banque, caisse, etc.) - diminution de la trésorerie (actif diminue)
      * 
      * La méthode vérifie :
      * - Que le paiement peut être comptabilisé (type, tiers, dates, montant)
@@ -485,8 +485,8 @@ class PaiementEcritureComptableService
         $libelleTresorerie = 'Paiement ' . ($paiement->moyenPaiement->name ?? '') . ' - ' . ($paiement->ref ?? 'N°' . $paiement->id);
         
         if ($paiement->type === 'entrant') {
-            // PAIEMENT CLIENT (entrant) : Client en CRÉDIT, Trésorerie en DÉBIT
-            // Ligne 1: Compte client en CRÉDIT
+            // PAIEMENT CLIENT (entrant) : Client en CRÉDIT (actif diminue), Trésorerie en DÉBIT (actif augmente)
+            // Ligne 1: Compte client en CRÉDIT (diminution de la créance - actif)
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
                 'compte_id' => $compteTiersId,
@@ -500,7 +500,7 @@ class PaiementEcritureComptableService
                 'created_by' => auth()->id(),
             ]);
             
-            // Ligne 2: Compte de trésorerie en DÉBIT
+            // Ligne 2: Compte de trésorerie en DÉBIT (augmentation de la trésorerie - actif)
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
                 'compte_id' => $compteTresorerieId,
@@ -514,8 +514,8 @@ class PaiementEcritureComptableService
                 'created_by' => auth()->id(),
             ]);
         } else {
-            // PAIEMENT FOURNISSEUR (sortant) : Fournisseur en DÉBIT, Trésorerie en CRÉDIT
-            // Ligne 1: Compte fournisseur en DÉBIT
+            // PAIEMENT FOURNISSEUR (sortant) : Fournisseur en DÉBIT (passif diminue), Trésorerie en CRÉDIT (actif diminue)
+            // Ligne 1: Compte fournisseur en DÉBIT (diminution de la dette - passif)
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
                 'compte_id' => $compteTiersId,
@@ -529,7 +529,7 @@ class PaiementEcritureComptableService
                 'created_by' => auth()->id(),
             ]);
             
-            // Ligne 2: Compte de trésorerie en CRÉDIT
+            // Ligne 2: Compte de trésorerie en CRÉDIT (diminution de la trésorerie - actif)
             LigneEcritureComptable::create([
                 'ecriture_comptable_id' => $ecriture->id,
                 'compte_id' => $compteTresorerieId,
@@ -592,12 +592,24 @@ class PaiementEcritureComptableService
     }
     
     /**
-     * Calculer le montant non lettré
+     * Calculer le montant non lettré pour l'écriture
      * 
-     * Pour les paiements clients (entrants) : montant_non_lettre = total_credit (client en crédit)
-     * Pour les paiements fournisseurs (sortants) : montant_non_lettre = total_debit (fournisseur en débit)
+     * Le montant_non_lettre représente le montant disponible pour lettrage futur.
+     * Il correspond au montant de la ligne tiers (client ou fournisseur) qui sera lettré
+     * avec les écritures de factures correspondantes.
      * 
-     * @param EcritureComptable $ecriture L'écriture
+     * Pour les paiements clients (entrants) : 
+     * - montant_non_lettre = total_credit (montant de la ligne client en crédit)
+     * - Le client est un actif, donc en crédit lors du paiement (diminution de la créance)
+     * 
+     * Pour les paiements fournisseurs (sortants) : 
+     * - montant_non_lettre = total_debit (montant de la ligne fournisseur en débit)
+     * - Le fournisseur est un passif, donc en débit lors du paiement (diminution de la dette)
+     * 
+     * Note : Le total_credit et total_debit sont égaux (écriture équilibrée), mais on utilise
+     * la ligne spécifique (client ou fournisseur) pour la cohérence avec le lettrage.
+     * 
+     * @param EcritureComptable $ecriture L'écriture comptable
      * @param Paiement $paiement Le paiement
      * @return void
      */
@@ -607,10 +619,12 @@ class PaiementEcritureComptableService
         $ecriture->refresh();
         
         if ($paiement->type === 'entrant') {
-            // Paiement client : montant_non_lettre = total_credit (client en crédit)
+            // Paiement client : montant_non_lettre = total_credit (montant de la ligne client en crédit)
+            // Le client est un actif, donc en crédit lors du paiement (diminution de la créance)
             $ecriture->montant_non_lettre = $ecriture->total_credit;
         } else {
-            // Paiement fournisseur : montant_non_lettre = total_debit (fournisseur en débit)
+            // Paiement fournisseur : montant_non_lettre = total_debit (montant de la ligne fournisseur en débit)
+            // Le fournisseur est un passif, donc en débit lors du paiement (diminution de la dette)
             $ecriture->montant_non_lettre = $ecriture->total_debit;
         }
         
