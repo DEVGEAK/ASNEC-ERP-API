@@ -2,7 +2,7 @@
 
 namespace Asnec\Referentiels\Database\Seeders;
 
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Comptabilite\App\Models\Article;
 use Asnec\Referentiels\App\Models\Service;
 use Asnec\Referentiels\App\Models\CategoryBienService;
 use Asnec\Referentiels\App\Models\Prestation;

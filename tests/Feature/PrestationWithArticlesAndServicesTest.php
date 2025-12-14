@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use Tests\TestCase;
 use Asnec\Referentiels\App\Models\Prestation;
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Comptabilite\App\Models\Article;
 use Asnec\Referentiels\App\Models\Service;
 use Asnec\Referentiels\App\Models\CategoryBienService;
 use Asnec\Referentiels\App\Models\CategoriePrestation;

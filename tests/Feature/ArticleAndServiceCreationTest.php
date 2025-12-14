@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use Asnec\Referentiels\App\Services\ArticleService;
+use Asnec\Comptabilite\App\Services\ArticleService;
 use Asnec\Referentiels\App\Services\ServiceService;
 use Asnec\Referentiels\App\Models\CategoryBienService;
 use Asnec\Referentiels\App\Models\CategoriePrestation;

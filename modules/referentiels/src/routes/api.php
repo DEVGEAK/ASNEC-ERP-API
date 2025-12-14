@@ -43,7 +43,6 @@ use Asnec\Referentiels\App\Http\Controllers\MotifReferenceController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryArticleController;
 use Asnec\Referentiels\App\Http\Controllers\CategoryBienServiceController;
 use Asnec\Referentiels\App\Http\Controllers\ServiceController;
-use Asnec\Referentiels\App\Http\Controllers\ArticleController;
 // use Asnec\Referentiels\App\Http\Controllers\ObjetRelanceController; // Déplacé vers module CRM
 use Asnec\Referentiels\App\Http\Controllers\TypePrelevementController;
 use Asnec\Referentiels\App\Http\Controllers\ContenantController;
@@ -560,23 +559,8 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
             Route::delete('/{id}', [ServiceController::class, 'destroy']);
         });
 
-        // Routes pour les articles
-        Route::prefix('articles')->group(function () {
-            Route::get('/', [ArticleController::class, 'index']);
-            Route::post('/', [ArticleController::class, 'store']);
-            
-            // Routes spécifiques aux articles (AVANT les routes avec {id})
-            Route::get('/actifs', [ArticleController::class, 'getActiveArticles']);
-            Route::get('/category/{categoryId}', [ArticleController::class, 'getByCategory']);
-            Route::get('/type-usage/{typeUsage}', [ArticleController::class, 'getByTypeUsage']);
-            
-            // Routes avec {id} en dernier
-            Route::get('/{id}', [ArticleController::class, 'show']);
-            Route::put('/{id}', [ArticleController::class, 'update']);
-            Route::patch('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']);
-            Route::post('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']); // Support POST aussi pour compatibilité
-            Route::delete('/{id}', [ArticleController::class, 'destroy']);
-        });
+        // Routes pour les articles - DÉPLACÉES VERS MODULE COMPTABILITE
+        // Utiliser les routes du module Comptabilité : /api/v1/comptabilite/referentiels/articles
 
         // Routes pour les tiers - DÉPLACÉES VERS MODULE CRM
         // Utiliser les routes du module CRM : /api/v1/crm/tiers

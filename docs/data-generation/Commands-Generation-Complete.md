@@ -346,7 +346,7 @@ echo 'Patients: ' . \Asnec\Raa\App\Models\Patient::count() . PHP_EOL;
 echo 'Réceptions: ' . \Asnec\Raa\App\Models\Reception::count() . PHP_EOL;
 echo 'Rendez-vous: ' . \Asnec\Raa\App\Models\RendezVous::count() . PHP_EOL;
 echo 'Prestations: ' . \Asnec\Referentiels\App\Models\Prestation::count() . PHP_EOL;
-echo 'Articles: ' . \Asnec\Referentiels\App\Models\Article::count() . PHP_EOL;
+echo 'Articles: ' . \Asnec\Comptabilite\App\Models\Article::count() . PHP_EOL;
 echo 'Services: ' . \Asnec\Referentiels\App\Models\Service::count() . PHP_EOL;
 echo 'Versions tarification: ' . \Asnec\Referentiels\App\Models\VersionTarification::count() . PHP_EOL;
 echo 'Tarifications: ' . \Asnec\Referentiels\App\Models\Tarification::count() . PHP_EOL;

@@ -36,6 +36,8 @@ use Asnec\Comptabilite\App\Http\Controllers\ModeleFactureController;
 use Asnec\Comptabilite\App\Http\Controllers\ModesReglementController;
 use Asnec\Comptabilite\App\Http\Controllers\ConditionsReglementController;
 use Asnec\Comptabilite\App\Http\Controllers\MoyenPaiementController;
+use Asnec\Comptabilite\App\Http\Controllers\PaiementController;
+use Asnec\Comptabilite\App\Http\Controllers\ArticleController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -527,6 +529,33 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::get('/status/{status}', [MoyenPaiementController::class, 'getByStatus']);
             Route::get('/stats/{id}', [MoyenPaiementController::class, 'getStats']);
             Route::post('/search', [MoyenPaiementController::class, 'search']);
+        });
+
+        // Routes pour les paiements
+        Route::prefix('paiements')->group(function () {
+            // Route pour récupérer les paiements avec filtres et pagination
+            Route::get('/', [PaiementController::class, 'get']);
+            
+            // Route pour récupérer un paiement spécifique
+            Route::get('/{id}', [PaiementController::class, 'show']);
+        });
+
+        // Routes pour les articles (référentiels)
+        Route::prefix('referentiels/articles')->group(function () {
+            Route::get('/', [ArticleController::class, 'index']);
+            Route::post('/', [ArticleController::class, 'store']);
+            
+            // Routes spécifiques aux articles (AVANT les routes avec {id})
+            Route::get('/actifs', [ArticleController::class, 'getActiveArticles']);
+            Route::get('/category/{categoryId}', [ArticleController::class, 'getByCategory']);
+            Route::get('/type-usage/{typeUsage}', [ArticleController::class, 'getByTypeUsage']);
+            
+            // Routes avec {id} en dernier
+            Route::get('/{id}', [ArticleController::class, 'show']);
+            Route::put('/{id}', [ArticleController::class, 'update']);
+            Route::patch('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']);
+            Route::post('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']); // Support POST aussi pour compatibilité
+            Route::delete('/{id}', [ArticleController::class, 'destroy']);
         });
     });
 });

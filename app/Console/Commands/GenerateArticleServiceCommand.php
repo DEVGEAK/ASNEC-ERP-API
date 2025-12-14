@@ -50,7 +50,7 @@ class GenerateArticleServiceCommand extends Command
         }
 
         // Vérifier si des données existent déjà
-        $existingArticles = \Asnec\Referentiels\App\Models\Article::count();
+        $existingArticles = \Asnec\Comptabilite\App\Models\Article::count();
         $existingServices = \Asnec\Referentiels\App\Models\Service::count();
         $totalExisting = $existingArticles + $existingServices;
 

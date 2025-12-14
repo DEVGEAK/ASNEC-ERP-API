@@ -125,14 +125,26 @@ class FactureController extends ApiResponse
     {
         try {
             $facture = $this->factureService->get($id);
+            
+            // S'assurer que les écritures comptables sont bien chargées (les deux relations)
+            $facture->loadMissing([
+                'ecrituresComptables.lignes.compte', 
+                'ecrituresComptables.journal',
+                'ecritureComptable.lignes.compte',
+                'ecritureComptable.journal'
+            ]);
+            
             // Debug: vérifier que les relations sont bien chargées
             \Log::info('Facture chargée', [
                 'id' => $facture->id,
                 'has_condition_reglement' => $facture->relationLoaded('conditionReglement'),
                 'has_moyen_paiement' => $facture->relationLoaded('moyenPaiement'),
+                'has_ecritures_comptables' => $facture->relationLoaded('ecrituresComptables'),
+                'ecritures_count' => $facture->ecrituresComptables ? $facture->ecrituresComptables->count() : 0,
                 'condition_reglement_id' => $facture->condition_reglement_id,
                 'moyen_paiement_id' => $facture->moyen_paiement_id,
             ]);
+            
             return $this->sendSuccessResponse("Détail du document", $facture);
         } catch (\Exception $e) {
             return $this->sendExceptionResponse($e);

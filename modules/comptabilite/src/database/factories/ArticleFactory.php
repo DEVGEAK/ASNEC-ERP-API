@@ -1,9 +1,9 @@
 <?php
 
-namespace Asnec\Referentiels\database\factories;
+namespace Asnec\Comptabilite\database\factories;
 
-use Asnec\Referentiels\App\Models\Article;
-use Asnec\Referentiels\App\Models\CategoryBienService;
+use Asnec\Comptabilite\App\Models\Article;
+use Asnec\Referentiels\App\Models\CategoriePrestation;
 use Asnec\Referentiels\App\Models\Prestation;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,13 +22,13 @@ class ArticleFactory extends Factory
             'marque' => $this->faker->optional(0.8)->company(),
             'conditionnement' => $this->faker->numberBetween(1, 100),
             'description' => $this->faker->optional(0.8)->sentence(6),
+            'categorie_prestation_id' => CategoriePrestation::where('type', 'ARTICLE')->inRandomOrder()->first()?->id ?? CategoriePrestation::inRandomOrder()->first()?->id,
             'prestation_id' => null, // Sera assigné lors de la création
-            'categories_bien_service_id' => CategoryBienService::where('type', 'BIEN')->inRandomOrder()->first()?->id,
             'destine_vente' => $this->faker->boolean(80),
             'perissable' => $this->faker->boolean(30),
             'acompte_autorise' => $this->faker->boolean(70),
             'stock_minimum' => $this->faker->numberBetween(5, 50),
-            'unite_mesure' => $this->faker->randomElement(['Unité', 'Boîte', 'Flacon', 'Tube', 'Sachet', 'Comprimé']),
+            'unite_mesure' => $this->faker->randomElement(['PCS', 'KG', 'L', 'M', 'M2', 'M3', 'BOITE', 'FLACON', 'TUBE', 'SACHET']),
             'is_active' => $this->faker->boolean(85),
             'created_by' => User::inRandomOrder()->first()?->id,
             'updated_by' => null,
@@ -149,7 +149,7 @@ class ArticleFactory extends Factory
                 'Aspirine 500mg',
                 'Doliprane 1000mg'
             ]) . ' ' . $this->faker->randomNumber(3),
-            'unite_mesure' => $this->faker->randomElement(['Comprimé', 'Gélule', 'Sachet', 'Flacon']),
+            'unite_mesure' => $this->faker->randomElement(['PCS', 'FLACON', 'SACHET', 'TUBE']),
             'perissable' => $this->faker->boolean(60),
         ]);
     }
@@ -167,7 +167,7 @@ class ArticleFactory extends Factory
                 'Oxymètre de pouls',
                 'Seringue jetable'
             ]) . ' ' . $this->faker->randomNumber(3),
-            'unite_mesure' => 'Unité',
+            'unite_mesure' => 'PCS',
             'perissable' => false,
         ]);
     }
@@ -185,7 +185,7 @@ class ArticleFactory extends Factory
                 'Pansement adhésif',
                 'Sparadrap médical'
             ]) . ' ' . $this->faker->randomNumber(3),
-            'unite_mesure' => $this->faker->randomElement(['Boîte', 'Paquet', 'Rouleau']),
+            'unite_mesure' => $this->faker->randomElement(['BOITE', 'SACHET', 'TUBE']),
             'perissable' => false,
             'stock_minimum' => $this->faker->numberBetween(20, 100),
         ]);
@@ -198,7 +198,7 @@ class ArticleFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'prestation_id' => $prestation->id,
-            'categories_bien_service_id' => $prestation->categories_bien_service_id,
+            'categorie_prestation_id' => $prestation->categorie_prestation_id,
         ]);
     }
 
@@ -222,3 +222,4 @@ class ArticleFactory extends Factory
         ]);
     }
 }
+

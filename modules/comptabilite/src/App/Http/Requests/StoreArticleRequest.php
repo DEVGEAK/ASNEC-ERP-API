@@ -1,6 +1,6 @@
 <?php
 
-namespace Asnec\Referentiels\App\Http\Request;
+namespace Asnec\Comptabilite\App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -66,3 +66,4 @@ class StoreArticleRequest extends FormRequest
         ];
     }
 }
+

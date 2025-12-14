@@ -1,8 +1,10 @@
 <?php
 
-namespace Asnec\Referentiels\App\Models;
+namespace Asnec\Comptabilite\App\Models;
 
 use Asnec\Users\App\Models\User;
+use Asnec\Referentiels\App\Models\CategoriePrestation;
+use Asnec\Referentiels\App\Models\Prestation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,6 +13,8 @@ class Article extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $table = 'articles';
+
     protected $guarded = [];
 
     /**
@@ -18,7 +22,7 @@ class Article extends Model
      */
     protected static function newFactory()
     {
-        return \Asnec\Referentiels\database\factories\ArticleFactory::new();
+        return \Asnec\Comptabilite\database\factories\ArticleFactory::new();
     }
 
     protected static function boot()
@@ -92,3 +96,4 @@ class Article extends Model
         return $query->where('perissable', $perissable);
     }
 }
+

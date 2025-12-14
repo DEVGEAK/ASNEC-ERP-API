@@ -134,7 +134,7 @@ class Prestation extends Model
      */
     public function article(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
-        return $this->hasOne(Article::class, 'prestation_id');
+        return $this->hasOne(\Asnec\Comptabilite\App\Models\Article::class, 'prestation_id');
     }
 
     /**

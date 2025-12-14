@@ -698,7 +698,7 @@ class SortieService implements SortieInterface
      */
     private function validerArticleSelonTypeSortie(Sortie $sortie, array $articleData): void
     {
-        $article = \Asnec\Referentiels\App\Models\Article::findOrFail($articleData['article_id']);
+        $article = \Asnec\Comptabilite\App\Models\Article::findOrFail($articleData['article_id']);
         
         // Cas 1: Pour les ventes, vérifier que l'article est destiné à la vente
         if ($sortie->type_sortie === 'VENTE' && !$article->destine_vente) {

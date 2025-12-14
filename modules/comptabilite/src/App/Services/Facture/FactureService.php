@@ -77,7 +77,11 @@ class FactureService implements IFactureService
         "conditionReglement",
         "moyenPaiement",
         "createdBy",
-        "updatedBy"
+        "updatedBy",
+        "ecrituresComptables.lignes.compte",
+        "ecrituresComptables.journal",
+        "ecritureComptable.lignes.compte",
+        "ecritureComptable.journal"
     ];
 
     /**

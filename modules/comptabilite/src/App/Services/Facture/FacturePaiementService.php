@@ -50,6 +50,31 @@ class FacturePaiementService implements IFacturePaiementService
             // Utiliser le moyen de paiement de la facture si non fourni dans les données
             $moyenPaiementId = $paiementData['moyen_paiement_id'] ?? $facture->moyen_paiement_id ?? null;
             
+            // Déterminer le journal_id automatiquement :
+            // 1. Depuis le moyen de paiement sélectionné (priorité)
+            // 2. Depuis le moyen de paiement de la facture
+            // 3. Depuis la facture directement (si elle a un journal_id)
+            // 4. Depuis les données fournies en dernier recours
+            $journalId = null;
+            
+            if ($moyenPaiementId) {
+                // Charger le moyen de paiement pour récupérer son journal_id
+                $moyenPaiement = \Asnec\Comptabilite\App\Models\MoyenPaiement::find($moyenPaiementId);
+                if ($moyenPaiement && $moyenPaiement->journal_id) {
+                    $journalId = $moyenPaiement->journal_id;
+                }
+            }
+            
+            // Si pas de journal depuis le moyen de paiement, essayer depuis la facture
+            if (!$journalId && $facture->journal_id) {
+                $journalId = $facture->journal_id;
+            }
+            
+            // En dernier recours, utiliser celui fourni dans les données
+            if (!$journalId && isset($paiementData['journal_id'])) {
+                $journalId = $paiementData['journal_id'];
+            }
+            
             // Créer le paiement
             $paiement = Paiement::create([
                 'ref' => $paiementData['ref'] ?? null,
@@ -58,7 +83,7 @@ class FacturePaiementService implements IFacturePaiementService
                 'date_paiement' => $paiementData['date_paiement'] ?? now(),
                 'created_by' => Auth::id(),
                 'tiers_id' => $facture->tiers_id,
-                'journal_id' => $paiementData['journal_id'] ?? null, // Sera déterminé depuis le moyen de paiement
+                'journal_id' => $journalId,
                 'etat' => $paiementData['etat'] ?? 'brouillon',
                 'entreprise_id' => $facture->tiers->entreprise_id ?? null,
                 'type' => $typePaiement,

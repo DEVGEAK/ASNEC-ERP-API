@@ -1,16 +1,14 @@
 <?php
 
-namespace Asnec\Referentiels\App\Services;
+namespace Asnec\Comptabilite\App\Services;
 
 use App\Traits\AuthUserTrait;
-use Asnec\Referentiels\App\Interfaces\ArticleInterface;
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Comptabilite\App\Interfaces\ArticleInterface;
+use Asnec\Comptabilite\App\Models\Article;
 use Asnec\Referentiels\App\Models\Prestation;
-use Asnec\Referentiels\App\Models\CategoryBienService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class ArticleService implements ArticleInterface
 {
@@ -159,7 +157,7 @@ class ArticleService implements ArticleInterface
     {
         try {
             return Article::with($this->relations)
-                ->actifs()
+                ->where('is_active', true)
                 ->get();
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
@@ -179,7 +177,7 @@ class ArticleService implements ArticleInterface
 
             // Filtrer par statut actif
             if (isset($filters['actif']) && $filters['actif'] !== null) {
-                $query->where('actif', (bool)$filters['actif']);
+                $query->where('is_active', (bool)$filters['actif']);
             }
 
             // Filtrer par statut périssable
@@ -194,7 +192,7 @@ class ArticleService implements ArticleInterface
 
             // Filtrer par catégorie
             if (isset($filters['categorie_id']) && !empty($filters['categorie_id'])) {
-                $query->where('categorie_id', $filters['categorie_id']);
+                $query->where('categorie_prestation_id', $filters['categorie_id']);
             }
 
             // Filtrer par stock minimum
@@ -206,7 +204,7 @@ class ArticleService implements ArticleInterface
             if (isset($filters['search']) && !empty($filters['search'])) {
                 $search = $filters['search'];
                 $query->where(function($q) use ($search) {
-                    $q->where('nom', 'LIKE', "%{$search}%")
+                    $q->where('designation', 'LIKE', "%{$search}%")
                       ->orWhere('code_article', 'LIKE', "%{$search}%")
                       ->orWhere('description', 'LIKE', "%{$search}%");
                 });
@@ -248,3 +246,4 @@ class ArticleService implements ArticleInterface
         }
     }
 }
+

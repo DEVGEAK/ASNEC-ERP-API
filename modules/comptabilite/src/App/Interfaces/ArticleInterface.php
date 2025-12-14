@@ -1,6 +1,6 @@
 <?php
 
-namespace Asnec\Referentiels\App\Interfaces;
+namespace Asnec\Comptabilite\App\Interfaces;
 
 interface ArticleInterface
 {
@@ -12,3 +12,4 @@ interface ArticleInterface
     public function getActiveArticles();
     public function filterArticles(array $filters = []);
 }
+

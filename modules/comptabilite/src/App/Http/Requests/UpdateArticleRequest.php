@@ -1,6 +1,6 @@
 <?php
 
-namespace Asnec\Referentiels\App\Http\Request;
+namespace Asnec\Comptabilite\App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -80,3 +80,4 @@ class UpdateArticleRequest extends FormRequest
         ];
     }
 }
+

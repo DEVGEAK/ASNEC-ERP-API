@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use Asnec\Referentiels\App\Models\CategoriePrestation;
 use Asnec\Referentiels\App\Models\CategoryBienService;
 use Asnec\Referentiels\App\Models\Prestation;
-use Asnec\Referentiels\App\Models\Article;
+use Asnec\Comptabilite\App\Models\Article;
 use Asnec\Referentiels\App\Models\Service;
 use Asnec\Referentiels\App\Models\VersionTarification;
 use Asnec\Referentiels\App\Models\Tarification;

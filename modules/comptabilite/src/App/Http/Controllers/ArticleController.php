@@ -1,12 +1,12 @@
 <?php
 
-namespace Asnec\Referentiels\App\Http\Controllers;
+namespace Asnec\Comptabilite\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
-use Asnec\Referentiels\App\Http\Request\StoreArticleRequest;
-use Asnec\Referentiels\App\Http\Request\UpdateArticleRequest;
-use Asnec\Referentiels\App\Models\Article;
-use Asnec\Referentiels\App\Services\ArticleService;
+use Asnec\Comptabilite\App\Http\Requests\StoreArticleRequest;
+use Asnec\Comptabilite\App\Http\Requests\UpdateArticleRequest;
+use Asnec\Comptabilite\App\Services\ArticleService;
+use Asnec\Comptabilite\App\Models\Article;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +19,7 @@ class ArticleController extends ApiResponse
     {
         $this->articleService = $articleService;
     }
+    
     public function index(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
@@ -131,3 +132,4 @@ class ArticleController extends ApiResponse
         }
     }
 }
+
