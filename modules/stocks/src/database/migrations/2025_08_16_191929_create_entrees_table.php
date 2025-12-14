@@ -20,7 +20,6 @@ return new class extends Migration
             $table->enum('type_entree', ['ACHAT', 'RETOUR_CHANTIER', 'TRANSFERT', 'AJUSTEMENT', 'RECEPTION_COMMANDE', 'AUTRE']);
             $table->unsignedBigInteger('commande_id')->nullable();
             $table->string('numero_bon_livraison', 100)->nullable();
-            $table->decimal('montant_total', 12, 2)->default(0);
             $table->enum('statut', ['BROUILLON', 'VALIDEE', 'ANNULEE'])->default('BROUILLON');
             $table->text('observations')->nullable();
             $table->unsignedBigInteger('created_by');
