@@ -23,8 +23,8 @@ class EntreeService implements EntreeInterface
         'entrepot', 
         'fournisseur', 
         'commande' => [
-            'articles.article',
-            'fournisseur'
+        'articles.article',
+        'fournisseur'
         ], 
         'articles' => [
             'article',

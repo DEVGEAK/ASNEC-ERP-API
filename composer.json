@@ -77,7 +77,10 @@
             "Asnec\\Facturation\\Database\\Factories\\": "modules/facturation/src/database/factories/",
             "Asnec\\Paiements\\": "modules/paiements/src/",
             "Asnec\\Paiements\\Database\\Seeders\\": "modules/paiements/src/database/seeders/",
-            "Asnec\\Paiements\\Database\\Factories\\": "modules/paiements/src/database/factories/"
+            "Asnec\\Paiements\\Database\\Factories\\": "modules/paiements/src/database/factories/",
+            "Asnec\\Etablissement\\": "modules/etablissement/src/",
+            "Asnec\\Etablissement\\Database\\Seeders\\": "modules/etablissement/src/database/seeders/",
+            "Asnec\\Etablissement\\Database\\Factories\\": "modules/etablissement/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"

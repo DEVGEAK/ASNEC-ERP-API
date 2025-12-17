@@ -1,0 +1,19 @@
+{
+    "name": "asnec/etablissement",
+    "description": "Module de gestion des établissements scolaires",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Asnec\\Etablissement\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "ASNEC",
+            "email": "dev@asnec.com"
+        }
+    ],
+    "require": {}
+}
+
