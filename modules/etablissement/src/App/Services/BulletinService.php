@@ -2,6 +2,7 @@
 
 namespace Asnec\Etablissement\App\Services;
 
+use App\Traits\AuthUserTrait;
 use Asnec\Etablissement\App\Interfaces\BulletinInterface;
 use Asnec\Etablissement\App\Models\Note;
 use Asnec\Etablissement\App\Models\Evaluation;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 
 class BulletinService implements BulletinInterface
 {
+    use AuthUserTrait;
     /**
      * Générer les données complètes d'un bulletin
      */
@@ -100,7 +102,10 @@ class BulletinService implements BulletinInterface
         try {
             // Récupérer l'année scolaire active si non fournie
             if (!$anneeScolaireId) {
-                $anneeActive = AnneeScolaire::where('status', true)->first();
+                $departmentId = $this->getDepartmentId();
+                $anneeActive = AnneeScolaire::where('department_id', $departmentId)
+                    ->where('status', true)
+                    ->first();
                 if (!$anneeActive) {
                     throw new \Exception("Aucune année scolaire active trouvée");
                 }
@@ -288,7 +293,10 @@ class BulletinService implements BulletinInterface
         try {
             // Récupérer l'année scolaire active si non fournie
             if (!$anneeScolaireId) {
-                $anneeActive = AnneeScolaire::where('status', true)->first();
+                $departmentId = $this->getDepartmentId();
+                $anneeActive = AnneeScolaire::where('department_id', $departmentId)
+                    ->where('status', true)
+                    ->first();
                 if (!$anneeActive) {
                     throw new \Exception("Aucune année scolaire active trouvée");
                 }

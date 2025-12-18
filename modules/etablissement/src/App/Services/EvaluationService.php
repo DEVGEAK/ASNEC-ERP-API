@@ -22,7 +22,11 @@ class EvaluationService implements EvaluationInterface
     public function getAllEvaluations(int $id = null): mixed
     {
         $departmentId = $this->getDepartmentId();
-        $activeAnneeScolaire = AnneeScolaire::where('status', true)->first();
+        
+        // Récupérer l'année scolaire active pour ce département
+        $activeAnneeScolaire = AnneeScolaire::where('department_id', $departmentId)
+            ->where('status', true)
+            ->first();
 
         if (!$activeAnneeScolaire) {
             return $id ? null : collect([]);

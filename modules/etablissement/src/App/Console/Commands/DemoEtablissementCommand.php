@@ -27,6 +27,13 @@ class DemoEtablissementCommand extends Command
     protected $description = 'Génère des données de démonstration pour le module établissement (années scolaires, cycles, niveaux, classes, matières, périodes, agents)';
 
     /**
+     * Stockage des classes et périodes sélectionnées pour la démo
+     */
+    private $selectedClassesForDemo = [];
+    private $selectedPeriodesForDemo = [];
+    private $selectedMatiereForDemo = '';
+
+    /**
      * Execute the console command.
      */
     public function handle()
@@ -54,6 +61,9 @@ class DemoEtablissementCommand extends Command
         $this->info('   • 2 rôles (System, Admin-Etablissement)');
         $this->info('   • 2 utilisateurs avec agents');
         $this->info('   • Affectations agent_department et permissions');
+        $this->info('   • Élèves (au moins 7 par classe)');
+        $this->info('   • Inscriptions pour ces élèves (année scolaire active)');
+        $this->info('   • Évaluations (devoir et composition) avec notes');
         $this->info('');
 
         // Vérifier si l'option --force est passée
@@ -76,73 +86,117 @@ class DemoEtablissementCommand extends Command
             $departments = $this->createDepartments();
             $this->info('✅ ' . count($departments) . ' départements créés');
             
-            // Utiliser le premier département pour les données existantes
-            $department = (object) $departments[0];
+            // Utiliser le premier département comme fallback
+            $defaultDepartment = (object) $departments[0];
+            $defaultDepartmentId = $defaultDepartment->id;
 
-            // 2. Créer les années scolaires
-            $anneesScolaires = $this->createAnneesScolaires($department->id);
-            $this->info('✅ Années scolaires créées : ' . count($anneesScolaires));
-
-            // 3. Créer les cycles
-            $cycles = $this->createCycles();
-            $this->info('✅ Cycles créés : ' . count($cycles));
-
-            // 4. Créer les niveaux
-            $niveaux = $this->createNiveaux($cycles);
-            $this->info('✅ Niveaux créés : ' . count($niveaux));
-
-            // 5. Créer les classes
-            $classes = $this->createClasses($department->id, $niveaux);
-            $this->info('✅ Classes créées : ' . count($classes));
-
-            // 6. Créer les matières
-            $matieres = $this->createMatieres();
-            $this->info('✅ Matières créées : ' . count($matieres));
-
-            // 7. Créer les associations niveaux-matieres
-            $niveauxMatieres = $this->createNiveauxMatieres($niveaux, $matieres);
-            $this->info('✅ Associations niveaux-matieres créées : ' . count($niveauxMatieres));
-
-            // 8. Créer les périodes
-            $periodes = $this->createPeriodes($anneesScolaires);
-            $this->info('✅ Périodes créées : ' . count($periodes));
-
-            // 9. Mettre à jour les agents avec type
-            $agentsUpdated = $this->updateAgentsType();
-            $this->info('✅ Agents mis à jour avec type : ' . $agentsUpdated);
-
-            // 10. Mettre à jour agent_department avec classes et matières
-            $agentDepartmentsUpdated = $this->updateAgentDepartments($classes, $matieres);
-            $this->info('✅ Associations agent_department mises à jour : ' . $agentDepartmentsUpdated);
-
-            // 11. Créer les prestations pour l'établissement
-            $prestationsCount = $this->createPrestationsEtablissement();
-            $this->info('✅ Prestations pour l\'établissement créées : ' . $prestationsCount);
-
-            // 12. Créer les rôles
+            // 2. Créer les rôles (AVANT les utilisateurs)
             $this->info('👥 Création des rôles...');
             $roles = $this->createRoles();
             $this->info('✅ ' . count($roles) . ' rôles créés');
 
-            // 13. Assigner les permissions aux rôles
+            // 3. Assigner les permissions aux rôles
             $this->info('🔗 Assignment des permissions aux rôles...');
             $this->assignPermissionsToRoles($roles);
             $this->info('✅ Permissions assignées aux rôles');
 
-            // 14. Créer les utilisateurs et agents
+            // 4. Créer les utilisateurs et agents (AVANT de vérifier system)
             $this->info('👤 Création des utilisateurs et agents...');
             $usersAgents = $this->createUsersAndAgents($roles);
             $this->info('✅ ' . count($usersAgents) . ' utilisateurs et agents créés');
 
-            // 15. Assigner les rôles aux utilisateurs
+            // 5. Assigner les rôles aux utilisateurs
             $this->info('🔗 Assignment des rôles aux utilisateurs...');
             $this->assignRolesToUsers($usersAgents);
             $this->info('✅ Rôles assignés aux utilisateurs');
 
-            // 16. Affecter les agents aux départements
+            // 6. Affecter les agents aux départements
             $this->info('🔗 Affectation des agents aux départements...');
             $this->assignAgentsToDepartments($usersAgents, $departments);
             $this->info('✅ Agents affectés aux départements');
+            
+            // 7. Vérifier et récupérer le department_id de l'utilisateur "system"
+            $this->info('🔍 Vérification de l\'affectation de l\'utilisateur system...');
+            $systemDepartmentId = $this->ensureSystemUserHasDepartment($defaultDepartmentId);
+            
+            if (!$systemDepartmentId) {
+                $this->error('❌ Impossible de déterminer le département à utiliser.');
+                return 1;
+            }
+            
+            $this->info('✅ Département à utiliser : ID ' . $systemDepartmentId);
+            
+            // S'assurer que l'utilisateur system est bien affecté au bon département
+            $this->ensureSystemUserDepartmentAfterCreation($systemDepartmentId, $usersAgents);
+
+            // 8. Créer les années scolaires (utiliser le department_id de system)
+            $anneesScolaires = $this->createAnneesScolaires($systemDepartmentId);
+            $this->info('✅ Années scolaires créées : ' . count($anneesScolaires));
+
+            // 9. Créer les cycles
+            $cycles = $this->createCycles();
+            $this->info('✅ Cycles créés : ' . count($cycles));
+
+            // 10. Créer les niveaux
+            $niveaux = $this->createNiveaux($cycles);
+            $this->info('✅ Niveaux créés : ' . count($niveaux));
+
+            // 11. Créer les classes (utiliser le department_id de system)
+            $classes = $this->createClasses($systemDepartmentId, $niveaux);
+            $this->info('✅ Classes créées : ' . count($classes));
+
+            // 12. Créer les matières
+            $matieres = $this->createMatieres();
+            $this->info('✅ Matières créées : ' . count($matieres));
+
+            // 13. Créer les associations niveaux-matieres
+            $niveauxMatieres = $this->createNiveauxMatieres($niveaux, $matieres);
+            $this->info('✅ Associations niveaux-matieres créées : ' . count($niveauxMatieres));
+
+            // 14. Créer les périodes
+            $periodes = $this->createPeriodes($anneesScolaires);
+            $this->info('✅ Périodes créées : ' . count($periodes));
+
+            // 15. Mettre à jour les agents avec type (seulement ceux qui n'ont pas encore de type spécifique)
+            $agentsUpdated = $this->updateAgentsType();
+            if ($agentsUpdated > 0) {
+                $this->info('✅ Agents mis à jour avec type : ' . $agentsUpdated);
+            } else {
+                $this->info('✅ Tous les agents ont déjà un type spécifique (pas de mise à jour nécessaire)');
+            }
+
+            // 16. Mettre à jour agent_department avec classes et matières (utiliser les agents créés)
+            $agentDepartmentsUpdated = $this->updateAgentDepartments($classes, $matieres, $usersAgents);
+            $this->info('✅ Associations agent_department mises à jour : ' . $agentDepartmentsUpdated);
+
+            // 17. Créer les prestations pour l'établissement
+            $prestationsCount = $this->createPrestationsEtablissement();
+            $this->info('✅ Prestations pour l\'établissement créées : ' . $prestationsCount);
+
+            // 18. Créer les élèves (au moins 7 par classe) - utiliser le department_id de system
+            $this->info('👨‍🎓 Création des élèves...');
+            $eleves = $this->createEleves($systemDepartmentId, $classes);
+            $this->info('✅ ' . count($eleves) . ' élèves créés');
+
+            // 19. Créer les inscriptions pour les élèves (année scolaire active) - utiliser le department_id de system
+            $this->info('📝 Création des inscriptions...');
+            $anneeActive = collect($anneesScolaires)->firstWhere('status', true) ?? $anneesScolaires[0];
+            $inscriptions = $this->createInscriptions($eleves, $anneeActive['id'], $systemDepartmentId, $classes);
+            $this->info('✅ ' . count($inscriptions) . ' inscriptions créées');
+
+            // 20. Créer les évaluations (devoir et composition) - utiliser le department_id de system
+            $this->info('📊 Création des évaluations...');
+            $periodesActives = collect($periodes)->where('status', true)->values()->all();
+            if (empty($periodesActives)) {
+                $periodesActives = array_slice($periodes, 0, 2);
+            }
+            $evaluations = $this->createEvaluations($systemDepartmentId, $classes, $matieres, $anneeActive['id'], $periodesActives);
+            $this->info('✅ ' . count($evaluations) . ' évaluations créées');
+
+            // 21. Créer les notes pour les évaluations
+            $this->info('📝 Création des notes...');
+            $notesCount = $this->createNotes($evaluations, $eleves);
+            $this->info('✅ ' . $notesCount . ' notes créées');
 
             DB::commit();
 
@@ -150,6 +204,24 @@ class DemoEtablissementCommand extends Command
             $this->newLine();
             $this->info('╔══════════════════════════════════════════════════════════════╗');
             $this->info('║             ✅  GÉNÉRATION RÉUSSIE !                         ║');
+            
+            // Afficher les informations pour la démo
+            if (!empty($this->selectedClassesForDemo) && !empty($this->selectedPeriodesForDemo)) {
+                $this->info('');
+                $this->info('📌 INFORMATIONS POUR VOTRE DÉMO :');
+                $this->info('');
+                $this->info('   📚 Matière utilisée : ' . $this->selectedMatiereForDemo);
+                $this->info('');
+                foreach ($this->selectedClassesForDemo as $index => $classe) {
+                    $periode = $this->selectedPeriodesForDemo[$index] ?? null;
+                    if ($periode) {
+                        $this->info('   🏫 Classe : ' . $classe['libelle'] . ' (ID: ' . $classe['id'] . ')');
+                        $this->info('   📅 Période : ' . $periode['libelle'] . ' (ID: ' . $periode['id'] . ')');
+                        $this->info('   📝 Évaluations : 2 devoirs + 1 composition');
+                        $this->info('');
+                    }
+                }
+            }
             $this->info('╚══════════════════════════════════════════════════════════════╝');
             $this->info('');
             $this->info('💡 Les données de démonstration ont été générées avec succès.');
@@ -265,10 +337,28 @@ class DemoEtablissementCommand extends Command
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                $created[] = ['id' => $id, 'libelle' => $annee['libelle']];
+                $created[] = ['id' => $id, 'libelle' => $annee['libelle'], 'status' => $annee['status']];
             } else {
-                $created[] = ['id' => $existing->id, 'libelle' => $annee['libelle']];
+                // Si l'année existe mais n'a pas le bon statut, la mettre à jour si nécessaire
+                if ($annee['status'] && !$existing->status) {
+                    DB::table('annees_scolaires')
+                        ->where('id', $existing->id)
+                        ->update(['status' => true, 'updated_at' => now()]);
+                }
+                $created[] = ['id' => $existing->id, 'libelle' => $annee['libelle'], 'status' => $annee['status'] ? true : $existing->status];
             }
+        }
+
+        // S'assurer qu'il y a au moins une année scolaire active pour ce département
+        $activeAnnee = collect($created)->firstWhere('status', true);
+        if (!$activeAnnee) {
+            // Activer la dernière année scolaire créée
+            $lastAnnee = end($created);
+            DB::table('annees_scolaires')
+                ->where('id', $lastAnnee['id'])
+                ->update(['status' => true, 'updated_at' => now()]);
+            $lastAnnee['status'] = true;
+            $this->warn('⚠️  Aucune année scolaire active trouvée. Activation de l\'année "' . $lastAnnee['libelle'] . '".');
         }
 
         return $created;
@@ -582,21 +672,28 @@ class DemoEtablissementCommand extends Command
             return 0;
         }
 
-        // Mettre à jour quelques agents avec différents types
+        // Mettre à jour quelques agents avec différents types (chercher ceux avec type null ou 'Autre')
         $agents = DB::table('agents')
-            ->whereNull('type')
-            ->orWhere('type', 'Autre')
+            ->where(function ($query) {
+                $query->whereNull('type')
+                    ->orWhere('type', 'Autre');
+            })
             ->limit(10)
             ->get();
 
+        if ($agents->isEmpty()) {
+            $this->warn('⚠️  Aucun agent trouvé pour mise à jour (tous ont déjà un type spécifique).');
+            return 0;
+        }
+
         $updated = 0;
-        $types = ['Enseignant', 'Personnel_Administratif', 'Autre'];
+        $types = ['Enseignant', 'Personnel_Administratif', 'Enseignant', 'Enseignant', 'Enseignant']; // Plus d'enseignants
         
         foreach ($agents as $index => $agent) {
             $type = $types[$index % count($types)];
             DB::table('agents')
                 ->where('id', $agent->id)
-                ->update(['type' => $type]);
+                ->update(['type' => $type, 'updated_at' => now()]);
             $updated++;
         }
 
@@ -606,7 +703,7 @@ class DemoEtablissementCommand extends Command
     /**
      * Mettre à jour agent_department avec classes et matières
      */
-    private function updateAgentDepartments(array $classes, array $matieres): int
+    private function updateAgentDepartments(array $classes, array $matieres, array $usersAgents = []): int
     {
         // Vérifier si les colonnes existent
         if (!DB::getSchemaBuilder()->hasColumn('agent_department', 'classe_id') || 
@@ -615,23 +712,25 @@ class DemoEtablissementCommand extends Command
             return 0;
         }
 
-        // Récupérer quelques agents de type Enseignant
-        $agents = DB::table('agents')
-            ->where('type', 'Enseignant')
-            ->orWhereNull('type')
-            ->limit(5)
-            ->get();
-
-        if ($agents->isEmpty()) {
-            $this->warn('⚠️  Aucun agent trouvé pour mise à jour.');
-            return 0;
-        }
-
         $updated = 0;
-        foreach ($agents as $index => $agent) {
+        $agentIdsProcessed = [];
+        
+        // D'abord, utiliser les agents créés dans cette commande (n'importe quel type)
+        foreach ($usersAgents as $userAgent) {
+            $agentId = $userAgent['agent_id'] ?? null;
+            if (!$agentId) {
+                continue;
+            }
+            
+            // Vérifier que l'agent existe
+            $agent = DB::table('agents')->where('id', $agentId)->first();
+            if (!$agent) {
+                continue;
+            }
+            
             // Récupérer un agent_department existant pour cet agent
             $agentDepartment = DB::table('agent_department')
-                ->where('agent_id', $agent->id)
+                ->where('agent_id', $agentId)
                 ->first();
 
             if ($agentDepartment) {
@@ -647,6 +746,37 @@ class DemoEtablissementCommand extends Command
                         'updated_at' => now(),
                     ]);
                 $updated++;
+                $agentIdsProcessed[] = $agentId;
+            }
+        }
+        
+        // Ensuite, mettre à jour d'autres agents (n'importe quel type, jusqu'à 5 au total)
+        if ($updated < 5) {
+            $agents = DB::table('agents')
+                ->whereNotIn('id', $agentIdsProcessed)
+                ->limit(5 - $updated)
+                ->get();
+
+            foreach ($agents as $agent) {
+                // Récupérer un agent_department existant pour cet agent
+                $agentDepartment = DB::table('agent_department')
+                    ->where('agent_id', $agent->id)
+                    ->first();
+
+                if ($agentDepartment) {
+                    // Assigner une classe et une matière aléatoires
+                    $classe = $classes[array_rand($classes)];
+                    $matiere = $matieres[array_rand($matieres)];
+
+                    DB::table('agent_department')
+                        ->where('id', $agentDepartment->id)
+                        ->update([
+                            'classe_id' => $classe['id'],
+                            'matiere_id' => $matiere['id'],
+                            'updated_at' => now(),
+                        ]);
+                    $updated++;
+                }
             }
         }
 
@@ -826,10 +956,10 @@ class DemoEtablissementCommand extends Command
             // Créer une personne
             $personneId = $this->createPersonne($userData);
             
-            // Créer un agent
+            // Créer un agent avec le type 'Enseignant' (les deux utilisateurs créés sont des enseignants pour les données de test)
             $agentId = DB::table('agents')->insertGetId([
                 'personne_id' => $personneId,
-                'type' => 'ENSEIGNANT', // Type par défaut
+                'type' => 'Enseignant',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -943,6 +1073,111 @@ class DemoEtablissementCommand extends Command
     }
 
     /**
+     * S'assurer que l'utilisateur system a un département et retourner le department_id à utiliser
+     */
+    private function ensureSystemUserHasDepartment(int $defaultDepartmentId): ?int
+    {
+        // Récupérer l'utilisateur "system" par username
+        $systemUser = DB::table('users')
+            ->where('username', 'system')
+            ->first();
+
+        if (!$systemUser) {
+            $this->warn('⚠️  Utilisateur avec username "system" non trouvé. Le département par défaut sera utilisé.');
+            return $defaultDepartmentId;
+        }
+
+        if (!$systemUser->agent_id) {
+            $this->warn('⚠️  L\'utilisateur "system" n\'a pas d\'agent associé. Le département par défaut sera utilisé.');
+            return $defaultDepartmentId;
+        }
+
+        // Récupérer le département actif de l'agent system
+        $agentDepartment = DB::table('agent_department')
+            ->where('agent_id', $systemUser->agent_id)
+            ->where(function ($query) {
+                $query->whereNull('end_date')
+                    ->orWhere('end_date', '>=', now()->format('Y-m-d'));
+            })
+            ->orderBy('start_date', 'desc')
+            ->first();
+
+        if ($agentDepartment) {
+            $this->info('✅ Utilisateur system (username: system) déjà affecté au département ID ' . $agentDepartment->department_id);
+            return $agentDepartment->department_id;
+        }
+
+        // Si pas d'affectation active, créer une affectation au département par défaut
+        $this->info('📝 Affectation de l\'utilisateur system au département ID ' . $defaultDepartmentId);
+        
+        // Fermer les autres affectations actives si elles existent
+        DB::table('agent_department')
+            ->where('agent_id', $systemUser->agent_id)
+            ->whereNull('end_date')
+            ->update(['end_date' => now()->subDay()->format('Y-m-d')]);
+
+        // Créer la nouvelle affectation
+        DB::table('agent_department')->insert([
+            'agent_id' => $systemUser->agent_id,
+            'department_id' => $defaultDepartmentId,
+            'start_date' => now()->format('Y-m-d'),
+            'end_date' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->info('✅ Utilisateur system (username: system) affecté au département ID ' . $defaultDepartmentId);
+        return $defaultDepartmentId;
+    }
+
+    /**
+     * S'assurer que l'utilisateur system créé dans cette commande est bien affecté au bon département
+     */
+    private function ensureSystemUserDepartmentAfterCreation(int $departmentId, array $usersAgents): void
+    {
+        // Trouver l'utilisateur system dans les usersAgents créés
+        $systemUserAgent = null;
+        foreach ($usersAgents as $userAgent) {
+            if ($userAgent['role_name'] === 'System') {
+                $systemUserAgent = $userAgent;
+                break;
+            }
+        }
+
+        if (!$systemUserAgent) {
+            // L'utilisateur system n'a pas été créé dans cette commande, c'est OK
+            return;
+        }
+
+        // Vérifier si l'affectation existe déjà
+        $existing = DB::table('agent_department')
+            ->where('agent_id', $systemUserAgent['agent_id'])
+            ->where('department_id', $departmentId)
+            ->whereNull('end_date')
+            ->first();
+
+        if (!$existing) {
+            // Fermer les autres affectations actives
+            DB::table('agent_department')
+                ->where('agent_id', $systemUserAgent['agent_id'])
+                ->whereNull('end_date')
+                ->update(['end_date' => now()->subDay()->format('Y-m-d')]);
+
+            // Créer la nouvelle affectation
+            DB::table('agent_department')->insert([
+                'agent_id' => $systemUserAgent['agent_id'],
+                'department_id' => $departmentId,
+                'start_date' => now()->format('Y-m-d'),
+                'end_date' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            
+            $this->info('✅ Utilisateur system (créé) affecté au département ID ' . $departmentId);
+        }
+    }
+
+    /**
      * Affecter les agents aux départements
      */
     private function assignAgentsToDepartments(array $usersAgents, array $departments): void
@@ -969,6 +1204,479 @@ class DemoEtablissementCommand extends Command
                 ]);
             }
         }
+    }
+
+    /**
+     * Créer des élèves (au moins 7 par classe)
+     */
+    private function createEleves(int $etablissementId, array $classes): array
+    {
+        $eleves = [];
+        $prenomsMasculins = ['Jean', 'Pierre', 'Paul', 'Marc', 'Luc', 'Thomas', 'Antoine', 'Nicolas', 'David', 'Sébastien', 'Julien', 'Alexandre', 'Maxime', 'Romain', 'Vincent'];
+        $prenomsFeminins = ['Marie', 'Sophie', 'Julie', 'Camille', 'Emma', 'Léa', 'Chloé', 'Sarah', 'Laura', 'Manon', 'Clara', 'Émilie', 'Amélie', 'Pauline', 'Céline'];
+        $noms = ['Martin', 'Bernard', 'Dubois', 'Thomas', 'Robert', 'Richard', 'Petit', 'Durand', 'Leroy', 'Moreau', 'Simon', 'Laurent', 'Lefebvre', 'Michel', 'Garcia'];
+
+        foreach ($classes as $classe) {
+            // Créer au moins 7 élèves par classe (entre 7 et 10)
+            $nombreEleves = rand(7, 10);
+            
+            for ($i = 0; $i < $nombreEleves; $i++) {
+                $sexe = rand(0, 1) ? 'M' : 'F';
+                $prenoms = $sexe === 'M' ? $prenomsMasculins : $prenomsFeminins;
+                $prenom = $prenoms[array_rand($prenoms)];
+                $nom = $noms[array_rand($noms)];
+                
+                // Générer une date de naissance entre 8 et 18 ans
+                $age = rand(8, 18);
+                $dateNaissance = now()->subYears($age)->subMonths(rand(0, 11))->subDays(rand(0, 28));
+
+                // Vérifier si l'élève existe déjà
+                $existing = DB::table('eleves')
+                    ->where('nom', $nom)
+                    ->where('prenom', $prenom)
+                    ->where('date_naissance', $dateNaissance->format('Y-m-d'))
+                    ->first();
+
+                if ($existing) {
+                    $eleves[] = (array) $existing;
+                    continue;
+                }
+
+                $eleveId = DB::table('eleves')->insertGetId([
+                    'etablissement_id' => $etablissementId,
+                    'nom' => $nom,
+                    'prenom' => $prenom,
+                    'date_naissance' => $dateNaissance->format('Y-m-d'),
+                    'lieu_naissance' => 'Brazzaville',
+                    'sexe' => $sexe,
+                    'statut' => 'actif',
+                    'date_inscription' => now()->subMonths(rand(1, 6))->format('Y-m-d'),
+                    'email' => strtolower($prenom . '.' . $nom . '@example.com'),
+                    'telephone' => '06' . rand(10000000, 99999999),
+                    'adresse' => 'Brazzaville, Quartier ' . ['Moungali', 'Bacongo', 'Poto-Poto', 'Makélékélé'][rand(0, 3)],
+                    'nom_responsable' => $nom . ' ' . $prenom,
+                    'telephone_responsable' => '05' . rand(10000000, 99999999),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $eleve = DB::table('eleves')->where('id', $eleveId)->first();
+                $eleves[] = (array) $eleve;
+            }
+        }
+
+        return $eleves;
+    }
+
+    /**
+     * Créer des élèves supplémentaires si nécessaire
+     */
+    private function createElevesManquants(?int $etablissementId, int $nombre): array
+    {
+        $eleves = [];
+        $prenomsMasculins = ['Jean', 'Pierre', 'Paul', 'Marc', 'Luc', 'Thomas', 'Antoine', 'Nicolas', 'David', 'Sébastien', 'Julien', 'Alexandre', 'Maxime', 'Romain', 'Vincent', 'Olivier', 'François', 'Philippe', 'Stéphane', 'Laurent'];
+        $prenomsFeminins = ['Marie', 'Sophie', 'Julie', 'Camille', 'Emma', 'Léa', 'Chloé', 'Sarah', 'Laura', 'Manon', 'Clara', 'Émilie', 'Amélie', 'Pauline', 'Céline', 'Audrey', 'Nathalie', 'Isabelle', 'Valérie', 'Sandra'];
+        $noms = ['Martin', 'Bernard', 'Dubois', 'Thomas', 'Robert', 'Richard', 'Petit', 'Durand', 'Leroy', 'Moreau', 'Simon', 'Laurent', 'Lefebvre', 'Michel', 'Garcia', 'Dupont', 'Lambert', 'Bonnet', 'François', 'Martinez'];
+
+        for ($i = 0; $i < $nombre; $i++) {
+            $sexe = rand(0, 1) ? 'M' : 'F';
+            $prenoms = $sexe === 'M' ? $prenomsMasculins : $prenomsFeminins;
+            $prenom = $prenoms[array_rand($prenoms)];
+            $nom = $noms[array_rand($noms)];
+            
+            // Générer une date de naissance entre 8 et 18 ans
+            $age = rand(8, 18);
+            $dateNaissance = now()->subYears($age)->subMonths(rand(0, 11))->subDays(rand(0, 28));
+
+            $eleveId = DB::table('eleves')->insertGetId([
+                'etablissement_id' => $etablissementId,
+                'nom' => $nom,
+                'prenom' => $prenom,
+                'date_naissance' => $dateNaissance->format('Y-m-d'),
+                'lieu_naissance' => 'Brazzaville',
+                'sexe' => $sexe,
+                'statut' => 'actif',
+                'date_inscription' => now()->subMonths(rand(1, 6))->format('Y-m-d'),
+                'email' => strtolower($prenom . '.' . $nom . rand(100, 999) . '@example.com'),
+                'telephone' => '06' . rand(10000000, 99999999),
+                'adresse' => 'Brazzaville, Quartier ' . ['Moungali', 'Bacongo', 'Poto-Poto', 'Makélékélé'][rand(0, 3)],
+                'nom_responsable' => $nom . ' ' . $prenom,
+                'telephone_responsable' => '05' . rand(10000000, 99999999),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $eleve = DB::table('eleves')->where('id', $eleveId)->first();
+            $eleves[] = (array) $eleve;
+        }
+
+        return $eleves;
+    }
+
+    /**
+     * Créer les inscriptions pour les élèves
+     */
+    private function createInscriptions(array $eleves, int $anneeScolaireId, int $departmentId, array $classes): array
+    {
+        $inscriptions = [];
+        
+        // Récupérer l'année scolaire active
+        $anneeScolaire = DB::table('annees_scolaires')
+            ->where('id', $anneeScolaireId)
+            ->where('department_id', $departmentId)
+            ->first();
+            
+        if (!$anneeScolaire || !$anneeScolaire->status) {
+            $this->warn('⚠️  L\'année scolaire ID ' . $anneeScolaireId . ' n\'est pas active. Recherche d\'une année active...');
+            
+            // Chercher une année scolaire active pour ce département
+            $anneeScolaire = DB::table('annees_scolaires')
+                ->where('department_id', $departmentId)
+                ->where('status', true)
+                ->first();
+                
+            if (!$anneeScolaire) {
+                // Si aucune année active, prendre la dernière année créée pour ce département
+                $anneeScolaire = DB::table('annees_scolaires')
+                    ->where('department_id', $departmentId)
+                    ->orderBy('created_at', 'desc')
+                    ->first();
+                    
+                if ($anneeScolaire) {
+                    // Activer cette année scolaire
+                    DB::table('annees_scolaires')
+                        ->where('id', $anneeScolaire->id)
+                        ->update(['status' => true, 'updated_at' => now()]);
+                    $this->info('✅ Année scolaire "' . $anneeScolaire->libelle . '" activée.');
+                }
+            }
+            
+            if ($anneeScolaire) {
+                $anneeScolaireId = $anneeScolaire->id;
+            } else {
+                $this->error('❌ Aucune année scolaire trouvée pour le département ID ' . $departmentId);
+                return [];
+            }
+        }
+
+        // Répartir les élèves dans les classes (au moins 7 par classe)
+        $elevesParClasse = [];
+        $indexEleve = 0;
+        
+        // Calculer le nombre minimum d'élèves par classe (7)
+        $minElevesParClasse = 7;
+        $nombreClasses = count($classes);
+        
+        // Si on n'a pas assez d'élèves, créer plus d'élèves
+        $elevesNecessaires = $minElevesParClasse * $nombreClasses;
+        if (count($eleves) < $elevesNecessaires) {
+            $this->warn('⚠️  Pas assez d\'élèves créés. Création de ' . ($elevesNecessaires - count($eleves)) . ' élèves supplémentaires...');
+            $etablissementId = !empty($eleves) ? ($eleves[0]['etablissement_id'] ?? null) : null;
+            $elevesManquants = $this->createElevesManquants($etablissementId, $elevesNecessaires - count($eleves));
+            $eleves = array_merge($eleves, $elevesManquants);
+        }
+        
+        foreach ($classes as $classe) {
+            $elevesParClasse[$classe['id']] = [];
+            // Au moins 7 élèves par classe, jusqu'à 10
+            $nombreEleves = min(rand($minElevesParClasse, 10), count($eleves) - $indexEleve);
+            for ($i = 0; $i < $nombreEleves && $indexEleve < count($eleves); $i++) {
+                $elevesParClasse[$classe['id']][] = $eleves[$indexEleve];
+                $indexEleve++;
+            }
+        }
+
+        // Créer les inscriptions
+        foreach ($elevesParClasse as $classeId => $elevesClasse) {
+            foreach ($elevesClasse as $eleve) {
+                // Vérifier si l'inscription existe déjà
+                $existing = DB::table('inscriptions')
+                    ->where('eleve_id', $eleve['id'])
+                    ->where('annee_scolaire_id', $anneeScolaireId)
+                    ->where('classe_id', $classeId)
+                    ->first();
+
+                if ($existing) {
+                    $inscriptions[] = (array) $existing;
+                    continue;
+                }
+
+                $montantAPayer = rand(50000, 200000); // Entre 500 et 2000 FCFA
+                $montantPaye = rand(0, $montantAPayer);
+                $resteAPayer = $montantAPayer - $montantPaye;
+                $etatPaiement = $resteAPayer === 0 ? 'paye' : ($montantPaye > 0 ? 'partiellement_paye' : 'en_attente');
+
+                $inscriptionId = DB::table('inscriptions')->insertGetId([
+                    'eleve_id' => $eleve['id'],
+                    'department_id' => $departmentId,
+                    'annee_scolaire_id' => $anneeScolaireId,
+                    'classe_id' => $classeId,
+                    'date_inscription' => now()->subMonths(rand(1, 6))->format('Y-m-d'),
+                    'date_sortie' => null,
+                    'statut_inscription' => rand(0, 1) ? 'inscription' : 'reinscription',
+                    'montant_a_payer' => $montantAPayer,
+                    'montant_paye' => $montantPaye,
+                    'reste_a_payer' => $resteAPayer,
+                    'etat_paiement' => $etatPaiement,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $inscription = DB::table('inscriptions')->where('id', $inscriptionId)->first();
+                $inscriptions[] = (array) $inscription;
+            }
+        }
+
+        return $inscriptions;
+    }
+
+    /**
+     * Créer les évaluations (devoir et composition)
+     * Crée exactement 6 évaluations : 2 classes, 1 période différente par classe, 2 devoirs + 1 composition par période
+     */
+    private function createEvaluations(int $departmentId, array $classes, array $matieres, int $anneeScolaireId, array $periodes): array
+    {
+        $evaluations = [];
+        $selectedClasses = [];
+        $selectedPeriodes = [];
+        
+        // Récupérer les enseignants
+        $enseignants = DB::table('agents')
+            ->where(function ($query) {
+                $query->where('type', 'Enseignant')
+                    ->orWhereNull('type')
+                    ->orWhere('type', 'Autre');
+            })
+            ->limit(10)
+            ->get();
+
+        if ($enseignants->isEmpty()) {
+            $this->warn('⚠️  Aucun enseignant trouvé. Création des évaluations sans enseignant.');
+        }
+
+        // Sélectionner exactement 2 classes
+        $classesSelectionnees = array_slice($classes, 0, 2);
+        
+        // Sélectionner 2 périodes différentes
+        $periodesSelectionnees = array_slice($periodes, 0, 2);
+        
+        if (count($periodesSelectionnees) < 2) {
+            // Si moins de 2 périodes, utiliser la même période pour les deux classes
+            $periodesSelectionnees = [$periodes[0] ?? null, $periodes[0] ?? null];
+        }
+
+        // Sélectionner la première matière disponible
+        $matiereSelectionnee = $matieres[0] ?? null;
+        if (!$matiereSelectionnee) {
+            $this->warn('⚠️  Aucune matière trouvée. Impossible de créer les évaluations.');
+            return [];
+        }
+        $matiereId = $matiereSelectionnee['id'];
+        $matiereLibelle = $matiereSelectionnee['libelle'];
+
+        // Pour chaque classe sélectionnée
+        foreach ($classesSelectionnees as $index => $classe) {
+            $periode = $periodesSelectionnees[$index];
+            
+            if (!$periode || !isset($periode['id'])) {
+                continue;
+            }
+            
+            $periodeId = $periode['id'];
+            $periodeLibelle = $periode['libelle'] ?? 'Période ' . ($index + 1);
+            
+            // Récupérer les informations de la classe
+            $classeData = DB::table('classes')
+                ->where('id', $classe['id'])
+                ->first();
+            
+            if (!$classeData) {
+                continue;
+            }
+            
+            $selectedClasses[] = [
+                'id' => $classe['id'],
+                'libelle' => $classeData->libelle ?? 'Classe ' . $classe['id']
+            ];
+            $selectedPeriodes[] = [
+                'id' => $periodeId,
+                'libelle' => $periodeLibelle
+            ];
+
+            // Sélectionner un enseignant aléatoire
+            $enseignant = $enseignants->isNotEmpty() ? $enseignants->random() : null;
+            $enseignantId = $enseignant ? $enseignant->id : null;
+
+            // Créer 2 devoirs pour cette classe et période
+            for ($i = 1; $i <= 2; $i++) {
+                $dateEvaluation = now()->subDays(rand(1, 60));
+                
+                $existing = DB::table('evaluations')
+                    ->where('classe_id', $classe['id'])
+                    ->where('matiere_id', $matiereId)
+                    ->where('periode_id', $periodeId)
+                    ->where('type', 'devoir')
+                    ->where('libelle', 'Devoir ' . $i . ' - ' . $matiereLibelle)
+                    ->first();
+
+                if ($existing) {
+                    $evaluations[] = (array) $existing;
+                    continue;
+                }
+
+                $evaluationId = DB::table('evaluations')->insertGetId([
+                    'department_id' => $departmentId,
+                    'classe_id' => $classe['id'],
+                    'matiere_id' => $matiereId,
+                    'enseignant_id' => $enseignantId,
+                    'annee_scolaire_id' => $anneeScolaireId,
+                    'periode_id' => $periodeId,
+                    'type' => 'devoir',
+                    'libelle' => 'Devoir ' . $i . ' - ' . $matiereLibelle,
+                    'date_evaluation' => $dateEvaluation->format('Y-m-d'),
+                    'note_sur' => 20.00,
+                    'actif' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $evaluation = DB::table('evaluations')->where('id', $evaluationId)->first();
+                $evaluations[] = (array) $evaluation;
+            }
+
+            // Créer 1 composition pour cette classe et période
+            $dateComposition = now()->subDays(rand(1, 60));
+            
+            $existing = DB::table('evaluations')
+                ->where('classe_id', $classe['id'])
+                ->where('matiere_id', $matiereId)
+                ->where('periode_id', $periodeId)
+                ->where('type', 'composition')
+                ->first();
+
+            if (!$existing) {
+                $evaluationId = DB::table('evaluations')->insertGetId([
+                    'department_id' => $departmentId,
+                    'classe_id' => $classe['id'],
+                    'matiere_id' => $matiereId,
+                    'enseignant_id' => $enseignantId,
+                    'annee_scolaire_id' => $anneeScolaireId,
+                    'periode_id' => $periodeId,
+                    'type' => 'composition',
+                    'libelle' => 'Composition - ' . $matiereLibelle,
+                    'date_evaluation' => $dateComposition->format('Y-m-d'),
+                    'note_sur' => 20.00,
+                    'actif' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $evaluation = DB::table('evaluations')->where('id', $evaluationId)->first();
+                $evaluations[] = (array) $evaluation;
+            } else {
+                $evaluations[] = (array) $existing;
+            }
+        }
+
+        // Stocker les informations pour l'affichage final
+        $this->selectedClassesForDemo = $selectedClasses;
+        $this->selectedPeriodesForDemo = $selectedPeriodes;
+        $this->selectedMatiereForDemo = $matiereLibelle;
+
+        return $evaluations;
+    }
+
+    /**
+     * Créer les notes pour les évaluations
+     */
+    private function createNotes(array $evaluations, array $eleves): int
+    {
+        $notesCount = 0;
+
+        foreach ($evaluations as $evaluation) {
+            // Récupérer les élèves de la classe de cette évaluation
+            $classeId = $evaluation['classe_id'];
+            $anneeScolaireId = $evaluation['annee_scolaire_id'] ?? null;
+            
+            // Récupérer les inscriptions actives pour cette classe et cette année scolaire
+            $query = DB::table('inscriptions')
+                ->where('classe_id', $classeId)
+                ->whereNull('date_sortie')
+                ->whereIn('statut_inscription', ['inscription', 'reinscription']);
+            
+            if ($anneeScolaireId) {
+                $query->where('annee_scolaire_id', $anneeScolaireId);
+            }
+            
+            $inscriptions = $query->pluck('eleve_id')->toArray();
+
+            if (empty($inscriptions)) {
+                continue;
+            }
+
+            // Pour chaque élève inscrit dans cette classe
+            foreach ($inscriptions as $eleveId) {
+                // Vérifier si la note existe déjà
+                $existing = DB::table('notes_evaluations')
+                    ->where('evaluation_id', $evaluation['id'])
+                    ->where('eleve_id', $eleveId)
+                    ->first();
+
+                if ($existing) {
+                    continue;
+                }
+
+                // Générer une note aléatoire (pour une démo, notes réalistes avec distribution variée)
+                // Probabilité : 5% absence, 95% note entre 6 et 20
+                // Distribution : 10% entre 6-9, 15% entre 9-10, 20% entre 10-12, 25% entre 12-14, 20% entre 14-16, 7% entre 16-18, 2% entre 18-20
+                $absence = rand(1, 100) <= 5;
+                
+                if ($absence) {
+                    $note = null;
+                    $justifiee = rand(1, 100) <= 30; // 30% des absences sont justifiées
+                } else {
+                    $rand = rand(1, 100);
+                    if ($rand <= 10) {
+                        // 10% : notes entre 6 et 9 (notes faibles)
+                        $note = round(rand(600, 900) / 100, 2);
+                    } elseif ($rand <= 25) {
+                        // 15% : notes entre 9 et 10 (notes passables)
+                        $note = round(rand(900, 1000) / 100, 2);
+                    } elseif ($rand <= 45) {
+                        // 20% : notes entre 10 et 12
+                        $note = round(rand(1000, 1200) / 100, 2);
+                    } elseif ($rand <= 70) {
+                        // 25% : notes entre 12 et 14
+                        $note = round(rand(1200, 1400) / 100, 2);
+                    } elseif ($rand <= 90) {
+                        // 20% : notes entre 14 et 16
+                        $note = round(rand(1400, 1600) / 100, 2);
+                    } elseif ($rand <= 97) {
+                        // 7% : notes entre 16 et 18
+                        $note = round(rand(1600, 1800) / 100, 2);
+                    } else {
+                        // 3% : notes entre 18 et 20
+                        $note = round(rand(1800, 2000) / 100, 2);
+                    }
+                    $justifiee = false;
+                }
+
+                DB::table('notes_evaluations')->insert([
+                    'evaluation_id' => $evaluation['id'],
+                    'eleve_id' => $eleveId,
+                    'note' => $note,
+                    'absence' => $absence,
+                    'justifiee' => $justifiee,
+                    'observation' => $absence ? ($justifiee ? 'Absence justifiée' : 'Absence non justifiée') : null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $notesCount++;
+            }
+        }
+
+        return $notesCount;
     }
 }
 
