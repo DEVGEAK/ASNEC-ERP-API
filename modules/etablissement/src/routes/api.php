@@ -6,6 +6,10 @@ use Asnec\Etablissement\App\Http\Controllers\NiveauController;
 use Asnec\Etablissement\App\Http\Controllers\InscriptionController;
 use Asnec\Etablissement\App\Http\Controllers\EleveController;
 use Asnec\Etablissement\App\Http\Controllers\EvaluationController;
+use Asnec\Etablissement\App\Http\Controllers\MatiereController;
+use Asnec\Etablissement\App\Http\Controllers\PeriodeController;
+use Asnec\Etablissement\App\Http\Controllers\NoteController;
+use Asnec\Etablissement\App\Http\Controllers\BulletinController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/etablissement")->middleware(['cors'])->group(function () {
@@ -72,6 +76,57 @@ Route::prefix("api/v1/etablissement")->middleware(['cors'])->group(function () {
                 Route::get("/{id}", "show");
                 Route::post("/", "store");
                 Route::put("/{id}", "update");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
+        // Routes pour les matières
+        Route::prefix("matieres")->group(function () {
+            Route::controller(MatiereController::class)->group(function () {
+                Route::get("/", "index");
+                Route::get("/{id}", "show");
+                Route::post("/", "store");
+                Route::put("/{id}", "update");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
+        // Routes pour les périodes
+        Route::prefix("periodes")->group(function () {
+            Route::controller(PeriodeController::class)->group(function () {
+                Route::get("/", "index");
+                Route::get("/{id}", "show");
+                Route::post("/", "store");
+                Route::put("/{id}", "update");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
+        // Routes pour les notes
+        Route::prefix("notes")->group(function () {
+            Route::controller(NoteController::class)->group(function () {
+                Route::get("/evaluation/{evaluationId}", "getByEvaluation");
+                Route::post("/", "store");
+                Route::delete("/{id}", "destroy");
+            });
+        });
+
+        // Routes pour les bulletins
+        Route::prefix("bulletins")->group(function () {
+            Route::controller(BulletinController::class)->group(function () {
+                // Preview temps réel (calculs non sauvegardés)
+                Route::get("/preview/eleve/{eleveId}/periode/{periodeId}", "preview");
+                Route::get("/preview/classe/{classeId}/periode/{periodeId}", "previewClasse");
+
+                // Génération officielle (sauvegarde en base)
+                Route::post("/generer", "generer");
+                Route::post("/generer/classe", "genererClasse");
+
+                // CRUD bulletins validés
+                Route::get("/", "index");
+                Route::get("/{id}", "show");
+                Route::put("/{id}/appreciation", "updateAppreciation");
+                Route::post("/{id}/valider", "valider");
                 Route::delete("/{id}", "destroy");
             });
         });

@@ -17,5 +17,10 @@ class Matiere extends Model
     protected $casts = [
         'status' => 'boolean',
     ];
+
+    public function niveauxMatieres(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(NiveauMatiere::class, 'matiere_id');
+    }
 }
 

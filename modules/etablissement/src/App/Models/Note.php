@@ -10,7 +10,7 @@ class Note extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $table = 'notes';
+    protected $table = 'notes_evaluations';
 
     protected $guarded = [];
 

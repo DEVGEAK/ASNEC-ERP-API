@@ -88,6 +88,49 @@ Pour exécuter les migrations :
 php artisan migrate
 ```
 
+#### `bulletins`
+- `id` (PK)
+- `numero_bulletin` (unique, format: BULL-YYYY-NNN)
+- `eleve_id` (FK vers `eleves`)
+- `periode_id` (FK vers `periodes`)
+- `classe_id` (FK vers `classes`)
+- `annee_scolaire_id` (FK vers `annees_scolaires`)
+- Snapshot élève: `eleve_nom`, `eleve_prenom`, `eleve_code`, `eleve_date_naissance`, `eleve_lieu_naissance`
+- Résultats: `moyenne_generale`, `total_points`, `total_coefficients`, `rang`, `effectif_classe`
+- Administratif: `appreciation`, `date_emission`, `date_validation`, `valide_par`, `status` (enum: 'brouillon', 'valide', 'distribue')
+- `hash_verification` (pour QR code)
+- Soft deletes
+
+#### `bulletin_notes`
+- `id` (PK)
+- `bulletin_id` (FK vers `bulletins`)
+- `matiere_id` (FK vers `matieres`)
+- `matiere_libelle` (snapshot)
+- `coefficient` (snapshot)
+- `moyenne_matiere`, `moyenne_classe`, `points`
+- `nombre_devoirs`, `nombre_compositions`
+- `moyenne_devoirs`, `moyenne_composition` (optionnels)
+
+#### `evaluations`
+- `id` (PK)
+- `libelle`
+- `type` (enum: 'devoir', 'composition')
+- `matiere_id` (FK vers `matieres`)
+- `classe_id` (FK vers `classes`)
+- `periode_id` (FK vers `periodes`)
+- `annee_scolaire_id` (FK vers `annees_scolaires`)
+- `date_evaluation`
+- `note_sur` (barème)
+- `actif` (boolean)
+
+#### `notes`
+- `id` (PK)
+- `evaluation_id` (FK vers `evaluations`)
+- `eleve_id` (FK vers `eleves`)
+- `note` (nullable)
+- `absence` (boolean)
+- `justifiee` (boolean)
+
 ## Relations
 
 - Une année scolaire appartient à un département
@@ -96,4 +139,51 @@ php artisan migrate
 - Une période appartient à une année scolaire
 - Un agent peut être associé à une classe et une matière via `agent_department`
 - Les matières sont associées aux niveaux via `niveaux_matieres` avec un coefficient
+- Un bulletin appartient à un élève, une période, une classe et une année scolaire
+- Les notes d'un bulletin sont figées dans `bulletin_notes` (snapshot)
+- Une évaluation appartient à une matière, une classe, une période
+- Une note appartient à une évaluation et un élève
+
+## 📚 Documentation
+
+Pour une documentation détaillée sur le système de calcul des moyennes et la génération des bulletins, consultez :
+
+**[📖 Documentation complète](./docs/README.md)**
+
+Contenu:
+- [Calcul des moyennes](./docs/CALCUL_MOYENNES.md) - Formules, logique technique, gestion des absences
+- Architecture du système de bulletins
+- Exemples de calcul détaillés
+- Workflow complet de génération
+
+## 🎯 Fonctionnalités principales
+
+### Gestion scolaire
+- ✅ Années scolaires, cycles, niveaux
+- ✅ Classes et matières
+- ✅ Périodes (trimestres/semestres)
+- ✅ Coefficients par niveau
+
+### Évaluations et notes
+- ✅ Création d'évaluations (devoirs, compositions)
+- ✅ Saisie des notes avec barème configurable
+- ✅ Gestion des absences (justifiées/non justifiées)
+- ✅ Normalisation automatique des notes sur /20
+
+### Bulletins scolaires
+- ✅ Preview en temps réel (calcul sans sauvegarde)
+- ✅ Génération de bulletins officiels
+- ✅ Snapshot des données (élève, notes, moyennes)
+- ✅ Numérotation automatique (BULL-YYYY-NNN)
+- ✅ QR code de vérification
+- ✅ Workflow de validation (brouillon → validé → distribué)
+- ✅ Calcul automatique des rangs
+- ✅ Moyennes de classe par matière
+
+### Formule de calcul
+```
+Moyenne_Matière = (Somme_Notes_Devoirs + Note_Composition) / (Nombre_Devoirs + 1)
+Moyenne_Générale = Somme_Points / Somme_Coefficients
+Points_Matière = Moyenne_Matière × Coefficient
+```
 

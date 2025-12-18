@@ -28,5 +28,25 @@ class Classe extends Model
     {
         return $this->belongsTo(Niveau::class, 'niveau_id');
     }
+
+    public function inscriptions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Inscription::class, 'classe_id');
+    }
+
+    /**
+     * Obtenir les élèves de la classe via les inscriptions actives
+     */
+    public function eleves(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(
+            Eleve::class,
+            Inscription::class,
+            'classe_id', // Foreign key on inscriptions table
+            'id', // Foreign key on eleves table
+            'id', // Local key on classes table
+            'eleve_id' // Local key on inscriptions table
+        )->whereIn('inscriptions.statut_inscription', ['inscription', 'reinscription']);
+    }
 }
 

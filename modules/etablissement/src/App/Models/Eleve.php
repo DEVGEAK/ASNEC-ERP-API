@@ -49,5 +49,23 @@ class Eleve extends Model
     {
         return $this->hasMany(Inscription::class, 'eleve_id');
     }
+
+    /**
+     * Obtenir l'inscription active de l'élève
+     */
+    public function inscriptionActive(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Inscription::class, 'eleve_id')
+            ->whereIn('statut_inscription', ['inscription', 'reinscription'])
+            ->latest('annee_scolaire_id');
+    }
+
+    /**
+     * Obtenir la classe actuelle via l'inscription active
+     */
+    public function getClasseAttribute()
+    {
+        return $this->inscriptionActive?->classe;
+    }
 }
 

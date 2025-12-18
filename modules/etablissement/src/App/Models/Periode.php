@@ -23,4 +23,3 @@ class Periode extends Model
         return $this->belongsTo(AnneeScolaire::class, 'annee_scolaire_id');
     }
 }
-
