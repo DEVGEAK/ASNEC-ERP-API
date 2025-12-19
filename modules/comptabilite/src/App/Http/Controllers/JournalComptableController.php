@@ -21,7 +21,7 @@ class JournalComptableController extends Controller
             'entreprise',
             'exercice',
             'compteContrepartie',
-            'compteBancaire',
+            'compteTresorerie',
             'creePar',
             'modifiePar',
             'cloturePar'
@@ -83,7 +83,7 @@ class JournalComptableController extends Controller
             return response()->json([
                 'status' => true,
                 'msg' => 'Journal comptable créé avec succès',
-                'data' => $journal->load(['entreprise', 'exercice', 'compteContrepartie', 'compteBancaire'])
+                'data' => $journal->load(['entreprise', 'exercice', 'compteContrepartie', 'compteTresorerie'])
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -104,7 +104,7 @@ class JournalComptableController extends Controller
             'entreprise',
             'exercice',
             'compteContrepartie',
-            'compteBancaire',
+            'compteTresorerie',
             'creePar',
             'modifiePar',
             'cloturePar'
@@ -159,7 +159,7 @@ class JournalComptableController extends Controller
             return response()->json([
                 'status' => true,
                 'msg' => 'Journal comptable mis à jour avec succès',
-                'data' => $journal->load(['entreprise', 'exercice', 'compteContrepartie', 'compteBancaire'])
+                'data' => $journal->load(['entreprise', 'exercice', 'compteContrepartie', 'compteTresorerie'])
             ]);
         } catch (\Exception $e) {
             DB::rollBack();

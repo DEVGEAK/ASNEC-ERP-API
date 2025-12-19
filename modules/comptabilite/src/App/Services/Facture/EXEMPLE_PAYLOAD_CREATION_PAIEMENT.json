@@ -1,0 +1,318 @@
+{
+  "comment": "========================================",
+  "comment": "EXEMPLE 1 : FACTURE CLIENT (VENTE)",
+  "comment": "========================================",
+  "exemple_1_facture_client": {
+    "type_tiers": "CLIENT",
+    "tiers_id": 50,
+    "entreprise_id": 1,
+    "date_facture": "2025-01-15",
+    "date_echeance": "2025-02-15",
+    "titre": "Facture de vente - Services de conseil",
+    "note_public": "Merci pour votre confiance",
+    "note_privee": "Client prioritaire - délai de paiement 30 jours",
+    "prestations": [
+      {
+        "prestation_id": 10,
+        "categorie_prestation_id": 5,
+        "quantite": 2,
+        "prix_unitaire": 500.00,
+        "designation": "Service de conseil stratégique",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 180.00
+          }
+        ]
+      },
+      {
+        "prestation_id": 12,
+        "categorie_prestation_id": 6,
+        "quantite": 1,
+        "prix_unitaire": 200.00,
+        "designation": "Frais de déplacement",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 36.00
+          }
+        ]
+      }
+    ],
+    "paiement": {
+      "moyen_paiement_id": 3,
+      "date_paiement": "2025-01-15",
+      "reference": "VIREMENT-2025-001",
+      "notes": "Paiement immédiat par virement bancaire"
+    },
+    "resultat_attendu": {
+      "montant_ht": 1200.00,
+      "montant_tva": 216.00,
+      "montant_ttc": 1416.00,
+      "ecriture_facture": {
+        "journal": "VE",
+        "lignes": [
+          {"compte": "411xxx (Client)", "debit": 1416.00, "credit": 0},
+          {"compte": "707xxx (Ventes)", "debit": 0, "credit": 1200.00},
+          {"compte": "445710 (TVA collectée)", "debit": 0, "credit": 216.00}
+        ]
+      },
+      "ecriture_paiement": {
+        "journal": "BQ",
+        "lignes": [
+          {"compte": "512xxx (Banque)", "debit": 1416.00, "credit": 0},
+          {"compte": "411xxx (Client)", "debit": 0, "credit": 1416.00}
+        ]
+      }
+    }
+  },
+
+  "comment": "========================================",
+  "comment": "EXEMPLE 2 : FACTURE FOURNISSEUR (ACHAT)",
+  "comment": "========================================",
+  "exemple_2_facture_fournisseur": {
+    "type_tiers": "FOURNISSEUR",
+    "tiers_id": 25,
+    "entreprise_id": 1,
+    "date_facture": "2025-01-15",
+    "titre": "Achat de fournitures de bureau",
+    "note_public": "",
+    "note_privee": "Commande urgente - stock faible",
+    "prestations": [
+      {
+        "prestation_id": 45,
+        "categorie_prestation_id": 15,
+        "quantite": 3,
+        "prix_unitaire": 200.00,
+        "designation": "Ramettes de papier A4",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 108.00
+          }
+        ]
+      }
+    ],
+    "paiement": {
+      "moyen_paiement_id": 2,
+      "date_paiement": "2025-01-15",
+      "reference": "CHQ-12345",
+      "notes": "Paiement par chèque"
+    },
+    "resultat_attendu": {
+      "montant_ht": 600.00,
+      "montant_tva": 108.00,
+      "montant_ttc": 708.00,
+      "ecriture_facture": {
+        "journal": "AC",
+        "lignes": [
+          {"compte": "401xxx (Fournisseur)", "debit": 0, "credit": 708.00},
+          {"compte": "607xxx (Charges)", "debit": 600.00, "credit": 0},
+          {"compte": "445660 (TVA déductible)", "debit": 108.00, "credit": 0}
+        ]
+      },
+      "ecriture_paiement": {
+        "journal": "BQ",
+        "lignes": [
+          {"compte": "401xxx (Fournisseur)", "debit": 708.00, "credit": 0},
+          {"compte": "512xxx (Banque)", "debit": 0, "credit": 708.00}
+        ]
+      }
+    }
+  },
+
+  "comment": "========================================",
+  "comment": "EXEMPLE 3 : FACTURE MINIMALISTE",
+  "comment": "========================================",
+  "exemple_3_minimal": {
+    "type_tiers": "CLIENT",
+    "tiers_id": 42,
+    "prestations": [
+      {
+        "prestation_id": 8,
+        "quantite": 1,
+        "prix_unitaire": 1000.00,
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 180.00
+          }
+        ]
+      }
+    ],
+    "paiement": {
+      "moyen_paiement_id": 1,
+      "date_paiement": "2025-01-15"
+    }
+  },
+
+  "comment": "========================================",
+  "comment": "EXEMPLE 4 : FACTURE MULTIPLE PRESTATIONS",
+  "comment": "========================================",
+  "exemple_4_multiple_prestations": {
+    "type_tiers": "CLIENT",
+    "tiers_id": 60,
+    "date_facture": "2025-01-15",
+    "titre": "Facture globale - Janvier 2025",
+    "prestations": [
+      {
+        "prestation_id": 101,
+        "quantite": 10,
+        "prix_unitaire": 50.00,
+        "designation": "Heures de formation",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 90.00
+          }
+        ]
+      },
+      {
+        "prestation_id": 102,
+        "quantite": 5,
+        "prix_unitaire": 100.00,
+        "designation": "Support technique",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 90.00
+          }
+        ]
+      },
+      {
+        "prestation_id": 103,
+        "quantite": 2,
+        "prix_unitaire": 250.00,
+        "designation": "Licence logicielle",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 90.00
+          }
+        ]
+      }
+    ],
+    "paiement": {
+      "moyen_paiement_id": 3,
+      "date_paiement": "2025-01-15",
+      "reference": "VIR-JAN-2025"
+    }
+  },
+
+  "comment": "========================================",
+  "comment": "EXEMPLE 5 : FACTURE AVEC TAXES MULTIPLES",
+  "comment": "========================================",
+  "exemple_5_taxes_multiples": {
+    "type_tiers": "CLIENT",
+    "tiers_id": 70,
+    "prestations": [
+      {
+        "prestation_id": 201,
+        "quantite": 1,
+        "prix_unitaire": 1000.00,
+        "designation": "Produit premium",
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 180.00
+          },
+          {
+            "taxe_id": 5,
+            "taux": 5,
+            "montant": 50.00
+          }
+        ]
+      }
+    ],
+    "paiement": {
+      "moyen_paiement_id": 1,
+      "date_paiement": "2025-01-15"
+    }
+  },
+
+  "comment": "========================================",
+  "comment": "EXEMPLE 6 : PAIEMENT ESPÈCES",
+  "comment": "========================================",
+  "exemple_6_paiement_especes": {
+    "type_tiers": "CLIENT",
+    "tiers_id": 80,
+    "date_facture": "2025-01-15",
+    "titre": "Vente au comptant",
+    "prestations": [
+      {
+        "prestation_id": 301,
+        "quantite": 1,
+        "prix_unitaire": 250.00,
+        "taxes": [
+          {
+            "taxe_id": 1,
+            "taux": 18,
+            "montant": 45.00
+          }
+        ]
+      }
+    ],
+    "paiement": {
+      "moyen_paiement_id": 1,
+      "date_paiement": "2025-01-15",
+      "reference": "ESPECES-001",
+      "notes": "Paiement comptant en espèces"
+    }
+  },
+
+  "comment": "========================================",
+  "comment": "NOTES D'UTILISATION",
+  "comment": "========================================",
+  "notes": {
+    "endpoint": "POST /api/v1/comptabilite/factures/creer-et-payer",
+    "authentification": "Bearer Token requis",
+    "content_type": "application/json",
+    "validation": {
+      "type_tiers": "Doit être 'CLIENT' ou 'FOURNISSEUR'",
+      "tiers_id": "Doit exister en base de données",
+      "prestations": "Minimum 1 prestation requise",
+      "quantite": "Doit être > 0",
+      "prix_unitaire": "Doit être >= 0",
+      "moyen_paiement_id": "Doit exister en base de données",
+      "date_paiement": "Format YYYY-MM-DD"
+    },
+    "calculs_automatiques": [
+      "montant_ht = somme(quantite × prix_unitaire)",
+      "montant_tva = somme(montants des taxes)",
+      "montant_ttc = montant_ht + montant_tva",
+      "montant_paiement = montant_ttc (paiement total)"
+    ],
+    "ecritures_generees": {
+      "CLIENT": [
+        "Écriture facture : Journal VE (Ventes)",
+        "Écriture paiement : Journal du moyen de paiement (entrant)"
+      ],
+      "FOURNISSEUR": [
+        "Écriture facture : Journal AC (Achats)",
+        "Écriture paiement : Journal du moyen de paiement (sortant)"
+      ]
+    },
+    "statuts_finaux": {
+      "facture": {
+        "etat_validation_interne": "valide_par_hierarchie",
+        "etat_paiement": "paye",
+        "montant_paye": "= montant_ttc",
+        "montant_restant": 0
+      },
+      "paiement": {
+        "etat": "valide"
+      },
+      "ecritures": {
+        "est_equilibree": true
+      }
+    }
+  }
+}

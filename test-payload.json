@@ -1,0 +1,44 @@
+{
+  "type_tiers": "CLIENT",
+  "tiers_id": 1,
+  "entreprise_id": 1,
+  "date_facture": "2025-12-19",
+  "date_echeance": "2026-01-19",
+  "titre": "Facture de test - Création et paiement automatique",
+  "note_public": "Test de l'API creer-et-payer",
+  "note_privee": "Test technique",
+  "prestations": [
+    {
+      "prestation_id": 1,
+      "quantite": 2,
+      "prix_unitaire": 500.00,
+      "designation": "Prestation de test 1",
+      "taxes": [
+        {
+          "taxe_id": 1,
+          "taux": 18,
+          "montant": 180.00
+        }
+      ]
+    },
+    {
+      "prestation_id": 2,
+      "quantite": 1,
+      "prix_unitaire": 300.00,
+      "designation": "Prestation de test 2",
+      "taxes": [
+        {
+          "taxe_id": 1,
+          "taux": 18,
+          "montant": 54.00
+        }
+      ]
+    }
+  ],
+  "paiement": {
+    "moyen_paiement_id": 3,
+    "date_paiement": "2025-12-19",
+    "reference": "VIR-TEST-20251219",
+    "notes": "Paiement de test par virement"
+  }
+}

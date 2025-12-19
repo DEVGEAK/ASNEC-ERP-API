@@ -4,15 +4,20 @@ namespace Asnec\Comptabilite\App\Http\Controllers\Facture;
 
 use App\Http\Controllers\ApiResponse;
 use Asnec\Comptabilite\App\Services\Facture\FactureService;
+use Asnec\Comptabilite\App\Services\Facture\FactureCreationPaiementService;
 use Illuminate\Http\Request;
 
 class FactureController extends ApiResponse
 {
     protected FactureService $factureService;
+    protected FactureCreationPaiementService $factureCreationPaiementService;
 
-    public function __construct(FactureService $factureService)
-    {
+    public function __construct(
+        FactureService $factureService,
+        FactureCreationPaiementService $factureCreationPaiementService
+    ) {
         $this->factureService = $factureService;
+        $this->factureCreationPaiementService = $factureCreationPaiementService;
     }
 
     public function getAllFactures(): \Illuminate\Http\JsonResponse
@@ -109,6 +114,85 @@ class FactureController extends ApiResponse
         try {
             $factures = $this->factureService->getFactureARembourse();
             return $this->sendSuccessResponse("Liste des factures à rembourser", $factures);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Créer et payer une facture en une seule opération
+     *
+     * Cette méthode crée une facture avec ses prestations, la valide automatiquement,
+     * enregistre le paiement, et génère toutes les écritures comptables nécessaires
+     * (écriture de facture + écriture de paiement) de manière atomique.
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function creerEtPayerFacture(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            // Valider la requête
+            $validated = $request->validate([
+                'type_tiers' => 'required|in:CLIENT,FOURNISSEUR',
+                'tiers_id' => 'required|integer|exists:tiers,id',
+                'entreprise_id' => 'nullable|integer|exists:entreprises,id',
+                'date_facture' => 'nullable|date',
+                'date_echeance' => 'nullable|date',
+                'numero_facture' => 'nullable|string',
+                'code' => 'nullable|string',
+                'titre' => 'nullable|string',
+                'note_public' => 'nullable|string',
+                'note_privee' => 'nullable|string',
+
+                // Prestations
+                'prestations' => 'required|array|min:1',
+                'prestations.*.prestation_id' => 'required|integer',
+                'prestations.*.categorie_prestation_id' => 'nullable|integer',
+                'prestations.*.quantite' => 'required|numeric|min:0.01',
+                'prestations.*.prix_unitaire' => 'required|numeric|min:0',
+                'prestations.*.designation' => 'nullable|string',
+                'prestations.*.taxes' => 'nullable|array',
+                'prestations.*.taxes.*.taxe_id' => 'required|integer',
+                'prestations.*.taxes.*.taux' => 'required|numeric|min:0',
+                'prestations.*.taxes.*.montant' => 'required|numeric|min:0',
+
+                // Paiement
+                'paiement' => 'required|array',
+                'paiement.moyen_paiement_id' => 'required|integer|exists:moyens_paiement,id',
+                'paiement.date_paiement' => 'required|date',
+                'paiement.reference' => 'nullable|string',
+                'paiement.notes' => 'nullable|string',
+            ]);
+
+            // Appeler le service
+            $result = $this->factureCreationPaiementService->creerEtPayerFacture($validated);
+
+            return $this->sendSuccessResponse(
+                $result['message'],
+                [
+                    'facture' => $result['facture'],
+                    'paiement' => $result['paiement'],
+                    'ecriture_facture' => [
+                        'id' => $result['ecriture_facture']->id,
+                        'identifiant' => $result['ecriture_facture']->identifiant,
+                        'journal_code' => $result['ecriture_facture']->journal->code ?? null,
+                        'total_debit' => $result['ecriture_facture']->total_debit,
+                        'total_credit' => $result['ecriture_facture']->total_credit,
+                        'est_equilibree' => $result['ecriture_facture']->est_equilibree,
+                    ],
+                    'ecriture_paiement' => [
+                        'id' => $result['ecriture_paiement']->id,
+                        'identifiant' => $result['ecriture_paiement']->identifiant,
+                        'journal_code' => $result['ecriture_paiement']->journal->code ?? null,
+                        'total_debit' => $result['ecriture_paiement']->total_debit,
+                        'total_credit' => $result['ecriture_paiement']->total_credit,
+                        'est_equilibree' => $result['ecriture_paiement']->est_equilibree,
+                    ],
+                ]
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->sendValidationErrorResponse($e->errors());
         } catch (\Exception $e) {
             return $this->sendExceptionResponse($e);
         }
