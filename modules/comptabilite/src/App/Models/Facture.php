@@ -17,6 +17,7 @@ class Facture extends Model
         'reception_id',
         'opportunite_id',
         'tiers_id',
+        'tag',
         'lead_id',
         'patient_id',
         'montant_total',

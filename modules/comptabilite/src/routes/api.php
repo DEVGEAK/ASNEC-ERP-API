@@ -416,6 +416,8 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
                 Route::get('/', 'index');
                 Route::get('/show/{id}', 'show');
                 Route::get('/filtered', 'getFacturesFiltered');
+                Route::get('/clients', 'getFacturesClients');
+                Route::get('/fournisseurs', 'getFacturesFournisseurs');
                 Route::get('/en-attente', 'getFactureEnAttentePaiement');
                 Route::get('/a-rembourse', 'getFactureARembourse');
                 Route::get('/partiellement-paye', 'getFacturePartiellementPaye');

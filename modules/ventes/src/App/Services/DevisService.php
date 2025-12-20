@@ -97,9 +97,11 @@ class DevisService implements DevisInterface
     public function getDevisByStatus(string $status): Collection
     {
         try {
+            // Normaliser le statut (enlever les espaces, convertir en minuscules)
+            $statut = strtolower(trim(str_replace(' ', '_', $status)));
             return Facture::with($this->listRelations)
                 ->where('type', 'proforma')
-                ->where('status', $status)
+                ->where('statut_envoie_devis', $statut)
                 ->orderBy('created_at', 'desc')
                 ->get();
         } catch (\Exception $e) {
@@ -139,12 +141,18 @@ class DevisService implements DevisInterface
         try {
             $query = Facture::with($this->listRelations)->where('type', 'proforma');
 
-            // Filtrer par statut
+            // Filtrer par statut (mapper vers statut_envoie_devis pour les devis)
+            // Le frontend envoie 'status' mais la colonne réelle est 'statut_envoie_devis' pour les devis
             if (isset($filters['status']) && !empty($filters['status'])) {
                 if (is_array($filters['status'])) {
-                    $query->whereIn('status', $filters['status']);
+                    // Normaliser les valeurs (enlever les espaces, convertir en minuscules)
+                    $statuts = array_map(function($s) {
+                        return strtolower(trim(str_replace(' ', '_', $s)));
+                    }, $filters['status']);
+                    $query->whereIn('statut_envoie_devis', $statuts);
                 } else {
-                    $query->where('status', $filters['status']);
+                    $statut = strtolower(trim(str_replace(' ', '_', $filters['status'])));
+                    $query->where('statut_envoie_devis', $statut);
                 }
             }
 
@@ -213,12 +221,18 @@ class DevisService implements DevisInterface
         try {
             $query = Facture::with($this->listRelations)->where('type', 'proforma');
 
-            // Filtrer par statut
+            // Filtrer par statut (mapper vers statut_envoie_devis pour les devis)
+            // Le frontend envoie 'status' mais la colonne réelle est 'statut_envoie_devis' pour les devis
             if (isset($filters['status']) && !empty($filters['status'])) {
                 if (is_array($filters['status'])) {
-                    $query->whereIn('status', $filters['status']);
+                    // Normaliser les valeurs (enlever les espaces, convertir en minuscules)
+                    $statuts = array_map(function($s) {
+                        return strtolower(trim(str_replace(' ', '_', $s)));
+                    }, $filters['status']);
+                    $query->whereIn('statut_envoie_devis', $statuts);
                 } else {
-                    $query->where('status', $filters['status']);
+                    $statut = strtolower(trim(str_replace(' ', '_', $filters['status'])));
+                    $query->where('statut_envoie_devis', $statut);
                 }
             }
 
@@ -297,13 +311,13 @@ class DevisService implements DevisInterface
                 ->firstOrFail();
 
             // Vérifier que le devis est déjà envoyé
-            if ($devis->status !== 'envoyee') {
+            if ($devis->statut_envoie_devis !== 'envoyee') {
                 throw new \Exception('Seuls les devis envoyés peuvent être confirmés');
             }
 
             // Mettre à jour le statut du devis
             $devis->update([
-                'status' => 'commandee',
+                'statut_envoie_devis' => 'commandee',
                 'updated_by' => $this->getAuthenticatedUserId(),
             ]);
 

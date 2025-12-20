@@ -66,11 +66,21 @@ class FactureCreationService implements IFactureCreationService
             // Initialiser les statuts selon le type
             $statuts = $this->initializeStatuts($type, $data);
 
+            // Déterminer automatiquement le tag en fonction du type de tiers
+            $tag = null;
+            if (!empty($data['tiers_id'])) {
+                $tiers = \Asnec\Crm\App\Models\Tiers::find($data['tiers_id']);
+                if ($tiers) {
+                    $tag = in_array($tiers->type, ['CLIENT', 'PROSPECT']) ? 'client' : 'fournisseur';
+                }
+            }
+
             // Créer le document
             $facture = Facture::create(array_merge([
                 'opportunite_id' => $data['opportunite_id'] ?? null,
                 'lead_id' => $data['lead_id'] ?? null,
                 'tiers_id' => $data['tiers_id'] ?? null,
+                'tag' => $tag,
                 'patient_id' => $data['patient_id'] ?? null,
                 'reception_id' => $data['reception_id'] ?? null,
                 'type' => $type,

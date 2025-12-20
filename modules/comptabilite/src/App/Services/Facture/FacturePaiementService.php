@@ -34,7 +34,9 @@ class FacturePaiementService implements IFacturePaiementService
     {
         DB::beginTransaction();
         try {
-            $facture = Facture::where('type', 'facture')->findOrFail($factureId);
+            // Ne payer que les factures de type 'facture' (pas les devis/proforma)
+            // Inclure aussi les factures soft-deleted pour permettre l'accès à l'historique
+            $facture = Facture::withTrashed()->where('type', 'facture')->findOrFail($factureId);
             
             // Charger les relations nécessaires
             $facture->load(['tiers', 'moyenPaiement']);
@@ -158,7 +160,8 @@ class FacturePaiementService implements IFacturePaiementService
      */
     public function getPaiements(int $factureId)
     {
-        $facture = Facture::findOrFail($factureId);
+        // Inclure aussi les factures soft-deleted pour permettre l'accès à l'historique
+        $facture = Facture::withTrashed()->findOrFail($factureId);
         return $facture->paiments()->orderBy('date_paiement', 'desc')->get();
     }
 
@@ -175,7 +178,8 @@ class FacturePaiementService implements IFacturePaiementService
             $paiement->delete();
 
             // Recalculer le montant payé
-            $facture = Facture::findOrFail($factureId);
+            // Inclure aussi les factures soft-deleted pour permettre l'accès à l'historique
+            $facture = Facture::withTrashed()->findOrFail($factureId);
             $this->updateMontantPaye($facture);
             
             // Mettre à jour l'état de paiement

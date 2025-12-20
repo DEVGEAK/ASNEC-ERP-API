@@ -119,6 +119,96 @@ class FactureController extends ApiResponse
     }
 
     /**
+     * Récupérer les factures clients
+     */
+    public function getFacturesClients(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'search',
+                'status',
+                'type',
+                'etat_validation_interne',
+                'statut_envoie_facture',
+                'statut_envoie_devis', // Pour les devis (proforma)
+                'etat_paiement',
+                'sort_by',
+                'sort_order',
+            ]);
+
+            // Forcer le tag à 'client'
+            $filters['tag'] = 'client';
+            // Ne pas forcer le type par défaut si fourni (permet de filtrer par proforma)
+            // $filters['type'] = $filters['type'] ?? 'facture';
+
+            $perPage = (int) $request->input('per_page', 20);
+            
+            // Logger pour debug
+            \Log::info('getFacturesClients appelé', [
+                'filters' => $filters,
+                'per_page' => $perPage
+            ]);
+            
+            $factures = $this->factureService->getFacturesWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse("Liste des factures clients", $factures);
+        } catch (\Exception $e) {
+            // Logger l'erreur avec plus de détails
+            \Log::error('Erreur dans getFacturesClients', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Récupérer les factures fournisseurs
+     */
+    public function getFacturesFournisseurs(Request $request): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $filters = $request->only([
+                'search',
+                'status',
+                'type',
+                'etat_validation_interne',
+                'statut_envoie_facture',
+                'etat_paiement',
+                'sort_by',
+                'sort_order',
+            ]);
+
+            // Forcer le tag à 'fournisseur'
+            $filters['tag'] = 'fournisseur';
+            $filters['type'] = $filters['type'] ?? 'facture';
+
+            $perPage = (int) $request->input('per_page', 20);
+            
+            // Logger pour debug
+            \Log::info('getFacturesFournisseurs appelé', [
+                'filters' => $filters,
+                'per_page' => $perPage
+            ]);
+            
+            $factures = $this->factureService->getFacturesWithFilters($filters, $perPage);
+
+            return $this->sendSuccessResponse("Liste des factures fournisseurs", $factures);
+        } catch (\Exception $e) {
+            // Logger l'erreur avec plus de détails
+            \Log::error('Erreur dans getFacturesFournisseurs', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
      * Récupérer un document par son ID
      */
     public function show(int $id): \Illuminate\Http\JsonResponse

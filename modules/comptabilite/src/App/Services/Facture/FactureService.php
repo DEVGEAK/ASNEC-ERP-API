@@ -94,7 +94,8 @@ class FactureService implements IFactureService
             $query = Facture::with($this->relations);
 
             if ($id) {
-                return $query->findOrFail($id);
+                // Inclure les factures soft-deleted pour permettre l'accès à l'historique
+                return $query->withTrashed()->findOrFail($id);
             }
 
             return $query->get();
@@ -115,7 +116,26 @@ class FactureService implements IFactureService
     {
         try {
             /** @var Builder $query */
-            $query = Facture::with($this->relations);
+            // Charger les relations de manière sécurisée pour éviter les erreurs
+            $query = Facture::query();
+            
+            // Charger les relations essentielles seulement pour éviter les erreurs
+            // On charge les relations sans spécifier de colonnes pour éviter les erreurs de colonnes manquantes
+            $essentialRelations = [
+                'tiers',
+                'tiers.ville',
+                'tiers.ville.pays',
+                'facture_prestations',
+                'facture_prestations.prestation',
+                'modeReglement',
+                'conditionReglement',
+                'moyenPaiement',
+                'createdBy',
+                'updatedBy',
+            ];
+            
+            // Charger les relations essentielles
+            $query->with($essentialRelations);
 
             // Recherche globale
             if (!empty($filters['search'])) {
@@ -185,6 +205,21 @@ class FactureService implements IFactureService
             if (!empty($filters['type'])) {
                 $types = is_array($filters['type']) ? $filters['type'] : [$filters['type']];
                 $query->whereIn('type', $types);
+            }
+
+            // Tag (client/fournisseur) - Filtrage direct sur la colonne tag
+            // Pour les devis (proforma), si tag='client' est demandé, on cherche aussi les devis avec tag=null
+            // car certains devis anciens peuvent ne pas avoir de tag défini
+            if (!empty($filters['tag'])) {
+                if ($filters['tag'] === 'client' && !empty($filters['type']) && $filters['type'] === 'proforma') {
+                    // Pour les devis clients, inclure aussi ceux avec tag=null (anciens devis)
+                    $query->where(function($q) use ($filters) {
+                        $q->where('tag', $filters['tag'])
+                          ->orWhereNull('tag');
+                    });
+                } else {
+                    $query->where('tag', $filters['tag']);
+                }
             }
 
             // Taux applicable
@@ -270,6 +305,15 @@ class FactureService implements IFactureService
                     ->toArray()
             );
         } catch (\Exception $e) {
+            // Logger l'erreur avec plus de détails
+            \Log::error('Erreur dans getFacturesWithFilters', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+                'filters' => $filters,
+                'perPage' => $perPage
+            ]);
             throw $e;
         }
     }
@@ -365,10 +409,11 @@ class FactureService implements IFactureService
 
     /**
      * Récupérer un document par son ID
+     * Inclut les factures soft-deleted pour permettre l'accès à l'historique
      */
     public function get(int $id)
     {
-        return Facture::with($this->relations)->findOrFail($id);
+        return Facture::withTrashed()->with($this->relations)->findOrFail($id);
     }
 
     /**

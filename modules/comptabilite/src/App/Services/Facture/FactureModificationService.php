@@ -75,6 +75,14 @@ class FactureModificationService implements IFactureModificationService
                 }
             }
 
+            // Si le tiers_id change, mettre à jour automatiquement le tag
+            if (isset($updateData['tiers_id']) && $updateData['tiers_id'] !== $facture->tiers_id) {
+                $tiers = \Asnec\Crm\App\Models\Tiers::find($updateData['tiers_id']);
+                if ($tiers) {
+                    $updateData['tag'] = in_array($tiers->type, ['CLIENT', 'PROSPECT']) ? 'client' : 'fournisseur';
+                }
+            }
+
             // S'assurer que les numéros sont cohérents avec le type
             if ($facture->type === 'facture') {
                 // Pour les factures : numero_facture doit être défini, numero_devis doit être null

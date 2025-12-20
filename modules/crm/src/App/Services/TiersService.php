@@ -72,8 +72,8 @@ class TiersService implements TiersInterface
         $tiers = Tiers::with($this->relations);
         if ($id) {
             $tiers = $tiers->findOrFail($id);
-            // Charger les relations supplémentaires
-            $tiers->loadMissing(['ville', 'sourceLead', 'secteurActivite']);
+            // Charger les relations supplémentaires, y compris ville.pays pour avoir le pays
+            $tiers->loadMissing(['ville.pays', 'sourceLead', 'secteurActivite']);
             return $tiers;
         }
         return $tiers->get();
@@ -109,12 +109,30 @@ class TiersService implements TiersInterface
             $filteredData = $data;
             unset($filteredData['ville'], $filteredData['pays']);
             
+            // Appliquer les valeurs par défaut pour les champs requis (NOT NULL)
+            // code_postal, adresse, telephone sont requis en base de données
+            if (empty($filteredData['code_postal']) || $filteredData['code_postal'] === null) {
+                $filteredData['code_postal'] = '0000';
+            }
+            
+            if (empty($filteredData['adresse']) || $filteredData['adresse'] === null) {
+                $filteredData['adresse'] = 'Adresse non renseignée';
+            }
+            
+            if (empty($filteredData['telephone']) || $filteredData['telephone'] === null) {
+                $filteredData['telephone'] = '0000000000';
+            }
+            
             $tiers = Tiers::create(array_merge($filteredData, [
                 'created_by' => $this->getAuthenticatedUserId(),
             ]));
 
             // Créer le statut initial dans la table statut_tiers
             $this->createStatutTiers($tiers->id, $data['type'], now(), false);
+
+            // Recharger le tiers avec toutes les relations pour avoir les données complètes
+            // Ne pas charger updated_by lors de la création (il est null)
+            $tiers->loadMissing(['ville.pays', 'sourceLead', 'secteurActivite', 'created_by']);
 
             return $tiers;
         });
@@ -496,10 +514,30 @@ class TiersService implements TiersInterface
         $filteredData = $data;
         unset($filteredData['ville'], $filteredData['pays']);
         
+        // Appliquer les valeurs par défaut pour les champs requis (NOT NULL) si vides
+        // code_postal, adresse, telephone sont requis en base de données
+        if (isset($filteredData['code_postal']) && (empty($filteredData['code_postal']) || $filteredData['code_postal'] === null)) {
+            $filteredData['code_postal'] = '0000';
+        }
+        
+        if (isset($filteredData['adresse']) && (empty($filteredData['adresse']) || $filteredData['adresse'] === null)) {
+            $filteredData['adresse'] = 'Adresse non renseignée';
+        }
+        
+        if (isset($filteredData['telephone']) && (empty($filteredData['telephone']) || $filteredData['telephone'] === null)) {
+            $filteredData['telephone'] = '0000000000';
+        }
+        
         $tiers->update(array_merge($filteredData, [
             'updated_by' => $this->getAuthenticatedUserId(),
             //'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : $tiers->slug,
         ]));
+        
+        // Recharger le tiers avec toutes les relations pour avoir les données complètes
+        // Recharger le modèle pour avoir les valeurs mises à jour
+        $tiers->refresh();
+        $tiers->loadMissing(['ville.pays', 'sourceLead', 'secteurActivite', 'created_by', 'updated_by']);
+        
         return $tiers;
     }
 

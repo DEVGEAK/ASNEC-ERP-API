@@ -71,7 +71,9 @@ class TiersController extends ApiResponse
     {
         try {
             $tiers = $this->tiersService->createTiers($request->validated());
-            return $this->sendSuccessResponse("Tiers créé", $tiers);
+            // toArray() inclut automatiquement les relations chargées (ville.pays, etc.)
+            $tiersData = $tiers->toArray();
+            return $this->sendSuccessResponse("Tiers créé", $tiersData);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
