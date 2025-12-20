@@ -23,6 +23,7 @@ return new class extends Migration
             $table->date('date_proposition')->nullable();
             $table->date('date_facture')->nullable();
             $table->date('date_echeance')->nullable();
+            $table->enum('tag', ['client', 'fournisseur'])->nullable()->index('tag');
             $table->integer('duree_validite')->nullable()->comment('Durée de validité en jours');
             
             // Contrainte conditionnelle : seulement si la table modes_reglement existe
