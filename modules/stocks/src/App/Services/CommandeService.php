@@ -31,7 +31,7 @@ class CommandeService implements CommandeInterface
         'tiers',
         'facture',
         'articles',
-        'articles.prestation'
+        'articles.article'
     ];
 
     public $relations2 = [
@@ -42,7 +42,7 @@ class CommandeService implements CommandeInterface
         'tiers',
         'facture',
         'articles',
-        'articles.prestation',
+        'articles.article',
         'created_by',
         'updated_by',
         'validation_by',
@@ -112,7 +112,7 @@ class CommandeService implements CommandeInterface
                     'facture_id' => $data['facture_id'] ?? null,
                     'date_commande' => $data['date_commande'],
                     'priorite' => $data['priorite'] ?? 'NORMALE',
-                    'module' => $data['module'] ?? 'stock',
+                    // 'module' est défini par défaut à 'stock' dans la migration
                     'montant_total' => 0, // Sera calculé après ajout des articles
                     'description' => $data['description'] ?? null,
                     'created_by' => $this->getAuthenticatedUserId(),

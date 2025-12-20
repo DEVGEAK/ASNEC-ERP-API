@@ -8,6 +8,7 @@ use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Asnec\Stocks\App\Models\CommandeArticle;
 
 class Commande extends Model
 {
@@ -135,12 +136,7 @@ class Commande extends Model
 
     public function articles(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(CommandePrestation::class, 'commande_id');
-    }
-
-    public function prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(CommandePrestation::class, 'commande_id');
+        return $this->hasMany(CommandeArticle::class, 'commande_id');
     }
 
     public function scopeByStatut($query, $statut)

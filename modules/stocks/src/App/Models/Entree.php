@@ -68,6 +68,11 @@ class Entree extends Model
         return $this->hasMany(EntreeArticle::class, 'entree_id');
     }
 
+    public function lots(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LotArticle::class, 'entree_id');
+    }
+
     public function scopeByType($query, $type)
     {
         return $query->where('type_entree', $type);

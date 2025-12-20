@@ -179,8 +179,9 @@ class EntreeService implements EntreeInterface
                 ->first();
 
             if ($lotExistant) {
-                // 🔄 MAJ lot existant : Additionner quantité temporaire
+                // 🔄 MAJ lot existant : Additionner quantité temporaire et s'assurer qu'il est lié à l'entrée
                 $lotExistant->update([
+                    'entree_id' => $entreeArticle->entree_id,
                     'quantite_temp' => $lotExistant->quantite_temp + ($lotData['quantite'] ?? 0),
                     'date_peremption' => $lotData['date_peremption'] ?? $lotExistant->date_peremption,
                     'date_fabrication' => $lotData['date_fabrication'] ?? $lotExistant->date_fabrication,
@@ -191,6 +192,7 @@ class EntreeService implements EntreeInterface
                     'article_id' => $entreeArticle->article_id,
                     'entrepot_id' => $entrepotId,
                     'entree_article_id' => $entreeArticle->id,
+                    'entree_id' => $entreeArticle->entree_id,
                     'numero_lot' => $numeroLot,
                     'quantite_physique' => 0,
                     'quantite_virtuelle' => 0,
@@ -219,10 +221,11 @@ class EntreeService implements EntreeInterface
         $quantite = $entreeArticle->quantite_recu;
 
         if ($lot) {
-            // 📊 MAJ lot existant avec quantité temporaire
+            // 📊 MAJ lot existant avec quantité temporaire et s'assurer qu'il est lié à l'entrée
             $nouvelleQuantiteTemp = $lot->quantite_temp + $quantite;
 
             $lot->update([
+                'entree_id' => $entreeArticle->entree_id,
                 'quantite_temp' => $nouvelleQuantiteTemp,
             ]);
         } else {
@@ -234,6 +237,7 @@ class EntreeService implements EntreeInterface
                 'article_id' => $entreeArticle->article_id,
                 'entrepot_id' => $entrepotId,
                 'entree_article_id' => null, // Lot générique
+                'entree_id' => $entreeArticle->entree_id,
                 'numero_lot' => $numeroLot,
                 'quantite_physique' => 0,
                 'quantite_virtuelle' => 0,
@@ -260,10 +264,11 @@ class EntreeService implements EntreeInterface
         // 2. Calculer le stock avant pour le mouvement
         $stockAvant = $lot->quantite_physique;
 
-        // 3. Ajouter du stock temporaire au lot
+        // 3. Ajouter du stock temporaire au lot et s'assurer qu'il est lié à l'entrée
         $nouvelleQuantiteTemp = $lot->quantite_temp + $quantiteRecu;
 
         $lot->update([
+            'entree_id' => $entree->id,
             'quantite_temp' => $nouvelleQuantiteTemp,
             'date_peremption' => $entreeArticle->date_peremption ?? $lot->date_peremption,
             'date_fabrication' => $entreeArticle->date_fabrication ?? $lot->date_fabrication,
@@ -755,9 +760,10 @@ class EntreeService implements EntreeInterface
         $articleId = $entreeArticle->article_id;
         $entrepotId = $entree->entrepot_id;
 
-        // Récupérer tous les lots ayant des quantités temporaires pour cet article/entrepôt
+        // Récupérer uniquement les lots de cette entrée ayant des quantités temporaires
         $lots = LotArticle::where('article_id', $articleId)
             ->where('entrepot_id', $entrepotId)
+            ->where('entree_id', $entree->id)
             ->where('quantite_temp', '>', 0)
             ->get();
 

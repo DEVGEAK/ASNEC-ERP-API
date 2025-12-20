@@ -218,7 +218,7 @@ class FactureService implements IFactureService
                           ->orWhereNull('tag');
                     });
                 } else {
-                    $query->where('tag', $filters['tag']);
+                $query->where('tag', $filters['tag']);
                 }
             }
 
