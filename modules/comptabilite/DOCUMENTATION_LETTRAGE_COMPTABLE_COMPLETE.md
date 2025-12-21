@@ -213,15 +213,17 @@ Effectue un lettrage automatique pour un tiers et un compte comptable selon la m
    - Toute l'opération est dans une transaction DB
    - Rollback automatique en cas d'erreur
 
-**Retour :**
+**Retour (format service interne) :**
 ```php
 [
     'success' => true,
     'count' => 2,                    // Nombre de lettrages créés
-    'lettres' => ['LET-2025-0001', 'LET-2025-0002'],
+    'lettres' => ['A', 'B'],         // Numéros de lettres (format alphabétique)
     'message' => '2 lettrage(s) automatique(s) créé(s)'
 ]
 ```
+
+**Note :** Le controller wrapper transforme ce format en format standardisé API (`status`, `msg`, `data`).
 
 **Méthodes privées :**
 
@@ -365,6 +367,38 @@ $ecriture->update([
 
 ---
 
+## Format de réponse standardisé
+
+Tous les endpoints de l'API utilisent un format de réponse standardisé conforme au pattern `ApiResponse` :
+
+**Format de succès :**
+```json
+{
+  "status": true,
+  "msg": "Message descriptif",
+  "data": { ... }
+}
+```
+
+**Format d'erreur :**
+```json
+{
+  "status": false,
+  "msg": "Message d'erreur",
+  "data": { ... },
+  "errors": { ... }  // Pour les erreurs de validation
+}
+```
+
+**Codes HTTP :**
+- `200` : Succès
+- `400` : Erreur de validation ou logique métier
+- `404` : Ressource introuvable
+- `422` : Erreurs de validation (champs)
+- `500` : Erreur serveur
+
+---
+
 ## API Endpoints
 
 ### 1. Lettrage automatique
@@ -397,23 +431,208 @@ Authorization: Bearer {token}
 **Réponse succès (200) :**
 ```json
 {
-  "success": true,
-  "count": 2,
-  "lettres": ["LET-2025-0001", "LET-2025-0002"],
-  "message": "2 lettrage(s) automatique(s) créé(s)"
+  "status": true,
+  "msg": "2 lettrage(s) automatique(s) créé(s)",
+  "data": {
+    "success": true,
+    "count": 2,
+    "lettres": ["A", "B"],
+    "message": "2 lettrage(s) automatique(s) créé(s)"
+  }
 }
 ```
 
 **Réponse erreur (400/422/500) :**
 ```json
 {
-  "success": false,
-  "message": "Erreur : ...",
+  "status": false,
+  "msg": "Erreur : ...",
+  "data": {...},
   "errors": {...}
 }
 ```
 
-### 2. Récupération des tiers avec écritures non lettrées
+### 2. Liste des lettrages
+
+**GET** `/api/v1/comptabilite/lettrage`
+
+Récupère la liste paginée des lettrages avec filtres.
+
+**Query Parameters :**
+- `tiers_id` : Filtrer par tiers
+- `compte_comptable_id` : Filtrer par compte comptable
+- `statut` : Filtrer par statut (`brouillon`, `valide`, `annule`)
+- `type` : Filtrer par type (`client`, `fournisseur`)
+- `date_debut` : Date de début (format: YYYY-MM-DD)
+- `date_fin` : Date de fin (format: YYYY-MM-DD)
+- `search` : Recherche textuelle (numéro de lettre, raison sociale)
+- `per_page` : Nombre d'éléments par page (défaut: 50)
+- `page` : Numéro de page (défaut: 1)
+- `sort_by` : Champ de tri (défaut: `date_lettrage`)
+- `sort_order` : Ordre (`asc`, `desc`)
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Liste des lettrages",
+  "data": {
+    "data": [
+      {
+        "id": 1,
+        "numero_lettre": "A",
+        "tiers": {...},
+        "compte_comptable": {...},
+        "date_lettrage": "2025-01-15",
+        "montant_total": 100000.00,
+        "statut": "brouillon"
+      }
+    ],
+    "meta": {
+      "current_page": 1,
+      "last_page": 1,
+      "per_page": 50,
+      "total": 1
+    }
+  }
+}
+```
+
+### 3. Détails d'un lettrage
+
+**GET** `/api/v1/comptabilite/lettrage/{id}`
+
+Récupère les détails complets d'un lettrage avec ses écritures.
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Lettrage trouvé",
+  "data": {
+    "id": 1,
+    "numero_lettre": "A",
+    "tiers": {...},
+    "compte_comptable": {...},
+    "lettrage_ecritures": [
+      {
+        "id": 1,
+        "ecriture_comptable": {...},
+        "montant_lettre": 50000.00,
+        "sens": "debit"
+      }
+    ],
+    "valide_par": {...},
+    "date_validation": "2025-01-16 10:30:00"
+  }
+}
+```
+
+### 4. Valider un lettrage
+
+**POST** `/api/v1/comptabilite/lettrage/{id}/valider`
+
+Valide un lettrage (passe le statut à `valide`).
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Lettrage A validé avec succès",
+  "data": {
+    "success": true,
+    "message": "Lettrage A validé avec succès"
+  }
+}
+```
+
+**Erreurs possibles (400) :**
+```json
+{
+  "status": false,
+  "msg": "Le lettrage est déjà validé",
+  "data": {...}
+}
+```
+
+### 5. Dévalider un lettrage
+
+**POST** `/api/v1/comptabilite/lettrage/{id}/devalider`
+
+Dévalide un lettrage (retour en `brouillon`).
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Lettrage A dévalidé avec succès",
+  "data": {
+    "success": true,
+    "message": "Lettrage A dévalidé avec succès"
+  }
+}
+```
+
+**Erreurs possibles (400) :**
+```json
+{
+  "status": false,
+  "msg": "Seuls les lettrages validés peuvent être dévalidés",
+  "data": {...}
+}
+```
+
+### 6. Délettrer un lettrage
+
+**POST** `/api/v1/comptabilite/lettrage/{id}/delettrer`
+
+Annule un lettrage et remet les écritures à leur état initial.
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Lettrage A délettré avec succès. Les écritures ont été remises à leur état initial.",
+  "data": {
+    "success": true,
+    "message": "Lettrage A délettré avec succès. Les écritures ont été remises à leur état initial."
+  }
+}
+```
+
+**Erreurs possibles (400) :**
+```json
+{
+  "status": false,
+  "msg": "Impossible de délettrer un lettrage validé. Veuillez d'abord le dévalider.",
+  "data": {...}
+}
+```
+
+### 7. Export d'un lettrage
+
+**GET** `/api/v1/comptabilite/lettrage/{id}/export?format=json`
+
+Exporte un lettrage au format JSON (PDF/Excel à implémenter).
+
+**Query Parameters :**
+- `format` : Format d'export (`json`, `pdf`, `excel`) - actuellement seul `json` est supporté
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Export du lettrage",
+  "data": {
+    "lettrage": {...},
+    "tiers": {...},
+    "compte_comptable": {...},
+    "ecritures": [...]
+  }
+}
+```
+
+### 8. Récupération des tiers avec écritures non lettrées
 
 **GET** `/api/v1/comptabilite/reconciliation/tiers-avec-ecritures`
 
@@ -462,7 +681,117 @@ Récupère la liste paginée des tiers ayant des écritures non lettrées.
 }
 ```
 
-### 3. Récupération des comptes comptables par tiers
+### 9. Statistiques de lettrage
+
+**GET** `/api/v1/comptabilite/lettrage/rapports/statistiques`
+
+Récupère les statistiques globales de lettrage.
+
+**Query Parameters :**
+- `date_debut`, `date_fin` : Période
+- `tiers_id`, `compte_comptable_id` : Filtres
+- `statut`, `type` : Filtres
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Statistiques de lettrage",
+  "data": {
+    "lettrages": {
+      "total": 10,
+      "montant_total": 1000000.00,
+      "par_statut": {
+        "brouillon": {"count": 5, "montant": 500000.00},
+        "valide": {"count": 5, "montant": 500000.00}
+      },
+      "par_type": {
+        "client": {"count": 7, "montant": 700000.00},
+        "fournisseur": {"count": 3, "montant": 300000.00}
+      }
+    },
+    "ecritures_non_lettrees": {
+      "total": 25,
+      "montant_total": 250000.00
+    }
+  }
+}
+```
+
+### 10. Lettrages par tiers
+
+**GET** `/api/v1/comptabilite/lettrage/rapports/par-tiers`
+
+Récupère la liste des lettrages groupés par tiers.
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Lettrages par tiers",
+  "data": [
+    {
+      "tiers_id": 1,
+      "raison_sociale": "Client ABC",
+      "nombre_lettrages": 5,
+      "montant_total": 500000.00
+    }
+  ]
+}
+```
+
+### 11. Lettrages par compte comptable
+
+**GET** `/api/v1/comptabilite/lettrage/rapports/par-compte`
+
+Récupère la liste des lettrages groupés par compte comptable.
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Lettrages par compte comptable",
+  "data": [
+    {
+      "compte_id": 5,
+      "compte_code": "411000",
+      "compte_libelle": "Clients",
+      "nombre_lettrages": 10,
+      "montant_total": 1000000.00
+    }
+  ]
+}
+```
+
+### 12. Écritures non lettrées
+
+**GET** `/api/v1/comptabilite/lettrage/rapports/ecritures-non-lettrees`
+
+Récupère la liste paginée des écritures non lettrées.
+
+**Query Parameters :**
+- `date_debut`, `date_fin` : Période
+- `tiers_id`, `compte_comptable_id` : Filtres
+- `per_page`, `page` : Pagination
+
+**Réponse (200) :**
+```json
+{
+  "status": true,
+  "msg": "Écritures non lettrées",
+  "data": {
+    "data": [...],
+    "meta": {
+      "current_page": 1,
+      "last_page": 1,
+      "per_page": 50,
+      "total": 1
+    }
+  }
+}
+```
+
+### 13. Récupération des comptes comptables par tiers
 
 **GET** `/api/v1/comptabilite/reconciliation/comptes-by-tiers/{tiersId}`
 
@@ -489,6 +818,70 @@ Récupère la liste des comptes comptables distincts ayant des écritures non le
 ### Vue de réconciliation
 
 **Route :** `/comptabilite/cloture/reconcilier`
+
+**Fonctionnalités :**
+1. **Liste des tiers**
+   - Affichage paginé des tiers avec écritures non lettrées
+   - Filtres : Type (CLIENT/FOURNISSEUR), Recherche textuelle
+   - Colonnes : Raison sociale, Type, Solde non lettré, Actions
+
+2. **Boutons d'action**
+   - **"Auto"** : Lettrage automatique (vert)
+   - **"Manuel"** : Lettrage manuel avec sélection (bleu)
+
+3. **Modal de lettrage automatique**
+   - Sélection du compte comptable (avec auto-détection)
+   - Affichage des messages d'auto-détection
+   - Lettrage direct si un seul compte détecté
+
+4. **Modal de lettrage manuel**
+   - Sélection du compte comptable
+   - Liste des débits (factures) avec checkboxes
+   - Liste des crédits (paiements) avec checkboxes
+   - Calcul des totaux en temps réel (débit/crédit/solde)
+   - Bouton "Lettrer la sélection" (actif si solde = 0)
+
+### Vue de gestion des lettrages
+
+**Route :** `/comptabilite/cloture/lettrages`
+
+**Fonctionnalités :**
+1. **Liste des lettrages**
+   - Affichage paginé avec filtres (statut, type, recherche, dates)
+   - Colonnes : Numéro, Tiers, Date, Montant, Statut, Actions
+
+2. **Actions disponibles**
+   - **Voir détails** : Affiche les détails complets
+   - **Valider** : Valide un lettrage en brouillon
+   - **Dévalider** : Dévalide un lettrage validé
+   - **Délettrer** : Annule un lettrage (non validé)
+   - **Exporter** : Exporte le lettrage (JSON pour l'instant)
+
+3. **Filtres**
+   - Recherche textuelle
+   - Filtre par statut (brouillon, validé, annulé)
+   - Filtre par type (client, fournisseur)
+   - Filtres par dates
+
+### Vue de détails d'un lettrage
+
+**Route :** `/comptabilite/cloture/lettrages/{id}`
+
+**Fonctionnalités :**
+1. **Informations générales**
+   - Numéro de lettre, Date, Tiers, Compte comptable, Type, Statut
+
+2. **Montants**
+   - Total Débit, Total Crédit, Montant Total, Solde
+
+3. **Écritures lettrées**
+   - Tableau avec toutes les écritures lettrées
+   - Colonnes : Date, Numéro, Sens, Montant lettré
+
+4. **Actions**
+   - Valider (si brouillon)
+   - Dévalider (si validé)
+   - Délettrer (si non validé)
 
 **Fonctionnalités :**
 
@@ -539,16 +932,28 @@ $resultat = $lettrageService->lettrerAutomatiquement(
     compteComptableId: 5  // 411000
 );
 
-// Résultat
+// Résultat (format service)
 // [
 //     'success' => true,
 //     'count' => 1,
-//     'lettres' => ['LET-2025-0001']
+//     'lettres' => ['A'],
+//     'message' => '1 lettrage(s) automatique(s) créé(s)'
 // ]
+// 
+// Réponse API (format standardisé)
+// {
+//     'status' => true,
+//     'msg' => '1 lettrage(s) automatique(s) créé(s)',
+//     'data' => [
+//         'success' => true,
+//         'count' => 1,
+//         'lettres' => ['A']
+//     ]
+// }
 ```
 
 **Résultat :**
-- Lettrage créé : `LET-2025-0001`
+- Lettrage créé : `A` (format alphabétique)
 - Facture : `statut_lettrage = 'lettre'`, `montant_non_lettre = 0`
 - Paiement : `statut_lettrage = 'lettre'`, `montant_non_lettre = 0`
 
@@ -560,7 +965,7 @@ $resultat = $lettrageService->lettrerAutomatiquement(
 - Paiement 2 : 40 000 FCFA
 
 **Résultat :**
-- Lettrage créé : `LET-2025-0002`
+- Lettrage créé : `B` (format alphabétique)
 - Facture : `statut_lettrage = 'lettre'` (après 2ème paiement)
 - Paiement 1 : `statut_lettrage = 'lettre'`
 - Paiement 2 : `statut_lettrage = 'lettre'`
@@ -770,21 +1175,21 @@ if ($nouveauMontantNonLettre > 0.01) {
 - ✅ Gestion du lettrage partiel
 - ✅ Transactions atomiques
 
-### Phase 2 : Améliorations UX
+### Phase 2 : Améliorations UX ✅
 
-- ⏳ Auto-détection du compte comptable (selon type de tiers)
-- ⏳ Lettrage manuel (sélection d'écritures)
+- ✅ Auto-détection du compte comptable (selon type de tiers)
+- ✅ Lettrage manuel (sélection d'écritures)
 - ⏳ Gestion des écarts (tolérance configurable)
 
-### Phase 3 : Fonctionnalités avancées
+### Phase 3 : Fonctionnalités avancées ✅
 
-- ⏳ Format numéro de lettre (A, B, C... au lieu de LET-YYYY-NNNN)
-- ⏳ Validation/dévalidation des lettrages
-- ⏳ Délettrage (annulation d'un lettrage)
-- ⏳ Export des lettres de lettrage
-- ⏳ Rapports de réconciliation
+- ✅ Format numéro de lettre (A, B, C... au lieu de LET-YYYY-NNNN)
+- ✅ Validation/dévalidation des lettrages
+- ✅ Délettrage (annulation d'un lettrage)
+- ✅ Export des lettres de lettrage (JSON, PDF/Excel à implémenter)
+- ✅ Rapports de réconciliation
 
 ---
 
 **Dernière mise à jour :** Décembre 2025  
-**Version :** 1.0 - Lettrage automatique complet avec support N:1
+**Version :** 2.1 - Système de lettrage complet avec format de réponse standardisé (ApiResponse)

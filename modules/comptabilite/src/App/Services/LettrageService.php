@@ -224,6 +224,132 @@ class LettrageService implements ILettrageService
     }
     
     /**
+     * Effectuer un lettrage manuel avec sélection d'écritures
+     * 
+     * @param int $tiersId ID du tiers
+     * @param int $compteComptableId ID du compte comptable
+     * @param array $ecrituresIds Array d'IDs d'écritures à lettrer
+     * @return array ['success' => bool, 'numero_lettre' => string|null, 'message' => string]
+     */
+    public function lettrerManuellement(int $tiersId, int $compteComptableId, array $ecrituresIds): array
+    {
+        DB::beginTransaction();
+        
+        try {
+            // 1. Récupérer les écritures sélectionnées
+            $ecritures = EcritureComptable::whereIn('id', $ecrituresIds)
+                ->where('tiers_id', $tiersId)
+                ->where('statut', 'validee')
+                ->whereIn('statut_lettrage', ['non_lettre', 'partiel'])
+                ->where('montant_non_lettre', '>', 0)
+                ->get();
+            
+            if ($ecritures->isEmpty()) {
+                return [
+                    'success' => false,
+                    'message' => 'Aucune écriture valide trouvée pour le lettrage'
+                ];
+            }
+            
+            // 2. Filtrer par compte_comptable_id via les lignes d'écriture
+            $idsEcritures = $ecritures->pluck('id')->toArray();
+            
+            $lignesCompte = DB::table('lignes_ecritures_comptables')
+                ->whereIn('ecriture_comptable_id', $idsEcritures)
+                ->where('compte_id', $compteComptableId)
+                ->where(function($query) {
+                    $query->where('debit', '>', 0)
+                          ->orWhere('credit', '>', 0);
+                })
+                ->get()
+                ->keyBy('ecriture_comptable_id');
+            
+            // 3. Séparer débits et crédits et préparer les données pour le lettrage
+            $ecrituresALettrer = [];
+            $montantDebitTotal = 0;
+            $montantCreditTotal = 0;
+            
+            foreach ($ecritures as $ecriture) {
+                $ligneCompte = $lignesCompte->get($ecriture->id);
+                
+                if (!$ligneCompte) {
+                    continue; // Ignorer les écritures sans ligne pour ce compte
+                }
+                
+                if ($ligneCompte->debit > 0) {
+                    $montantALettrer = min((float)$ecriture->montant_non_lettre, (float)$ligneCompte->debit);
+                    $ecrituresALettrer[] = [
+                        'id' => $ecriture->id,
+                        'montant_a_lettrer' => $montantALettrer,
+                        'sens' => 'debit'
+                    ];
+                    $montantDebitTotal += $montantALettrer;
+                } elseif ($ligneCompte->credit > 0) {
+                    $montantALettrer = min((float)$ecriture->montant_non_lettre, (float)$ligneCompte->credit);
+                    $ecrituresALettrer[] = [
+                        'id' => $ecriture->id,
+                        'montant' => $montantALettrer,
+                        'sens' => 'credit'
+                    ];
+                    $montantCreditTotal += $montantALettrer;
+                }
+            }
+            
+            if (empty($ecrituresALettrer)) {
+                return [
+                    'success' => false,
+                    'message' => 'Aucune écriture valide trouvée pour ce compte comptable'
+                ];
+            }
+            
+            // 4. Vérifier l'équilibre (débit = crédit)
+            $solde = abs($montantDebitTotal - $montantCreditTotal);
+            $tolerance = 0.01; // Tolérance d'arrondi
+            
+            if ($solde > $tolerance) {
+                return [
+                    'success' => false,
+                    'message' => "Le lettrage n'est pas équilibré. Débit : " . number_format($montantDebitTotal, 2) . " FCFA, Crédit : " . number_format($montantCreditTotal, 2) . " FCFA, Solde : " . number_format($solde, 2) . " FCFA"
+                ];
+            }
+            
+            // 5. Créer le lettrage
+            $resultat = $this->creerLettrage($tiersId, $compteComptableId, $ecrituresALettrer, Auth::id());
+            
+            if ($resultat['success']) {
+                DB::commit();
+                
+                return [
+                    'success' => true,
+                    'numero_lettre' => $resultat['numero_lettre'],
+                    'message' => "Lettrage manuel créé avec succès : " . $resultat['numero_lettre']
+                ];
+            } else {
+                DB::rollBack();
+                return [
+                    'success' => false,
+                    'message' => 'Erreur lors de la création du lettrage'
+                ];
+            }
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur lors du lettrage manuel', [
+                'tiers_id' => $tiersId,
+                'compte_comptable_id' => $compteComptableId,
+                'ecritures_ids' => $ecrituresIds,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return [
+                'success' => false,
+                'message' => "Erreur : " . $e->getMessage()
+            ];
+        }
+    }
+    
+    /**
      * Créer une lettre de lettrage
      * 
      * @param int $tiersId ID du tiers
@@ -267,7 +393,7 @@ class LettrageService implements ILettrageService
             $solde = abs($montantDebit - $montantCredit);
             
             // Générer le numéro de lettre
-            $numeroLettre = $this->genererNumeroLettre();
+            $numeroLettre = $this->genererNumeroLettre($entrepriseId);
             
             // Créer le lettrage
             $lettrage = Lettrage::create([
@@ -346,25 +472,293 @@ class LettrageService implements ILettrageService
     }
     
     /**
-     * Générer un numéro de lettre unique
-     * Format : LET-YYYY-NNNN
+     * Générer le prochain numéro de lettre de lettrage
+     * Format : A, B, C... Z, AA, AB... AZ, BA... ZZ, AAA...
+     * 
+     * @param int $entrepriseId ID de l'entreprise
+     * @return string Numéro de lettre unique pour l'entreprise
      */
-    private function genererNumeroLettre(): string
+    private function genererNumeroLettre(int $entrepriseId): string
     {
-        $prefix = 'LET';
-        $year = date('Y');
-        
-        // Trouver le dernier numéro utilisé pour l'année en cours
-        $lastLettrage = Lettrage::where('numero_lettre', 'LIKE', "{$prefix}-{$year}-%")
-            ->orderBy('numero_lettre', 'desc')
+        // 1. Récupérer la dernière lettre utilisée pour cette entreprise
+        $dernierLettrage = Lettrage::where('entreprise_id', $entrepriseId)
+            ->orderBy('id', 'desc')
             ->first();
         
-        if ($lastLettrage && preg_match("/{$prefix}-{$year}-(\d+)/", $lastLettrage->numero_lettre, $matches)) {
-            $numero = intval($matches[1]) + 1;
-        } else {
-            $numero = 1;
+        // 2. Si aucun lettrage, commencer par "A"
+        if (!$dernierLettrage || !$dernierLettrage->numero_lettre) {
+            return 'A';
         }
         
-        return sprintf("%s-%s-%04d", $prefix, $year, $numero);
+        $derniereLettre = $dernierLettrage->numero_lettre;
+        
+        // 3. Incrémenter la lettre
+        return $this->incrementerLettre($derniereLettre);
+    }
+    
+    /**
+     * Incrémenter une lettre selon la logique alphabétique
+     * A → B, Z → AA, AZ → BA, ZZ → AAA
+     * 
+     * @param string $lettre Lettre actuelle
+     * @return string Lettre incrémentée
+     */
+    private function incrementerLettre(string $lettre): string
+    {
+        $lettre = strtoupper(trim($lettre));
+        $longueur = strlen($lettre);
+        $chars = str_split($lettre);
+        
+        // Parcourir de droite à gauche (comme pour incrémenter un nombre)
+        for ($i = $longueur - 1; $i >= 0; $i--) {
+            if ($chars[$i] === 'Z') {
+                // Si on est à Z, on remet à A et on continue (report)
+                $chars[$i] = 'A';
+                
+                // Si c'est le premier caractère qui déborde
+                if ($i === 0) {
+                    // Z → AA, ZZ → AAA, ZZZ → AAAA
+                    return str_repeat('A', $longueur + 1);
+                }
+            } else {
+                // Sinon, on incrémente simplement ce caractère
+                $chars[$i] = chr(ord($chars[$i]) + 1);
+                break;
+            }
+        }
+        
+        return implode('', $chars);
+    }
+    
+    /**
+     * Valider un lettrage
+     * 
+     * @param int $lettrageId ID du lettrage
+     * @return array ['success' => bool, 'message' => string]
+     */
+    public function valider(int $lettrageId): array
+    {
+        DB::beginTransaction();
+        
+        try {
+            $lettrage = Lettrage::find($lettrageId);
+            
+            if (!$lettrage) {
+                return [
+                    'success' => false,
+                    'message' => 'Lettrage introuvable'
+                ];
+            }
+            
+            if ($lettrage->statut === 'valide') {
+                return [
+                    'success' => false,
+                    'message' => 'Le lettrage est déjà validé'
+                ];
+            }
+            
+            if ($lettrage->statut === 'annule') {
+                return [
+                    'success' => false,
+                    'message' => 'Impossible de valider un lettrage annulé'
+                ];
+            }
+            
+            // Vérifier l'équilibre
+            if (abs($lettrage->solde) > 0.01) {
+                return [
+                    'success' => false,
+                    'message' => 'Le lettrage n\'est pas équilibré. Impossible de valider.'
+                ];
+            }
+            
+            // Valider le lettrage
+            $lettrage->update([
+                'statut' => 'valide',
+                'valide_par' => Auth::id(),
+                'date_validation' => now(),
+                'updated_by' => Auth::id(),
+            ]);
+            
+            DB::commit();
+            
+            Log::info('Lettrage validé', [
+                'lettrage_id' => $lettrageId,
+                'numero_lettre' => $lettrage->numero_lettre,
+                'valide_par' => Auth::id()
+            ]);
+            
+            return [
+                'success' => true,
+                'message' => "Lettrage {$lettrage->numero_lettre} validé avec succès"
+            ];
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur lors de la validation du lettrage', [
+                'lettrage_id' => $lettrageId,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return [
+                'success' => false,
+                'message' => "Erreur : " . $e->getMessage()
+            ];
+        }
+    }
+    
+    /**
+     * Dévalider un lettrage (retour en brouillon)
+     * 
+     * @param int $lettrageId ID du lettrage
+     * @return array ['success' => bool, 'message' => string]
+     */
+    public function devalider(int $lettrageId): array
+    {
+        DB::beginTransaction();
+        
+        try {
+            $lettrage = Lettrage::find($lettrageId);
+            
+            if (!$lettrage) {
+                return [
+                    'success' => false,
+                    'message' => 'Lettrage introuvable'
+                ];
+            }
+            
+            if ($lettrage->statut !== 'valide') {
+                return [
+                    'success' => false,
+                    'message' => 'Seuls les lettrages validés peuvent être dévalidés'
+                ];
+            }
+            
+            // Dévalider le lettrage
+            $lettrage->update([
+                'statut' => 'brouillon',
+                'valide_par' => null,
+                'date_validation' => null,
+                'updated_by' => Auth::id(),
+            ]);
+            
+            DB::commit();
+            
+            Log::info('Lettrage dévalidé', [
+                'lettrage_id' => $lettrageId,
+                'numero_lettre' => $lettrage->numero_lettre,
+                'devalide_par' => Auth::id()
+            ]);
+            
+            return [
+                'success' => true,
+                'message' => "Lettrage {$lettrage->numero_lettre} dévalidé avec succès"
+            ];
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur lors de la dévalidation du lettrage', [
+                'lettrage_id' => $lettrageId,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return [
+                'success' => false,
+                'message' => "Erreur : " . $e->getMessage()
+            ];
+        }
+    }
+    
+    /**
+     * Délettrer (annuler un lettrage)
+     * 
+     * @param int $lettrageId ID du lettrage
+     * @return array ['success' => bool, 'message' => string]
+     */
+    public function delettrer(int $lettrageId): array
+    {
+        DB::beginTransaction();
+        
+        try {
+            $lettrage = Lettrage::with('lettrageEcritures')->find($lettrageId);
+            
+            if (!$lettrage) {
+                return [
+                    'success' => false,
+                    'message' => 'Lettrage introuvable'
+                ];
+            }
+            
+            if ($lettrage->statut === 'valide') {
+                return [
+                    'success' => false,
+                    'message' => 'Impossible de délettrer un lettrage validé. Veuillez d\'abord le dévalider.'
+                ];
+            }
+            
+            // Récupérer toutes les écritures liées à ce lettrage
+            $lettrageEcritures = LettrageEcriture::where('lettrage_id', $lettrageId)->get();
+            
+            // Pour chaque écriture, remettre les montants à jour
+            foreach ($lettrageEcritures as $lettrageEcriture) {
+                $ecriture = EcritureComptable::find($lettrageEcriture->ecriture_comptable_id);
+                
+                if ($ecriture) {
+                    // Retirer le montant lettré
+                    $nouveauMontantLettre = max(0, (float)$ecriture->montant_lettre - (float)$lettrageEcriture->montant_lettre);
+                    $nouveauMontantNonLettre = (float)$ecriture->montant_non_lettre + (float)$lettrageEcriture->montant_lettre;
+                    
+                    // Déterminer le nouveau statut
+                    $nouveauStatut = 'non_lettre';
+                    if ($nouveauMontantLettre > 0.01) {
+                        $nouveauStatut = 'partiel';
+                    }
+                    
+                    $ecriture->update([
+                        'montant_lettre' => $nouveauMontantLettre,
+                        'montant_non_lettre' => $nouveauMontantNonLettre,
+                        'statut_lettrage' => $nouveauStatut,
+                        'date_lettrage' => null,
+                    ]);
+                }
+            }
+            
+            // Supprimer les liens lettrage_ecritures
+            LettrageEcriture::where('lettrage_id', $lettrageId)->delete();
+            
+            // Annuler le lettrage
+            $lettrage->update([
+                'statut' => 'annule',
+                'updated_by' => Auth::id(),
+            ]);
+            
+            DB::commit();
+            
+            Log::info('Lettrage délettré', [
+                'lettrage_id' => $lettrageId,
+                'numero_lettre' => $lettrage->numero_lettre,
+                'delettre_par' => Auth::id()
+            ]);
+            
+            return [
+                'success' => true,
+                'message' => "Lettrage {$lettrage->numero_lettre} délettré avec succès. Les écritures ont été remises à leur état initial."
+            ];
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Erreur lors du délettrage', [
+                'lettrage_id' => $lettrageId,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            return [
+                'success' => false,
+                'message' => "Erreur : " . $e->getMessage()
+            ];
+        }
     }
 }

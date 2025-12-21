@@ -39,6 +39,7 @@ use Asnec\Comptabilite\App\Http\Controllers\MoyenPaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\PaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\ArticleController;
 use Asnec\Comptabilite\App\Http\Controllers\LettrageController;
+use Asnec\Comptabilite\App\Http\Controllers\LettrageRapportController;
 use Asnec\Comptabilite\App\Http\Controllers\ReconciliationController;
 use Illuminate\Support\Facades\Route;
 
@@ -525,7 +526,22 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
 
         // Routes pour le lettrage comptable
         Route::prefix('lettrage')->group(function () {
+            Route::get('/', [LettrageController::class, 'index']);
             Route::post('/automatique', [LettrageController::class, 'lettrerAutomatiquement']);
+            Route::post('/manuel', [LettrageController::class, 'lettrerManuellement']);
+            Route::get('/{id}', [LettrageController::class, 'show']);
+            Route::post('/{id}/valider', [LettrageController::class, 'valider']);
+            Route::post('/{id}/devalider', [LettrageController::class, 'devalider']);
+            Route::post('/{id}/delettrer', [LettrageController::class, 'delettrer']);
+            Route::get('/{id}/export', [LettrageController::class, 'export']);
+            
+            // Routes pour les rapports
+            Route::prefix('rapports')->group(function () {
+                Route::get('/statistiques', [LettrageRapportController::class, 'statistiques']);
+                Route::get('/par-tiers', [LettrageRapportController::class, 'parTiers']);
+                Route::get('/par-compte', [LettrageRapportController::class, 'parCompte']);
+                Route::get('/ecritures-non-lettrees', [LettrageRapportController::class, 'ecrituresNonLettrees']);
+            });
         });
 
         // Routes pour la réconciliation

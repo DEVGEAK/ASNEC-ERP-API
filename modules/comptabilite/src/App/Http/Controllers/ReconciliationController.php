@@ -2,15 +2,16 @@
 
 namespace Asnec\Comptabilite\App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\ApiResponse;
 use Asnec\Comptabilite\App\Models\EcritureComptable;
 use Asnec\Crm\App\Models\Tiers;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Exception;
 
-class ReconciliationController extends Controller
+class ReconciliationController extends ApiResponse
 {
     /**
      * Récupérer les tiers avec leurs écritures non lettrées
@@ -149,50 +150,45 @@ class ReconciliationController extends Controller
             $total = $tiersAvecEcritures->count();
             $lastPage = ceil($total / $perPage);
 
-            $result = [
-                'status' => true,
-                'data' => [
-                    'data' => $tiersAvecEcritures->values()->toArray(),
-                    'current_page' => (int)$page,
-                    'last_page' => $lastPage,
-                    'per_page' => (int)$perPage,
-                    'total' => $total,
-                    'from' => (($page - 1) * $perPage) + 1,
-                    'to' => min($page * $perPage, $total),
-                ]
+            $data = [
+                'data' => $tiersAvecEcritures->values()->toArray(),
+                'current_page' => (int)$page,
+                'last_page' => $lastPage,
+                'per_page' => (int)$perPage,
+                'total' => $total,
+                'from' => (($page - 1) * $perPage) + 1,
+                'to' => min($page * $perPage, $total),
             ];
 
             Log::info('🟣 [RECONCILIATION CONTROLLER] Réponse finale', [
                 'total_tiers_avec_ecritures' => $total,
-                'tiers_returned' => count($result['data']['data'])
+                'tiers_returned' => count($data['data'])
             ]);
 
-            return response()->json($result);
+            return $this->sendSuccessResponse("Liste des tiers avec écritures non lettrées", $data);
 
-        } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des tiers avec écritures non lettrées', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-
-            return response()->json([
-                'status' => false,
-                'msg' => 'Erreur lors de la récupération des données',
-                'error' => $e->getMessage()
-            ], 500);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
         }
     }
 
     /**
      * Récupérer les comptes comptables utilisés par les écritures d'un tiers
+     * Avec auto-détection du compte selon le type de tiers
      * 
      * GET /api/v1/comptabilite/reconciliation/comptes-by-tiers/{tiersId}
      */
     public function getComptesByTiers(int $tiersId): JsonResponse
     {
         try {
+            // Récupérer le tiers avec ses informations
+            $tiers = Tiers::find($tiersId);
+            if (!$tiers) {
+                return $this->sendErrorResponse("Tiers introuvable", [], 404);
+            }
+
             // Récupérer les comptes comptables distincts utilisés dans les écritures non lettrées de ce tiers
-            $comptes = DB::table('lignes_ecritures_comptables')
+            $comptesUtilises = DB::table('lignes_ecritures_comptables')
                 ->join('ecritures_comptables', 'lignes_ecritures_comptables.ecriture_comptable_id', '=', 'ecritures_comptables.id')
                 ->join('plan_comptable', 'lignes_ecritures_comptables.compte_id', '=', 'plan_comptable.id')
                 ->where('ecritures_comptables.tiers_id', $tiersId)
@@ -207,23 +203,59 @@ class ReconciliationController extends Controller
                 ->distinct()
                 ->get();
 
-            return response()->json([
-                'status' => true,
-                'data' => $comptes
+            // Auto-détection : Essayer de détecter le compte selon le type de tiers
+            $compteAutoDetecte = null;
+            $compteAutoDetecteId = null;
+
+            if (in_array($tiers->type, ['CLIENT', 'PROSPECT'])) {
+                // Pour un client, utiliser compte_client_id
+                if ($tiers->compte_client_id) {
+                    $compteAutoDetecteId = $tiers->compte_client_id;
+                }
+            } elseif ($tiers->type === 'FOURNISSEUR') {
+                // Pour un fournisseur, utiliser compte_fournisseur_id
+                if ($tiers->compte_fournisseur_id) {
+                    $compteAutoDetecteId = $tiers->compte_fournisseur_id;
+                }
+            }
+
+            // Si un compte auto-détecté existe, vérifier qu'il est dans la liste des comptes utilisés
+            if ($compteAutoDetecteId) {
+                $compteAutoDetecte = $comptesUtilises->firstWhere('id', $compteAutoDetecteId);
+                
+                // Si le compte auto-détecté n'est pas dans les comptes utilisés, le récupérer quand même
+                if (!$compteAutoDetecte) {
+                    $compteAutoDetecte = DB::table('plan_comptable')
+                        ->where('id', $compteAutoDetecteId)
+                        ->select('id', 'code', 'libelle')
+                        ->first();
+                }
+            }
+
+            // Si un seul compte est utilisé ET qu'il correspond au compte auto-détecté
+            // OU si un seul compte est utilisé (même sans auto-détection)
+            if ($comptesUtilises->count() === 1) {
+                $compteUnique = $comptesUtilises->first();
+                
+                return $this->sendSuccessResponse("Un seul compte détecté, lettrage direct possible", [
+                    'data' => [$compteUnique],
+                    'auto_detecte' => true,
+                    'compte_auto_detecte_id' => $compteUnique->id,
+                    'message' => 'Un seul compte détecté, lettrage direct possible'
+                ]);
+            }
+
+            // Si plusieurs comptes, retourner la liste avec indication du compte auto-détecté
+            return $this->sendSuccessResponse("Plusieurs comptes détectés, sélection requise", [
+                'data' => $comptesUtilises->toArray(),
+                'auto_detecte' => false,
+                'compte_auto_detecte_id' => $compteAutoDetecteId,
+                'compte_auto_detecte' => $compteAutoDetecte,
+                'message' => 'Plusieurs comptes détectés, sélection requise'
             ]);
 
-        } catch (\Exception $e) {
-            Log::error('Erreur lors de la récupération des comptes comptables par tiers', [
-                'tiers_id' => $tiersId,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-
-            return response()->json([
-                'status' => false,
-                'msg' => 'Erreur lors de la récupération des comptes comptables',
-                'error' => $e->getMessage()
-            ], 500);
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
         }
     }
 }
