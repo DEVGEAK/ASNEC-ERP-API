@@ -38,6 +38,8 @@ use Asnec\Comptabilite\App\Http\Controllers\ConditionsReglementController;
 use Asnec\Comptabilite\App\Http\Controllers\MoyenPaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\PaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\ArticleController;
+use Asnec\Comptabilite\App\Http\Controllers\LettrageController;
+use Asnec\Comptabilite\App\Http\Controllers\ReconciliationController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -519,6 +521,17 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::get('/status/{status}', [ConditionsReglementController::class, 'getByStatus']);
             Route::get('/stats/{id}', [ConditionsReglementController::class, 'getStats']);
             Route::post('/search', [ConditionsReglementController::class, 'search']);
+        });
+
+        // Routes pour le lettrage comptable
+        Route::prefix('lettrage')->group(function () {
+            Route::post('/automatique', [LettrageController::class, 'lettrerAutomatiquement']);
+        });
+
+        // Routes pour la réconciliation
+        Route::prefix('reconciliation')->group(function () {
+            Route::get('/tiers-avec-ecritures', [ReconciliationController::class, 'getTiersAvecEcritures']);
+            Route::get('/comptes-by-tiers/{tiersId}', [ReconciliationController::class, 'getComptesByTiers']);
         });
 
         // Routes pour les moyens de paiement

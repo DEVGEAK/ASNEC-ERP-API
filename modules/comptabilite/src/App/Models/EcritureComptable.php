@@ -173,5 +173,27 @@ class EcritureComptable extends Model
         
         return $this->est_equilibree;
     }
+
+    /**
+     * Relation avec les lettrages (via table pivot)
+     */
+    public function lettrages()
+    {
+        return $this->belongsToMany(
+            Lettrage::class,
+            'lettrage_ecritures',
+            'ecriture_comptable_id',
+            'lettrage_id'
+        )->withPivot('montant_lettre', 'sens', 'date_lettrage')
+          ->withTimestamps();
+    }
+
+    /**
+     * Relation avec les détails de lettrage (table pivot)
+     */
+    public function lettrageEcritures()
+    {
+        return $this->hasMany(LettrageEcriture::class, 'ecriture_comptable_id');
+    }
 }
 

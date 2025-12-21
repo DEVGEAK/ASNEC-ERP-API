@@ -4,6 +4,11 @@ namespace Asnec\Stocks\App\Services;
 
 use App\Traits\AuthUserTrait;
 use Asnec\Raa\App\Models\Facture as VenteFacture;
+use Asnec\Comptabilite\App\Models\Facture as ComptabiliteFacture;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
+use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
 use Asnec\Stocks\App\Interfaces\CommandeInterface;
 use Asnec\Stocks\App\Models\Commande;
 use Asnec\Stocks\App\Models\CommandeArticle;
@@ -12,6 +17,7 @@ use Asnec\Stocks\App\Models\ExpressionBesoinArticle;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
 
 class CommandeService implements CommandeInterface
 {
@@ -127,20 +133,36 @@ class CommandeService implements CommandeInterface
                     $prixUnitaire = $articleData['prix_unitaire'] ?? 0;
                     $uniteMesure = $articleData['unite_mesure'];
 
+                    // Log pour déboguer - vérifier que le prix_unitaire n'est pas multiplié
+                    Log::info('[CommandeService] Création article commande', [
+                        'article_id' => $articleId,
+                        'quantite_commandee' => $quantiteCommandee,
+                        'prix_unitaire_recu' => $prixUnitaire,
+                        'montant_calcule' => $quantiteCommandee * $prixUnitaire,
+                    ]);
+
                     // Vérifier que l'article existe dans l'expression de besoin (seulement si expression de besoin liée)
                     if ($expressionBesoin && !$expressionBesoinArticles->has($articleId)) {
                         throw new \Exception("L'article ID {$articleId} n'existe pas dans l'expression de besoin associée");
                     }
 
                     // Créer l'article de commande avec champs explicites
-                    CommandeArticle::create([
+                    // IMPORTANT: prix_unitaire doit être le prix unitaire, PAS le montant total
+                    $commandeArticle = CommandeArticle::create([
                         'commande_id' => $commande->id,
                         'article_id' => $articleId,
                         'quantite_commandee' => $quantiteCommandee,
                         'quantite_recu' => 0, // Initialement 0
-                        'prix_unitaire' => $prixUnitaire,
+                        'prix_unitaire' => $prixUnitaire, // Prix unitaire tel quel, sans multiplication
                         'unite_mesure' => $uniteMesure,
                         'livraison_partielle' => false, // Initialement false
+                    ]);
+
+                    // Log pour vérifier ce qui a été sauvegardé
+                    Log::info('[CommandeService] Article commande créé', [
+                        'commande_article_id' => $commandeArticle->id,
+                        'prix_unitaire_sauvegarde' => $commandeArticle->prix_unitaire,
+                        'quantite_commandee_sauvegarde' => $commandeArticle->quantite_commandee,
                     ]);
 
                     // L'impact sur l'expression de besoin se fera uniquement lors de la confirmation
@@ -509,12 +531,14 @@ class CommandeService implements CommandeInterface
     private function createCommandeArticlesWithoutExpressionBesoin(Commande $commande, array $articles): void
     {
         foreach ($articles as $articleData) {
+            // IMPORTANT: prix_unitaire doit être le prix unitaire tel quel, PAS le montant total (prix * quantité)
+            // Le montant total est calculé séparément dans calculateMontantTotal()
             CommandeArticle::create([
                 'commande_id' => $commande->id,
                 'article_id' => $articleData['article_id'],
                 'quantite_commandee' => $articleData['quantite_commandee'],
                 'quantite_recu' => 0,
-                'prix_unitaire' => $articleData['prix_unitaire'] ?? 0,
+                'prix_unitaire' => $articleData['prix_unitaire'] ?? 0, // Prix unitaire tel quel, sans multiplication
                 'unite_mesure' => $articleData['unite_mesure'],
                 'livraison_partielle' => false,
             ]);
@@ -544,11 +568,13 @@ class CommandeService implements CommandeInterface
                 'statut' => 'APPROUVEE'
             ]);
 
+            // IMPORTANT: prix_unitaire doit être le prix unitaire tel quel, PAS le montant total (prix * quantité)
+            // Le montant total est calculé séparément dans calculateMontantTotal()
             CommandeArticle::create([
                 'commande_id' => $commande->id,
                 'article_id' => $articleId,
                 'quantite_commandee' => $articleData['quantite_commandee'],
-                'prix_unitaire' => $articleData['prix_unitaire'] ?? null,
+                'prix_unitaire' => $articleData['prix_unitaire'] ?? null, // Prix unitaire tel quel, sans multiplication
                 'unite_mesure' => $articleData['unite_mesure'],
             ]);
         }
@@ -624,18 +650,42 @@ class CommandeService implements CommandeInterface
     {
         try {
             return DB::transaction(function () use ($id, $textValidation) {
-                $commande = Commande::findOrFail($id);
+                $commande = Commande::with(['articles.article', 'fournisseur'])->findOrFail($id);
 
                 if (!$commande->canBeValidated()) {
                     throw new \Exception('Cette commande ne peut pas être validée');
                 }
 
-                $updateData = [
+                // Vérifier que la commande a un fournisseur
+                if (!$commande->fournisseur_id) {
+                    throw new \Exception('La commande doit avoir un fournisseur pour créer une facture');
+                }
+
+                // Initialiser updateData
+                $updateData = [];
+
+                // Toujours créer une nouvelle facture lors de la validation
+                // La facture n'existe pas à la création de la commande, elle est créée uniquement lors de la validation
+                Log::info('[CommandeService] Création de la facture pour la commande', [
+                    'commande_id' => $commande->id,
+                    'commande_ref' => $commande->ref_commande,
+                ]);
+                
+                $facture = $this->creerFactureFournisseur($commande);
+                $updateData['facture_id'] = $facture->id;
+                
+                Log::info('[CommandeService] Facture créée et liée à la commande', [
+                    'facture_id' => $facture->id,
+                    'commande_id' => $commande->id,
+                    'facture_commande_id' => $facture->commande_id,
+                ]);
+
+                $updateData = array_merge($updateData, [
                     'statut' => 'VALIDEE',
                     'validation_by' => $this->getAuthenticatedUserId(),
                     'date_validation' => now(),
                     'updated_by' => $this->getAuthenticatedUserId(),
-                ];
+                ]);
 
                 if ($textValidation) {
                     $updateData['text_validation'] = $textValidation;
@@ -643,22 +693,300 @@ class CommandeService implements CommandeInterface
 
                 $commande->update($updateData);
 
-                if ($commande->facture_id) {
-                    $facture = VenteFacture::find($commande->facture_id);
-                    if ($facture) {
-                        $facture->update([
-                            'status' => 'devis_valide',
-                            'updated_by' => $this->getAuthenticatedUserId(),
-                        ]);
-                    }
-                }
-
                 return $commande->load($this->relations);
             });
         } catch (\Exception $e) {
             Log::channel('asnec-health')->error($e->getMessage(). " ". $e->getTraceAsString(). " ". $e->getFile(). " ". $e->getLine());
             throw $e;
         }
+    }
+
+    /**
+     * Créer une facture fournisseur validée à partir d'une commande
+     * 
+     * Suit le même pattern que FactureCreationService pour la cohérence
+     * 
+     * @param Commande $commande
+     * @return ComptabiliteFacture
+     */
+    private function creerFactureFournisseur(Commande $commande): ComptabiliteFacture
+    {
+        // Pas de transaction ici car on est déjà dans une transaction dans validerCommande
+        $type = 'facture';
+        
+        Log::info('[CommandeService] Début création facture depuis commande', [
+            'commande_id' => $commande->id,
+            'commande_ref' => $commande->ref_commande,
+            'fournisseur_id' => $commande->fournisseur_id,
+        ]);
+        
+        // Charger le fournisseur pour déterminer son type
+        if (!$commande->relationLoaded('fournisseur')) {
+            $commande->load('fournisseur');
+        }
+
+        $fournisseur = $commande->fournisseur;
+        
+        if (!$fournisseur) {
+            throw new \Exception('Le fournisseur associé à la commande est introuvable');
+        }
+
+        Log::info('[CommandeService] Fournisseur chargé', [
+            'fournisseur_id' => $fournisseur->id,
+            'fournisseur_type' => $fournisseur->type,
+        ]);
+
+        // Générer un code unique si non fourni
+        $code = $this->generateFactureCode($type);
+
+        // Générer le numéro de facture automatiquement
+        $numeroFacture = NumeroFacture::generateNumeroFacture();
+
+        Log::info('[CommandeService] Code et numéro générés', [
+            'code' => $code,
+            'numero_facture' => $numeroFacture,
+        ]);
+
+        // Initialiser les statuts selon le type (comme dans FactureCreationService)
+        $statuts = $this->initializeFactureStatuts($type, [
+            'etat_validation_interne' => 'valide_par_hierarchie',
+            'date_validation_interne' => now(),
+            'validated_by' => $this->getAuthenticatedUserId(),
+        ]);
+
+        // Déterminer automatiquement le tag en fonction du type de tiers
+        $tag = null;
+        if ($fournisseur) {
+            $tag = in_array($fournisseur->type, ['CLIENT', 'PROSPECT']) ? 'client' : 'fournisseur';
+        }
+
+        Log::info('[CommandeService] Tag déterminé', ['tag' => $tag]);
+
+        // Créer le document (même structure que FactureCreationService)
+        $facture = ComptabiliteFacture::create(array_merge([
+            'tiers_id' => $commande->fournisseur_id,
+            'commande_id' => $commande->id,
+            'tag' => $tag,
+            'type' => $type,
+            'taux_applicable' => 'standard',
+            'date_facture' => now()->format('Y-m-d'),
+            'date_echeance' => null,
+            'mode_reglement_id' => null,
+            'condition_reglement_id' => null,
+            'moyen_paiement_id' => null,
+            'date_expedition' => null,
+            'date_livraison' => null,
+            'taux_assurance' => 0,
+            'montant_reduction' => 0,
+            'note_public' => 'Facture générée automatiquement lors de la validation de la commande ' . $commande->ref_commande,
+            'note_privee' => null,
+            'titre' => 'Facture - ' . $commande->ref_commande,
+            'code' => $code,
+            'numero_facture' => $numeroFacture,
+            'numero_devis' => null,
+            'montant_total' => 0,
+            'montant_ht' => 0,
+            'montant_tva' => 0,
+            'montant_ttc' => 0,
+            'montant_a_payer' => 0,
+            'montant_paye' => 0,
+            'montant_restant' => 0,
+            'part_assureur' => 0,
+            'part_client' => 0,
+            'created_by' => $this->getAuthenticatedUserId()
+        ], $statuts));
+
+        Log::info('[CommandeService] Facture créée', [
+            'facture_id' => $facture->id,
+            'facture_code' => $facture->code,
+            'numero_facture' => $facture->numero_facture,
+        ]);
+
+        // Récupérer les services nécessaires
+        $prestationService = app(IFacturePrestationService::class);
+        $calculService = app(IFactureCalculService::class);
+        $historiqueService = app(IFactureHistoriqueService::class);
+
+        // Vérifier que les articles sont chargés
+        if (!$commande->relationLoaded('articles')) {
+            $commande->load('articles');
+        }
+
+        Log::info('[CommandeService] Articles chargés', [
+            'nombre_articles' => $commande->articles->count(),
+        ]);
+
+        // Vérifier qu'il y a au moins un article
+        if ($commande->articles->isEmpty()) {
+            throw new \Exception('La commande doit contenir au moins un article pour créer une facture');
+        }
+
+        // Ajouter les prestations si fournies (parcourir les articles de la commande)
+        $prestationsAjoutees = 0;
+        $articlesSansPrestation = [];
+        
+        foreach ($commande->articles as $commandeArticle) {
+            // Charger l'article avec sa prestation si pas déjà chargé
+            if (!$commandeArticle->relationLoaded('article')) {
+                $commandeArticle->load('article');
+            }
+
+            $article = $commandeArticle->article;
+            
+            if (!$article) {
+                Log::warning("[CommandeService] Article introuvable pour commande_article ID: {$commandeArticle->id}");
+                continue;
+            }
+
+            // Vérifier que l'article a une prestation
+            if (!$article->prestation_id) {
+                $articlesSansPrestation[] = [
+                    'article_id' => $article->id,
+                    'article_designation' => $article->designation ?? 'N/A',
+                ];
+                Log::warning("[CommandeService] L'article ID {$article->id} ({$article->designation}) n'a pas de prestation associée");
+                continue;
+            }
+
+            // Calculer le montant de la prestation (prix unitaire * quantité)
+            $montantPrestation = ($commandeArticle->prix_unitaire ?? 0) * ($commandeArticle->quantite_commandee ?? 0);
+
+            Log::info('[CommandeService] Ajout prestation', [
+                'prestation_id' => $article->prestation_id,
+                'quantity' => $commandeArticle->quantite_commandee,
+                'montant_prestation' => $montantPrestation,
+            ]);
+
+            try {
+                // Ajouter la prestation à la facture
+                $prestationService->addPrestation($facture->id, [
+                    'prestation_id' => $article->prestation_id,
+                    'quantity' => (int) $commandeArticle->quantite_commandee,
+                    'montant_prestation' => $montantPrestation,
+                ]);
+                
+                $prestationsAjoutees++;
+                
+                Log::info('[CommandeService] Prestation ajoutée avec succès', [
+                    'prestation_id' => $article->prestation_id,
+                    'facture_id' => $facture->id,
+                ]);
+            } catch (\Exception $e) {
+                Log::error('[CommandeService] Erreur lors de l\'ajout de la prestation', [
+                    'prestation_id' => $article->prestation_id,
+                    'article_id' => $article->id,
+                    'facture_id' => $facture->id,
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+                throw $e; // Relancer l'exception pour que la transaction soit rollback
+            }
+        }
+
+        Log::info('[CommandeService] Prestations ajoutées', [
+            'nombre_prestations' => $prestationsAjoutees,
+            'articles_sans_prestation' => $articlesSansPrestation,
+        ]);
+
+        // Vérifier qu'au moins une prestation a été ajoutée
+        if ($prestationsAjoutees === 0) {
+            throw new \Exception(
+                'Aucune prestation n\'a pu être ajoutée à la facture. ' .
+                'Vérifiez que les articles de la commande ont une prestation associée. ' .
+                'Articles sans prestation: ' . implode(', ', array_column($articlesSansPrestation, 'article_designation'))
+            );
+        }
+
+        // Recalculer les montants
+        $calculService->recalculateMontants($facture->id);
+
+        Log::info('[CommandeService] Montants recalculés', [
+            'montant_ht' => $facture->fresh()->montant_ht,
+            'montant_tva' => $facture->fresh()->montant_tva,
+            'montant_ttc' => $facture->fresh()->montant_ttc,
+        ]);
+
+        // Logger dans l'historique
+        $historiqueService->log($facture->id, 'created', [
+            'description' => 'Facture créée automatiquement lors de la validation de la commande ' . $commande->ref_commande,
+            'type' => $type,
+            'commande_id' => $commande->id,
+            'commande_ref' => $commande->ref_commande,
+        ]);
+
+        Log::info('[CommandeService] Facture créée avec succès', [
+            'facture_id' => $facture->id,
+        ]);
+
+        return $facture->fresh($this->getFactureRelations());
+    }
+
+    /**
+     * Initialiser les statuts selon le type (comme dans FactureCreationService)
+     */
+    private function initializeFactureStatuts(string $type, array $data): array
+    {
+        $statuts = [
+            'etat_validation_interne' => $data['etat_validation_interne'] ?? 'brouillon',
+        ];
+
+        if ($type === 'proforma') {
+            $statuts['statut_envoie_devis'] = $data['statut_envoie_devis'] ?? 'en_attente';
+            $statuts['etat_validation_externe'] = $data['etat_validation_externe'] ?? 'en_attente';
+            $statuts['statut_envoie_facture'] = null;
+            $statuts['etat_paiement'] = null;
+        } else {
+            $statuts['statut_envoie_facture'] = $data['statut_envoie_facture'] ?? 'en_attente';
+            $statuts['etat_paiement'] = $data['etat_paiement'] ?? 'non_paye';
+            $statuts['statut_envoie_devis'] = null;
+            $statuts['etat_validation_externe'] = null;
+        }
+
+        // Ajouter les dates de validation si fournies
+        if (isset($data['date_validation_interne'])) {
+            $statuts['date_validation_interne'] = $data['date_validation_interne'];
+        }
+        if (isset($data['validated_by'])) {
+            $statuts['validated_by'] = $data['validated_by'];
+        }
+
+        return $statuts;
+    }
+
+    /**
+     * Générer un code unique pour la facture (comme dans FactureCreationService)
+     */
+    private function generateFactureCode(string $type): string
+    {
+        $prefix = $type === 'proforma' ? 'DEV-' : 'FAC-';
+        $year = date('Y');
+        $lastFacture = ComptabiliteFacture::where('code', 'like', $prefix . $year . '%')
+            ->orderBy('code', 'desc')
+            ->first();
+
+        if ($lastFacture && preg_match('/' . $prefix . $year . '-(\d+)/', $lastFacture->code, $matches)) {
+            $nextNumber = intval($matches[1]) + 1;
+        } else {
+            $nextNumber = 1;
+        }
+
+        return $prefix . $year . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Relations par défaut pour la facture (comme dans FactureCreationService)
+     */
+    private function getFactureRelations(): array
+    {
+        return [
+            'tiers',
+            'commande',
+            'facture_prestations.prestation',
+            'facture_prestations.prestation.categoriePrestation',
+            'facture_prestations.compteComptable',
+            'createdBy',
+            'updatedBy',
+        ];
     }
 
     /**

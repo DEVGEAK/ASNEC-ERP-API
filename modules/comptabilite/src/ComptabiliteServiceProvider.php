@@ -70,6 +70,8 @@ use Asnec\Comptabilite\App\Interfaces\ConditionsReglementInterface;
 use Asnec\Comptabilite\App\Services\ConditionsReglementService;
 use Asnec\Comptabilite\App\Interfaces\MoyenPaiementInterface;
 use Asnec\Comptabilite\App\Services\MoyenPaiementService;
+use Asnec\Comptabilite\App\Interfaces\ILettrageService;
+use Asnec\Comptabilite\App\Services\LettrageService;
 use Asnec\Comptabilite\App\NumeroFacture\Service\NumeroFacture;
 use Illuminate\Support\ServiceProvider;
 
@@ -161,6 +163,9 @@ class ComptabiliteServiceProvider extends ServiceProvider
         
         // Bind moyen de paiement service interface
         $this->app->bind(MoyenPaiementInterface::class, MoyenPaiementService::class);
+        
+        // Bind lettrage service interface
+        $this->app->bind(ILettrageService::class, LettrageService::class);
         
         // Bind NumeroFacture service
         $this->app->singleton("NumeroFacture", function () {

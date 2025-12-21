@@ -92,13 +92,14 @@ class FacturePaiementController extends ApiResponse
             }
 
             // Enregistrer un paiement pour le montant restant
-            // Utiliser le moyen de paiement de la facture si disponible, sinon celui de la requête
-            $moyenPaiementId = $request->input('mode_paiement_id') ?? $facture->moyen_paiement_id;
+            // Utiliser le moyen de paiement de la requête si fourni, sinon celui de la facture
+            $moyenPaiementId = $request->input('moyen_paiement_id') ?? $facture->moyen_paiement_id;
             
             $paiementData = [
                 'montant' => $montantRestant,
-                'date_paiement' => now(),
-                'mode_paiement_id' => $moyenPaiementId,
+                'date_paiement' => $request->input('date_paiement') ?? now(),
+                'moyen_paiement_id' => $moyenPaiementId,
+                'ref' => $request->input('ref'),
                 'note' => $request->input('note', 'Paiement complet enregistré via le bouton "Payé"')
             ];
 

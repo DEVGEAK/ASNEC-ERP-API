@@ -15,8 +15,10 @@ class FacturePrestationTaxe extends Model
     protected $fillable = [
         'facture_prestation_id',
         'taxe_id',
+        'taxe_pos_fiscale_id',
         'montant_taxe',
         'taux',
+        'tau_spf_position',
         'is_parent',
         'parent_taxe_id',
         'created_by',
@@ -26,6 +28,7 @@ class FacturePrestationTaxe extends Model
     protected $casts = [
         'montant_taxe' => 'decimal:2',
         'taux' => 'decimal:2',
+        'tau_spf_position' => 'decimal:2',
         'is_parent' => 'boolean',
     ];
 

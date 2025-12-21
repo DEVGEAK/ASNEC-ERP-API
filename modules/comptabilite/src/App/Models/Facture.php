@@ -19,6 +19,7 @@ class Facture extends Model
         'tiers_id',
         'tag',
         'lead_id',
+        'commande_id',
         'patient_id',
         'montant_total',
         'montant_ht',
@@ -154,6 +155,14 @@ class Facture extends Model
     public function lead(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(\Asnec\Crm\App\Models\Lead::class, 'lead_id');
+    }
+
+    /**
+     * Relation avec la commande (stocks)
+     */
+    public function commande(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\Asnec\Stocks\App\Models\Commande::class, 'commande_id');
     }
 
     /**

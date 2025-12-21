@@ -34,12 +34,24 @@ class FacturePaiementService implements IFacturePaiementService
     {
         DB::beginTransaction();
         try {
+            // Log pour déboguer
+            Log::info('Enregistrement paiement - Données reçues', [
+                'facture_id' => $factureId,
+                'paiement_data' => $paiementData,
+            ]);
+
             // Ne payer que les factures de type 'facture' (pas les devis/proforma)
             // Inclure aussi les factures soft-deleted pour permettre l'accès à l'historique
             $facture = Facture::withTrashed()->where('type', 'facture')->findOrFail($factureId);
             
             // Charger les relations nécessaires
             $facture->load(['tiers', 'moyenPaiement']);
+
+            // Log pour déboguer
+            Log::info('Facture chargée', [
+                'facture_id' => $facture->id,
+                'facture_moyen_paiement_id' => $facture->moyen_paiement_id,
+            ]);
 
             // Déterminer le type de paiement selon le type de facture
             // Si la facture est une facture client (tiers type CLIENT), le paiement est entrant
@@ -49,8 +61,21 @@ class FacturePaiementService implements IFacturePaiementService
                 $typePaiement = 'sortant';
             }
 
-            // Utiliser le moyen de paiement de la facture si non fourni dans les données
-            $moyenPaiementId = $paiementData['moyen_paiement_id'] ?? $facture->moyen_paiement_id ?? null;
+            // Utiliser le moyen de paiement dans l'ordre de priorité :
+            // 1. Depuis les données du paiement (priorité)
+            // 2. Depuis la facture
+            // 3. null si aucun n'est fourni
+            $moyenPaiementId = $paiementData['moyen_paiement_id'] 
+                ?? $paiementData['mode_paiement_id'] // Compatibilité avec l'ancien nom
+                ?? $facture->moyen_paiement_id 
+                ?? null;
+
+            // Log pour déboguer
+            Log::info('Moyen de paiement déterminé', [
+                'moyen_paiement_id' => $moyenPaiementId,
+                'depuis_paiement_data' => isset($paiementData['moyen_paiement_id']) || isset($paiementData['mode_paiement_id']),
+                'depuis_facture' => !empty($facture->moyen_paiement_id),
+            ]);
             
             // Déterminer le journal_id automatiquement :
             // 1. Depuis le moyen de paiement sélectionné (priorité)

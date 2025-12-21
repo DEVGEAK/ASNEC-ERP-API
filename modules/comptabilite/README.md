@@ -5,6 +5,7 @@ Module de gestion comptable pour l'ERP ASNEC.
 ## 📚 Documentation
 
 - **[Documentation complète du système Facture](./DOCUMENTATION_FACTURE.md)** : Architecture, interfaces, services et interactions
+- **[Documentation complète du système de Lettrage Comptable](./DOCUMENTATION_LETTRAGE_COMPTABLE_COMPLETE.md)** : Lettrage automatique (1:1, 1:N, N:1), interface de réconciliation, API et exemples
 - **[Création et paiement de facture](./src/App/Services/Facture/DOCUMENTATION_CREATION_PAIEMENT_FACTURE.md)** : Guide complet de l'API de création et paiement immédiat
 - **[Exemples de payload](./src/App/Services/Facture/EXEMPLE_PAYLOAD_CREATION_PAIEMENT.json)** : Exemples JSON pour tester l'API
 
