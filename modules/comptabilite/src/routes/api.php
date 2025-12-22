@@ -41,6 +41,7 @@ use Asnec\Comptabilite\App\Http\Controllers\ArticleController;
 use Asnec\Comptabilite\App\Http\Controllers\LettrageController;
 use Asnec\Comptabilite\App\Http\Controllers\LettrageRapportController;
 use Asnec\Comptabilite\App\Http\Controllers\ReconciliationController;
+use Asnec\Comptabilite\App\Http\Controllers\AcompteController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -542,6 +543,18 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
                 Route::get('/par-compte', [LettrageRapportController::class, 'parCompte']);
                 Route::get('/ecritures-non-lettrees', [LettrageRapportController::class, 'ecrituresNonLettrees']);
             });
+        });
+
+        // Routes pour les acomptes
+        Route::prefix('acomptes')->group(function () {
+            Route::get('/', [AcompteController::class, 'index']);
+            Route::post('/client', [AcompteController::class, 'enregistrerAcompteClient']);
+            Route::post('/fournisseur', [AcompteController::class, 'enregistrerAcompteFournisseur']);
+            Route::post('/imputer', [AcompteController::class, 'imputerAcompte']);
+            Route::get('/disponibles/{tiersId}', [AcompteController::class, 'getAcomptesDisponibles']);
+            Route::get('/{id}', [AcompteController::class, 'show']);
+            Route::get('/{id}/historique', [AcompteController::class, 'getHistoriqueImputations']);
+            Route::post('/imputations/{id}/annuler', [AcompteController::class, 'annulerImputation']);
         });
 
         // Routes pour la réconciliation

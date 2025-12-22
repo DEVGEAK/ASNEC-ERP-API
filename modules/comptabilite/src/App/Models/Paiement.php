@@ -4,6 +4,7 @@ namespace Asnec\Comptabilite\App\Models;
 
 use Asnec\Users\App\Models\User;
 use Asnec\Crm\App\Models\Tiers;
+use Asnec\Comptabilite\App\Models\AcompteImputation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -17,6 +18,7 @@ class Paiement extends Model
     protected $fillable = [
         'ref',
         'facture_id',
+        'commande_id',
         'moyen_paiement_id',
         'date_paiement',
         'created_by',
@@ -25,7 +27,10 @@ class Paiement extends Model
         'etat',
         'entreprise_id',
         'type',
+        'type_paiement',
         'montant',
+        'montant_impute',
+        'montant_restant',
         'mode',
         'note',
         'updated_by',
@@ -34,8 +39,11 @@ class Paiement extends Model
     protected $casts = [
         'date_paiement' => 'datetime',
         'montant' => 'decimal:2',
+        'montant_impute' => 'decimal:2',
+        'montant_restant' => 'decimal:2',
         'etat' => 'string',
         'type' => 'string',
+        'type_paiement' => 'string',
         'mode' => 'string',
     ];
 
@@ -104,11 +112,27 @@ class Paiement extends Model
     }
 
     /**
+     * Relation avec la commande (si acompte sur commande)
+     */
+    public function commande()
+    {
+        return $this->belongsTo(\Asnec\Stocks\App\Models\Commande::class, 'commande_id');
+    }
+
+    /**
      * Relation avec les écritures comptables
      */
     public function ecrituresComptables()
     {
         return $this->hasMany(EcritureComptable::class, 'paiement_id');
+    }
+    
+    /**
+     * Relation avec les imputations d'acompte
+     */
+    public function acompteImputations()
+    {
+        return $this->hasMany(AcompteImputation::class, 'paiement_id');
     }
 
     /**

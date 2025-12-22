@@ -80,9 +80,9 @@ class FacturePrestationService implements IFacturePrestationService
             $prestation->update($updateData);
 
             // Recalculer automatiquement les taxes selon la position fiscale du tiers
-            // Supprimer les taxes existantes
-            FacturePrestationTaxe::where('facture_prestation_id', $prestationId)->delete();
-            
+                // Supprimer les taxes existantes
+                FacturePrestationTaxe::where('facture_prestation_id', $prestationId)->delete();
+                
             // Charger la facture avec le tiers
             $facture = $prestation->facture()->with('tiers.ville.pays')->first();
             if ($facture && $facture->tiers) {
@@ -157,7 +157,7 @@ class FacturePrestationService implements IFacturePrestationService
             if ($isDebugMode) {
                 \Log::debug('FacturePrestationService: calculateAndAddTaxesToPrestation called', [
                     'facture_prestation_id' => $facturePrestationId,
-                    'prestation_id' => $prestationId,
+                'prestation_id' => $prestationId,
                     'montant_ht' => $montantHT,
                     'quantity' => $quantity,
                     'tiers_id' => $tiers?->id,
@@ -225,8 +225,8 @@ class FacturePrestationService implements IFacturePrestationService
                 if (empty($taxesApplicablesIds)) {
                     \Log::warning('FacturePrestationService: Position fiscale sans taxes', [
                         'position_fiscale_id' => $positionFiscaleId
-                    ]);
-                }
+            ]);
+            }
             } else {
                 // Si position_fiscale_id IS NULL : utiliser les taxes de la catégorie de prestation
                 $taxesCategorieIds = DB::table('taxe_categorie_prestation')
