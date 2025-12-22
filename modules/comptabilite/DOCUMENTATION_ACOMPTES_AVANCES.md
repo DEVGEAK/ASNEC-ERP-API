@@ -8,19 +8,72 @@ Le système de gestion des acomptes et avances permet d'enregistrer des paiement
 
 ## 🎯 Concepts Métier
 
+### **Distinction ACOMPTE vs AVANCE**
+
+| Critère | ACOMPTE | AVANCE |
+|---------|---------|--------|
+| **Base** | Facture **PROFORMA** | Facture **VALIDÉE** |
+| **Origine** | Commande validée → Proforma générée | Facture définitive émise |
+| **Type facture** | `factures.type = 'proforma'` | `factures.type = 'facture'` |
+| **Lien facture** | `facture_id` obligatoire | `facture_id` obligatoire |
+| **Exemple** | Client commande 10M → Proforma → Verse 30% | Facture 10M émise → Client verse 5M avant livraison |
+
+**⚠️ IMPORTANT :**
+- Les deux utilisent les mêmes comptes (419 clients / 409 fournisseurs)
+- Les deux nécessitent TOUJOURS un `facture_id`
+- La différence est le **type de facture** (proforma vs validée)
+
 ### **Acompte vs Avance**
 
 #### **Acompte**
-- **Définition** : Paiement partiel effectué sur une facture validée (type `facture`)
-- **Lien** : Doit être lié à une facture de type `facture` (facture validée)
-- **Usage** : Paiement anticipé sur une facture déjà émise et validée
-- **Exemple** : Client paie 30% d'une facture de 100 000 FCFA avant la livraison
+- **Définition** : Paiement partiel effectué sur une facture proforma (type `proforma`)
+- **Lien** : Doit être lié à une facture de type `proforma` (facture proforma)
+- **Usage** : Paiement anticipé sur une facture proforma générée depuis une commande validée
+- **Exemple** : Client commande 10M → Proforma générée → Client verse 30% d'acompte
 
 #### **Avance**
-- **Définition** : Paiement anticipé effectué sur une facture proforma (type `proforma`)
-- **Lien** : Doit être lié à une facture de type `proforma` (devis/facture proforma)
-- **Usage** : Paiement anticipé avant l'émission de la facture définitive
-- **Exemple** : Client paie 50% d'une commande avant la validation de la facture
+- **Définition** : Paiement anticipé effectué sur une facture validée (type `facture`)
+- **Lien** : Doit être lié à une facture de type `facture` (facture validée)
+- **Usage** : Paiement anticipé sur une facture définitive déjà émise
+- **Exemple** : Facture 10M émise → Client verse 5M d'avance avant la livraison
+
+### **Workflow ACOMPTE**
+```
+1. Commande validée (CMD-001)
+       ↓
+2. Système génère Facture PROFORMA (PRO-001)
+       ↓
+3. Client verse 30% → Acompte enregistré
+   Écriture : D 521 Banque / C 419 Clients créditeurs
+       ↓
+4. Livraison effectuée
+       ↓
+5. Proforma → Facture définitive (FAC-001)
+   Écriture : D 411 Clients / C 701 Ventes / C 443 TVA
+       ↓
+6. Imputation acompte
+   Écriture : D 419 Clients créditeurs / C 411 Clients
+       ↓
+7. Client paie solde
+   Écriture : D 521 Banque / C 411 Clients
+```
+
+### **Workflow AVANCE**
+```
+1. Facture VALIDÉE émise (FAC-002)
+   Écriture : D 411 Clients / C 701 Ventes / C 443 TVA
+       ↓
+2. Client verse avance avant livraison
+   Écriture : D 521 Banque / C 419 Clients créditeurs
+       ↓
+3. Imputation avance
+   Écriture : D 419 Clients créditeurs / C 411 Clients
+       ↓
+4. Livraison effectuée
+       ↓
+5. Client paie solde (si nécessaire)
+   Écriture : D 521 Banque / C 411 Clients
+```
 
 ### **Cycle de Vie d'un Acompte/Avance**
 
@@ -100,7 +153,7 @@ Les acomptes et avances sont stockés dans la table `paiements` avec les champs 
 | `type` | `enum` | Type : `entrant` (client) ou `sortant` (fournisseur) | Requis |
 | `type_paiement` | `enum` | Type : `acompte`, `avance`, `paiement_facture` | Requis |
 | `tiers_id` | `bigint` | ID du tiers (client ou fournisseur) | Foreign Key |
-| `facture_id` | `bigint` | ID de la facture liée | Foreign Key, Nullable |
+| `facture_id` | `bigint` | ID de la facture liée (OBLIGATOIRE - proforma ou validée) | Foreign Key, NOT NULL |
 | `montant` | `decimal(20,2)` | Montant total de l'acompte | Requis |
 | `montant_impute` | `decimal(20,2)` | Montant déjà imputé | Défaut: 0.00 |
 | `montant_restant` | `decimal(20,2)` | Montant restant disponible | Défaut: 0.00 |
@@ -114,7 +167,7 @@ Les acomptes et avances sont stockés dans la table `paiements` avec les champs 
 
 **Relations :**
 - `paiements.tiers_id` → `tiers.id`
-- `paiements.facture_id` → `factures.id`
+- `paiements.facture_id` → `factures.id` (ON DELETE RESTRICT - Empêche suppression facture si acompte existe)
 - `paiements.moyen_paiement_id` → `moyen_paiement.id`
 - `paiements.journal_id` → `journaux_comptables.id`
 
@@ -179,7 +232,11 @@ Table de liaison entre acomptes et factures lors de l'imputation :
    d. Validation de la facture (type, tiers)
    e. Création du paiement (acompte/avance)
    f. Génération de l'écriture comptable
-   g. Retour du résultat
+   g. **Mise à jour de la facture** :
+      - `montant_paye` += montant de l'acompte
+      - `montant_restant` = montant_ttc - montant_paye
+      - `etat_paiement` = 'paye' si montant_restant ≤ 0.01, sinon 'partiel' si montant_paye > 0
+   h. Retour du résultat
 ```
 
 ### **2. Calcul du Montant**
@@ -295,6 +352,11 @@ CRÉDIT : 409xxx (Fournisseurs débiteurs) → Montant imputé
 
 ### **Processus d'Imputation**
 
+**Note importante :** 
+- Lors de la **création** d'un acompte/avance, la facture liée est **automatiquement mise à jour** (montant_paye, montant_restant, etat_paiement).
+- L'**imputation** permet d'utiliser un acompte créé sur une facture A pour payer une facture B (même tiers). 
+- L'imputation transfère le montant de l'acompte vers la facture B et met à jour les deux factures (A et B) ainsi que l'acompte.
+
 ```
 1. UTILISATEUR INITIE L'IMPUTATION
    └─> Depuis la page facture OU page acomptes
@@ -321,8 +383,9 @@ CRÉDIT : 409xxx (Fournisseurs débiteurs) → Montant imputé
    └─> Mise à jour de l'acompte :
        • montant_impute += montant_impute
        • montant_restant = montant - montant_impute
-       • etat = 'reconcilie' si montant_restant ≤ 0.01
-   └─> Mise à jour de la facture :
+       • etat = 'impute' si montant_restant ≤ 0.01
+       • etat = 'partiel' si montant_impute > 0 et montant_restant > 0.01
+   └─> Mise à jour de la facture cible :
        • montant_paye += montant_impute
        • montant_restant = montant_ttc - montant_paye
        • etat_paiement = 'paye' si montant_restant ≤ 0.01
@@ -706,21 +769,20 @@ POST /api/v1/comptabilite/acomptes/imputations/{id}/annuler
 
 ### **Origine d'un Acompte**
 
-Un acompte peut avoir trois origines :
+Un acompte est **TOUJOURS** lié à une facture :
 
-1. **Facture** : Acompte lié à une facture (`facture_id` est renseigné)
-2. **Autonome** : Acompte créé sans lien avec une facture (`facture_id` est null)
+1. **Facture** : Acompte lié à une facture (`facture_id` est obligatoire)
+   - Soit facture proforma (type `proforma`) → Acompte
+   - Soit facture validée (type `facture`) → Avance
 
-**Note :** L'origine "commande" n'est plus utilisée. Tous les acomptes sont maintenant liés aux factures.
+**Note :** L'origine "commande" n'est plus utilisée. Tous les acomptes et avances sont maintenant obligatoirement liés aux factures. Le champ `facture_id` est NOT NULL.
 
 ### **Détermination de l'Origine (Frontend)**
 
 ```typescript
-function getAcompteOrigine(acompte: any): 'facture' | 'autonome' {
-  if (acompte.facture_id) {
-    return 'facture'
-  }
-  return 'autonome'
+function getAcompteOrigine(acompte: any): 'facture' {
+  // facture_id est toujours présent (NOT NULL)
+  return 'facture'
 }
 ```
 
@@ -811,12 +873,12 @@ function getOrigineLabel(acompte: any): string {
 ### **Validation Création Acompte**
 
 1. **Tiers requis** : `tiers_id` doit exister et correspondre au type (client/fournisseur)
-2. **Facture (si fournie)** :
-   - La facture doit exister
+2. **Facture (OBLIGATOIRE)** :
+   - La facture doit exister (`facture_id` est NOT NULL)
    - Le `tiers_id` de la facture doit correspondre au `tiers_id` de l'acompte
    - Le type de facture doit correspondre au `type_paiement` :
-     - `avance` → `facture.type === 'proforma'`
-     - `acompte` → `facture.type === 'facture'`
+     - `acompte` → `facture.type === 'proforma'`
+     - `avance` → `facture.type === 'facture'`
    - Le tiers de la facture doit correspondre au type d'acompte (client/fournisseur)
 3. **Montant** :
    - Si type fixe : `montant > 0` et `montant ≤ montant_facture` (si facture liée)
@@ -850,7 +912,9 @@ function getOrigineLabel(acompte: any): string {
 
 ### **Exemple 1 : Création d'un Acompte Client (Montant Fixe)**
 
-**Contexte :** Facture client validée de 100 000 FCFA, client paie 30 000 FCFA d'acompte
+**Contexte :** Facture client proforma de 100 000 FCFA, client paie 30 000 FCFA d'acompte
+
+**Note :** Lors de la création de l'acompte, la facture est automatiquement mise à jour pour refléter le paiement reçu.
 
 **Requête :**
 ```http
@@ -866,7 +930,7 @@ Content-Type: application/json
   "montant": 30000.00,
   "date_paiement": "2025-12-22",
   "moyen_paiement_id": 2,
-  "notes": "Acompte 30% sur facture FAC-2025-0025"
+  "notes": "Acompte 30% sur proforma PRO-2025-0025"
 }
 ```
 
@@ -885,11 +949,15 @@ CRÉDIT 419xxx (Clients créditeurs) 30 000 FCFA
 - `montant = 30 000`
 - `montant_impute = 0`
 - `montant_restant = 30 000`
-- Facture mise à jour : `montant_paye = 30 000`, `montant_restant = 70 000`, `etat_paiement = 'partiel'`
+- `etat = 'actif'` (acompte disponible)
+- **Facture mise à jour automatiquement** :
+  - `montant_paye = 30 000` (augmenté de 30 000)
+  - `montant_restant = 70 000` (100 000 - 30 000)
+  - `etat_paiement = 'partiel'` (car montant_paye > 0 et montant_restant > 0)
 
 ### **Exemple 2 : Création d'une Avance Fournisseur (Pourcentage)**
 
-**Contexte :** Facture proforma fournisseur de 200 000 FCFA, paiement de 50% en avance
+**Contexte :** Facture validée fournisseur de 200 000 FCFA, paiement de 50% en avance
 
 **Requête :**
 ```http
@@ -906,7 +974,7 @@ Content-Type: application/json
   "montant_reference": 200000.00,
   "date_paiement": "2025-12-22",
   "moyen_paiement_id": 3,
-  "notes": "Avance 50% sur proforma"
+  "notes": "Avance 50% sur facture FAC-2025-0030"
 }
 ```
 
@@ -955,11 +1023,11 @@ CRÉDIT 411xxx (Clients)            25 000 FCFA
 - Acompte mis à jour :
   - `montant_impute = 25 000`
   - `montant_restant = 5 000`
-  - `etat = 'valide'` (car montant_restant > 0)
-- Facture mise à jour :
+  - `etat = 'partiel'` (car montant_impute > 0 et montant_restant > 0.01)
+- Facture cible mise à jour :
   - `montant_paye += 25 000`
   - `montant_restant` recalculé
-  - `etat_paiement` mis à jour selon le nouveau solde
+  - `etat_paiement` mis à jour selon le nouveau solde ('partiel' ou 'paye')
 
 ---
 
@@ -969,8 +1037,13 @@ CRÉDIT 411xxx (Clients)            25 000 FCFA
 
 Lorsqu'une commande est validée :
 1. Une facture de type `proforma` est créée automatiquement avec `commande_id`
-2. Cette facture peut recevoir des avances
-3. Lorsque la facture proforma est convertie en facture (`type = 'facture'`), elle peut recevoir des acomptes
+2. Cette facture peut recevoir des **acomptes** (type_paiement = 'acompte')
+   - **À la création de l'acompte** : La facture est automatiquement mise à jour :
+     - `montant_paye` += montant de l'acompte
+     - `montant_restant` = montant_ttc - montant_paye
+     - `etat_paiement` = 'partiel' ou 'paye' selon le montant
+3. Lorsque la facture proforma est convertie en facture (`type = 'facture'`), elle peut recevoir des **avances** (type_paiement = 'avance')
+   - **À la création de l'avance** : La facture est automatiquement mise à jour de la même manière
 
 ### **Workflow Complet**
 
@@ -983,23 +1056,32 @@ Lorsqu'une commande est validée :
    └─> facture.type = 'proforma'
    └─> facture.commande_id = {commande_id}
 
-3. AVANCE (optionnelle)
+3. ACOMPTE (optionnel)
    └─> Création depuis facture proforma
-   └─> type_paiement = 'avance'
+   └─> type_paiement = 'acompte'
    └─> facture_id = {facture_proforma_id}
+   └─> **Facture automatiquement mise à jour** :
+       • montant_paye += montant acompte
+       • montant_restant recalculé
+       • etat_paiement mis à jour
 
 4. FACTURE VALIDÉE
    └─> facture.type = 'facture'
    └─> facture.etat_validation_interne = 'valide_par_hierarchie'
 
-5. ACOMPTE (optionnel)
+5. AVANCE (optionnel)
    └─> Création depuis facture validée
-   └─> type_paiement = 'acompte'
+   └─> type_paiement = 'avance'
    └─> facture_id = {facture_id}
+   └─> **Facture automatiquement mise à jour** :
+       • montant_paye += montant avance
+       • montant_restant recalculé
+       • etat_paiement mis à jour
 
-6. IMPUTATION
-   └─> Acompte imputé sur facture
-   └─> Facture partiellement ou totalement payée
+6. IMPUTATION (optionnel)
+   └─> Acompte peut être imputé sur une autre facture (même tiers)
+   └─> Permet de transférer un acompte d'une facture A vers une facture B
+   └─> Facture B mise à jour avec le montant imputé
 ```
 
 ---
@@ -1034,7 +1116,7 @@ Un journal de type "Opérations Diverses" (OD) doit être configuré pour les é
 
 4. **Annulation d'Imputation** : L'annulation d'une imputation remet à jour les montants de l'acompte et de la facture, et supprime l'écriture comptable d'imputation.
 
-5. **Origine** : Tous les acomptes et avances sont maintenant liés aux factures. L'origine "commande" n'est plus utilisée.
+5. **Origine** : Tous les acomptes et avances sont **OBLIGATOIREMENT** liés aux factures (`facture_id` NOT NULL). L'origine "commande" n'est plus utilisée.
 
 ---
 

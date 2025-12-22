@@ -15,10 +15,14 @@ return new class extends Migration
             $table->id();
             
             // Relations
-            $table->unsignedBigInteger('paiement_id')
+            $table->foreignId('paiement_id')
+                  ->constrained('paiements')
+                  ->onDelete('cascade')
                   ->comment('Acompte (depuis table paiements)');
             
-            $table->unsignedBigInteger('facture_id')
+            $table->foreignId('facture_id')
+                  ->constrained('factures')
+                  ->onDelete('cascade')
                   ->comment('Facture sur laquelle imputer');
             
             // Montant et date
@@ -29,45 +33,29 @@ return new class extends Migration
                   ->comment('Date d\'imputation');
             
             // Écriture comptable générée
-            $table->unsignedBigInteger('ecriture_comptable_id')
+            $table->foreignId('ecriture_comptable_id')
                   ->nullable()
+                  ->constrained('ecritures_comptables')
+                  ->onDelete('set null')
                   ->comment('Écriture comptable d\'imputation');
             
             // Audit
-            $table->unsignedBigInteger('impute_par')
+            $table->foreignId('impute_par')
                   ->nullable()
+                  ->constrained('users')
+                  ->onDelete('set null')
                   ->comment('Utilisateur ayant effectué l\'imputation');
             
             $table->text('notes')->nullable();
             
             $table->timestamps();
             
-            // Contraintes
-            $table->foreign('paiement_id')
-                  ->references('id')
-                  ->on('paiements')
-                  ->onDelete('cascade');
-            
-            $table->foreign('facture_id')
-                  ->references('id')
-                  ->on('factures')
-                  ->onDelete('cascade');
-            
-            $table->foreign('ecriture_comptable_id')
-                  ->references('id')
-                  ->on('ecritures_comptables')
-                  ->onDelete('set null');
-            
-            $table->foreign('impute_par')
-                  ->references('id')
-                  ->on('users')
-                  ->onDelete('set null');
-            
             // Index
             $table->unique(['paiement_id', 'facture_id'], 'unique_paiement_facture');
             $table->index('paiement_id');
             $table->index('facture_id');
             $table->index('date_imputation');
+            $table->index(['paiement_id', 'montant_impute']);
         });
     }
 

@@ -99,11 +99,11 @@ class AcompteService implements IAcompteService
                 }
                 // Vérifier le type de facture selon type_paiement
                 $typePaiement = $data['type_paiement'] ?? 'acompte';
-                if ($typePaiement === 'avance' && $facture->type !== 'proforma') {
-                    throw new Exception("Une avance doit être liée à une facture de type 'proforma'");
+                if ($typePaiement === 'acompte' && $facture->type !== 'proforma') {
+                    throw new Exception("Un acompte doit être lié à une facture de type 'proforma'");
                 }
-                if ($typePaiement === 'acompte' && $facture->type !== 'facture') {
-                    throw new Exception("Un acompte doit être lié à une facture de type 'facture'");
+                if ($typePaiement === 'avance' && $facture->type !== 'facture') {
+                    throw new Exception("Une avance doit être liée à une facture de type 'facture'");
                 }
                 // Vérifier que le tiers est bien un client
                 if (!in_array($facture->tiers->type, ['CLIENT', 'PROSPECT'])) {
@@ -122,11 +122,12 @@ class AcompteService implements IAcompteService
                 'montant' => $montant,
                 'montant_impute' => 0.00,
                 'montant_restant' => $montant,
+                'montant_rembourse' => 0.00,
                 'date_paiement' => $data['date_paiement'],
                 'moyen_paiement_id' => $data['moyen_paiement_id'],
                 'journal_id' => $journalId,
                 'entreprise_id' => $data['entreprise_id'],
-                'etat' => 'valide',
+                'etat' => 'actif', // Statut 'actif' pour acompte disponible
                 'mode' => $data['mode'] ?? 'NA',
                 'note' => $data['notes'] ?? null,
                 'created_by' => Auth::id(),
@@ -137,6 +138,33 @@ class AcompteService implements IAcompteService
             $data['montant'] = $montant;
             $data['journal_id'] = $journalId;
             $ecriture = $this->creerEcritureAcompteClient($acompte, $data);
+            
+            // 5. Mettre à jour la facture si elle existe
+            if ($factureId && $facture) {
+                $nouveauMontantPaye = (float)($facture->montant_paye ?? 0) + $montant;
+                $nouveauMontantRestant = (float)($facture->montant_ttc ?? $facture->montant_total ?? 0) - $nouveauMontantPaye;
+                
+                // Déterminer le nouvel état de paiement
+                $nouvelEtatPaiement = 'non_paye';
+                if ($nouveauMontantRestant <= 0.01) {
+                    $nouvelEtatPaiement = 'paye';
+                } elseif ($nouveauMontantPaye > 0) {
+                    $nouvelEtatPaiement = 'partiel';
+                }
+                
+                $facture->update([
+                    'montant_paye' => $nouveauMontantPaye,
+                    'montant_restant' => max(0, $nouveauMontantRestant),
+                    'etat_paiement' => $nouvelEtatPaiement,
+                ]);
+                
+                Log::info("✅ Facture mise à jour après création acompte", [
+                    'facture_id' => $factureId,
+                    'montant_paye' => $nouveauMontantPaye,
+                    'montant_restant' => $nouveauMontantRestant,
+                    'etat_paiement' => $nouvelEtatPaiement
+                ]);
+            }
             
             DB::commit();
             
@@ -233,11 +261,11 @@ class AcompteService implements IAcompteService
                 }
                 // Vérifier le type de facture selon type_paiement
                 $typePaiement = $data['type_paiement'] ?? 'acompte';
-                if ($typePaiement === 'avance' && $facture->type !== 'proforma') {
-                    throw new Exception("Une avance doit être liée à une facture de type 'proforma'");
+                if ($typePaiement === 'acompte' && $facture->type !== 'proforma') {
+                    throw new Exception("Un acompte doit être lié à une facture de type 'proforma'");
                 }
-                if ($typePaiement === 'acompte' && $facture->type !== 'facture') {
-                    throw new Exception("Un acompte doit être lié à une facture de type 'facture'");
+                if ($typePaiement === 'avance' && $facture->type !== 'facture') {
+                    throw new Exception("Une avance doit être liée à une facture de type 'facture'");
                 }
                 // Vérifier que le tiers est bien un fournisseur
                 if ($facture->tiers->type !== 'FOURNISSEUR') {
@@ -256,11 +284,12 @@ class AcompteService implements IAcompteService
                 'montant' => $montant,
                 'montant_impute' => 0.00,
                 'montant_restant' => $montant,
+                'montant_rembourse' => 0.00,
                 'date_paiement' => $data['date_paiement'],
                 'moyen_paiement_id' => $data['moyen_paiement_id'],
                 'journal_id' => $journalId,
                 'entreprise_id' => $data['entreprise_id'],
-                'etat' => 'valide',
+                'etat' => 'actif', // Statut 'actif' pour acompte disponible
                 'mode' => $data['mode'] ?? 'NA',
                 'note' => $data['notes'] ?? null,
                 'created_by' => Auth::id(),
@@ -271,6 +300,33 @@ class AcompteService implements IAcompteService
             $data['montant'] = $montant;
             $data['journal_id'] = $journalId;
             $ecriture = $this->creerEcritureAcompteFournisseur($acompte, $data);
+            
+            // 8. Mettre à jour la facture si elle existe
+            if ($factureId && $facture) {
+                $nouveauMontantPaye = (float)($facture->montant_paye ?? 0) + $montant;
+                $nouveauMontantRestant = (float)($facture->montant_ttc ?? $facture->montant_total ?? 0) - $nouveauMontantPaye;
+                
+                // Déterminer le nouvel état de paiement
+                $nouvelEtatPaiement = 'non_paye';
+                if ($nouveauMontantRestant <= 0.01) {
+                    $nouvelEtatPaiement = 'paye';
+                } elseif ($nouveauMontantPaye > 0) {
+                    $nouvelEtatPaiement = 'partiel';
+                }
+                
+                $facture->update([
+                    'montant_paye' => $nouveauMontantPaye,
+                    'montant_restant' => max(0, $nouveauMontantRestant),
+                    'etat_paiement' => $nouvelEtatPaiement,
+                ]);
+                
+                Log::info("✅ Facture mise à jour après création acompte fournisseur", [
+                    'facture_id' => $factureId,
+                    'montant_paye' => $nouveauMontantPaye,
+                    'montant_restant' => $nouveauMontantRestant,
+                    'etat_paiement' => $nouvelEtatPaiement
+                ]);
+            }
             
             DB::commit();
             
@@ -420,10 +476,18 @@ class AcompteService implements IAcompteService
             $nouveauMontantImpute = (float)$acompte->montant_impute + $montantAMputer;
             $nouveauMontantRestant = (float)$acompte->montant - $nouveauMontantImpute;
             
+            // Déterminer le nouveau statut selon le montant restant
+            $nouvelEtat = 'actif';
+            if ($nouveauMontantRestant <= 0.01) {
+                $nouvelEtat = 'impute'; // Totalement imputé
+            } elseif ($nouveauMontantImpute > 0) {
+                $nouvelEtat = 'partiel'; // Partiellement imputé
+            }
+            
             $acompte->update([
                 'montant_impute' => $nouveauMontantImpute,
                 'montant_restant' => $nouveauMontantRestant,
-                'etat' => $nouveauMontantRestant <= 0.01 ? 'reconcilie' : 'valide',
+                'etat' => $nouvelEtat,
             ]);
             
             // 8. Mettre à jour la facture
@@ -504,10 +568,21 @@ class AcompteService implements IAcompteService
             }
             
             // 3. Remettre les montants
+            $nouveauMontantRestant = (float)$acompte->montant_restant + (float)$imputation->montant_impute;
+            $nouveauMontantImpute = (float)$acompte->montant_impute - (float)$imputation->montant_impute;
+            
+            // Déterminer le nouveau statut
+            $nouvelEtat = 'actif';
+            if ($nouveauMontantImpute > 0 && $nouveauMontantRestant > 0.01) {
+                $nouvelEtat = 'partiel'; // Encore partiellement imputé
+            } elseif ($nouveauMontantImpute <= 0.01) {
+                $nouvelEtat = 'actif'; // Plus rien d'imputé, retour à actif
+            }
+            
             $acompte->update([
-                'montant_impute' => (float)$acompte->montant_impute - (float)$imputation->montant_impute,
-                'montant_restant' => (float)$acompte->montant_restant + (float)$imputation->montant_impute,
-                'etat' => ((float)$acompte->montant_restant + (float)$imputation->montant_impute) > 0.01 ? 'valide' : 'reconcilie',
+                'montant_impute' => $nouveauMontantImpute,
+                'montant_restant' => $nouveauMontantRestant,
+                'etat' => $nouvelEtat,
             ]);
             
             $facture->update([
