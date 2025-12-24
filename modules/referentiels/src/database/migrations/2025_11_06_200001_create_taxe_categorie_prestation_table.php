@@ -14,7 +14,7 @@ return new class extends Migration
         if (!Schema::hasTable('taxe_categorie_prestation')) {
             Schema::create('taxe_categorie_prestation', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('taxe_id')->constrained('taxes')->onDelete('cascade');
+                $table->unsignedBigInteger('taxe_id');
                 $table->foreignId('categorie_prestation_id')->constrained('categorie_prestations')->onDelete('cascade');
                 $table->timestamps();
                 
@@ -25,6 +25,13 @@ return new class extends Migration
                 $table->index('taxe_id');
                 $table->index('categorie_prestation_id');
             });
+
+            // Ajouter la clé étrangère vers taxes si la table existe
+            if (Schema::hasTable('taxes')) {
+                Schema::table('taxe_categorie_prestation', function (Blueprint $table) {
+                    $table->foreign('taxe_id')->references('id')->on('taxes')->onDelete('cascade');
+                });
+            }
         }
     }
 

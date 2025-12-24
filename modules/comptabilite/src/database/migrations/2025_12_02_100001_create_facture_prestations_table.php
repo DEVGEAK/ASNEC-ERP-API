@@ -15,13 +15,22 @@ return new class extends Migration
             Schema::create('facture_prestations', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('facture_id');
-                $table->unsignedBigInteger('prestation_id');
+                $table->unsignedBigInteger('prestation_id')->nullable()->comment('Nullable pour notes de crédit');
                 $table->integer('quantity');
                 $table->double('taux_applicable')->nullable();
                 $table->text('contenu')->nullable();
                 $table->double('montant_prestation')->default(0);
+                $table->unsignedBigInteger('compte_comptable_id')->nullable()->comment('Compte comptable associé');
                 $table->foreign('facture_id')->references('id')->on('factures')->cascadeOnDelete();
-                $table->foreign('prestation_id')->references('id')->on('prestations')->cascadeOnDelete();
+                $table->foreign('prestation_id')->references('id')->on('prestations')->nullOnDelete();
+                
+                // Clé étrangère pour compte_comptable (si la table existe)
+                if (Schema::hasTable('plan_comptable')) {
+                    $table->foreign('compte_comptable_id')->references('id')->on('plan_comptable')->nullOnDelete();
+                }
+                
+                // Index pour compte_comptable_id
+                $table->index('compte_comptable_id');
                 $table->unsignedBigInteger("created_by")->nullable();
                 $table->unsignedBigInteger("updated_by")->nullable();
                 $table->unsignedBigInteger("deleted_by")->nullable();

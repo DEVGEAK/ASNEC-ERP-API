@@ -30,6 +30,7 @@ use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureModificationControlle
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureEtatController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureEnvoiController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FacturePrestationController;
+use Asnec\Comptabilite\App\Http\Controllers\AvoirController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureConversionController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FacturePaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\ModeleFactureController;
@@ -38,10 +39,18 @@ use Asnec\Comptabilite\App\Http\Controllers\ConditionsReglementController;
 use Asnec\Comptabilite\App\Http\Controllers\MoyenPaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\PaiementController;
 use Asnec\Comptabilite\App\Http\Controllers\ArticleController;
+use Asnec\Comptabilite\App\Http\Controllers\ServiceController;
+use Asnec\Comptabilite\App\Http\Controllers\CategoriePrestationController;
 use Asnec\Comptabilite\App\Http\Controllers\LettrageController;
 use Asnec\Comptabilite\App\Http\Controllers\LettrageRapportController;
 use Asnec\Comptabilite\App\Http\Controllers\ReconciliationController;
 use Asnec\Comptabilite\App\Http\Controllers\AcompteController;
+use Asnec\Comptabilite\App\Http\Controllers\EcritureComptableController;
+use Asnec\Comptabilite\App\Http\Controllers\BalanceGeneraleController;
+use Asnec\Comptabilite\App\Http\Controllers\GrandLivreController;
+use Asnec\Comptabilite\App\Http\Controllers\GrandLivreAuxiliaireController;
+use Asnec\Comptabilite\App\Http\Controllers\CompteResultatController;
+use Asnec\Comptabilite\App\Http\Controllers\BilanController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
@@ -493,6 +502,15 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::get('/active', [ModeleFactureController::class, 'getActive']);
         });
 
+        // Routes pour les avoirs
+        Route::prefix('avoir')->controller(AvoirController::class)->group(function () {
+            Route::post('/total', 'creerAvoirTotal');
+            Route::post('/partiel', 'creerAvoirPartiel');
+            Route::post('/note-credit', 'creerNoteCredit');
+            Route::post('/{id}/rembourser', 'rembourserAvoir');
+            Route::post('/{id}/imputer', 'imputerAvoir');
+        });
+
         // Routes pour les modes de règlement
         Route::prefix('modes-reglement')->group(function () {
             Route::get('/', [ModesReglementController::class, 'index']);
@@ -589,7 +607,7 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
 
         // Routes pour les articles (référentiels)
         Route::prefix('referentiels/articles')->group(function () {
-            Route::get('/', [ArticleController::class, 'index']);
+            Route::get('/', [ArticleController::class, 'index']); // Retourne les prestations de type ARTICLE
             Route::post('/', [ArticleController::class, 'store']);
             
             // Routes spécifiques aux articles (AVANT les routes avec {id})
@@ -603,6 +621,51 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::patch('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']);
             Route::post('/{id}/toggle-actif', [ArticleController::class, 'toggleActif']); // Support POST aussi pour compatibilité
             Route::delete('/{id}', [ArticleController::class, 'destroy']);
+        });
+
+        // Routes pour les services (référentiels)
+        Route::prefix('referentiels/services')->group(function () {
+            Route::get('/', [ServiceController::class, 'index']); // Retourne les prestations de type SERVICE
+        });
+
+        // Routes pour les catégories (référentiels)
+        Route::prefix('referentiels/categories-articles')->group(function () {
+            Route::get('/', [CategoriePrestationController::class, 'getCategoriesByTypeArticle']); // Retourne les catégories de type ARTICLE
+        });
+
+        Route::prefix('referentiels/categories-services')->group(function () {
+            Route::get('/', [CategoriePrestationController::class, 'getCategoriesByTypeService']); // Retourne les catégories de type SERVICE
+        });
+
+        // Routes pour les pièces comptables (écritures comptables)
+        Route::prefix('pieces-comptables')->group(function () {
+            Route::get('/', [EcritureComptableController::class, 'index']);
+            Route::get('/{id}', [EcritureComptableController::class, 'show']);
+        });
+
+        // Routes pour la Balance Générale
+        Route::prefix('balance-generale')->group(function () {
+            Route::get('/', [BalanceGeneraleController::class, 'generer']);
+        });
+
+        // Routes pour le Grand Livre Général
+        Route::prefix('grand-livre')->group(function () {
+            Route::get('/', [GrandLivreController::class, 'generer']);
+        });
+
+        // Routes pour le Grand Livre Auxiliaire
+        Route::prefix('grand-livre-auxiliaire')->group(function () {
+            Route::get('/', [GrandLivreAuxiliaireController::class, 'generer']);
+        });
+
+        // Routes pour le Compte de Résultat
+        Route::prefix('compte-resultat')->group(function () {
+            Route::get('/', [CompteResultatController::class, 'generer']);
+        });
+
+        // Routes pour le Bilan
+        Route::prefix('bilan')->group(function () {
+            Route::get('/', [BilanController::class, 'generer']);
         });
     });
 });

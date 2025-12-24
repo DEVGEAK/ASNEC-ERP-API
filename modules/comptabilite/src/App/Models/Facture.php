@@ -74,6 +74,16 @@ class Facture extends Model
         'envoye_devis_par',
         'validation_externe_par',
         'envoye_facture_par',
+        // Champs avoirs
+        'type_avoir',
+        'facture_origine_id',
+        'motif_avoir',
+        'description_motif',
+        'statut_avoir',
+        'montant_rembourse',
+        'montant_impute_avoir',
+        'date_remboursement',
+        'rembourse_par',
     ];
 
     protected $casts = [

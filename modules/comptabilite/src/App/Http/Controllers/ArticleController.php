@@ -7,6 +7,7 @@ use Asnec\Comptabilite\App\Http\Requests\StoreArticleRequest;
 use Asnec\Comptabilite\App\Http\Requests\UpdateArticleRequest;
 use Asnec\Comptabilite\App\Services\ArticleService;
 use Asnec\Comptabilite\App\Models\Article;
+use Asnec\Stocks\App\Services\PrestationService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,18 +15,21 @@ use Illuminate\Support\Facades\DB;
 class ArticleController extends ApiResponse
 {
     protected ArticleService $articleService;
+    protected PrestationService $prestationService;
 
-    public function __construct(ArticleService $articleService)
+    public function __construct(ArticleService $articleService, PrestationService $prestationService)
     {
         $this->articleService = $articleService;
+        $this->prestationService = $prestationService;
     }
     
     public function index(Request $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $filters = $request->only(['actif', 'perissable', 'type_usage', 'categorie_id', 'search']);
-            $articles = $this->articleService->filterArticles($filters);
-            return $this->sendSuccessResponse("Liste des articles", $articles);
+            // Retourner les prestations de type ARTICLE uniquement via PrestationService
+            $prestations = $this->prestationService->getPrestationsByTypeArticle();
+            
+            return $this->sendSuccessResponse("Prestations de type ARTICLE", $prestations);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }

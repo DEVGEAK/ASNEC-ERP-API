@@ -9,6 +9,7 @@ use Asnec\Comptabilite\App\Models\EcritureComptable;
 use Asnec\Comptabilite\App\Models\LigneEcritureComptable;
 use Asnec\Comptabilite\App\Models\AcompteImputation;
 use Asnec\Comptabilite\App\Models\PlanComptableInstance;
+use Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService;
 use Asnec\Crm\App\Models\Tiers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -49,6 +50,22 @@ class AcompteService implements IAcompteService
             
             // 2. Calculer le montant selon le type (fixe ou pourcentage)
             $montant = $this->calculerMontantAcompte($data);
+            
+            // 2.1. Valider que le montant ne dépasse pas le montant restant de la facture
+            $factureId = $data['facture_id'] ?? null;
+            if ($factureId) {
+                $facture = Facture::find($factureId);
+                if ($facture) {
+                    $montantRestantFacture = (float)($facture->montant_restant ?? $facture->montant_ttc ?? $facture->montant_total ?? 0);
+                    if ($montant > $montantRestantFacture) {
+                        throw new Exception(
+                            "Le montant de l'acompte (" . number_format($montant, 2, ',', ' ') . 
+                            " FCFA) ne peut pas dépasser le montant restant de la facture (" . 
+                            number_format($montantRestantFacture, 2, ',', ' ') . " FCFA)"
+                        );
+                    }
+                }
+            }
             
             // 3. Déterminer le journal_id (depuis moyen de paiement si non fourni)
             $journalId = $data['journal_id'] ?? null;
@@ -141,8 +158,12 @@ class AcompteService implements IAcompteService
             
             // 5. Mettre à jour la facture si elle existe
             if ($factureId && $facture) {
+                // Recharger la facture pour avoir les dernières valeurs
+                $facture->refresh();
+                
                 $nouveauMontantPaye = (float)($facture->montant_paye ?? 0) + $montant;
-                $nouveauMontantRestant = (float)($facture->montant_ttc ?? $facture->montant_total ?? 0) - $nouveauMontantPaye;
+                $montantTotalFacture = (float)($facture->montant_ttc ?? $facture->montant_total ?? 0);
+                $nouveauMontantRestant = $montantTotalFacture - $nouveauMontantPaye;
                 
                 // Déterminer le nouvel état de paiement
                 $nouvelEtatPaiement = 'non_paye';
@@ -152,18 +173,67 @@ class AcompteService implements IAcompteService
                     $nouvelEtatPaiement = 'partiel';
                 }
                 
-                $facture->update([
+                // Préparer les données de mise à jour
+                $updateData = [
                     'montant_paye' => $nouveauMontantPaye,
                     'montant_restant' => max(0, $nouveauMontantRestant),
                     'etat_paiement' => $nouvelEtatPaiement,
-                ]);
+                ];
+                
+                // Si le montant restant devient 0 et que la facture est une proforma, convertir en facture
+                if ($nouveauMontantRestant <= 0.01 && $facture->type === 'proforma') {
+                    $updateData['type'] = 'facture';
+                    $updateData['etat_validation_interne'] = 'valide_par_hierarchie';
+                    
+                    Log::info("🔄 Conversion proforma en facture après paiement complet", [
+                        'facture_id' => $factureId,
+                        'ancien_type' => 'proforma',
+                        'nouveau_type' => 'facture'
+                    ]);
+                }
+                
+                $facture->update($updateData);
                 
                 Log::info("✅ Facture mise à jour après création acompte", [
                     'facture_id' => $factureId,
                     'montant_paye' => $nouveauMontantPaye,
                     'montant_restant' => $nouveauMontantRestant,
-                    'etat_paiement' => $nouvelEtatPaiement
+                    'etat_paiement' => $nouvelEtatPaiement,
+                    'type_facture' => $facture->type
                 ]);
+                
+                // Si la facture a été convertie en facture et est maintenant payée, générer les écritures comptables
+                if ($nouveauMontantRestant <= 0.01 && $facture->type === 'facture') {
+                    try {
+                        // Vérifier qu'il n'existe pas déjà une écriture pour cette facture
+                        $ecritureExistante = EcritureComptable::where('facture_id', $factureId)
+                            ->where('type_ecriture', 'facture')
+                            ->where('statut', '!=', 'annulee')
+                            ->first();
+                        
+                        if (!$ecritureExistante) {
+                            $ecritureService = app(FactureEcritureComptableService::class);
+                            $ecritureFacture = $ecritureService->genererEcritureComptable($facture->fresh());
+                            
+                            Log::info("✅ Écriture comptable générée automatiquement après conversion proforma", [
+                                'facture_id' => $factureId,
+                                'ecriture_id' => $ecritureFacture->id
+                            ]);
+                        } else {
+                            Log::info("ℹ️ Écriture comptable déjà existante pour cette facture", [
+                                'facture_id' => $factureId,
+                                'ecriture_id' => $ecritureExistante->id
+                            ]);
+                        }
+                    } catch (\Exception $e) {
+                        // Logger l'erreur mais ne pas faire échouer la transaction
+                        Log::error("❌ Erreur lors de la génération de l'écriture comptable après conversion", [
+                            'facture_id' => $factureId,
+                            'error' => $e->getMessage()
+                        ]);
+                        // Ne pas throw pour ne pas faire échouer la création de l'acompte
+                    }
+                }
             }
             
             DB::commit();
@@ -211,6 +281,22 @@ class AcompteService implements IAcompteService
             
             // 2. Calculer le montant selon le type (fixe ou pourcentage)
             $montant = $this->calculerMontantAcompte($data);
+            
+            // 2.1. Valider que le montant ne dépasse pas le montant restant de la facture
+            $factureId = $data['facture_id'] ?? null;
+            if ($factureId) {
+                $facture = Facture::find($factureId);
+                if ($facture) {
+                    $montantRestantFacture = (float)($facture->montant_restant ?? $facture->montant_ttc ?? $facture->montant_total ?? 0);
+                    if ($montant > $montantRestantFacture) {
+                        throw new Exception(
+                            "Le montant de l'acompte (" . number_format($montant, 2, ',', ' ') . 
+                            " FCFA) ne peut pas dépasser le montant restant de la facture (" . 
+                            number_format($montantRestantFacture, 2, ',', ' ') . " FCFA)"
+                        );
+                    }
+                }
+            }
             
             // 3. Déterminer le journal_id (depuis moyen de paiement si non fourni)
             $journalId = $data['journal_id'] ?? null;
@@ -303,8 +389,12 @@ class AcompteService implements IAcompteService
             
             // 8. Mettre à jour la facture si elle existe
             if ($factureId && $facture) {
+                // Recharger la facture pour avoir les dernières valeurs
+                $facture->refresh();
+                
                 $nouveauMontantPaye = (float)($facture->montant_paye ?? 0) + $montant;
-                $nouveauMontantRestant = (float)($facture->montant_ttc ?? $facture->montant_total ?? 0) - $nouveauMontantPaye;
+                $montantTotalFacture = (float)($facture->montant_ttc ?? $facture->montant_total ?? 0);
+                $nouveauMontantRestant = $montantTotalFacture - $nouveauMontantPaye;
                 
                 // Déterminer le nouvel état de paiement
                 $nouvelEtatPaiement = 'non_paye';
@@ -314,18 +404,67 @@ class AcompteService implements IAcompteService
                     $nouvelEtatPaiement = 'partiel';
                 }
                 
-                $facture->update([
+                // Préparer les données de mise à jour
+                $updateData = [
                     'montant_paye' => $nouveauMontantPaye,
                     'montant_restant' => max(0, $nouveauMontantRestant),
                     'etat_paiement' => $nouvelEtatPaiement,
-                ]);
+                ];
+                
+                // Si le montant restant devient 0 et que la facture est une proforma, convertir en facture
+                if ($nouveauMontantRestant <= 0.01 && $facture->type === 'proforma') {
+                    $updateData['type'] = 'facture';
+                    $updateData['etat_validation_interne'] = 'valide_par_hierarchie';
+                    
+                    Log::info("🔄 Conversion proforma en facture après paiement complet (fournisseur)", [
+                        'facture_id' => $factureId,
+                        'ancien_type' => 'proforma',
+                        'nouveau_type' => 'facture'
+                    ]);
+                }
+                
+                $facture->update($updateData);
                 
                 Log::info("✅ Facture mise à jour après création acompte fournisseur", [
                     'facture_id' => $factureId,
                     'montant_paye' => $nouveauMontantPaye,
                     'montant_restant' => $nouveauMontantRestant,
-                    'etat_paiement' => $nouvelEtatPaiement
+                    'etat_paiement' => $nouvelEtatPaiement,
+                    'type_facture' => $facture->type
                 ]);
+                
+                // Si la facture a été convertie en facture et est maintenant payée, générer les écritures comptables
+                if ($nouveauMontantRestant <= 0.01 && $facture->type === 'facture') {
+                    try {
+                        // Vérifier qu'il n'existe pas déjà une écriture pour cette facture
+                        $ecritureExistante = EcritureComptable::where('facture_id', $factureId)
+                            ->where('type_ecriture', 'facture')
+                            ->where('statut', '!=', 'annulee')
+                            ->first();
+                        
+                        if (!$ecritureExistante) {
+                            $ecritureService = app(FactureEcritureComptableService::class);
+                            $ecritureFacture = $ecritureService->genererEcritureComptable($facture->fresh());
+                            
+                            Log::info("✅ Écriture comptable générée automatiquement après conversion proforma (fournisseur)", [
+                                'facture_id' => $factureId,
+                                'ecriture_id' => $ecritureFacture->id
+                            ]);
+                        } else {
+                            Log::info("ℹ️ Écriture comptable déjà existante pour cette facture (fournisseur)", [
+                                'facture_id' => $factureId,
+                                'ecriture_id' => $ecritureExistante->id
+                            ]);
+                        }
+                    } catch (\Exception $e) {
+                        // Logger l'erreur mais ne pas faire échouer la transaction
+                        Log::error("❌ Erreur lors de la génération de l'écriture comptable après conversion (fournisseur)", [
+                            'facture_id' => $factureId,
+                            'error' => $e->getMessage()
+                        ]);
+                        // Ne pas throw pour ne pas faire échouer la création de l'acompte
+                    }
+                }
             }
             
             DB::commit();

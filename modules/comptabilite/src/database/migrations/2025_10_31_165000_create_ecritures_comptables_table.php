@@ -24,7 +24,7 @@ return new class extends Migration
             $table->foreignId('exercice_id')->nullable()->constrained('exercices_comptables')->onDelete('set null')->comment('Exercice comptable');
             $table->unsignedBigInteger('facture_id')->nullable()->comment('Facture associée (si générée depuis une facture)');
             $table->unsignedBigInteger('tiers_id')->nullable()->comment('Tiers associé (client ou fournisseur)');
-            $table->enum('type_ecriture', ['facture', 'paiement'])->nullable()->comment('Type d\'écriture : facture ou paiement');
+            $table->enum('type_ecriture', ['facture', 'paiement', 'avoir'])->nullable()->comment('Type d\'écriture : facture, paiement ou avoir');
             
             // Informations de base
             $table->string('numero_piece', 50)->comment('Numéro de pièce');

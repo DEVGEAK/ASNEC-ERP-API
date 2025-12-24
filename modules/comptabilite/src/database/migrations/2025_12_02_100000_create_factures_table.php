@@ -20,6 +20,7 @@ return new class extends Migration
             $table->unsignedBigInteger('opportunite_id')->nullable();
             $table->unsignedBigInteger('tiers_id')->nullable();
             $table->unsignedBigInteger('lead_id')->nullable();
+            $table->unsignedBigInteger('commande_id')->nullable()->comment('Commande associée');
             $table->date('date_proposition')->nullable();
             $table->date('date_facture')->nullable();
             $table->date('date_echeance')->nullable();
@@ -57,8 +58,65 @@ return new class extends Migration
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
             
-            $table->enum("type", ["proforma", "facture"])->default("proforma");
+            $table->enum("type", ["proforma", "facture", "avoir"])->default("proforma");
             $table->enum("taux_applicable", ["taux global", "taux partiel", "standard"])->default("standard");
+            
+            // ============================================
+            // CHAMPS AVOIRS
+            // ============================================
+            
+            // Type d'avoir (si type = 'avoir')
+            $table->enum('type_avoir', ['avoir_total', 'avoir_partiel', 'note_credit'])
+                  ->nullable()
+                  ->comment('Type avoir si applicable');
+            
+            // Lien avec facture d'origine
+            $table->unsignedBigInteger('facture_origine_id')
+                  ->nullable()
+                  ->comment('Facture d\'origine pour avoir total/partiel');
+            
+            // Motif de l'avoir
+            $table->enum('motif_avoir', [
+                'retour_marchandise',
+                'erreur_facturation',
+                'geste_commercial',
+                'annulation',
+                'rabais_posterieur',
+                'autre'
+            ])
+                  ->nullable()
+                  ->comment('Motif de création de l\'avoir');
+            
+            $table->text('description_motif')
+                  ->nullable()
+                  ->comment('Description détaillée du motif');
+            
+            // Gestion remboursement/imputation
+            $table->enum('statut_avoir', [
+                'non_traite',
+                'partiellement_impute',
+                'impute',
+                'rembourse'
+            ])
+                  ->nullable()
+                  ->default('non_traite')
+                  ->comment('Statut traitement avoir');
+            
+            $table->decimal('montant_rembourse', 20, 2)
+                  ->default(0.00)
+                  ->comment('Montant remboursé');
+            
+            $table->decimal('montant_impute_avoir', 20, 2)
+                  ->default(0.00)
+                  ->comment('Montant imputé sur d\'autres factures');
+            
+            $table->dateTime('date_remboursement')
+                  ->nullable()
+                  ->comment('Date de remboursement');
+            
+            $table->unsignedBigInteger('rembourse_par')
+                  ->nullable()
+                  ->comment('Utilisateur ayant effectué le remboursement');
             
             // ============================================
             // NOUVEAUX CHAMPS DE STATUT SÉPARÉS
@@ -160,6 +218,11 @@ return new class extends Migration
             $table->foreign('tiers_id')->references('id')->on('tiers')->nullOnDelete();
             $table->foreign('lead_id')->references('id')->on('leads')->nullOnDelete();
             
+            // Clé étrangère pour commande (si la table existe)
+            if (Schema::hasTable('commandes')) {
+                $table->foreign('commande_id')->references('id')->on('commandes')->nullOnDelete();
+            }
+            
             // Clés étrangères pour les utilisateurs responsables
             $table->foreign('validated_by')->references('id')->on('users')->nullOnDelete();
             $table->foreign('annule_par')->references('id')->on('users')->nullOnDelete();
@@ -177,10 +240,22 @@ return new class extends Migration
                 $table->foreign('moyen_paiement_id')->references('id')->on('moyen_paiement')->nullOnDelete();
             }
             
+            // Clés étrangères pour avoirs
+            $table->foreign('facture_origine_id')
+                  ->references('id')
+                  ->on('factures')
+                  ->onDelete('set null');
+            
+            $table->foreign('rembourse_par')
+                  ->references('id')
+                  ->on('users')
+                  ->onDelete('set null');
+            
             // Index pour améliorer les performances
             $table->index('opportunite_id');
             $table->index('tiers_id');
             $table->index('lead_id');
+            $table->index('commande_id');
             $table->index('type');
             $table->index('date_facture');
             $table->index('etat_validation_interne');
@@ -194,6 +269,9 @@ return new class extends Migration
             $table->index('validation_externe_par');
             $table->index('condition_reglement_id');
             $table->index('moyen_paiement_id');
+            // Index pour avoirs
+            $table->index('facture_origine_id');
+            $table->index('statut_avoir');
             
             $table->timestamps();
             $table->softDeletes();

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Carbon\Carbon;
 use Asnec\Referentiels\database\seeders\PermissionSeeder;
 use Asnec\Referentiels\database\seeders\ModuleSeeder;
 use Asnec\Referentiels\App\Models\Role;
@@ -18,6 +19,14 @@ use Asnec\Comptabilite\App\Models\VersionPlanComptable;
 use Asnec\Comptabilite\App\Models\TypeTaxe;
 use Asnec\Comptabilite\App\Models\Taxe;
 use Asnec\Comptabilite\App\Models\MoyenPaiement;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse1Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse2Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse3Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse4Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse5Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse6Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse7Data;
+use Asnec\Comptabilite\Data\PlanComptableOhadaClasse8Data;
 use Asnec\Referentiels\App\Models\CategoriePrestation;
 use Asnec\Referentiels\App\Models\Prestation;
 
@@ -854,252 +863,167 @@ class SetupEntrepriseCommand extends Command
         $comptesParents = []; // Pour stocker les IDs des comptes parents
         $compteIndex = 1;
 
-        // Fonction helper pour créer un compte
-        $createCompte = function($code, $libelle, $niveau, $parentCode = null, $categorieCode = null, $type = null, $nature = null) use (&$comptesParents, &$compteIndex, $userId, $version, $categories) {
-            $parentId = $parentCode && isset($comptesParents[$parentCode]) ? $comptesParents[$parentCode] : null;
+        // Map pour stocker les IDs des comptes par leur code (pour parent_code)
+        $comptesByCode = [];
+
+        // Fonction helper pour créer un compte depuis un tableau de données
+        $createCompteFromArray = function($compteData) use (&$comptesByCode, $userId, $version, $categories) {
+            $code = $compteData['code'];
+            $codePlanComptable = $compteData['code_plan_comptable'];
+            $codePlanComptableSys = $compteData['code_plan_comptable_sys'];
+            $libelle = $compteData['libelle'];
+            $niveau = $compteData['niveau'];
+            $classe = (int)$compteData['classe'];
+            $type = $compteData['type'];
+            $nature = $compteData['nature'];
+            $sensNormal = $compteData['sens_normal'];
+            $parentCode = $compteData['parent_code'] ?? null;
+
+            // Trouver le parent par son code si parent_code est fourni
+            $parentId = null;
+            if ($parentCode && isset($comptesByCode[$parentCode])) {
+                $parentId = $comptesByCode[$parentCode];
+            }
+
+            // Déterminer la catégorie selon la classe
+            $categorieCode = null;
+            switch ($classe) {
+                case 1:
+                    $categorieCode = 'CLASSE1';
+                    break;
+                case 2:
+                    $categorieCode = 'IMMOBILISATION';
+                    break;
+                case 3:
+                    $categorieCode = 'CLASSE3';
+                    break;
+                case 4:
+                    $categorieCode = 'CLASSE4';
+                    break;
+                case 5:
+                    $categorieCode = 'CLASSE5';
+                    break;
+                case 6:
+                    $categorieCode = 'CHARGE';
+                    break;
+                case 7:
+                    $categorieCode = 'CLASSE7';
+                    break;
+            }
             $categorieId = $categorieCode && isset($categories[$categorieCode]) ? $categories[$categorieCode]->id : null;
 
-            // Le code_plan_comptable doit être unique
-            // Si le code fait déjà 6 caractères, l'utiliser tel quel
-            // Sinon, le compléter avec des zéros à droite
-            // code et code_plan_comptable doivent avoir la même valeur
-            $codePlanComptable = strlen($code) >= 6 ? $code : str_pad($code, 6, '0', STR_PAD_RIGHT);
+            // Convertir sens_normal en sens_normal_debit
+            $sensNormalDebit = $sensNormal === 'credit' ? 'credit' : 'debit';
 
+            $now = now();
             $compte = PlanComptableInstance::updateOrCreate(
                 ['code_plan_comptable' => $codePlanComptable],
                 [
+                    'code_plan_comptable_sys' => $codePlanComptableSys,
+                    'code_plan_comptable' => $codePlanComptable,
                     'libelle' => $libelle,
-                    'code' => $codePlanComptable, // code et code_plan_comptable ont la même valeur
+                    'code' => $codePlanComptable,
                     'niveau' => $niveau,
+                    'classe' => $classe,
+                    'sens_normal_debit' => $sensNormalDebit,
                     'parent_id' => $parentId,
+                    'parent_code' => $parentCode,
                     'categorie_plan_comptable_id' => $categorieId,
                     'version_plan_comptable_id' => $version->id,
                     'type' => $type,
                     'nature' => $nature,
                     'created_by' => $userId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ]
             );
 
-            $comptesParents[$code] = $compte->id;
-            $compteIndex++;
+            // Stocker l'ID du compte par son code pour les relations parent_code
+            $comptesByCode[$code] = $compte->id;
             return $compte;
         };
 
         // CLASSE 1 – CAPITAUX
         $this->warn('   → Création CLASSE 1 – CAPITAUX...');
-        $classe1 = $createCompte('1', 'CLASSE 1 – CAPITAUX', 0, null, 'CLASSE1', 'PASSIF', 'PERMANENT');
         
-        // 10 - Capitaux
-        $compte10 = $createCompte('10', 'Capitaux', 1, '1', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('101000', 'Capital social', 2, '10', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('104000', 'Capital souscrit non appelé', 2, '10', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('105000', 'Capital appelé non versé', 2, '10', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('106000', 'Capital appelé versé', 2, '10', 'CLASSE1', 'PASSIF', 'PERMANENT');
+        $now = now();
+        $comptes = PlanComptableOhadaClasse1Data::getData($userId, $now);
 
-        // 11 - Réserves
-        $compte11 = $createCompte('11', 'Réserves', 1, '1', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('111000', 'Réserve légale', 2, '11', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('112000', 'Réserves statutaires', 2, '11', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('118000', 'Autres réserves', 2, '11', 'CLASSE1', 'PASSIF', 'PERMANENT');
 
-        // 12 - Résultat
-        $compte12 = $createCompte('12', 'Résultat', 1, '1', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('121000', 'Résultat bénéficiaire', 2, '12', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('129000', 'Résultat déficitaire', 2, '12', 'CLASSE1', 'PASSIF', 'PERMANENT');
-
-        // 13 - Subventions
-        $compte13 = $createCompte('13', 'Subventions', 1, '1', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('131000', 'Subventions d\'investissement', 2, '13', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('139000', 'Subventions virées au résultat', 2, '13', 'CLASSE1', 'PASSIF', 'PERMANENT');
-
-        // 15 - Provisions
-        $compte15 = $createCompte('15', 'Provisions', 1, '1', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('151000', 'Provisions pour litiges', 2, '15', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('158000', 'Autres provisions pour risques', 2, '15', 'CLASSE1', 'PASSIF', 'PERMANENT');
-
-        // 16 - Emprunts
-        $compte16 = $createCompte('16', 'Emprunts', 1, '1', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('161000', 'Emprunts auprès des établissements de crédit', 2, '16', 'CLASSE1', 'PASSIF', 'PERMANENT');
-        $createCompte('168000', 'Autres emprunts', 2, '16', 'CLASSE1', 'PASSIF', 'PERMANENT');
+        // Créer tous les comptes de la classe 1 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         // CLASSE 2 – IMMOBILISATIONS
         $this->warn('   → Création CLASSE 2 – IMMOBILISATIONS...');
-        $classe2 = $createCompte('2', 'CLASSE 2 – IMMOBILISATIONS', 0, null, 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
         
-        // 20 - Immobilisations incorporelles
-        $compte20 = $createCompte('20', 'Immobilisations incorporelles', 1, '2', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('201000', 'Frais de développement', 2, '20', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('203000', 'Logiciels', 2, '20', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('205000', 'Concessions et droits similaires', 2, '20', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-
-        // 21 - Immobilisations corporelles
-        $compte21 = $createCompte('21', 'Immobilisations corporelles', 1, '2', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('211000', 'Terrains', 2, '21', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('213000', 'Bâtiments', 2, '21', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('215000', 'Installations techniques', 2, '21', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('218000', 'Autres immobilisations corporelles', 2, '21', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-
-        // 23 - Immobilisations en cours
-        $compte23 = $createCompte('23', 'Immobilisations en cours', 1, '2', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('231000', 'Immobilisations incorporelles en cours', 2, '23', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('232000', 'Immobilisations corporelles en cours', 2, '23', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-
-        // 24 - Immobilisations financières
-        $compte24 = $createCompte('24', 'Immobilisations financières', 1, '2', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('241000', 'Titres de participation', 2, '24', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('245000', 'Prêts', 2, '24', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-
-        // 28 - Amortissements
-        $compte28 = $createCompte('28', 'Amortissements', 1, '2', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('281100', 'Amortissements logiciels', 2, '28', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('281300', 'Amortissements constructions', 2, '28', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('281500', 'Amortissements matériels', 2, '28', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-
-        // 29 - Dépréciations
-        $compte29 = $createCompte('29', 'Dépréciations immobilisations', 1, '2', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
-        $createCompte('291000', 'Dépréciations immobilisations', 2, '29', 'IMMOBILISATION', 'ACTIF', 'IMMOBILISE');
+        $comptes = PlanComptableOhadaClasse2Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 2 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         // CLASSE 3 – STOCKS
         $this->warn('   → Création CLASSE 3 – STOCKS...');
-        $classe3 = $createCompte('3', 'CLASSE 3 – STOCKS', 0, null, 'CLASSE3', 'ACTIF', 'STOCK');
         
-        $createCompte('311000', 'Matières premières', 1, '3', 'CLASSE3', 'ACTIF', 'STOCK');
-        $createCompte('321000', 'Fournitures consommables', 1, '3', 'CLASSE3', 'ACTIF', 'STOCK');
-        $createCompte('331000', 'En-cours de production', 1, '3', 'CLASSE3', 'ACTIF', 'STOCK');
-        $createCompte('361000', 'Produits finis', 1, '3', 'CLASSE3', 'ACTIF', 'STOCK');
-        $createCompte('371000', 'Marchandises', 1, '3', 'CLASSE3', 'ACTIF', 'STOCK');
-        $createCompte('391000', 'Dépréciations des stocks', 1, '3', 'CLASSE3', 'ACTIF', 'STOCK');
+        $comptes = PlanComptableOhadaClasse3Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 3 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         // CLASSE 4 – TIERS
         $this->warn('   → Création CLASSE 4 – TIERS...');
-        $classe4 = $createCompte('4', 'CLASSE 4 – TIERS', 0, null, 'CLASSE4', 'TIERS', null);
         
-        // 40 - Fournisseurs
-        $compte40 = $createCompte('40', 'Fournisseurs', 1, '4', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('401000', 'Fournisseurs', 2, '40', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('401100', 'Fournisseurs locaux', 2, '40', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('401200', 'Fournisseurs étrangers', 2, '40', 'CLASSE4', 'PASSIF', 'TIERS');
-
-        // 41 - Clients
-        $compte41 = $createCompte('41', 'Clients', 1, '4', 'CLASSE4', 'ACTIF', 'TIERS');
-        $createCompte('411000', 'Clients', 2, '41', 'CLASSE4', 'ACTIF', 'TIERS');
-        $createCompte('411100', 'Clients locaux', 2, '41', 'CLASSE4', 'ACTIF', 'TIERS');
-        $createCompte('411200', 'Clients étrangers', 2, '41', 'CLASSE4', 'ACTIF', 'TIERS');
-
-        // 42 - Personnel
-        $compte42 = $createCompte('42', 'Personnel', 1, '4', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('421000', 'Personnel – salaires à payer', 2, '42', 'CLASSE4', 'PASSIF', 'TIERS');
-
-        // 43 - Organismes sociaux
-        $compte43 = $createCompte('43', 'Organismes sociaux', 1, '4', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('431000', 'CNSS', 2, '43', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('432000', 'Autres organismes sociaux', 2, '43', 'CLASSE4', 'PASSIF', 'TIERS');
-
-        // 44 - État
-        $compte44 = $createCompte('44', 'État', 1, '4', 'CLASSE4', 'TIERS', null);
-        $createCompte('441100', 'État – TVA collectée', 2, '44', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('441200', 'État – TVA déductible', 2, '44', 'CLASSE4', 'ACTIF', 'TIERS');
-        $createCompte('442000', 'État – impôts et taxes', 2, '44', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('445000', 'État – IS', 2, '44', 'CLASSE4', 'PASSIF', 'TIERS');
-
-        // 46 - Débiteurs divers
-        $compte46 = $createCompte('46', 'Débiteurs divers', 1, '4', 'CLASSE4', 'ACTIF', 'TIERS');
-        $createCompte('461000', 'Débiteurs divers', 2, '46', 'CLASSE4', 'ACTIF', 'TIERS');
-
-        // 47 - Créditeurs divers
-        $compte47 = $createCompte('47', 'Créditeurs divers', 1, '4', 'CLASSE4', 'PASSIF', 'TIERS');
-        $createCompte('471000', 'Comptes d\'attente', 2, '47', 'CLASSE4', 'PASSIF', 'TIERS');
-
-        // 48 - Charges constatées d'avance
-        $compte48 = $createCompte('48', 'Charges constatées d\'avance', 1, '4', 'CLASSE4', 'ACTIF', 'TIERS');
-        $createCompte('486000', 'Charges constatées d\'avance', 2, '48', 'CLASSE4', 'ACTIF', 'TIERS');
+        $comptes = PlanComptableOhadaClasse4Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 4 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         // CLASSE 5 – FINANCIERS
         $this->warn('   → Création CLASSE 5 – FINANCIERS...');
-        $classe5 = $createCompte('5', 'CLASSE 5 – FINANCIERS', 0, null, 'CLASSE5', 'ACTIF', 'FINANCIER');
         
-        $createCompte('511000', 'Banque principale', 1, '5', 'CLASSE5', 'ACTIF', 'FINANCIER');
-        $createCompte('512000', 'Banque secondaire', 1, '5', 'CLASSE5', 'ACTIF', 'FINANCIER');
-        $createCompte('531000', 'Chèques à encaisser', 1, '5', 'CLASSE5', 'ACTIF', 'FINANCIER');
-        $createCompte('541000', 'Caisse principale', 1, '5', 'CLASSE5', 'ACTIF', 'FINANCIER');
-        $createCompte('581000', 'Virements internes', 1, '5', 'CLASSE5', 'ACTIF', 'FINANCIER');
+        $comptes = PlanComptableOhadaClasse5Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 5 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         // CLASSE 6 – CHARGES
         $this->warn('   → Création CLASSE 6 – CHARGES...');
-        $classe6 = $createCompte('6', 'CLASSE 6 – CHARGES', 0, null, 'CHARGE', 'CHARGE', null);
         
-        // 60 - Achats
-        $compte60 = $createCompte('60', 'Achats', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('601100', 'Achats de marchandises locales', 2, '60', 'CHARGE', 'CHARGE', null);
-        $createCompte('601200', 'Achats de marchandises importées', 2, '60', 'CHARGE', 'CHARGE', null);
-        $createCompte('602100', 'Achats de matières premières', 2, '60', 'CHARGE', 'CHARGE', null);
-        $createCompte('603100', 'Variation de stocks marchandises', 2, '60', 'CHARGE', 'CHARGE', null);
-
-        // 61 - Services
-        $compte61 = $createCompte('61', 'Services', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('611000', 'Transports', 2, '61', 'CHARGE', 'CHARGE', null);
-        $createCompte('612000', 'Location', 2, '61', 'CHARGE', 'CHARGE', null);
-        $createCompte('613000', 'Entretien et réparation', 2, '61', 'CHARGE', 'CHARGE', null);
-        $createCompte('615000', 'Assurances', 2, '61', 'CHARGE', 'CHARGE', null);
-
-        // 62 - Autres services
-        $compte62 = $createCompte('62', 'Autres services', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('621000', 'Honoraires', 2, '62', 'CHARGE', 'CHARGE', null);
-        $createCompte('622000', 'Publicité', 2, '62', 'CHARGE', 'CHARGE', null);
-        $createCompte('623000', 'Missions et déplacements', 2, '62', 'CHARGE', 'CHARGE', null);
-
-        // 63 - Impôts
-        $compte63 = $createCompte('63', 'Impôts', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('631000', 'Impôts et taxes', 2, '63', 'CHARGE', 'CHARGE', null);
-
-        // 64 - Personnel
-        $compte64 = $createCompte('64', 'Personnel', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('641000', 'Salaires', 2, '64', 'CHARGE', 'CHARGE', null);
-        $createCompte('645000', 'Charges sociales', 2, '64', 'CHARGE', 'CHARGE', null);
-
-        // 66 - Financières
-        $compte66 = $createCompte('66', 'Charges financières', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('661000', 'Intérêts bancaires', 2, '66', 'CHARGE', 'CHARGE', null);
-
-        // 67 - Exceptionnelles
-        $compte67 = $createCompte('67', 'Charges exceptionnelles', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('671000', 'Charges exceptionnelles', 2, '67', 'CHARGE', 'CHARGE', null);
-
-        // 68 - Dotations
-        $compte68 = $createCompte('68', 'Dotations', 1, '6', 'CHARGE', 'CHARGE', null);
-        $createCompte('681100', 'Dotations aux amortissements', 2, '68', 'CHARGE', 'CHARGE', null);
+        $comptes = PlanComptableOhadaClasse6Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 6 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         // CLASSE 7 – PRODUITS
         $this->warn('   → Création CLASSE 7 – PRODUITS...');
-        $classe7 = $createCompte('7', 'CLASSE 7 – PRODUITS', 0, null, 'CLASSE7', 'PRODUIT', null);
         
-        // 70 - Ventes
-        $compte70 = $createCompte('70', 'Ventes', 1, '7', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('701100', 'Ventes produits finis locaux', 2, '70', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('701200', 'Ventes produits finis export', 2, '70', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('703000', 'Prestations de services', 2, '70', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('707100', 'Ventes de marchandises locales', 2, '70', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('707200', 'Ventes de marchandises export', 2, '70', 'CLASSE7', 'PRODUIT', null);
+        $comptes = PlanComptableOhadaClasse7Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 7 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
-        // 71 - Subventions d'exploitation
-        $compte71 = $createCompte('71', 'Subventions d\'exploitation', 1, '7', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('711000', 'Subventions d\'exploitation', 2, '71', 'CLASSE7', 'PRODUIT', null);
-
-        // 75 - Autres produits de gestion
-        $compte75 = $createCompte('75', 'Autres produits de gestion', 1, '7', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('753000', 'Autres produits de gestion', 2, '75', 'CLASSE7', 'PRODUIT', null);
-
-        // 76 - Produits financiers
-        $compte76 = $createCompte('76', 'Produits financiers', 1, '7', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('761000', 'Produits financiers', 2, '76', 'CLASSE7', 'PRODUIT', null);
-
-        // 77 - Produits exceptionnels
-        $compte77 = $createCompte('77', 'Produits exceptionnels', 1, '7', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('771000', 'Produits exceptionnels', 2, '77', 'CLASSE7', 'PRODUIT', null);
-
-        // 78 - Reprises
-        $compte78 = $createCompte('78', 'Reprises', 1, '7', 'CLASSE7', 'PRODUIT', null);
-        $createCompte('781000', 'Reprises sur amortissements', 2, '78', 'CLASSE7', 'PRODUIT', null);
+        // CLASSE 8 – COMPTES SPÉCIAUX
+        $this->warn('   → Création CLASSE 8 – COMPTES SPÉCIAUX...');
+        
+        $comptes = PlanComptableOhadaClasse8Data::getData($userId, $now);
+        
+        // Créer tous les comptes de la classe 8 en utilisant createCompteFromArray
+        foreach ($comptes as $compteData) {
+            $createCompteFromArray($compteData);
+        }
 
         return DB::table('plan_comptable')->count();
     }
@@ -1136,18 +1060,18 @@ class SetupEntrepriseCommand extends Command
 
         // 2. Récupérer les comptes comptables pour les taxes
         // Les comptes sont globaux (pas de entreprise_id dans plan_comptable)
-        // Compte TVA collectée (441100)
-        $compteTvaCollectee = PlanComptableInstance::where('code_plan_comptable', '441100')->first();
+        // Compte TVA collectée (4455) - OHADA Classe 4, compte 445
+        $compteTvaCollectee = PlanComptableInstance::where('code_plan_comptable', '4455')->first();
         
-        // Compte TVA déductible (441200)
-        $compteTvaDeductible = PlanComptableInstance::where('code_plan_comptable', '441200')->first();
+        // Compte TVA déductible (4456) - OHADA Classe 4, compte 445
+        $compteTvaDeductible = PlanComptableInstance::where('code_plan_comptable', '4456')->first();
         
         // Vérifier que les comptes existent, sinon afficher un avertissement
         if (!$compteTvaCollectee) {
-            $this->warn('   ⚠️  Compte TVA collectée (441100) non trouvé. Assurez-vous que le plan comptable a été créé.');
+            $this->warn('   ⚠️  Compte TVA collectée (4455) non trouvé. Assurez-vous que le plan comptable a été créé.');
         }
         if (!$compteTvaDeductible) {
-            $this->warn('   ⚠️  Compte TVA déductible (441200) non trouvé. Assurez-vous que le plan comptable a été créé.');
+            $this->warn('   ⚠️  Compte TVA déductible (4456) non trouvé. Assurez-vous que le plan comptable a été créé.');
         }
         
         // Si les comptes n'existent pas, on ne peut pas créer les taxes avec les comptes

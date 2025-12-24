@@ -12,6 +12,10 @@ interface PrestationInterface
 
     public function getAllPrestationSoins();
 
+    public function getPrestationsByTypeArticle();
+
+    public function getPrestationsByTypeService();
+
     public function getPrestationByTypePresation(int $id);
     public function createPrestation(array $data);
     public function updatePrestation(array $data, int $id);

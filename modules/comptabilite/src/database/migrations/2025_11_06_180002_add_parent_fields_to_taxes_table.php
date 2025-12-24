@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -11,30 +12,43 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('taxes', function (Blueprint $table) {
-            if (!Schema::hasColumn('taxes', 'parent_id')) {
-                $table->foreignId('parent_id')->nullable()->after('type_taxe_id')
-                    ->constrained('taxes')->onDelete('set null')
-                    ->comment('Taxe parente (pour les taxes CA qui s\'appliquent sur une autre taxe)');
-            }
-            
-            if (!Schema::hasColumn('taxes', 'taux_applicable_parent')) {
-                $table->decimal('taux_applicable_parent', 5, 2)->nullable()
-                    ->after('parent_id')
-                    ->comment('Taux applicable sur la taxe parente (%)');
-            }
-        });
+        // Vérifier si la table existe
+        if (!Schema::hasTable('taxes')) {
+            return; // La table sera créée par la migration de création avec le champ parent_id déjà inclus
+        }
 
-        // Ajouter les index manquants
-        Schema::table('taxes', function (Blueprint $table) {
-            if (Schema::hasColumn('taxes', 'parent_id')) {
-                try {
-                    $table->index('parent_id');
-                } catch (\Exception $e) {
-                    // Index peut déjà exister, ignorer l'erreur
-                }
+        // Vérifier si la colonne parent_id existe déjà
+        if (!Schema::hasColumn('taxes', 'parent_id')) {
+            Schema::table('taxes', function (Blueprint $table) {
+                $table->unsignedBigInteger('parent_id')->nullable()->after('type_taxe_id');
+            });
+        }
+
+        // Vérifier si la colonne taux_applicable_parent existe déjà
+        if (!Schema::hasColumn('taxes', 'taux_applicable_parent')) {
+            Schema::table('taxes', function (Blueprint $table) {
+                $table->decimal('taux_applicable_parent', 5, 2)->nullable()->after('taux');
+            });
+        }
+
+        // Ajouter la clé étrangère si elle n'existe pas
+        if (Schema::hasTable('taxes') && Schema::hasColumn('taxes', 'parent_id')) {
+            // Vérifier si la clé étrangère existe déjà
+            $foreignKeys = DB::select("
+                SELECT CONSTRAINT_NAME 
+                FROM information_schema.KEY_COLUMN_USAGE 
+                WHERE TABLE_SCHEMA = DATABASE() 
+                AND TABLE_NAME = 'taxes' 
+                AND COLUMN_NAME = 'parent_id' 
+                AND REFERENCED_TABLE_NAME = 'taxes'
+            ");
+            
+            if (empty($foreignKeys)) {
+                Schema::table('taxes', function (Blueprint $table) {
+                    $table->foreign('parent_id')->references('id')->on('taxes')->onDelete('set null');
+                });
             }
-        });
+        }
     }
 
     /**
@@ -42,16 +56,29 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('taxes', function (Blueprint $table) {
-            if (Schema::hasColumn('taxes', 'taux_applicable_parent')) {
-                $table->dropColumn('taux_applicable_parent');
-            }
-            
-            if (Schema::hasColumn('taxes', 'parent_id')) {
-                $table->dropForeign(['parent_id']);
-                $table->dropColumn('parent_id');
-            }
-        });
+        if (Schema::hasTable('taxes')) {
+            Schema::table('taxes', function (Blueprint $table) {
+                // Supprimer la clé étrangère si elle existe
+                $foreignKeys = DB::select("
+                    SELECT CONSTRAINT_NAME 
+                    FROM information_schema.KEY_COLUMN_USAGE 
+                    WHERE TABLE_SCHEMA = DATABASE() 
+                    AND TABLE_NAME = 'taxes' 
+                    AND COLUMN_NAME = 'parent_id' 
+                    AND REFERENCED_TABLE_NAME = 'taxes'
+                ");
+                
+                if (!empty($foreignKeys)) {
+                    $table->dropForeign(['parent_id']);
+                }
+                
+                if (Schema::hasColumn('taxes', 'parent_id')) {
+                    $table->dropColumn('parent_id');
+                }
+                if (Schema::hasColumn('taxes', 'taux_applicable_parent')) {
+                    $table->dropColumn('taux_applicable_parent');
+                }
+            });
+        }
     }
 };
-

@@ -174,6 +174,40 @@ class PrestationService implements PrestationInterface
     }
 
     /**
+     * Récupère toutes les prestations de type ARTICLE
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public function getPrestationsByTypeArticle(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Prestation::where('type', 'ARTICLE')
+            ->where('is_active', true)
+            ->with([
+                'categoriePrestation',
+                'categoriePrestation.taxes' => function($query) {
+                    $query->whereNull('parent_id')->with('enfants');
+                }
+            ])
+            ->get();
+    }
+
+    /**
+     * Récupère toutes les prestations de type SERVICE
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public function getPrestationsByTypeService(): \Illuminate\Database\Eloquent\Collection
+    {
+        return Prestation::where('type', 'SERVICE')
+            ->where('is_active', true)
+            ->with([
+                'categoriePrestation',
+                'categoriePrestation.taxes' => function($query) {
+                    $query->whereNull('parent_id')->with('enfants');
+                }
+            ])
+            ->get();
+    }
+
+    /**
      * @param int $id
      * @return mixed
      */
