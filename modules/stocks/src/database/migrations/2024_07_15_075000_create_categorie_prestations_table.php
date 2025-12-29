@@ -26,6 +26,8 @@ return new class extends Migration
             $table->unsignedBigInteger('compte_plan_comptable_achat_id')->nullable()->comment('Compte comptable pour les achats - FK vers plan_comptable');
             $table->unsignedBigInteger('compte_stock_plan_comptable_id')->nullable()->comment('Compte comptable pour le stock - FK vers plan_comptable');
             $table->unsignedBigInteger('compte_variation_stock_plan_comptable_id')->nullable()->comment('Compte comptable pour la variation de stock - FK vers plan_comptable');
+            $table->unsignedBigInteger('compte_defaut_vente_id')->nullable()->comment('Compte comptable par défaut pour les ventes (code 701) - FK vers plan_comptable');
+            $table->unsignedBigInteger('compte_defaut_achat_id')->nullable()->comment('Compte comptable par défaut pour les achats (code 601) - FK vers plan_comptable');
             
             $table->unsignedBigInteger("created_by")->nullable();
             $table->unsignedBigInteger("updated_by")->nullable();
@@ -39,6 +41,8 @@ return new class extends Migration
             $table->index('compte_plan_comptable_achat_id', 'compte_achat');
             $table->index('compte_stock_plan_comptable_id', 'compte_stock');
             $table->index('compte_variation_stock_plan_comptable_id', 'compte_variation');
+            $table->index('compte_defaut_vente_id', 'compte_defaut_vente');
+            $table->index('compte_defaut_achat_id', 'compte_defaut_achat');
             $table->index('type');
         });
         
@@ -74,7 +78,75 @@ return new class extends Migration
                 } catch (\Exception $e) {
                     // Ignorer si la clé existe déjà
                 }
+                
+                try {
+                    $table->foreign('compte_defaut_vente_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+                
+                try {
+                    $table->foreign('compte_defaut_achat_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
             });
+        }
+        
+        // Si la table existe déjà, ajouter les colonnes si elles n'existent pas
+        if (Schema::hasTable('categorie_prestations')) {
+            Schema::table('categorie_prestations', function (Blueprint $table) {
+                if (!Schema::hasColumn('categorie_prestations', 'compte_defaut_vente_id')) {
+                    $table->unsignedBigInteger('compte_defaut_vente_id')->nullable()->after('compte_variation_stock_plan_comptable_id')
+                        ->comment('Compte comptable par défaut pour les ventes (code 701) - FK vers plan_comptable');
+                }
+                
+                if (!Schema::hasColumn('categorie_prestations', 'compte_defaut_achat_id')) {
+                    $table->unsignedBigInteger('compte_defaut_achat_id')->nullable()->after('compte_defaut_vente_id')
+                        ->comment('Compte comptable par défaut pour les achats (code 601) - FK vers plan_comptable');
+                }
+            });
+            
+            // Ajouter les index et clés étrangères si la table plan_comptable existe
+            if (Schema::hasTable('plan_comptable')) {
+                Schema::table('categorie_prestations', function (Blueprint $table) {
+                    try {
+                        if (Schema::hasColumn('categorie_prestations', 'compte_defaut_vente_id')) {
+                            // Ajouter l'index
+                            try {
+                                $table->index('compte_defaut_vente_id', 'compte_defaut_vente');
+                            } catch (\Exception $e) {
+                                // Index existe déjà, ignorer
+                            }
+                            
+                            // Ajouter la clé étrangère
+                            try {
+                                $table->foreign('compte_defaut_vente_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                            } catch (\Exception $e) {
+                                // Clé étrangère existe déjà, ignorer
+                            }
+                        }
+                        
+                        if (Schema::hasColumn('categorie_prestations', 'compte_defaut_achat_id')) {
+                            // Ajouter l'index
+                            try {
+                                $table->index('compte_defaut_achat_id', 'compte_defaut_achat');
+                            } catch (\Exception $e) {
+                                // Index existe déjà, ignorer
+                            }
+                            
+                            // Ajouter la clé étrangère
+                            try {
+                                $table->foreign('compte_defaut_achat_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                            } catch (\Exception $e) {
+                                // Clé étrangère existe déjà, ignorer
+                            }
+                        }
+                    } catch (\Exception $e) {
+                        // Ignorer les erreurs
+                    }
+                });
+            }
         }
     }
 

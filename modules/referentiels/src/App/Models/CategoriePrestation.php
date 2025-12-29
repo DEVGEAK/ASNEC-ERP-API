@@ -4,7 +4,7 @@ namespace Asnec\Referentiels\App\Models;
 
 use Asnec\Users\App\Models\User;
 use Asnec\Comptabilite\App\Models\Taxe;
-use Asnec\Comptabilite\App\Models\PlanComptable;
+use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -25,6 +25,8 @@ class CategoriePrestation extends Model
         'compte_variation_stock_plan_comptable_id',
         'compte_plan_comptable_vente_id',
         'compte_plan_comptable_achat_id',
+        'compte_defaut_vente_id',
+        'compte_defaut_achat_id',
         'created_by',
         'updated_by',
     ];
@@ -39,6 +41,8 @@ class CategoriePrestation extends Model
         'compte_variation_stock_plan_comptable_id' => 'integer',
         'compte_plan_comptable_vente_id' => 'integer',
         'compte_plan_comptable_achat_id' => 'integer',
+        'compte_defaut_vente_id' => 'integer',
+        'compte_defaut_achat_id' => 'integer',
         'created_by' => 'integer',
         'updated_by' => 'integer',
     ];
@@ -125,7 +129,7 @@ class CategoriePrestation extends Model
      */
     public function compteBasePlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(PlanComptable::class, 'compte_base_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_base_id');
     }
 
     /**
@@ -133,7 +137,7 @@ class CategoriePrestation extends Model
      */
     public function compteStockPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(PlanComptable::class, 'compte_stock_plan_comptable_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_stock_plan_comptable_id');
     }
 
     /**
@@ -141,7 +145,7 @@ class CategoriePrestation extends Model
      */
     public function compteVariationStockPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(PlanComptable::class, 'compte_variation_stock_plan_comptable_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_variation_stock_plan_comptable_id');
     }
 
     /**
@@ -149,7 +153,7 @@ class CategoriePrestation extends Model
      */
     public function compteVentePlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(PlanComptable::class, 'compte_plan_comptable_vente_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_plan_comptable_vente_id');
     }
 
     /**
@@ -157,6 +161,22 @@ class CategoriePrestation extends Model
      */
     public function compteAchatPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(PlanComptable::class, 'compte_plan_comptable_achat_id');
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_plan_comptable_achat_id');
+    }
+
+    /**
+     * Relation avec le compte comptable par défaut pour la vente
+     */
+    public function compteDefautVentePlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_defaut_vente_id');
+    }
+
+    /**
+     * Relation avec le compte comptable par défaut pour l'achat
+     */
+    public function compteDefautAchatPlanComptable(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_defaut_achat_id');
     }
 }

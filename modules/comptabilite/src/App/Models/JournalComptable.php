@@ -23,6 +23,7 @@ class JournalComptable extends Model
         'type_journal',
         'compte_contrepartie_id',
         'compte_tresorerie_id',
+        'compte_defaut_tresorerie_id',
         'prefixe_piece',
         'numero_piece_actuel',
         'format_numero',
@@ -89,6 +90,16 @@ class JournalComptable extends Model
     public function compteTresorerie(): BelongsTo
     {
         return $this->belongsTo(PlanComptableInstance::class, 'compte_tresorerie_id');
+    }
+
+    /**
+     * Relation avec le compte de trésorerie par défaut selon le type de journal
+     * Note: Référence vers plan_comptable (PlanComptableInstance)
+     * Exemples: 571 (Caisse par défaut), 521 (Banque par défaut)
+     */
+    public function compteDefautTresorerie(): BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_defaut_tresorerie_id');
     }
 
     /**

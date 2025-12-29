@@ -1564,21 +1564,46 @@ class SetupEntrepriseCommand extends Command
 
             // Récupérer le compte de trésorerie approprié selon le type de journal
             $compteTresorerieId = null;
+            $compteDefautTresorerieId = null;
+            
             if (in_array($journalData['type_journal'], ['banque', 'caisse'])) {
-                // Pour les journaux de banque : utiliser 512000 (Banque secondaire)
-                // Pour les journaux de caisse : utiliser 541000 (Caisse principale)
+                // Pour les journaux de banque : utiliser 521 (Banques) comme compte par défaut
+                // Pour les journaux de caisse : utiliser 571 (Caisse siège social) comme compte par défaut
                 if ($journalData['type_journal'] === 'banque') {
+                    // Chercher le compte 521 (exact ou LIKE)
+                    $compteDefaut = PlanComptableInstance::where('code', '521')
+                        ->orWhere('code', 'LIKE', '521%')
+                        ->orderBy('code')
+                        ->first();
+                    
+                    if ($compteDefaut) {
+                        $compteDefautTresorerieId = $compteDefaut->id;
+                    }
+                    
+                    // Pour compte_tresorerie_id spécifique, chercher 512000 ou 511000
                     $compteTresorerie = PlanComptableInstance::where('code', '512000')->first();
                     if (!$compteTresorerie) {
-                        // Si 512000 n'existe pas, essayer 511000
                         $compteTresorerie = PlanComptableInstance::where('code', '511000')->first();
                     }
+                    if ($compteTresorerie) {
+                        $compteTresorerieId = $compteTresorerie->id;
+                    }
                 } else { // caisse
+                    // Chercher le compte 571 (exact ou LIKE)
+                    $compteDefaut = PlanComptableInstance::where('code', '571')
+                        ->orWhere('code', 'LIKE', '571%')
+                        ->orderBy('code')
+                        ->first();
+                    
+                    if ($compteDefaut) {
+                        $compteDefautTresorerieId = $compteDefaut->id;
+                    }
+                    
+                    // Pour compte_tresorerie_id spécifique, chercher 541000
                     $compteTresorerie = PlanComptableInstance::where('code', '541000')->first();
-                }
-                
-                if ($compteTresorerie) {
-                    $compteTresorerieId = $compteTresorerie->id;
+                    if ($compteTresorerie) {
+                        $compteTresorerieId = $compteTresorerie->id;
+                    }
                 }
             }
 
@@ -1599,6 +1624,7 @@ class SetupEntrepriseCommand extends Command
                 'obliger_equilibre' => $journalData['obliger_equilibre'],
                 'obliger_piece_justificative' => $journalData['obliger_piece_justificative'],
                 'compte_tresorerie_id' => $compteTresorerieId,
+                'compte_defaut_tresorerie_id' => $compteDefautTresorerieId,
                 'actif' => true,
                 'cloture' => false,
                 'cree_par' => $userId,
@@ -1802,26 +1828,39 @@ class SetupEntrepriseCommand extends Command
         $compteAchat = PlanComptableInstance::where('code_plan_comptable', '601100')->first(); // Achats de marchandises locales
         $compteStock = PlanComptableInstance::where('code_plan_comptable', '371000')->first(); // Marchandises
         $compteVariationStock = PlanComptableInstance::where('code_plan_comptable', '603100')->first(); // Variation de stocks marchandises
+        
+        // Récupérer les comptes par défaut (701 et 601) pour les assigner automatiquement
+        $compteDefautVente = PlanComptableInstance::where('code', '701')
+            ->orWhere('code', 'LIKE', '701%')
+            ->orderBy('code')
+            ->first();
+        $compteDefautAchat = PlanComptableInstance::where('code', '601')
+            ->orWhere('code', 'LIKE', '601%')
+            ->orderBy('code')
+            ->first();
 
-        // Définir les catégories de prestations avec leurs taxes
+        // Définir les catégories de prestations avec leurs taxes (noms adaptés au marché africain/OHADA)
         $categoriesData = [
             [
                 'code' => 'CAT_TVA18',
-                'name' => 'Catégorie TVA 18%',
+                'name' => 'Services et Prestations Standards',
                 'type' => 'SERVICE',
                 'taxe' => $taxeTVA18,
+                'description' => 'Catégorie pour les services et prestations soumis à la TVA au taux standard de 18%',
             ],
             [
                 'code' => 'CAT_TVA10',
-                'name' => 'Catégorie TVA 10%',
+                'name' => 'Services et Prestations Réduits',
                 'type' => 'SERVICE',
                 'taxe' => $taxeTVA10,
+                'description' => 'Catégorie pour les services et prestations soumis à la TVA au taux réduit de 10%',
             ],
             [
                 'code' => 'CAT_TVA0',
-                'name' => 'Catégorie TVA 0%',
+                'name' => 'Services et Prestations Exonérés',
                 'type' => 'SERVICE',
                 'taxe' => $taxeTVA0,
+                'description' => 'Catégorie pour les services et prestations exonérés de TVA (taux 0%)',
             ],
         ];
 
@@ -1833,7 +1872,7 @@ class SetupEntrepriseCommand extends Command
                 continue;
             }
 
-            // Créer la catégorie de prestation
+            // Créer la catégorie de prestation avec les comptes par défaut
             $categorie = CategoriePrestation::firstOrCreate(
                 ['code_categorie_prestation' => $catData['code']],
                 [
@@ -1844,28 +1883,47 @@ class SetupEntrepriseCommand extends Command
                     'compte_plan_comptable_achat_id' => $compteAchat ? $compteAchat->id : null,
                     'compte_stock_plan_comptable_id' => $compteStock ? $compteStock->id : null,
                     'compte_variation_stock_plan_comptable_id' => $compteVariationStock ? $compteVariationStock->id : null,
+                    'compte_defaut_vente_id' => $compteDefautVente ? $compteDefautVente->id : null, // Compte par défaut pour les ventes (701)
+                    'compte_defaut_achat_id' => $compteDefautAchat ? $compteDefautAchat->id : null, // Compte par défaut pour les achats (601)
                     'created_by' => $userId,
                 ]
             );
+            
+            // Mettre à jour les comptes par défaut si la catégorie existait déjà mais n'avait pas ces comptes
+            if ($categorie->wasRecentlyCreated === false) {
+                $updateData = [];
+                if (!$categorie->compte_defaut_vente_id && $compteDefautVente) {
+                    $updateData['compte_defaut_vente_id'] = $compteDefautVente->id;
+                }
+                if (!$categorie->compte_defaut_achat_id && $compteDefautAchat) {
+                    $updateData['compte_defaut_achat_id'] = $compteDefautAchat->id;
+                }
+                if (!empty($updateData)) {
+                    $categorie->update($updateData);
+                }
+            }
 
             // Lier la catégorie à la taxe via la table pivot
             if (!$categorie->taxes()->where('taxe_id', $catData['taxe']->id)->exists()) {
                 $categorie->taxes()->attach($catData['taxe']->id);
             }
 
-            // Définir les noms d'articles et services selon la catégorie
+            // Définir les noms d'articles et services selon la catégorie (adaptés au marché africain/OHADA)
             $articlesNames = [];
             $servicesNames = [];
             
             if ($catData['code'] === 'CAT_TVA18') {
-                $articlesNames = ['Ordinateur portable', 'Imprimante multifonction'];
-                $servicesNames = ['Installation et configuration', 'Maintenance informatique'];
+                // Services standards (TVA 18%)
+                $articlesNames = ['Équipement informatique', 'Matériel de bureau'];
+                $servicesNames = ['Consultation et conseil', 'Services de maintenance'];
             } elseif ($catData['code'] === 'CAT_TVA10') {
-                $articlesNames = ['Mobilier de bureau', 'Équipement de sécurité'];
-                $servicesNames = ['Conseil en organisation', 'Formation professionnelle'];
+                // Services réduits (TVA 10%)
+                $articlesNames = ['Fournitures de bureau', 'Équipements professionnels'];
+                $servicesNames = ['Formation et développement', 'Services de support'];
             } else { // CAT_TVA0
-                $articlesNames = ['Livre technique', 'Matériel pédagogique'];
-                $servicesNames = ['Consultation gratuite', 'Support client'];
+                // Services exonérés (TVA 0%)
+                $articlesNames = ['Livres et documentation', 'Matériel éducatif'];
+                $servicesNames = ['Services sociaux', 'Services éducatifs'];
             }
 
             // Créer 2 prestations de type ARTICLE

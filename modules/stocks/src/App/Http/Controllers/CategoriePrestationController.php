@@ -52,6 +52,30 @@ class CategoriePrestationController extends ApiResponse
             // Valider d'abord la requête
             $validated = $request->validated();
             
+            // Assigner automatiquement les comptes par défaut si non fournis
+            $compteDefautVenteId = $request->input('compte_defaut_vente_id', null);
+            $compteDefautAchatId = $request->input('compte_defaut_achat_id', null);
+            
+            if (!$compteDefautVenteId) {
+                // Chercher le compte avec code 701 (vente)
+                $compteVente = \Asnec\Comptabilite\App\Models\PlanComptableInstance::where('code', '701')
+                    ->orWhere('code', 'LIKE', '701%')
+                    ->first();
+                if ($compteVente) {
+                    $compteDefautVenteId = $compteVente->id;
+                }
+            }
+            
+            if (!$compteDefautAchatId) {
+                // Chercher le compte avec code 601 (achat)
+                $compteAchat = \Asnec\Comptabilite\App\Models\PlanComptableInstance::where('code', '601')
+                    ->orWhere('code', 'LIKE', '601%')
+                    ->first();
+                if ($compteAchat) {
+                    $compteDefautAchatId = $compteAchat->id;
+                }
+            }
+            
             // Récupérer tous les champs nécessaires depuis la requête
             $createData = [
                 'name' => $validated['name'],
@@ -61,6 +85,8 @@ class CategoriePrestationController extends ApiResponse
                 'compte_variation_stock_plan_comptable_id' => $request->input('compte_variation_stock_plan_comptable_id', null),
                 'compte_plan_comptable_vente_id' => $request->input('compte_plan_comptable_vente_id', null),
                 'compte_plan_comptable_achat_id' => $request->input('compte_plan_comptable_achat_id', null),
+                'compte_defaut_vente_id' => $compteDefautVenteId,
+                'compte_defaut_achat_id' => $compteDefautAchatId,
                 'slug' => \Illuminate\Support\Str::slug($request->name),
                 'created_by' => auth()->user()->id,
             ];
@@ -96,6 +122,34 @@ class CategoriePrestationController extends ApiResponse
             $validated = $request->validated();
             
             // Récupérer tous les champs nécessaires depuis la requête
+            // Assigner automatiquement les comptes par défaut si non fournis et non déjà définis
+            $compteDefautVenteId = $request->input('compte_defaut_vente_id', null);
+            $compteDefautAchatId = $request->input('compte_defaut_achat_id', null);
+            
+            if (!$compteDefautVenteId && !$categoriePrestation->compte_defaut_vente_id) {
+                // Chercher le compte avec code 701 (vente)
+                $compteVente = \Asnec\Comptabilite\App\Models\PlanComptableInstance::where('code', '701')
+                    ->orWhere('code', 'LIKE', '701%')
+                    ->first();
+                if ($compteVente) {
+                    $compteDefautVenteId = $compteVente->id;
+                }
+            } elseif (!$compteDefautVenteId) {
+                $compteDefautVenteId = $categoriePrestation->compte_defaut_vente_id;
+            }
+            
+            if (!$compteDefautAchatId && !$categoriePrestation->compte_defaut_achat_id) {
+                // Chercher le compte avec code 601 (achat)
+                $compteAchat = \Asnec\Comptabilite\App\Models\PlanComptableInstance::where('code', '601')
+                    ->orWhere('code', 'LIKE', '601%')
+                    ->first();
+                if ($compteAchat) {
+                    $compteDefautAchatId = $compteAchat->id;
+                }
+            } elseif (!$compteDefautAchatId) {
+                $compteDefautAchatId = $categoriePrestation->compte_defaut_achat_id;
+            }
+            
             $updateData = [
                 'name' => $validated['name'],
                 'code_categorie_prestation' => $validated['code_categorie_prestation'] ?? null,
@@ -104,6 +158,8 @@ class CategoriePrestationController extends ApiResponse
                 'compte_variation_stock_plan_comptable_id' => $request->input('compte_variation_stock_plan_comptable_id', null),
                 'compte_plan_comptable_vente_id' => $request->input('compte_plan_comptable_vente_id', null),
                 'compte_plan_comptable_achat_id' => $request->input('compte_plan_comptable_achat_id', null),
+                'compte_defaut_vente_id' => $compteDefautVenteId,
+                'compte_defaut_achat_id' => $compteDefautAchatId,
                 'slug' => \Illuminate\Support\Str::slug($request->name),
                 'updated_by' => auth()->user()->id,
             ];

@@ -24,6 +24,8 @@ class Tiers extends Model
         'ville_id' => 'integer',
         'compte_client_id' => 'integer',
         'compte_fournisseur_id' => 'integer',
+        'compte_defaut_client_id' => 'integer',
+        'compte_defaut_fournisseur_id' => 'integer',
     ];
 
     protected static function boot()
@@ -223,6 +225,22 @@ class Tiers extends Model
     public function compteFournisseur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(PlanComptableInstance::class, 'compte_fournisseur_id');
+    }
+
+    /**
+     * Relation avec le compte comptable par défaut pour les clients (code 411)
+     */
+    public function compteDefautClient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_defaut_client_id');
+    }
+
+    /**
+     * Relation avec le compte comptable par défaut pour les fournisseurs (code 401)
+     */
+    public function compteDefautFournisseur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(PlanComptableInstance::class, 'compte_defaut_fournisseur_id');
     }
 
     /**

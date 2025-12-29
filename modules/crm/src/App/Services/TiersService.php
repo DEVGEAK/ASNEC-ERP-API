@@ -7,6 +7,7 @@ use Asnec\Crm\App\Interfaces\TiersInterface;
 use Asnec\Crm\App\Models\Tiers;
 use Asnec\Crm\App\Models\StatutTiers;
 use Asnec\Crm\App\Models\Lead;
+use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -121,6 +122,39 @@ class TiersService implements TiersInterface
             
             if (empty($filteredData['telephone']) || $filteredData['telephone'] === null) {
                 $filteredData['telephone'] = '0000000000';
+            }
+            
+            // Assigner automatiquement les comptes par défaut si non fournis
+            if (empty($filteredData['compte_defaut_client_id'])) {
+                // Chercher d'abord le compte avec le code exact "411"
+                $compteClientDefaut = PlanComptableInstance::where('code', '411')->first();
+                
+                // Si pas trouvé, chercher le premier compte qui commence par "411"
+                if (!$compteClientDefaut) {
+                    $compteClientDefaut = PlanComptableInstance::where('code', 'LIKE', '411%')
+                        ->orderBy('code')
+                        ->first();
+                }
+                
+                if ($compteClientDefaut) {
+                    $filteredData['compte_defaut_client_id'] = $compteClientDefaut->id;
+                }
+            }
+            
+            if (empty($filteredData['compte_defaut_fournisseur_id'])) {
+                // Chercher d'abord le compte avec le code exact "401"
+                $compteFournisseurDefaut = PlanComptableInstance::where('code', '401')->first();
+                
+                // Si pas trouvé, chercher le premier compte qui commence par "401"
+                if (!$compteFournisseurDefaut) {
+                    $compteFournisseurDefaut = PlanComptableInstance::where('code', 'LIKE', '401%')
+                        ->orderBy('code')
+                        ->first();
+                }
+                
+                if ($compteFournisseurDefaut) {
+                    $filteredData['compte_defaut_fournisseur_id'] = $compteFournisseurDefaut->id;
+                }
             }
             
             $tiers = Tiers::create(array_merge($filteredData, [
@@ -526,6 +560,39 @@ class TiersService implements TiersInterface
         
         if (isset($filteredData['telephone']) && (empty($filteredData['telephone']) || $filteredData['telephone'] === null)) {
             $filteredData['telephone'] = '0000000000';
+        }
+        
+        // Assigner automatiquement les comptes par défaut si non fournis et non déjà définis
+        if (empty($filteredData['compte_defaut_client_id']) && empty($tiers->compte_defaut_client_id)) {
+            // Chercher d'abord le compte avec le code exact "411"
+            $compteClientDefaut = PlanComptableInstance::where('code', '411')->first();
+            
+            // Si pas trouvé, chercher le premier compte qui commence par "411"
+            if (!$compteClientDefaut) {
+                $compteClientDefaut = PlanComptableInstance::where('code', 'LIKE', '411%')
+                    ->orderBy('code')
+                    ->first();
+            }
+            
+            if ($compteClientDefaut) {
+                $filteredData['compte_defaut_client_id'] = $compteClientDefaut->id;
+            }
+        }
+        
+        if (empty($filteredData['compte_defaut_fournisseur_id']) && empty($tiers->compte_defaut_fournisseur_id)) {
+            // Chercher d'abord le compte avec le code exact "401"
+            $compteFournisseurDefaut = PlanComptableInstance::where('code', '401')->first();
+            
+            // Si pas trouvé, chercher le premier compte qui commence par "401"
+            if (!$compteFournisseurDefaut) {
+                $compteFournisseurDefaut = PlanComptableInstance::where('code', 'LIKE', '401%')
+                    ->orderBy('code')
+                    ->first();
+            }
+            
+            if ($compteFournisseurDefaut) {
+                $filteredData['compte_defaut_fournisseur_id'] = $compteFournisseurDefaut->id;
+            }
         }
         
         $tiers->update(array_merge($filteredData, [

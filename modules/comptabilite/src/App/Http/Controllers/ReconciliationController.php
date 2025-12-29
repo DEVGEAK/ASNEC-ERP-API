@@ -4,6 +4,7 @@ namespace Asnec\Comptabilite\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
 use Asnec\Comptabilite\App\Models\EcritureComptable;
+use Asnec\Comptabilite\App\Services\CompteTiersService;
 use Asnec\Crm\App\Models\Tiers;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -13,6 +14,13 @@ use Exception;
 
 class ReconciliationController extends ApiResponse
 {
+    protected CompteTiersService $compteTiersService;
+
+    public function __construct(CompteTiersService $compteTiersService)
+    {
+        $this->compteTiersService = $compteTiersService;
+    }
+
     /**
      * Récupérer les tiers avec leurs écritures non lettrées
      * 
@@ -208,15 +216,11 @@ class ReconciliationController extends ApiResponse
             $compteAutoDetecteId = null;
 
             if (in_array($tiers->type, ['CLIENT', 'PROSPECT'])) {
-                // Pour un client, utiliser compte_client_id
-                if ($tiers->compte_client_id) {
-                    $compteAutoDetecteId = $tiers->compte_client_id;
-                }
+                // Pour un client, utiliser compte_client_id ou compte_defaut_client_id
+                $compteAutoDetecteId = $tiers->compte_client_id ?? $tiers->compte_defaut_client_id;
             } elseif ($tiers->type === 'FOURNISSEUR') {
-                // Pour un fournisseur, utiliser compte_fournisseur_id
-                if ($tiers->compte_fournisseur_id) {
-                    $compteAutoDetecteId = $tiers->compte_fournisseur_id;
-                }
+                // Pour un fournisseur, utiliser compte_fournisseur_id ou compte_defaut_fournisseur_id
+                $compteAutoDetecteId = $tiers->compte_fournisseur_id ?? $tiers->compte_defaut_fournisseur_id;
             }
 
             // Si un compte auto-détecté existe, vérifier qu'il est dans la liste des comptes utilisés

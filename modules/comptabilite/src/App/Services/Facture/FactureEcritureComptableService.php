@@ -8,6 +8,8 @@ use Asnec\Comptabilite\App\Models\LigneEcritureComptable;
 use Asnec\Comptabilite\App\Models\JournalComptable;
 use Asnec\Comptabilite\App\Models\ExerciceComptable;
 use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Comptabilite\App\Services\CompteTiersService;
+use Asnec\Comptabilite\App\Services\CompteCategoriePrestationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -37,6 +39,17 @@ use Illuminate\Support\Facades\Log;
  */
 class FactureEcritureComptableService
 {
+    protected CompteTiersService $compteTiersService;
+    protected CompteCategoriePrestationService $compteCategoriePrestationService;
+
+    public function __construct(
+        CompteTiersService $compteTiersService,
+        CompteCategoriePrestationService $compteCategoriePrestationService
+    ) {
+        $this->compteTiersService = $compteTiersService;
+        $this->compteCategoriePrestationService = $compteCategoriePrestationService;
+    }
+
     /**
      * Générer l'écriture comptable pour une facture (fournisseur ou client)
      * 
@@ -107,13 +120,13 @@ class FactureEcritureComptableService
             if ($isAchat) {
                 // Logique ACHAT
                 $journal = $this->getJournalAchat($entreprise->id);
-                $compteTiers = $this->resoudreCompteFournisseur($tiers, $entreprise);
+                $compteTiers = $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise);
                 $lignesProduits = $this->resoudreLignesCharge($facture, $entreprise); // Charges pour achats
                 $lignesTaxes = $this->resoudreLignesTaxes($facture, $entreprise, 'achat');
             } else {
                 // Logique VENTE
                 $journal = $this->getJournalVente($entreprise->id);
-                $compteTiers = $this->resoudreCompteClient($tiers, $entreprise);
+                $compteTiers = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
                 $lignesProduits = $this->resoudreLignesVente($facture, $entreprise); // Produits pour ventes
                 $lignesTaxes = $this->resoudreLignesTaxes($facture, $entreprise, 'vente');
             }
@@ -335,75 +348,6 @@ class FactureEcritureComptableService
         return $exercice;
     }
     
-    /**
-     * Résoudre le compte fournisseur selon la hiérarchie
-     * 
-     * Ordre de priorité :
-     * 1. tiers.compte_fournisseur_id (compte spécifique au tiers)
-     * 2. entreprise.compte_fournisseur_par_defaut_id (compte par défaut)
-     * 
-     * Si aucun compte n'est trouvé, lève une exception avec un message
-     * explicite indiquant où configurer le compte.
-     * 
-     * @param mixed $tiers Le tiers associé à la facture
-     * @param Entreprise $entreprise L'entreprise
-     * @return int ID du compte fournisseur
-     * @throws \Exception Si le compte n'est pas défini
-     */
-    private function resoudreCompteFournisseur($tiers, Entreprise $entreprise): int
-    {
-        // 1. Cherche sur le tiers
-        if ($tiers->compte_fournisseur_id) {
-            return $tiers->compte_fournisseur_id;
-        }
-        
-        // 2. Cherche sur l'entreprise (compte par défaut)
-        if ($entreprise->compte_fournisseur_par_defaut_id) {
-            return $entreprise->compte_fournisseur_par_defaut_id;
-        }
-        
-        // 3. Si toujours pas trouvé, erreur
-        throw new \Exception(
-            'Le compte fournisseur n\'est pas défini. ' .
-            'Veuillez configurer le compte fournisseur sur le tiers "' . $tiers->raison_sociale . '" ' .
-            'ou définir un compte fournisseur par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
-        );
-    }
-    
-    /**
-     * Résoudre le compte client selon la hiérarchie
-     * 
-     * Ordre de priorité :
-     * 1. tiers.compte_client_id (compte spécifique au tiers)
-     * 2. entreprise.compte_client_par_defaut_id (compte par défaut)
-     * 
-     * Si aucun compte n'est trouvé, lève une exception avec un message
-     * explicite indiquant où configurer le compte.
-     * 
-     * @param mixed $tiers Le tiers associé à la facture
-     * @param Entreprise $entreprise L'entreprise
-     * @return int ID du compte client
-     * @throws \Exception Si le compte n'est pas défini
-     */
-    private function resoudreCompteClient($tiers, Entreprise $entreprise): int
-    {
-        // 1. Cherche sur le tiers
-        if ($tiers->compte_client_id) {
-            return $tiers->compte_client_id;
-        }
-        
-        // 2. Cherche sur l'entreprise (compte par défaut)
-        if ($entreprise->compte_client_par_defaut_id) {
-            return $entreprise->compte_client_par_defaut_id;
-        }
-        
-        // 3. Si toujours pas trouvé, erreur
-        throw new \Exception(
-            'Le compte client n\'est pas défini. ' .
-            'Veuillez configurer le compte client sur le tiers "' . $tiers->raison_sociale . '" ' .
-            'ou définir un compte client par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
-        );
-    }
     
     /**
      * Résoudre les lignes de charge (par prestation)
@@ -447,21 +391,8 @@ class FactureEcritureComptableService
                 );
             }
             
-            // Résoudre le compte achat
-            $compteAchatId = $categorie->compte_plan_comptable_achat_id;
-            
-            // Si pas défini sur la catégorie, cherche sur l'entreprise
-            if (!$compteAchatId) {
-                $compteAchatId = $entreprise->compte_achat_par_defaut_id;
-            }
-            
-            if (!$compteAchatId) {
-                throw new \Exception(
-                    'Le compte d\'achat n\'est pas défini pour la catégorie "' . $categorie->name . '". ' .
-                    'Veuillez configurer le compte d\'achat sur la catégorie de prestation ' .
-                    'ou définir un compte d\'achat par défaut sur l\'entreprise.'
-                );
-            }
+            // Résoudre le compte achat via le service centralisé
+            $compteAchatId = $this->compteCategoriePrestationService->resoudreCompteAchat($categorie, $entreprise);
             
             // Calculer le montant HT : montant_prestation (unitaire) × quantity
             $montantUnitaire = $facturePrestation->montant_prestation ?? 0;
@@ -543,21 +474,8 @@ class FactureEcritureComptableService
                 );
             }
             
-            // Résoudre le compte vente
-            $compteVenteId = $categorie->compte_plan_comptable_vente_id;
-            
-            // Si pas défini sur la catégorie, cherche sur l'entreprise
-            if (!$compteVenteId) {
-                $compteVenteId = $entreprise->compte_vente_par_defaut_id;
-            }
-            
-            if (!$compteVenteId) {
-                throw new \Exception(
-                    'Le compte de vente n\'est pas défini pour la catégorie "' . $categorie->name . '". ' .
-                    'Veuillez configurer le compte de vente sur la catégorie de prestation ' .
-                    'ou définir un compte de vente par défaut sur l\'entreprise.'
-                );
-            }
+            // Résoudre le compte vente via le service centralisé
+            $compteVenteId = $this->compteCategoriePrestationService->resoudreCompteVente($categorie, $entreprise);
             
             // Calculer le montant HT : montant_prestation (unitaire) × quantity
             $montantUnitaire = $facturePrestation->montant_prestation ?? 0;

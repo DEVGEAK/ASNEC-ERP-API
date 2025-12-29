@@ -10,6 +10,8 @@ use Asnec\Comptabilite\App\Models\LigneEcritureComptable;
 use Asnec\Comptabilite\App\Models\AcompteImputation;
 use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 use Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService;
+use Asnec\Comptabilite\App\Services\CompteTiersService;
+use Asnec\Comptabilite\App\Services\CompteJournalService;
 use Asnec\Crm\App\Models\Tiers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +20,17 @@ use Exception;
 
 class AcompteService implements IAcompteService
 {
+    protected CompteTiersService $compteTiersService;
+    protected CompteJournalService $compteJournalService;
+
+    public function __construct(
+        CompteTiersService $compteTiersService,
+        CompteJournalService $compteJournalService
+    ) {
+        $this->compteTiersService = $compteTiersService;
+        $this->compteJournalService = $compteJournalService;
+    }
+
     /**
      * ========================================
      * ENREGISTREMENT DES ACOMPTES
@@ -887,7 +900,8 @@ class AcompteService implements IAcompteService
      */
     private function creerEcritureAcompteFournisseur(Paiement $acompte, array $data): EcritureComptable
     {
-        $compteBanqueId = $this->getCompteTresorerie($acompte->journal_id);
+        $journal = \Asnec\Comptabilite\App\Models\JournalComptable::findOrFail($acompte->journal_id);
+        $compteBanqueId = $this->compteJournalService->resoudreCompteTresorerie($journal);
         $compte409Id = $this->getCompteParCode('409'); // Fournisseurs débiteurs
         
         $tiers = $acompte->tiers;
@@ -961,15 +975,28 @@ class AcompteService implements IAcompteService
         }
         
         $tiers = $acompte->tiers;
+        $entreprise = \Asnec\Comptabilite\App\Models\Entreprise::findOrFail($acompte->entreprise_id);
         
         if ($acompte->type === 'entrant') {
             // CLIENT : D 419 / C 411
             $compteAcompteId = $this->getCompteParCode('419'); // Clients créditeurs (DÉBIT)
-            $compteTiersId = $tiers->compte_client_id ?? $this->getCompteParCode('411'); // Clients (CRÉDIT)
+            // Résolution du compte client via le service centralisé
+            try {
+                $compteTiersId = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
+            } catch (Exception $e) {
+                // Fallback sur compte par défaut 411 si le service échoue
+                $compteTiersId = $this->getCompteParCode('411');
+            }
             $libelle = "Imputation acompte {$acompte->ref} sur facture {$facture->numero_facture}";
         } else {
             // FOURNISSEUR : D 401 / C 409
-            $compteTiersId = $tiers->compte_fournisseur_id ?? $this->getCompteParCode('401'); // Fournisseurs (DÉBIT)
+            // Résolution du compte fournisseur via le service centralisé
+            try {
+                $compteTiersId = $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise);
+            } catch (Exception $e) {
+                // Fallback sur compte par défaut 401 si le service échoue
+                $compteTiersId = $this->getCompteParCode('401');
+            }
             $compteAcompteId = $this->getCompteParCode('409'); // Fournisseurs débiteurs (CRÉDIT)
             $libelle = "Imputation acompte {$acompte->ref} sur facture {$facture->numero_facture}";
         }
@@ -1106,25 +1133,6 @@ class AcompteService implements IAcompteService
         return $compte ? ($compte->code ?? '') : '';
     }
     
-    /**
-     * Récupérer compte de trésorerie depuis journal
-     */
-    private function getCompteTresorerie(int $journalId): int
-    {
-        $journal = \Asnec\Comptabilite\App\Models\JournalComptable::find($journalId);
-        
-        if (!$journal) {
-            throw new Exception("Journal comptable introuvable");
-        }
-        
-        $compteId = $journal->compte_tresorerie_id;
-        
-        if (!$compteId) {
-            throw new Exception("Compte de trésorerie introuvable pour ce journal");
-        }
-        
-        return $compteId;
-    }
     
     /**
      * Valider données acompte

@@ -21,6 +21,7 @@ class StoreJournalComptableRequest extends FormRequest
             'type_journal' => 'required|in:vente,achat,banque,caisse,operations_diverses,a_nouveaux,situation,extourne',
             'compte_contrepartie_id' => 'nullable|exists:plan_comptable,id',
             'compte_tresorerie_id' => 'nullable|exists:plan_comptable,id',
+            'compte_defaut_tresorerie_id' => 'nullable|exists:plan_comptable,id',
             'prefixe_piece' => 'nullable|string|max:10',
             'numero_piece_actuel' => 'nullable|integer|min:1',
             'format_numero' => 'nullable|string|max:50',

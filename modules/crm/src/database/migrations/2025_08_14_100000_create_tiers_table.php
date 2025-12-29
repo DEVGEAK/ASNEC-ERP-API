@@ -13,6 +13,60 @@ return new class extends Migration
     {
         // Vérifier si la table existe déjà avant de la créer
         if (Schema::hasTable('tiers')) {
+            // Si la table existe, ajouter les colonnes si elles n'existent pas
+            Schema::table('tiers', function (Blueprint $table) {
+                if (!Schema::hasColumn('tiers', 'compte_defaut_client_id')) {
+                    $table->unsignedBigInteger('compte_defaut_client_id')->nullable()->after('compte_fournisseur_id')
+                        ->comment('Compte comptable par défaut pour les clients (code 411) - FK vers plan_comptable');
+                }
+                
+                if (!Schema::hasColumn('tiers', 'compte_defaut_fournisseur_id')) {
+                    $table->unsignedBigInteger('compte_defaut_fournisseur_id')->nullable()->after('compte_defaut_client_id')
+                        ->comment('Compte comptable par défaut pour les fournisseurs (code 401) - FK vers plan_comptable');
+                }
+            });
+            
+            // Ajouter les index et clés étrangères si la table plan_comptable existe
+            if (Schema::hasTable('plan_comptable')) {
+                Schema::table('tiers', function (Blueprint $table) {
+                    try {
+                        if (Schema::hasColumn('tiers', 'compte_defaut_client_id')) {
+                            // Ajouter l'index
+                            try {
+                                $table->index('compte_defaut_client_id', 'compte_defaut_client');
+                            } catch (\Exception $e) {
+                                // Index existe déjà, ignorer
+                            }
+                            
+                            // Ajouter la clé étrangère
+                            try {
+                                $table->foreign('compte_defaut_client_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                            } catch (\Exception $e) {
+                                // Clé étrangère existe déjà, ignorer
+                            }
+                        }
+                        
+                        if (Schema::hasColumn('tiers', 'compte_defaut_fournisseur_id')) {
+                            // Ajouter l'index
+                            try {
+                                $table->index('compte_defaut_fournisseur_id', 'compte_defaut_fournisseur');
+                            } catch (\Exception $e) {
+                                // Index existe déjà, ignorer
+                            }
+                            
+                            // Ajouter la clé étrangère
+                            try {
+                                $table->foreign('compte_defaut_fournisseur_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                            } catch (\Exception $e) {
+                                // Clé étrangère existe déjà, ignorer
+                            }
+                        }
+                    } catch (\Exception $e) {
+                        // Ignorer les erreurs
+                    }
+                });
+            }
+            
             return;
         }
 
@@ -58,6 +112,8 @@ return new class extends Migration
             // Comptes comptables (références vers plan_comptable)
             $table->unsignedBigInteger('compte_client_id')->nullable()->comment('Compte comptable client (ex: 411xxx) - FK vers plan_comptable');
             $table->unsignedBigInteger('compte_fournisseur_id')->nullable()->comment('Compte comptable fournisseur (ex: 401xxx) - FK vers plan_comptable');
+            $table->unsignedBigInteger('compte_defaut_client_id')->nullable()->comment('Compte comptable par défaut pour les clients (code 411) - FK vers plan_comptable');
+            $table->unsignedBigInteger('compte_defaut_fournisseur_id')->nullable()->comment('Compte comptable par défaut pour les fournisseurs (code 401) - FK vers plan_comptable');
             
             $table->unsignedBigInteger('created_by')->nullable();
             $table->unsignedBigInteger('updated_by')->nullable();
@@ -68,6 +124,8 @@ return new class extends Migration
             // Index pour améliorer les performances
             $table->index('compte_client_id', 'compte_client');
             $table->index('compte_fournisseur_id', 'compte_fournisseur');
+            $table->index('compte_defaut_client_id', 'compte_defaut_client');
+            $table->index('compte_defaut_fournisseur_id', 'compte_defaut_fournisseur');
         });
         
         // Foreign keys pour les comptes comptables (ajoutées conditionnellement si la table plan_comptable existe)
@@ -81,6 +139,18 @@ return new class extends Migration
                 
                 try {
                     $table->foreign('compte_fournisseur_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+                
+                try {
+                    $table->foreign('compte_defaut_client_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+                
+                try {
+                    $table->foreign('compte_defaut_fournisseur_id')->references('id')->on('plan_comptable')->onDelete('set null');
                 } catch (\Exception $e) {
                     // Ignorer si la clé existe déjà
                 }

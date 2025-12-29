@@ -8,6 +8,8 @@ use Asnec\Comptabilite\App\Models\LigneEcritureComptable;
 use Asnec\Comptabilite\App\Models\JournalComptable;
 use Asnec\Comptabilite\App\Models\ExerciceComptable;
 use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Comptabilite\App\Services\CompteTiersService;
+use Asnec\Comptabilite\App\Services\CompteJournalService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -34,6 +36,17 @@ use Illuminate\Support\Facades\Log;
  */
 class PaiementEcritureComptableService
 {
+    protected CompteTiersService $compteTiersService;
+    protected CompteJournalService $compteJournalService;
+
+    public function __construct(
+        CompteTiersService $compteTiersService,
+        CompteJournalService $compteJournalService
+    ) {
+        $this->compteTiersService = $compteTiersService;
+        $this->compteJournalService = $compteJournalService;
+    }
+
     /**
      * Générer l'écriture comptable pour un paiement (client ou fournisseur)
      * 
@@ -82,8 +95,8 @@ class PaiementEcritureComptableService
             // 4. Récupérer le journal comptable (depuis le moyen de paiement)
             $journal = $this->getJournal($paiement, $entreprise);
             
-            // 5. Récupérer le compte de trésorerie (depuis le journal)
-            $compteTresorerieId = $this->getCompteTresorerie($journal, $entreprise);
+            // 5. Récupérer le compte de trésorerie (depuis le journal via le service centralisé)
+            $compteTresorerieId = $this->compteJournalService->resoudreCompteTresorerie($journal);
             
             // 6. Récupérer le compte tiers (client ou fournisseur)
             $compteTiersId = $this->getCompteTiers($paiement, $entreprise);
@@ -246,40 +259,6 @@ class PaiementEcritureComptableService
         return $journal;
     }
     
-    /**
-     * Récupérer le compte de trésorerie depuis le journal
-     * 
-     * Le compte de trésorerie est déterminé par le journal (journal->compte_tresorerie_id).
-     * Si le journal n'a pas de compte de trésorerie, une exception est levée.
-     * 
-     * @param JournalComptable $journal Le journal comptable
-     * @param Entreprise $entreprise L'entreprise
-     * @return int ID du compte de trésorerie
-     * @throws \Exception Si le compte de trésorerie n'existe pas
-     */
-    private function getCompteTresorerie(JournalComptable $journal, Entreprise $entreprise): int
-    {
-        $compteTresorerieId = $journal->compte_tresorerie_id;
-        
-        if (!$compteTresorerieId) {
-            throw new \Exception(
-                'Le journal comptable "' . $journal->libelle . '" (code: ' . $journal->code . ') n\'a pas de compte de trésorerie associé. ' .
-                'Veuillez configurer le compte de trésorerie sur le journal comptable.'
-            );
-        }
-        
-        // Vérifier que le compte existe
-        $compte = \Asnec\Comptabilite\App\Models\PlanComptableInstance::find($compteTresorerieId);
-        
-        if (!$compte) {
-            throw new \Exception(
-                'Le compte de trésorerie (ID: ' . $compteTresorerieId . ') associé au journal "' . $journal->libelle . '" n\'existe pas. ' .
-                'Veuillez vérifier la configuration du journal comptable.'
-            );
-        }
-        
-        return $compteTresorerieId;
-    }
     
     /**
      * Récupérer le compte tiers (client ou fournisseur)
@@ -304,40 +283,12 @@ class PaiementEcritureComptableService
         }
         
         if ($paiement->type === 'entrant') {
-            // Paiement client : utiliser compte_client_id
-            $compteTiersId = $tiers->compte_client_id;
-            
-            // Si pas défini sur le tiers, cherche sur l'entreprise
-            if (!$compteTiersId) {
-                $compteTiersId = $entreprise->compte_client_par_defaut_id ?? null;
-            }
-            
-            if (!$compteTiersId) {
-                throw new \Exception(
-                    'Le compte client n\'est pas défini. ' .
-                    'Veuillez configurer le compte client sur le tiers "' . $tiers->raison_sociale . '" ' .
-                    'ou définir un compte client par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
-                );
-            }
+            // Paiement client : utiliser le service de résolution
+            return $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
         } else {
-            // Paiement fournisseur : utiliser compte_fournisseur_id
-            $compteTiersId = $tiers->compte_fournisseur_id;
-            
-            // Si pas défini sur le tiers, cherche sur l'entreprise
-            if (!$compteTiersId) {
-                $compteTiersId = $entreprise->compte_fournisseur_par_defaut_id ?? null;
-            }
-            
-            if (!$compteTiersId) {
-                throw new \Exception(
-                    'Le compte fournisseur n\'est pas défini. ' .
-                    'Veuillez configurer le compte fournisseur sur le tiers "' . $tiers->raison_sociale . '" ' .
-                    'ou définir un compte fournisseur par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
-                );
-            }
+            // Paiement fournisseur : utiliser le service de résolution
+            return $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise);
         }
-        
-        return $compteTiersId;
     }
     
     /**

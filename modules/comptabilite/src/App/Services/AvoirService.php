@@ -13,6 +13,8 @@ use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 use Asnec\Comptabilite\App\Models\JournalComptable;
 use Asnec\Comptabilite\App\Models\Entreprise;
 use Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService;
+use Asnec\Comptabilite\App\Services\CompteTiersService;
+use Asnec\Comptabilite\App\Services\CompteJournalService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -27,10 +29,17 @@ use Exception;
 class AvoirService
 {
     protected FactureEcritureComptableService $ecritureService;
+    protected CompteTiersService $compteTiersService;
+    protected CompteJournalService $compteJournalService;
 
-    public function __construct(FactureEcritureComptableService $ecritureService)
-    {
+    public function __construct(
+        FactureEcritureComptableService $ecritureService,
+        CompteTiersService $compteTiersService,
+        CompteJournalService $compteJournalService
+    ) {
         $this->ecritureService = $ecritureService;
+        $this->compteTiersService = $compteTiersService;
+        $this->compteJournalService = $compteJournalService;
     }
 
     /**
@@ -688,7 +697,7 @@ class AvoirService
             
             $compteVente = $this->getCompte('701000', $entreprise->id);
             $compteTVA = $this->getCompte('443000', $entreprise->id);
-            $compteClientId = $this->resoudreCompteClient($tiers, $entreprise);
+            $compteClientId = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
             $compteClient = PlanComptableInstance::findOrFail($compteClientId);
             
             $montantHT = abs((float)$avoir->montant_ht);
@@ -737,7 +746,7 @@ class AvoirService
             //    C 601 Achats (-) → CRÉDIT
             //    C 445 TVA récupérable (-) → CRÉDIT
             
-            $compteFournisseurId = $this->resoudreCompteFournisseur($tiers, $entreprise);
+            $compteFournisseurId = $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise);
             $compteFournisseur = PlanComptableInstance::findOrFail($compteFournisseurId);
             $compteAchat = $this->getCompte('601000', $entreprise->id);
             $compteTVA = $this->getCompte('445000', $entreprise->id);
@@ -851,7 +860,8 @@ class AvoirService
             
             $compteClientId = $this->resoudreCompteClient($avoir->tiers, $entreprise);
             $compteClient = PlanComptableInstance::findOrFail($compteClientId);
-            $compteTresorerieId = $this->getCompteTresorerie($journal_id);
+            $journal = JournalComptable::findOrFail($journal_id);
+            $compteTresorerieId = $this->compteJournalService->resoudreCompteTresorerie($journal);
             $compteTresorerie = PlanComptableInstance::findOrFail($compteTresorerieId);
             
             $lignes[] = [
@@ -880,7 +890,8 @@ class AvoirService
             // FOURNISSEUR : Il nous rembourse
             // D 521 Banque / C 401 Fournisseurs
             
-            $compteTresorerieId = $this->getCompteTresorerie($journal_id);
+            $journal = JournalComptable::findOrFail($journal_id);
+            $compteTresorerieId = $this->compteJournalService->resoudreCompteTresorerie($journal);
             $compteTresorerie = PlanComptableInstance::findOrFail($compteTresorerieId);
             $compteFournisseurId = $this->resoudreCompteFournisseur($avoir->tiers, $entreprise);
             $compteFournisseur = PlanComptableInstance::findOrFail($compteFournisseurId);
@@ -1229,111 +1240,6 @@ class AvoirService
         }
         
         return $compte;
-    }
-
-    private function resoudreCompteClient($tiers, $entreprise): int
-    {
-        // 1. Cherche sur le tiers
-        if ($tiers->compte_client_id) {
-            return $tiers->compte_client_id;
-        }
-        
-        // 2. Cherche sur l'entreprise (compte par défaut)
-        if ($entreprise->compte_client_par_defaut_id) {
-            return $entreprise->compte_client_par_defaut_id;
-        }
-        
-        // 3. Si toujours pas trouvé, utiliser compte par défaut 411000
-        $compte = PlanComptableInstance::where('code', '411000')->first();
-        
-        if ($compte) {
-            return $compte->id;
-        }
-        
-        // 4. Si toujours pas trouvé, utiliser l'ID 1 par défaut
-        $compteDefaut = PlanComptableInstance::find(1);
-        if ($compteDefaut) {
-            return $compteDefaut->id;
-        }
-        
-        throw new Exception(
-            'Le compte client n\'est pas défini. ' .
-            'Veuillez configurer le compte client sur le tiers "' . $tiers->raison_sociale . '" ' .
-            'ou définir un compte client par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
-        );
-    }
-
-    private function resoudreCompteFournisseur($tiers, $entreprise): int
-    {
-        // 1. Cherche sur le tiers
-        if ($tiers->compte_fournisseur_id) {
-            return $tiers->compte_fournisseur_id;
-        }
-        
-        // 2. Cherche sur l'entreprise (compte par défaut)
-        if ($entreprise->compte_fournisseur_par_defaut_id) {
-            return $entreprise->compte_fournisseur_par_defaut_id;
-        }
-        
-        // 3. Si toujours pas trouvé, utiliser compte par défaut 401000
-        $compte = PlanComptableInstance::where('code', '401000')->first();
-        
-        if ($compte) {
-            return $compte->id;
-        }
-        
-        // 4. Si toujours pas trouvé, utiliser l'ID 1 par défaut
-        $compteDefaut = PlanComptableInstance::find(1);
-        if ($compteDefaut) {
-            return $compteDefaut->id;
-        }
-        
-        throw new Exception(
-            'Le compte fournisseur n\'est pas défini. ' .
-            'Veuillez configurer le compte fournisseur sur le tiers "' . $tiers->raison_sociale . '" ' .
-            'ou définir un compte fournisseur par défaut sur l\'entreprise "' . $entreprise->raison_sociale . '".'
-        );
-    }
-
-    /**
-     * Récupérer compte trésorerie selon journal
-     */
-    private function getCompteTresorerie(int $journalId): int
-    {
-        $journal = JournalComptable::findOrFail($journalId);
-        
-        // 1. Vérifier si journal a compte trésorerie configuré directement
-        if ($journal->compte_tresorerie_id) {
-            return $journal->compte_tresorerie_id;
-        }
-        
-        // 2. Sinon, déterminer compte selon type de journal
-        $numeroCompteDefaut = match($journal->type_journal ?? 'banque') {
-            'banque' => '521000',           // Banques locales
-            'caisse' => '571000',           // Caisse
-            'mobile_money' => '523000',     // CCP / Mobile Money
-            default => '521000'             // Par défaut : Banque
-        };
-        
-        // 3. Chercher compte dans plan comptable par code
-        $compte = PlanComptableInstance::where('code', $numeroCompteDefaut)->first();
-        
-        if ($compte) {
-            return $compte->id;
-        }
-        
-        // 4. Si pas trouvé, utiliser l'ID 1 par défaut
-        $compteDefaut = PlanComptableInstance::find(1);
-        if ($compteDefaut) {
-            return $compteDefaut->id;
-        }
-        
-        // 5. Erreur si compte introuvable
-        throw new Exception(
-            "Compte trésorerie ({$numeroCompteDefaut}) introuvable. " .
-            "Veuillez configurer le compte trésorerie sur le journal \"{$journal->libelle}\" " .
-            "ou créer le compte {$numeroCompteDefaut} dans le plan comptable."
-        );
     }
 
     private function genererIdentifiantEcriture(string $codeJournal): string

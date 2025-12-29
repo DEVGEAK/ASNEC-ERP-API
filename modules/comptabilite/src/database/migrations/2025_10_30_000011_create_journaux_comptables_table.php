@@ -34,7 +34,8 @@ return new class extends Migration
             
             // Comptes de contrepartie
             $table->unsignedBigInteger('compte_contrepartie_id')->nullable();
-            $table->unsignedBigInteger('compte_tresorerie_id')->nullable()->comment('Compte de trésorerie (banque/caisse) depuis plan_comptable');
+            $table->unsignedBigInteger('compte_tresorerie_id')->nullable()->comment('Compte de trésorerie spécifique (banque/caisse) depuis plan_comptable');
+            $table->unsignedBigInteger('compte_defaut_tresorerie_id')->nullable()->comment('Compte de trésorerie par défaut selon le type de journal (571 pour caisse, 521 pour banque) - FK vers plan_comptable');
             
             // Paramètres de numérotation
             $table->string('prefixe_piece', 10)->nullable();
@@ -103,6 +104,18 @@ return new class extends Migration
                 }
             }
             
+            // Clé étrangère pour compte_defaut_tresorerie_id vers plan_comptable
+            if (Schema::hasTable('plan_comptable')) {
+                try {
+                    $table->foreign('compte_defaut_tresorerie_id')
+                        ->references('id')
+                        ->on('plan_comptable')
+                        ->onDelete('set null');
+                } catch (\Exception $e) {
+                    // Ignorer si la clé existe déjà
+                }
+            }
+            
             // Index pour les comptes
             if (Schema::hasColumn('journaux_comptables', 'compte_tresorerie_id')) {
                 $table->index('compte_tresorerie_id');
@@ -110,7 +123,45 @@ return new class extends Migration
             if (Schema::hasColumn('journaux_comptables', 'compte_contrepartie_id')) {
                 $table->index('compte_contrepartie_id');
             }
+            if (Schema::hasColumn('journaux_comptables', 'compte_defaut_tresorerie_id')) {
+                $table->index('compte_defaut_tresorerie_id');
+            }
         });
+        
+        // Si la table existe déjà, ajouter les colonnes si elles n'existent pas
+        if (Schema::hasTable('journaux_comptables')) {
+            Schema::table('journaux_comptables', function (Blueprint $table) {
+                if (!Schema::hasColumn('journaux_comptables', 'compte_defaut_tresorerie_id')) {
+                    $table->unsignedBigInteger('compte_defaut_tresorerie_id')->nullable()->after('compte_tresorerie_id')
+                        ->comment('Compte de trésorerie par défaut selon le type de journal (571 pour caisse, 521 pour banque) - FK vers plan_comptable');
+                }
+            });
+            
+            // Ajouter les index et clés étrangères si la table plan_comptable existe
+            if (Schema::hasTable('plan_comptable')) {
+                Schema::table('journaux_comptables', function (Blueprint $table) {
+                    try {
+                        if (Schema::hasColumn('journaux_comptables', 'compte_defaut_tresorerie_id')) {
+                            // Ajouter l'index
+                            try {
+                                $table->index('compte_defaut_tresorerie_id', 'compte_defaut_tresorerie');
+                            } catch (\Exception $e) {
+                                // Index existe déjà, ignorer
+                            }
+                            
+                            // Ajouter la clé étrangère
+                            try {
+                                $table->foreign('compte_defaut_tresorerie_id')->references('id')->on('plan_comptable')->onDelete('set null');
+                            } catch (\Exception $e) {
+                                // Clé étrangère existe déjà, ignorer
+                            }
+                        }
+                    } catch (\Exception $e) {
+                        // Ignorer les erreurs
+                    }
+                });
+            }
+        }
     }
 
     /**
