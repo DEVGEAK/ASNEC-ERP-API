@@ -54,6 +54,8 @@ use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
 use Asnec\Comptabilite\App\Services\Facture\FactureEtatService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEnvoiService;
 use Asnec\Comptabilite\App\Services\Facture\FactureEnvoiService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureMarquageEnvoiService;
+use Asnec\Comptabilite\App\Services\Facture\FactureMarquageEnvoiService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
 use Asnec\Comptabilite\App\Services\Facture\FacturePrestationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
@@ -151,6 +153,7 @@ class ComptabiliteServiceProvider extends ServiceProvider
         $this->app->bind(IFactureModificationService::class, FactureModificationService::class);
         $this->app->bind(IFactureEtatService::class, FactureEtatService::class);
         $this->app->bind(IFactureEnvoiService::class, FactureEnvoiService::class);
+        $this->app->bind(IFactureMarquageEnvoiService::class, FactureMarquageEnvoiService::class);
         $this->app->bind(IFacturePrestationService::class, FacturePrestationService::class);
         $this->app->bind(IFactureCalculService::class, FactureCalculService::class);
         $this->app->bind(IFactureConversionService::class, FactureConversionService::class);

@@ -29,6 +29,7 @@ use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureCreationController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureModificationController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureEtatController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureEnvoiController;
+use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureMarquageEnvoiController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FacturePrestationController;
 use Asnec\Comptabilite\App\Http\Controllers\AvoirController;
 use Asnec\Comptabilite\App\Http\Controllers\Facture\FactureConversionController;
@@ -464,6 +465,12 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::controller(FactureEnvoiController::class)->group(function () {
                 Route::post('/{id}/envoyer-devis', 'envoyerDevis');
                 Route::post('/{id}/envoyer-facture', 'envoyerFacture');
+            });
+
+            // Routes de marquage d'envoi (marquer comme envoyé sans envoyer réellement)
+            Route::controller(FactureMarquageEnvoiController::class)->group(function () {
+                Route::post('/{id}/marquer-envoie-devis', 'marquerEnvoieDevis');
+                Route::post('/{id}/marquer-envoie-facture', 'marquerEnvoieFacture');
             });
 
             // Routes de conversion

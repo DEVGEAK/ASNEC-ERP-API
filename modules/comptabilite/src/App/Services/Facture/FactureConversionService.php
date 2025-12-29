@@ -39,8 +39,9 @@ class FactureConversionService implements IFactureConversionService
                 ->findOrFail($devisId);
 
             // Générer un numéro de facture si non fourni
+            // Passer false pour utiliser la transaction existante
             if (!isset($options['numero_facture']) && !$devis->numero_facture) {
-                $options['numero_facture'] = NumeroFacture::generateNumeroFacture();
+                $options['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
             }
 
             // Préparer les données pour la nouvelle facture

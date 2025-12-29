@@ -239,7 +239,8 @@ class FactureCreationPaiementService
     private function creerFacture(array $data): Facture
     {
         // Générer le numéro de facture
-        $numeroFacture = $data['numero_facture'] ?? NumeroFacture::generateNumeroFacture();
+        // Passer false pour utiliser la transaction existante
+        $numeroFacture = $data['numero_facture'] ?? NumeroFacture::generateNumeroFacture(false);
 
         // Générer un code unique
         $code = $data['code'] ?? $this->genererCodeFacture();

@@ -80,3 +80,5 @@ php artisan crm:seed
 
 
 php artisan demo:entreprise
+
+php artisan setup:entreprise

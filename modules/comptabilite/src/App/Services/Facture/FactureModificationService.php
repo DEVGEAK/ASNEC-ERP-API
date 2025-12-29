@@ -88,15 +88,17 @@ class FactureModificationService implements IFactureModificationService
                 // Pour les factures : numero_facture doit être défini, numero_devis doit être null
                 $updateData['numero_devis'] = null;
                 // Si numero_facture n'est pas fourni et qu'il n'existe pas encore, le générer
+                // Passer false pour utiliser la transaction existante
                 if (!isset($updateData['numero_facture']) && !$facture->numero_facture) {
-                    $updateData['numero_facture'] = NumeroFacture::generateNumeroFacture();
+                    $updateData['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
                 }
             } elseif ($facture->type === 'proforma') {
                 // Pour les devis : numero_devis doit être défini, numero_facture doit être null
                 $updateData['numero_facture'] = null;
                 // Si numero_devis n'est pas fourni et qu'il n'existe pas encore, le générer
+                // Passer false pour utiliser la transaction existante
                 if (!isset($updateData['numero_devis']) && !$facture->numero_devis) {
-                    $updateData['numero_devis'] = NumeroFacture::generateNumeroDevis();
+                    $updateData['numero_devis'] = NumeroFacture::generateNumeroDevis(false);
                 }
             }
 

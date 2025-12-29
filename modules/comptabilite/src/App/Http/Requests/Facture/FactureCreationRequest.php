@@ -15,6 +15,17 @@ class FactureCreationRequest extends FormRequest
     }
 
     /**
+     * Prepare the data for validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        // Si le type n'est pas fourni, définir 'proforma' par défaut
+        if (!$this->has('type')) {
+            $this->merge(['type' => 'proforma']);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
@@ -22,7 +33,7 @@ class FactureCreationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => 'required|in:proforma,facture',
+            'type' => 'nullable|in:proforma,facture',
             'tiers_id' => 'nullable|exists:tiers,id',
             'lead_id' => 'nullable|exists:leads,id',
             'opportunite_id' => 'nullable|exists:opportunites,id',

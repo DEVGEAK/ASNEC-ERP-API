@@ -8,10 +8,10 @@ interface IFactureCreationService
      * Créer un nouveau document (devis ou facture)
      * 
      * @param array $data Données du document
-     * @param string $type Type de document ('proforma' ou 'facture')
+     * @param string $type Type de document ('proforma' ou 'facture'). Par défaut: 'proforma'
      * @return \Asnec\Comptabilite\App\Models\Facture
      */
-    public function create(array $data, string $type);
+    public function create(array $data, string $type = 'proforma');
 
     /**
      * Dupliquer un document existant

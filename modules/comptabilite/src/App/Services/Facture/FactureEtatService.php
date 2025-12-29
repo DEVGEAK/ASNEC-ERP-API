@@ -5,6 +5,7 @@ namespace Asnec\Comptabilite\App\Services\Facture;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
 use Illuminate\Support\Facades\DB;
 
 class FactureEtatService implements IFactureEtatService
@@ -54,6 +55,9 @@ class FactureEtatService implements IFactureEtatService
                 throw new \Exception('Document déjà validé ou dans un état non modifiable');
             }
 
+            // Mémoriser si c'était un proforma avant la conversion
+            $wasProforma = $facture->type === 'proforma';
+
             $updateData = [
                 'etat_validation_interne' => 'valide_par_hierarchie',
                 'date_validation_interne' => now(),
@@ -61,12 +65,37 @@ class FactureEtatService implements IFactureEtatService
                 'updated_by' => $userId
             ];
 
-            // Si c'est une facture et que date_facture n'est pas encore définie, la définir automatiquement
-            if ($facture->type === 'facture' && !$facture->date_facture) {
+            // Si c'est un proforma, le convertir en facture lors de la validation
+            if ($wasProforma) {
+                $updateData['type'] = 'facture';
+                
+                // Générer le numéro de facture si non défini
+                // Passer false pour utiliser la transaction existante
+                if (!$facture->numero_facture) {
+                    $updateData['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
+                }
+                
+                // Mettre à jour les statuts pour une facture
+                $updateData['statut_envoie_facture'] = 'en_attente';
+                $updateData['etat_paiement'] = 'non_paye';
+                // Mettre à null les statuts spécifiques aux devis
+                $updateData['statut_envoie_devis'] = null;
+                $updateData['etat_validation_externe'] = null;
+            }
+
+            // Si c'est une facture (ou un proforma converti) et que date_facture n'est pas encore définie, la définir automatiquement
+            if (($facture->type === 'facture' || $wasProforma) && !$facture->date_facture) {
                 $updateData['date_facture'] = now()->format('Y-m-d');
             }
 
             $facture->update($updateData);
+            
+            // Recharger la facture avec les relations nécessaires pour avoir le type mis à jour
+            $facture = Facture::with([
+                'tiers',
+                'facture_prestations.prestation.categoriePrestation',
+                'facture_prestations.taxes.taxe',
+            ])->findOrFail($id);
 
             // Générer l'écriture comptable si c'est une facture (fournisseur ou client)
             $ecritureId = null;
@@ -107,11 +136,16 @@ class FactureEtatService implements IFactureEtatService
                     ]);
                     
                     // Logger dans l'historique avec référence à l'écriture
+                    $description = $wasProforma
+                        ? 'Devis validé par la hiérarchie, converti en facture - Écriture comptable créée'
+                        : 'Document validé par la hiérarchie - Écriture comptable créée';
+                    
                     $this->historiqueService->log($id, 'validation_interne', [
-                        'description' => 'Document validé par la hiérarchie - Écriture comptable créée',
+                        'description' => $description,
                         'validated_by' => $userId,
                         'ecriture_comptable_id' => $ecritureId,
                         'ecriture_identifiant' => $ecritureIdentifiant,
+                        'converted_to_facture' => $wasProforma
                     ], $userId);
                 } catch (\Exception $e) {
                     // En cas d'erreur de comptabilisation, rollback et relancer l'exception
@@ -129,19 +163,26 @@ class FactureEtatService implements IFactureEtatService
                     );
                 }
             } else {
-                // Logger sans écriture comptable (devis ou facture client)
+                // Logger sans écriture comptable (conditions non remplies)
                 \Log::info('Validation facture - Écriture comptable non générée (conditions non remplies)', [
                     'facture_id' => $facture->id,
                     'raison' => [
                         'type_est_facture' => $facture->type === 'facture',
                         'tiers_existe' => $facture->tiers ? true : false,
                         'tiers_est_fournisseur' => $facture->tiers && $facture->tiers->type === 'FOURNISSEUR',
+                        'tiers_est_client' => $facture->tiers && $facture->tiers->type === 'CLIENT',
                     ],
                 ]);
                 
+            // Message de description selon si conversion ou non
+            $description = $wasProforma
+                ? 'Devis validé par la hiérarchie et converti en facture'
+                : 'Document validé par la hiérarchie';
+                
             $this->historiqueService->log($id, 'validation_interne', [
-                'description' => 'Document validé par la hiérarchie',
-                'validated_by' => $userId
+                'description' => $description,
+                'validated_by' => $userId,
+                'converted_to_facture' => $wasProforma
             ], $userId);
             }
 

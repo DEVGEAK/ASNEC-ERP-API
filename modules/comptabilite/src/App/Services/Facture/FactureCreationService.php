@@ -33,8 +33,11 @@ class FactureCreationService implements IFactureCreationService
 
     /**
      * Créer un nouveau document (devis ou facture)
+     * 
+     * @param array $data Données du document
+     * @param string $type Type de document ('proforma' ou 'facture'). Par défaut: 'proforma'
      */
-    public function create(array $data, string $type)
+    public function create(array $data, string $type = 'proforma')
     {
         DB::beginTransaction();
         try {
@@ -49,16 +52,17 @@ class FactureCreationService implements IFactureCreationService
             }
 
             // Générer le numéro de facture ou devis automatiquement selon le type
+            // Passer false pour utiliser la transaction existante au lieu d'en créer une nouvelle
             if ($type === 'facture') {
                 // Pour les factures : générer numero_facture et s'assurer que numero_devis est null
                 if (!isset($data['numero_facture'])) {
-                    $data['numero_facture'] = NumeroFacture::generateNumeroFacture();
+                    $data['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
                 }
                 $data['numero_devis'] = null; // Toujours null pour les factures
             } elseif ($type === 'proforma') {
                 // Pour les devis : générer numero_devis et s'assurer que numero_facture est null
                 if (!isset($data['numero_devis'])) {
-                    $data['numero_devis'] = NumeroFacture::generateNumeroDevis();
+                    $data['numero_devis'] = NumeroFacture::generateNumeroDevis(false);
                 }
                 $data['numero_facture'] = null; // Toujours null pour les devis
             }
