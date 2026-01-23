@@ -502,6 +502,50 @@ try {
 
 **Note :** Si la génération de l'écriture échoue, l'erreur est loggée mais n'empêche pas l'enregistrement du paiement. Cela permet de ne pas bloquer le processus métier en cas de problème de configuration comptable.
 
+### **Cas Particulier - Paiement par Acompte**
+
+**Classe appelante :** `Asnec\Comptabilite\App\Services\AcompteService`
+
+**Fichier :** `modules/comptabilite/src/App/Services/AcompteService.php`
+
+**Méthodes :** `enregistrerAcompteClient()` et `enregistrerAcompteFournisseur()`
+
+Lors du paiement par acompte complet d'une facture `proforma` :
+
+1. **Conversion automatique** :
+   - La facture est automatiquement convertie de `proforma` en `facture`
+   - Le `numero_facture` n'est **PAS** généré lors de la conversion
+   - La validation interne n'est **PAS** forcée (`etat_validation_interne` reste inchangé, généralement `brouillon`)
+
+2. **Génération d'écriture comptable de la facture** :
+   - Si le montant restant devient 0 après le paiement par acompte
+   - L'écriture comptable de la facture peut être générée automatiquement **même si la facture n'est pas validée**
+   - Cela permet de comptabiliser les paiements par acompte avant la validation formelle
+   - **Note importante :** Pour les acomptes, la validation interne n'est pas requise pour la génération d'écriture comptable
+
+3. **Validation ultérieure** :
+   - Lors de la validation manuelle ultérieure via le bouton "Valider"
+   - Le `numero_facture` est généré automatiquement si manquant
+   - L'écriture comptable est générée si elle n'existe pas déjà
+
+**Exemple de workflow :**
+
+```
+1. Création facture proforma (etat_validation_interne = 'brouillon')
+   └─> Pas de numero_facture
+
+2. Paiement acompte complet
+   └─> Conversion proforma → facture
+   └─> etat_validation_interne reste 'brouillon' (non forcé)
+   └─> numero_facture toujours null
+   └─> Écriture comptable de la facture générée automatiquement (si montant restant = 0)
+
+3. Validation manuelle (bouton "Valider")
+   └─> Génération automatique du numero_facture
+   └─> etat_validation_interne = 'valide_par_hierarchie'
+   └─> Écriture comptable déjà existante (pas de duplication)
+```
+
 ---
 
 ## 🔗 Liens avec Autres Modules
@@ -564,6 +608,32 @@ try {
 ### **Q8 : Comment lettrer un paiement avec une facture ?**
 
 **R :** Le lettrage se fait via le module de lettrage comptable. Consultez la [Documentation Lettrage Comptable](./DOCUMENTATION_LETTRAGE_COMPTABLE.md).
+
+### **Q9 : Que se passe-t-il si je paie par acompte une facture proforma ?**
+
+**R :** Le système gère automatiquement ce cas :
+
+1. **Lors du paiement par acompte complet** :
+   - La facture `proforma` est convertie automatiquement en `facture`
+   - La validation interne n'est **PAS** forcée (`etat_validation_interne` reste `brouillon`)
+   - Le `numero_facture` n'est **PAS** généré lors de la conversion
+   - L'écriture comptable de la facture peut être générée automatiquement même si non validée
+
+2. **Lors de la validation ultérieure** :
+   - Le `numero_facture` est généré automatiquement si manquant
+   - L'écriture comptable est générée si elle n'existe pas déjà
+   - La facture peut être validée même si déjà payée
+
+**Avantage :** Permet de payer par acompte sans attendre la validation formelle, tout en conservant la possibilité de valider ultérieurement.
+
+### **Q10 : Pourquoi l'écriture comptable de la facture peut être générée même si elle n'est pas validée ?**
+
+**R :** C'est un comportement spécifique aux acomptes :
+
+- Pour les acomptes, l'écriture comptable de la facture peut être générée automatiquement même si `etat_validation_interne != 'valide_par_hierarchie'`
+- Cela permet de comptabiliser les paiements par acompte avant la validation formelle
+- La validation interne reste optionnelle et peut être faite manuellement plus tard
+- Cela garantit la traçabilité comptable complète même pour les paiements anticipés
 
 ---
 

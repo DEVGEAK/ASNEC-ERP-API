@@ -71,8 +71,9 @@ class FactureCreationService implements IFactureCreationService
             $statuts = $this->initializeStatuts($type, $data);
 
             // Déterminer automatiquement le tag en fonction du type de tiers
-            $tag = null;
-            if (!empty($data['tiers_id'])) {
+            // Utiliser le tag fourni dans les données s'il existe, sinon le déterminer automatiquement
+            $tag = $data['tag'] ?? null;
+            if (empty($tag) && !empty($data['tiers_id'])) {
                 $tiers = \Asnec\Crm\App\Models\Tiers::find($data['tiers_id']);
                 if ($tiers) {
                     $tag = in_array($tiers->type, ['CLIENT', 'PROSPECT']) ? 'client' : 'fournisseur';

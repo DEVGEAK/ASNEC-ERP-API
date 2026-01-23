@@ -125,6 +125,7 @@ class FactureService implements IFactureService
                 'tiers',
                 'tiers.ville',
                 'tiers.ville.pays',
+                'lead',
                 'facture_prestations',
                 'facture_prestations.prestation',
                 'modeReglement',

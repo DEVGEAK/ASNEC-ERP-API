@@ -83,6 +83,12 @@ class FactureEtatService implements IFactureEtatService
                 $updateData['etat_validation_externe'] = null;
             }
 
+            // Si c'est une facture (peut-être convertie par acompte) sans numero_facture, le générer
+            // Ce cas peut se produire si la facture a été convertie de proforma en facture lors du paiement par acompte
+            if ($facture->type === 'facture' && !$facture->numero_facture) {
+                $updateData['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
+            }
+
             // Si c'est une facture (ou un proforma converti) et que date_facture n'est pas encore définie, la définir automatiquement
             if (($facture->type === 'facture' || $wasProforma) && !$facture->date_facture) {
                 $updateData['date_facture'] = now()->format('Y-m-d');

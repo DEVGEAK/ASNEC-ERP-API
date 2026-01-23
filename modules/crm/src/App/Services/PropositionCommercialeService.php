@@ -52,6 +52,9 @@ class PropositionCommercialeService implements IPropositionCommercialeService
         // Forcer le type à proforma
         $data['type'] = 'proforma';
         
+        // Forcer le tag à 'client' car une proposition commerciale est toujours pour un client
+        $data['tag'] = 'client';
+        
         // Convertir le status si nécessaire pour compatibilité
         if (isset($data['status']) && $data['status'] === 'en attente') {
             $data['status'] = 'EN_ATTENTE'; // Convertir vers la valeur enum correcte

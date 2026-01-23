@@ -194,14 +194,15 @@ class AcompteService implements IAcompteService
                 ];
                 
                 // Si le montant restant devient 0 et que la facture est une proforma, convertir en facture
+                // Note: La validation interne reste inchangée et doit être faite manuellement via le bouton "Valider"
                 if ($nouveauMontantRestant <= 0.01 && $facture->type === 'proforma') {
                     $updateData['type'] = 'facture';
-                    $updateData['etat_validation_interne'] = 'valide_par_hierarchie';
                     
                     Log::info("🔄 Conversion proforma en facture après paiement complet", [
                         'facture_id' => $factureId,
                         'ancien_type' => 'proforma',
-                        'nouveau_type' => 'facture'
+                        'nouveau_type' => 'facture',
+                        'etat_validation_interne' => $facture->etat_validation_interne // Reste inchangé
                     ]);
                 }
                 
@@ -216,6 +217,9 @@ class AcompteService implements IAcompteService
                 ]);
                 
                 // Si la facture a été convertie en facture et est maintenant payée, générer les écritures comptables
+                // NOTE IMPORTANTE : Pour les acomptes, on peut générer l'écriture comptable même si la facture
+                // n'est pas validée (etat_validation_interne != 'valide_par_hierarchie'). La validation
+                // interne n'est pas requise pour la génération d'écriture comptable lors du paiement par acompte.
                 if ($nouveauMontantRestant <= 0.01 && $facture->type === 'facture') {
                     try {
                         // Vérifier qu'il n'existe pas déjà une écriture pour cette facture
@@ -226,11 +230,13 @@ class AcompteService implements IAcompteService
                         
                         if (!$ecritureExistante) {
                             $ecritureService = app(FactureEcritureComptableService::class);
+                            // Génération de l'écriture même si la facture n'est pas validée (spécifique aux acomptes)
                             $ecritureFacture = $ecritureService->genererEcritureComptable($facture->fresh());
                             
-                            Log::info("✅ Écriture comptable générée automatiquement après conversion proforma", [
+                            Log::info("✅ Écriture comptable générée automatiquement après conversion proforma (acompte)", [
                                 'facture_id' => $factureId,
-                                'ecriture_id' => $ecritureFacture->id
+                                'ecriture_id' => $ecritureFacture->id,
+                                'etat_validation_interne' => $facture->etat_validation_interne // Peut être 'brouillon'
                             ]);
                         } else {
                             Log::info("ℹ️ Écriture comptable déjà existante pour cette facture", [
@@ -425,14 +431,15 @@ class AcompteService implements IAcompteService
                 ];
                 
                 // Si le montant restant devient 0 et que la facture est une proforma, convertir en facture
+                // Note: La validation interne reste inchangée et doit être faite manuellement via le bouton "Valider"
                 if ($nouveauMontantRestant <= 0.01 && $facture->type === 'proforma') {
                     $updateData['type'] = 'facture';
-                    $updateData['etat_validation_interne'] = 'valide_par_hierarchie';
                     
                     Log::info("🔄 Conversion proforma en facture après paiement complet (fournisseur)", [
                         'facture_id' => $factureId,
                         'ancien_type' => 'proforma',
-                        'nouveau_type' => 'facture'
+                        'nouveau_type' => 'facture',
+                        'etat_validation_interne' => $facture->etat_validation_interne // Reste inchangé
                     ]);
                 }
                 
@@ -447,6 +454,9 @@ class AcompteService implements IAcompteService
                 ]);
                 
                 // Si la facture a été convertie en facture et est maintenant payée, générer les écritures comptables
+                // NOTE IMPORTANTE : Pour les acomptes, on peut générer l'écriture comptable même si la facture
+                // n'est pas validée (etat_validation_interne != 'valide_par_hierarchie'). La validation
+                // interne n'est pas requise pour la génération d'écriture comptable lors du paiement par acompte.
                 if ($nouveauMontantRestant <= 0.01 && $facture->type === 'facture') {
                     try {
                         // Vérifier qu'il n'existe pas déjà une écriture pour cette facture
@@ -457,11 +467,13 @@ class AcompteService implements IAcompteService
                         
                         if (!$ecritureExistante) {
                             $ecritureService = app(FactureEcritureComptableService::class);
+                            // Génération de l'écriture même si la facture n'est pas validée (spécifique aux acomptes)
                             $ecritureFacture = $ecritureService->genererEcritureComptable($facture->fresh());
                             
-                            Log::info("✅ Écriture comptable générée automatiquement après conversion proforma (fournisseur)", [
+                            Log::info("✅ Écriture comptable générée automatiquement après conversion proforma (acompte fournisseur)", [
                                 'facture_id' => $factureId,
-                                'ecriture_id' => $ecritureFacture->id
+                                'ecriture_id' => $ecritureFacture->id,
+                                'etat_validation_interne' => $facture->etat_validation_interne // Peut être 'brouillon'
                             ]);
                         } else {
                             Log::info("ℹ️ Écriture comptable déjà existante pour cette facture (fournisseur)", [
@@ -841,7 +853,8 @@ class AcompteService implements IAcompteService
     private function creerEcritureAcompteClient(Paiement $acompte, array $data): EcritureComptable
     {
         // Récupérer les comptes depuis plan_comptable
-        $compteBanqueId = $this->getCompteTresorerie($acompte->journal_id);
+        $journal = \Asnec\Comptabilite\App\Models\JournalComptable::findOrFail($acompte->journal_id);
+        $compteBanqueId = $this->compteJournalService->resoudreCompteTresorerie($journal);
         $compte419Id = $this->getCompteParCode('419'); // Clients créditeurs
         
         $tiers = $acompte->tiers;

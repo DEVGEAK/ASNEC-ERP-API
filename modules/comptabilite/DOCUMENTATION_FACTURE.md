@@ -408,9 +408,24 @@ Brouillon → Validé par hiérarchie → Envoyé → Validé par client → Con
 
 **Génération Automatique des Écritures Comptables** :
 
-Lors de la validation interne d'une **facture fournisseur**, le système génère automatiquement une écriture comptable dans le journal "AC" (Achats).
+Lors de la validation interne d'une **facture** (fournisseur ou client), le système génère automatiquement une écriture comptable dans le journal approprié ("AC" pour achats, "VE" pour ventes).
 
 **Service utilisé :** `FactureEcritureComptableService::genererEcritureComptable()`
+
+**Génération automatique du numéro de facture :**
+
+Lors de la validation, le système génère automatiquement le `numero_facture` si celui-ci est manquant. Cela peut se produire dans deux cas :
+
+1. **Conversion de proforma en facture lors de la validation** :
+   - Si le document est de type `proforma`, il est converti en `facture` lors de la validation
+   - Le `numero_facture` est généré automatiquement si non défini
+
+2. **Facture déjà convertie par acompte** :
+   - Si la facture a été convertie de `proforma` en `facture` lors du paiement par acompte complet
+   - Le `numero_facture` n'est pas généré lors de la conversion (validation interne non forcée)
+   - Lors de la validation manuelle ultérieure, le `numero_facture` est généré automatiquement
+
+**Note importante :** Le `numero_facture` est obligatoire pour la génération de l'écriture comptable. Si la facture n'a pas de `numero_facture` lors de la validation, celui-ci est généré automatiquement avant la création de l'écriture.
 
 **Ce qui est créé automatiquement :**
 
@@ -458,9 +473,19 @@ Lors de la validation interne d'une **facture fournisseur**, le système génèr
 - Tiers (Fournisseur/Client) : `Produits HT groupées + Taxes comptabilisées groupées` (pas `facture.montant_ttc` directement)
    - Cela garantit l'équilibre même si la facture contient d'autres taxes non comptabilisables
 
+**Cas particuliers - Paiement par acompte :**
+
+Lors du paiement par acompte complet d'une facture `proforma` :
+- La facture est automatiquement convertie en `facture` (type changé)
+- **La validation interne n'est PAS forcée** (`etat_validation_interne` reste inchangé, généralement `brouillon`)
+- Le `numero_facture` n'est PAS généré lors de la conversion
+- **L'écriture comptable de la facture peut être générée automatiquement** même si la facture n'est pas validée (spécifique aux acomptes)
+- Lors de la validation manuelle ultérieure, le `numero_facture` est généré automatiquement si manquant
+
 **En cas d'erreur :**
 - ❌ Si un compte est manquant → Validation bloquée avec message explicite
 - ❌ Si l'écriture n'est pas équilibrée → Validation bloquée
+- ❌ Si le `numero_facture` est manquant → Génération automatique avant création de l'écriture
 - ✅ Rollback complet de la transaction (facture non validée, aucune écriture créée)
 
 **Documentation complète :** Voir `DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md`
@@ -1007,6 +1032,38 @@ Toutes les actions importantes enregistrent :
 - La date de l'action
 - L'utilisateur qui a effectué l'action
 - Les données supplémentaires dans l'historique
+
+---
+
+## Cas Particuliers
+
+### Paiement par Acompte
+
+**Workflow complet :**
+
+1. **Création d'une facture proforma** :
+   - Type : `proforma`
+   - État : `etat_validation_interne = 'brouillon'`
+   - Pas de `numero_facture` (généré lors de la conversion en facture)
+
+2. **Paiement par acompte complet** :
+   - La facture est automatiquement convertie de `proforma` en `facture`
+   - **La validation interne n'est PAS forcée** (`etat_validation_interne` reste `brouillon`)
+   - Le `numero_facture` n'est **PAS** généré lors de la conversion
+   - L'écriture comptable de la facture peut être générée automatiquement même si non validée
+   - L'écriture comptable de l'acompte est toujours générée
+
+3. **Validation manuelle ultérieure** :
+   - Le `numero_facture` est généré automatiquement si manquant
+   - `etat_validation_interne` passe à `'valide_par_hierarchie'`
+   - L'écriture comptable est générée si elle n'existe pas déjà
+
+**Avantages :**
+- Permet de payer par acompte sans attendre la validation formelle
+- La facture peut être validée ultérieurement même si déjà payée
+- Traçabilité comptable complète dès le paiement
+
+**Service responsable :** `AcompteService::enregistrerAcompteClient()` ou `enregistrerAcompteFournisseur()`
 
 ---
 

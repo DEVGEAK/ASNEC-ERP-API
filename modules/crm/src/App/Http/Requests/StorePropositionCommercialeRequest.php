@@ -26,6 +26,7 @@ class StorePropositionCommercialeRequest extends FormRequest
             'opportunite_id' => ['nullable', 'integer', 'exists:opportunites,id', 'required_without:tiers_id'],
             'lead_id' => ['nullable', 'integer', 'exists:leads,id'],
             'tiers_id' => ['nullable', 'integer', 'exists:tiers,id', 'required_without:opportunite_id'],
+            'tag' => ['nullable', 'string', 'in:client,fournisseur'],
             'date_proposition' => ['nullable', 'date'],
             'duree_validite' => ['nullable', 'integer', 'min:1'],
             'mode_reglement_id' => ['nullable', 'integer', 'exists:modes_reglement,id'],

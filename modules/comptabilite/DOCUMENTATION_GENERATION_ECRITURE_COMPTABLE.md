@@ -874,10 +874,27 @@ En achat, toutes les taxes récupérables (TVA, CA, etc.) doivent utiliser compt
 1. ✅ **Type de document** : Doit être `'facture'` (pas `'proforma'`)
 2. ✅ **Tiers associé** : Doit exister
 3. ✅ **Type de tiers** : Doit être `'FOURNISSEUR'` ou `'CLIENT'`
-4. ✅ **Date facture** : Obligatoire
-5. ✅ **Numéro facture** : Obligatoire
+4. ✅ **Date facture** : Obligatoire (générée automatiquement si manquante lors de la validation)
+5. ✅ **Numéro facture** : Obligatoire (généré automatiquement si manquant lors de la validation)
 6. ✅ **Prestations** : Au moins une prestation requise
 7. ✅ **État brouillon** : Ne peut pas valider un document déjà validé
+
+**Note importante - Génération automatique du numéro de facture :**
+
+Le `numero_facture` est généré automatiquement lors de la validation dans deux cas :
+
+1. **Conversion de proforma en facture** :
+   - Si le document est de type `proforma`, il est converti en `facture` lors de la validation
+   - Le `numero_facture` est généré automatiquement si non défini
+
+2. **Facture déjà convertie par acompte** :
+   - Si la facture a été convertie de `proforma` en `facture` lors du paiement par acompte complet
+   - Le `numero_facture` n'est pas généré lors de la conversion (validation interne non forcée)
+   - Lors de la validation manuelle ultérieure, le `numero_facture` est généré automatiquement si manquant
+
+**Cas particulier - Génération d'écriture pour acomptes :**
+
+Pour les acomptes, l'écriture comptable de la facture peut être générée automatiquement **même si la facture n'est pas validée** (`etat_validation_interne != 'valide_par_hierarchie'`). Cela permet de comptabiliser les paiements par acompte avant la validation formelle de la facture.
 
 ### **Pendant la Génération**
 
@@ -1310,8 +1327,12 @@ TOTAL CRÉDIT: 13 200,00€
 2. FACTUREETATSERVICE::validateInterne()
    ├─> Charge les relations (tiers, prestations, taxes)
    ├─> Vérifie: Document en brouillon ✅
+   ├─> Si proforma → Convertit en facture
+   │   └──> Génère numero_facture si manquant
+   ├─> Si facture sans numero_facture → Génère numero_facture automatiquement
+   │   └──> Cas: Facture convertie par acompte
    ├─> Met à jour: etat_validation_interne = 'valide_par_hierarchie'
-   └─> Si facture fournisseur:
+   └─> Si facture (fournisseur ou client):
        └─> Appelle FactureEcritureComptableService
    
 3. FACTUREECRITURECOMPTABLESERVICE::genererEcritureComptable()
@@ -1793,9 +1814,55 @@ Pour toute question ou problème :
 
 Chaque taxe génère une ligne d'écriture séparée si `est_comptabilisable = true`.
 
+### **Q9 : Que se passe-t-il si une facture est payée par acompte avant validation ?**
+
+**R :** Le système gère ce cas de manière flexible :
+
+1. **Lors du paiement par acompte complet** :
+   - La facture `proforma` est convertie automatiquement en `facture`
+   - La validation interne n'est **PAS** forcée (`etat_validation_interne` reste `brouillon`)
+   - Le `numero_facture` n'est **PAS** généré lors de la conversion
+   - L'écriture comptable de la facture peut être générée automatiquement même si non validée
+
+2. **Lors de la validation ultérieure** :
+   - Le `numero_facture` est généré automatiquement si manquant
+   - L'écriture comptable est générée si elle n'existe pas déjà
+   - La facture peut être validée même si déjà payée
+
+**Avantage :** Permet de payer par acompte sans attendre la validation formelle, tout en conservant la possibilité de valider ultérieurement.
+
+### **Q10 : Pourquoi le numero_facture n'est-il pas généré lors de la conversion par acompte ?**
+
+**R :** Pour respecter le workflow métier :
+
+- La génération du `numero_facture` est liée à la validation interne de la facture
+- Lors du paiement par acompte, la validation interne n'est pas forcée (l'utilisateur peut valider manuellement plus tard)
+- Le `numero_facture` est généré automatiquement lors de la validation manuelle si manquant
+- Cela garantit que le numéro de facture est toujours généré au bon moment (lors de la validation)
+
 ---
 
 ## 📝 Changelog
+
+### **Décembre 2024 - Version 3.1**
+
+**Nouvelles fonctionnalités :**
+- ✅ Génération automatique du `numero_facture` lors de la validation si manquant
+- ✅ Support des factures converties par acompte (proforma → facture sans validation forcée)
+- ✅ Génération d'écriture comptable pour acomptes même si la facture n'est pas validée
+- ✅ Validation manuelle possible même si la facture est déjà payée par acompte
+
+**Améliorations :**
+- Le `numero_facture` est généré automatiquement lors de la validation dans deux cas :
+  1. Conversion de proforma en facture lors de la validation
+  2. Facture déjà convertie par acompte sans numero_facture
+- La validation interne n'est plus forcée lors du paiement par acompte
+- L'écriture comptable de la facture peut être générée lors du paiement par acompte même si la facture n'est pas validée
+
+**Cas d'usage :**
+- Permet de payer par acompte une facture proforma sans validation préalable
+- La facture peut être validée ultérieurement même si déjà payée
+- Le `numero_facture` est généré automatiquement lors de la validation si manquant
 
 ### **Décembre 2024 - Version 3.0**
 
