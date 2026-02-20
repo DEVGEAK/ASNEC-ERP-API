@@ -490,6 +490,33 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
     }
 
     /**
+     * Obtenir la répartition des leads par ville
+     */
+    public function getStatistiquesByVille(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+
+        $total = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])->count();
+
+        $stats = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
+            ->select('ville_id', DB::raw('COUNT(*) as total'))
+            ->with('ville:id,name')
+            ->groupBy('ville_id')
+            ->orderByDesc('total')
+            ->get()
+            ->map(function ($item) use ($total) {
+                return [
+                    'ville_id'    => $item->ville_id,
+                    'ville_nom'   => $item->ville->name ?? 'Non définie',
+                    'total'       => $item->total,
+                    'pourcentage' => $total > 0 ? round(($item->total / $total) * 100, 2) : 0,
+                ];
+            });
+
+        return $stats->toArray();
+    }
+
+    /**
      * Obtenir tous les indicateurs avancés en une seule requête
      */
     public function getIndicateursAvances(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
@@ -501,6 +528,7 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             'pipeline' => $this->getIndicateursPipeline($periode, $dateDebut, $dateFin),
             'conversion_par_source' => $this->getTauxConversionParSource($periode, $dateDebut, $dateFin),
             'perte_par_raison' => $this->getTauxPerteParRaison($periode, $dateDebut, $dateFin),
+            'repartition_par_ville' => $this->getStatistiquesByVille($periode, $dateDebut, $dateFin),
         ];
     }
 }

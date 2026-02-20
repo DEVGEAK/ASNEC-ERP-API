@@ -55,6 +55,7 @@ class LeadStatistiqueController extends ApiResponse
             $statistiquesParType = $this->statistiqueService->getStatistiquesByType($periode, $dateDebut, $dateFin);
             $tauxConversion = $this->statistiqueService->getTauxConversion($periode, $dateDebut, $dateFin);
             $perteParRaison = $this->statistiqueService->getTauxPerteParRaison($periode, $dateDebut, $dateFin);
+            $statistiquesParVille = $this->statistiqueService->getStatistiquesByVille($periode, $dateDebut, $dateFin);
 
             $data = [
                 'generales' => $statistiquesGenerales,
@@ -64,6 +65,7 @@ class LeadStatistiqueController extends ApiResponse
                 'par_type' => $statistiquesParType,
                 'conversion' => $tauxConversion,
                 'perte_par_raison' => $perteParRaison,
+                'par_ville' => $statistiquesParVille,
             ];
 
             return $this->sendSuccessResponse("Statistiques récupérées avec succès", $data);

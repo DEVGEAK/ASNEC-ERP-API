@@ -63,4 +63,14 @@ interface LeadStatistiqueInterface
      * @return array
      */
     public function getTauxConversion(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array;
+
+    /**
+     * Obtenir la répartition des leads par ville
+     *
+     * @param string $periode
+     * @param string|null $dateDebut
+     * @param string|null $dateFin
+     * @return array
+     */
+    public function getStatistiquesByVille(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array;
 }

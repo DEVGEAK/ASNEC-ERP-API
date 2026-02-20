@@ -998,6 +998,82 @@ class OpportuniteService implements IOpportuniteService
             ? round((clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->where('etape_pipeline', 'GAGNE')->avg('budget_valide'), 2)
             : 0;
 
+        // Tranches de montant (budget_estimatif)
+        $tranchesDef = [
+            '< 10 000'          => [0,      10000],
+            '10 000 - 50 000'   => [10000,  50000],
+            '50 000 - 100 000'  => [50000,  100000],
+            '> 100 000'         => [100000, null],
+        ];
+        $tranchesMontant = [];
+        foreach ($tranchesDef as $label => [$min, $max]) {
+            $q = clone $query;
+            if ($max === null) {
+                $q->where('budget_estimatif', '>=', $min);
+            } else {
+                $q->whereBetween('budget_estimatif', [$min, $max]);
+            }
+            $tranchesMontant[] = [
+                'tranche' => $label,
+                'total'   => $q->count(),
+                'ca'      => round($q->sum('budget_estimatif'), 2),
+            ];
+        }
+
+        // CA par type d'opportunité
+        $typesOpp = ['Nouveau client', 'Upsell', 'Cross-sell', 'Renouvellement'];
+        $caParTypeOpp = [];
+        foreach ($typesOpp as $type) {
+            $caParTypeOpp[] = [
+                'type'      => $type,
+                'total'     => (clone $query)->where('type_opportunite', $type)->count(),
+                'ca_estime' => round((clone $query)->where('type_opportunite', $type)->sum('budget_estimatif'), 2),
+                'ca_gagne'  => round((clone $query)->where('type_opportunite', $type)->where('etape_pipeline', 'GAGNE')->sum('budget_valide'), 2),
+            ];
+        }
+
+        // CA perdu par raison de perte (avec montant)
+        $caPerduParRaison = (clone $query)->perdues()
+            ->whereNotNull('raison_perte_id')
+            ->where('raison_perte_id', '>', 0)
+            ->with('raisonPerte:id,name')
+            ->select('raison_perte_id', DB::raw('count(*) as total'), DB::raw('sum(budget_estimatif) as ca_perdu'))
+            ->groupBy('raison_perte_id')
+            ->orderByDesc('ca_perdu')
+            ->limit(5)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'raison_id'  => $item->raison_perte_id,
+                    'raison_nom' => optional($item->raisonPerte)->name ?? 'Non définie',
+                    'total'      => $item->total,
+                    'ca_perdu'   => round($item->ca_perdu ?? 0, 2),
+                ];
+            });
+
+        // Forecast par mois de clôture prévue (6 prochains mois)
+        $forecastParMois = (clone $query)->actives()
+            ->whereNotNull('date_cloture_prevue')
+            ->where('date_cloture_prevue', '>=', Carbon::today())
+            ->where('date_cloture_prevue', '<=', Carbon::today()->addMonths(6))
+            ->get()
+            ->groupBy(fn($opp) => Carbon::parse($opp->date_cloture_prevue)->format('Y-m'))
+            ->map(function ($group, $moisKey) {
+                return [
+                    'mois_key'   => $moisKey,
+                    'mois_label' => Carbon::parse($moisKey . '-01')->locale('fr')->isoFormat('MMM YYYY'),
+                    'ca_brut'    => round($group->sum('budget_estimatif'), 2),
+                    'ca_pondere' => round($group->sum('budget_pondere'), 2),
+                    'nombre'     => $group->count(),
+                ];
+            })
+            ->sortKeys()
+            ->values();
+
+        // STANDBY récupérable
+        $caStandby = round((clone $query)->where('etape_pipeline', 'STANDBY')->sum('budget_estimatif'), 2);
+        $nbStandby = (clone $query)->where('etape_pipeline', 'STANDBY')->count();
+
         return [
             // Statistiques de base (existantes)
             'total' => $total,
@@ -1053,6 +1129,14 @@ class OpportuniteService implements IOpportuniteService
             'budget_moyen_tiers' => $budgetMoyenTiers,
             'budget_valide_moyen_lead' => $budgetFinalMoyenLead,
             'budget_valide_moyen_tiers' => $budgetFinalMoyenTiers,
+
+            // Analyse financière & pipeline
+            'tranches_montant'    => $tranchesMontant,
+            'ca_par_type_opp'     => $caParTypeOpp,
+            'ca_perdu_par_raison' => $caPerduParRaison,
+            'forecast_par_mois'   => $forecastParMois,
+            'ca_standby'          => $caStandby,
+            'nb_standby'          => $nbStandby,
         ];
     }
 
