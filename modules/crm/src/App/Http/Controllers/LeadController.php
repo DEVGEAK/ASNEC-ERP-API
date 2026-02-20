@@ -99,7 +99,8 @@ class LeadController extends ApiResponse
             $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
             $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
             $leadArray['equipe'] = $lead->equipe ? $lead->equipe->toArray() : null;
-            
+            $leadArray['ville'] = $lead->ville ? $lead->ville->toArray() : null;
+
             return $this->sendSuccessResponse("Lead trouvé", $leadArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
@@ -146,7 +147,8 @@ class LeadController extends ApiResponse
             $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
             $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
             $leadArray['equipe'] = $lead->equipe ? $lead->equipe->toArray() : null;
-            
+            $leadArray['ville'] = $lead->ville ? $lead->ville->toArray() : null;
+
             return $this->sendSuccessResponse("Lead mis à jour avec succès", $leadArray, 200);
         } catch (Exception $e) {
             Log::error("LeadController::updateLead - Erreur", [
@@ -298,13 +300,20 @@ class LeadController extends ApiResponse
                 $updateData['raison_gagne_id'] = null;
             }
 
-            // Si l'état est GAGNE et raison_gagne_id est fourni, l'ajouter
-            if ($request->etat_lead === 'GAGNE' && $request->has('raison_gagne_id')) {
-                $updateData['raison_gagne_id'] = $request->raison_gagne_id;
+            // Si l'état est GAGNE, créer/mettre à jour le tiers (indépendamment de raison_gagne_id)
+            if ($request->etat_lead === 'GAGNE') {
+                if ($request->filled('raison_gagne_id')) {
+                    $updateData['raison_gagne_id'] = $request->raison_gagne_id;
+                }
                 $updateData['raison_perte_id'] = null;
 
+                // Vérifier d'abord si un tiers est déjà lié au lead
                 $tiers = null;
-                if ($lead->email) {
+                if ($lead->tiers_id) {
+                    $tiers = Tiers::find($lead->tiers_id);
+                }
+                // Sinon, rechercher par email / téléphone / raison sociale
+                if (!$tiers && $lead->email) {
                     $tiers = Tiers::where('email', $lead->email)->first();
                 }
                 if (!$tiers && $lead->telephone) {
@@ -345,6 +354,9 @@ class LeadController extends ApiResponse
                     if (!$tiers->taille && $lead->taille) {
                         $tiers->taille = $lead->taille;
                     }
+                    if (!$tiers->ville_id && $lead->ville_id) {
+                        $tiers->ville_id = $lead->ville_id;
+                    }
                     // Le type doit être 'CLIENT' ou 'FOURNISSEUR', pas 'Particulier' ou 'Entreprise'
                     if ($tiers->type !== 'CLIENT') {
                         $tiers->type = 'CLIENT';
@@ -376,6 +388,7 @@ class LeadController extends ApiResponse
                         'telephone' => $telephone,
                         'adresse' => $adresse,
                         'code_postal' => $codePostal,
+                        'ville_id' => $lead->ville_id,
                         'source_leads_id' => $lead->source_leads_id,
                         'secteur_activite_id' => $lead->secteur_activite_id,
                         'taille' => $lead->taille,

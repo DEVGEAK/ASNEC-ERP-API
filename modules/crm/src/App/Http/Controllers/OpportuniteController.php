@@ -228,37 +228,40 @@ class OpportuniteController extends ApiResponse
                 $opportunite = $opportunite->fresh(['lead']);
                 $sourceLead = $opportunite->lead;
 
+                // Vérifier d'abord si un tiers est déjà lié à l'opportunité ou au lead
                 $tiers = null;
-                if ($opportunite->email) {
+                if ($opportunite->tiers_id) {
+                    $tiers = Tiers::find($opportunite->tiers_id);
+                }
+                if (!$tiers && $sourceLead?->tiers_id) {
+                    $tiers = Tiers::find($sourceLead->tiers_id);
+                }
+                // Sinon, rechercher par email / téléphone / raison sociale
+                if (!$tiers && $opportunite->email) {
                     $tiers = Tiers::where('email', $opportunite->email)->first();
                 }
                 if (!$tiers && $opportunite->telephone) {
                     $tiers = Tiers::where('telephone', $opportunite->telephone)->first();
                 }
-                if (!$tiers && $opportunite->nom_opportunite) {
-                    $tiers = Tiers::where('raison_sociale', $opportunite->nom_opportunite)->first();
-                }
-                if (!$tiers && $sourceLead && $sourceLead->entreprise) {
+                if (!$tiers && $sourceLead?->entreprise) {
                     $tiers = Tiers::where('raison_sociale', $sourceLead->entreprise)->first();
                 }
 
-                $raisonSociale = $opportunite->nom_opportunite
-                    ?: ($sourceLead?->entreprise ?? $sourceLead?->nom_complet ?? 'Client ' . $opportunite->id);
+                $raisonSociale = $sourceLead?->entreprise
+                    ?? $sourceLead?->nom_complet
+                    ?? $opportunite->nom_opportunite
+                    ?? ('Client ' . $opportunite->id);
 
                 // Déterminer le type de personne (PHYSIQUE ou MORALE)
-                $typePersonne = 'MORALE'; // Par défaut
-                if ($sourceLead && $sourceLead->type === 'Particulier') {
-                    $typePersonne = 'PHYSIQUE';
-                }
+                $typePersonne = ($sourceLead && $sourceLead->type === 'Particulier') ? 'PHYSIQUE' : 'MORALE';
 
-                $telephone = $opportunite->telephone
-                    ?: ($sourceLead?->telephone ?? 'Non renseigné');
-
-                $email = $opportunite->email ?: ($sourceLead?->email ?? null);
-                $sourceId = $opportunite->source_leads_id ?: ($sourceLead?->source_leads_id ?? null);
+                $telephone = $opportunite->telephone ?: ($sourceLead?->telephone ?? 'Non renseigné');
+                $email     = $opportunite->email ?: ($sourceLead?->email ?? null);
+                $sourceId  = $opportunite->source_leads_id ?: ($sourceLead?->source_leads_id ?? null);
                 $secteurId = $opportunite->secteur_activite_id ?: ($sourceLead?->secteur_activite_id ?? null);
-                $taille = $opportunite->taille ?: ($sourceLead?->taille ?? null);
-                $notes = "Créé automatiquement depuis l'opportunité #{$opportunite->id}";
+                $taille    = $opportunite->taille ?: ($sourceLead?->taille ?? null);
+                $villeId   = $sourceLead?->ville_id ?? null;
+                $notes     = "Créé automatiquement depuis l'opportunité #{$opportunite->id}";
                 if ($sourceLead && $sourceLead->note_interne) {
                     $notes .= PHP_EOL . $sourceLead->note_interne;
                 }
@@ -279,7 +282,9 @@ class OpportuniteController extends ApiResponse
                     if (!$tiers->taille && $taille) {
                         $tiers->taille = $taille;
                     }
-                    // Mettre à jour le type (CLIENT) et type_personne
+                    if (!$tiers->ville_id && $villeId) {
+                        $tiers->ville_id = $villeId;
+                    }
                     if ($tiers->type !== 'CLIENT') {
                         $tiers->type = 'CLIENT';
                     }
@@ -292,18 +297,19 @@ class OpportuniteController extends ApiResponse
                     $tiers->save();
                 } else {
                     Tiers::create([
-                        'raison_sociale' => $raisonSociale,
-                        'type' => 'CLIENT', // Toujours CLIENT pour une opportunité gagnée
-                        'type_personne' => $typePersonne, // PHYSIQUE ou MORALE selon le lead
-                        'email' => $email,
-                        'telephone' => $telephone,
-                        'adresse' => $sourceLead?->adresse ?? 'Adresse non renseignée',
-                        'code_postal' => $sourceLead?->code_postal ?? '00000',
-                        'source_leads_id' => $sourceId,
+                        'raison_sociale'      => $raisonSociale,
+                        'type'                => 'CLIENT',
+                        'type_personne'       => $typePersonne,
+                        'email'               => $email,
+                        'telephone'           => $telephone,
+                        'adresse'             => $sourceLead?->adresse ?? 'Adresse non renseignée',
+                        'code_postal'         => $sourceLead?->code_postal ?? '00000',
+                        'ville_id'            => $villeId,
+                        'source_leads_id'     => $sourceId,
                         'secteur_activite_id' => $secteurId,
-                        'taille' => $taille,
-                        'notes' => $notes,
-                        'actif' => true,
+                        'taille'              => $taille,
+                        'notes'               => $notes,
+                        'actif'               => true,
                         'date_premier_contact' => $opportunite->date_cloture_reelle ?? now(),
                         'date_derniere_action' => now(),
                     ]);

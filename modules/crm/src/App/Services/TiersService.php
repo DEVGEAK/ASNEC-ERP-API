@@ -354,8 +354,8 @@ class TiersService implements TiersInterface
             $payload['code_postal'] = $lead->getAttribute('code_postal') ?: '00000';
         }
 
-        if (Schema::hasColumn('tiers', 'ville') && $lead->getAttribute('ville')) {
-            $payload['ville'] = $lead->getAttribute('ville');
+        if (Schema::hasColumn('tiers', 'ville_id') && $lead->ville_id) {
+            $payload['ville_id'] = $lead->ville_id;
         }
 
         if (Schema::hasColumn('tiers', 'pays') && $lead->getAttribute('pays')) {
@@ -445,6 +445,10 @@ class TiersService implements TiersInterface
 
         if (Schema::hasColumn('tiers', 'taille') && !$tiers->taille && $lead->taille) {
             $updates['taille'] = $lead->taille;
+        }
+
+        if (Schema::hasColumn('tiers', 'ville_id') && !$tiers->ville_id && $lead->ville_id) {
+            $updates['ville_id'] = $lead->ville_id;
         }
 
         if (Schema::hasColumn('tiers', 'type') && $tiers->type !== $primaryType) {

@@ -57,6 +57,14 @@ class Lead extends Model
     }
 
     /**
+     * Relation avec Ville
+     */
+    public function ville()
+    {
+        return $this->belongsTo(Ville::class, 'ville_id');
+    }
+
+    /**
      * Relation avec RaisonPerte
      */
     public function raisonPerte()

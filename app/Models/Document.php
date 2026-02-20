@@ -15,7 +15,6 @@ class Document extends Model
 
     protected $guarded = [];
 
-
     public function created_by()
     {
         return $this->belongsTo(User::class, "created_by");
@@ -24,5 +23,15 @@ class Document extends Model
     public function updated_by()
     {
         return $this->belongsTo(User::class, "updated_by");
+    }
+
+    public function opportunite()
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Opportunite::class, 'opportunite_id');
+    }
+
+    public function lead()
+    {
+        return $this->belongsTo(\Asnec\Crm\App\Models\Lead::class, 'lead_id');
     }
 }

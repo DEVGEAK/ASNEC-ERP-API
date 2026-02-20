@@ -33,6 +33,10 @@ class DevisService implements DevisInterface
         'updatedBy',
         'facture_prestations',
         'facture_prestations.prestation',
+        'facture_prestations.taxes',
+        'facture_prestations.taxes.taxe',
+        'facture_prestations.taxes.enfantsTaxes',
+        'facture_prestations.taxes.enfantsTaxes.taxe',
     ];
 
     /**

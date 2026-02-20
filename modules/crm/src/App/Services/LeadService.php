@@ -8,6 +8,7 @@ use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\LeadAgent;
 use Asnec\Crm\App\Models\HistoriqueLead;
 use Asnec\Crm\App\Models\Equipe;
+use Asnec\Crm\App\Models\Ville;
 use Asnec\Facades\ASNEC;
 use App\Models\Agent;
 use Illuminate\Support\Str;
@@ -311,7 +312,7 @@ class LeadService implements LeadInterface
         $oldValues = $lead->only([
             'nom_complet', 'entreprise', 'email', 'telephone', 'fonction',
             'etat_lead', 'interet', 'taille', 'score', 'source_leads_id',
-            'secteur_activite_id', 'note_interne', 'raison_perte_id', 'equipe_id'
+            'secteur_activite_id', 'note_interne', 'raison_perte_id', 'equipe_id', 'ville_id'
         ]);
         
         // Sauvegarder l'ancienne équipe pour l'historique
@@ -414,6 +415,7 @@ class LeadService implements LeadInterface
             'sourceLead',
             'secteurActivite',
             'equipe',
+            'ville',
             'agents',
             'leadsAgents.agent',
             'created_by',

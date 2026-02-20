@@ -75,6 +75,7 @@ class UpdateLeadRequest extends FormRequest
             'agent_ids' => 'nullable|array',
             'agent_ids.*' => 'exists:agents,id',
             'equipe_id' => 'nullable|exists:equipes,id',
+            'ville_id' => 'nullable|exists:villes,id',
         ];
     }
 

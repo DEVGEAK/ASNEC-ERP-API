@@ -17,7 +17,6 @@ use Asnec\Comptabilite\App\Http\Controllers\TypeTaxeController;
 use Asnec\Comptabilite\App\Http\Controllers\TaxeController;
 use Asnec\Comptabilite\App\Http\Controllers\AccountAccountTypeController;
 use Asnec\Comptabilite\App\Http\Controllers\PaysController;
-use Asnec\Comptabilite\App\Http\Controllers\VilleController;
 use Asnec\Comptabilite\App\Http\Controllers\CategoriePlanComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\PlanComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\PlanComptableInstanceController;
@@ -319,15 +318,6 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::delete('/{id}', [PaysController::class, 'deletePays']);
         });
 
-        // Routes pour les villes
-        Route::prefix('villes')->group(function () {
-            Route::get('/', [VilleController::class, 'getAllVilles']);
-            Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
-            Route::get('/{id}', [VilleController::class, 'getVille']);
-            Route::post('/', [VilleController::class, 'createVille']);
-            Route::put('/{id}', [VilleController::class, 'updateVille']);
-            Route::delete('/{id}', [VilleController::class, 'deleteVille']);
-        });
 
         // Routes pour les catégories plan comptable
         Route::prefix('categorie-plan-comptable')->group(function () {

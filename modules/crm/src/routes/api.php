@@ -28,6 +28,8 @@ use Asnec\Crm\App\Http\Controllers\EquipeController;
 use Asnec\Crm\App\Http\Controllers\CategorieOpportuniteController;
 use Asnec\Crm\App\Http\Controllers\CrmParametreController;
 use Asnec\Crm\App\Http\Controllers\ModeleFactureController;
+use Asnec\Crm\App\Http\Controllers\DocumentCrmController;
+use Asnec\Crm\App\Http\Controllers\VilleController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -388,6 +390,24 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
         // Cette route redirige vers le même contrôleur que modele-factures/active
         Route::prefix('facture/configuration')->group(function () {
             Route::get('/active', [ModeleFactureController::class, 'getActive']);
+        });
+
+        // Routes pour les documents CRM (leads & opportunités)
+        Route::prefix('documents')->group(function () {
+            Route::post('/upload', [DocumentCrmController::class, 'upload']);
+            Route::get('/lead/{leadId}', [DocumentCrmController::class, 'getByLead']);
+            Route::get('/opportunite/{opportuniteId}', [DocumentCrmController::class, 'getByOpportunite']);
+            Route::delete('/{id}', [DocumentCrmController::class, 'destroy']);
+        });
+
+        // Routes pour les villes
+        Route::prefix('villes')->group(function () {
+            Route::get('/', [VilleController::class, 'getAllVilles']);
+            Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
+            Route::get('/{id}', [VilleController::class, 'getVille']);
+            Route::post('/', [VilleController::class, 'createVille']);
+            Route::put('/{id}', [VilleController::class, 'updateVille']);
+            Route::delete('/{id}', [VilleController::class, 'deleteVille']);
         });
 
     });

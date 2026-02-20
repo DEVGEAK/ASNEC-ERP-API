@@ -3,10 +3,14 @@
 namespace Asnec\Ventes\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
+use Asnec\Communication\App\Jobs\SendEmailJob;
+use Asnec\Communication\App\Models\CommunicationLog;
 use Asnec\Ventes\App\Services\DevisService;
 use Asnec\Raa\App\Models\Facture;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class DevisController extends ApiResponse
 {
@@ -201,6 +205,113 @@ class DevisController extends ApiResponse
             $devis = $this->devisService->getDevisByStatus($status);
             return $this->sendSuccessResponse("Liste des devis avec le statut: {$status}", $devis);
         } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Envoyer un devis par email (via job en arrière-plan) avec PDF en pièce jointe
+     */
+    public function envoyer(Request $request, $id): \Illuminate\Http\JsonResponse
+    {
+        $pdfPath = null;
+
+        try {
+            $validated = $request->validate([
+                'to'      => 'required|email',
+                'subject' => 'required|string|max:255',
+                'body'    => 'required|string',
+                'cc'      => 'nullable|array',
+                'cc.*'    => 'email',
+                'bcc'     => 'nullable|array',
+                'bcc.*'   => 'email',
+            ]);
+
+            // Charger le devis avec toutes ses relations pour le PDF
+            $devis = Facture::where('type', 'proforma')
+                ->with([
+                    'tiers',
+                    'lead',
+                    'modeReglement',
+                    'facture_prestations',
+                    'facture_prestations.prestation',
+                    'facture_prestations.taxes',
+                    'facture_prestations.taxes.taxe',
+                    'facture_prestations.taxes.enfantsTaxes',
+                    'facture_prestations.taxes.enfantsTaxes.taxe',
+                ])
+                ->findOrFail($id);
+
+            // Générer le PDF
+            $pdf = Pdf::loadView('documents.devis', ['devis' => $devis])
+                ->setPaper('a4', 'portrait');
+
+            // Sauvegarder dans un fichier temporaire
+            $fileName = 'Devis_' . ($devis->code ?? $devis->id) . '_' . now()->format('Ymd_His') . '.pdf';
+            $relativePath = 'temp/devis/' . $fileName;
+            Storage::put($relativePath, $pdf->output());
+            $pdfPath = Storage::path($relativePath);
+
+            // Créer le log de communication en attente
+            $log = CommunicationLog::create([
+                'channel'    => 'email',
+                'type'       => 'email',
+                'provider'   => 'smtp',
+                'recipient'  => $validated['to'],
+                'subject'    => $validated['subject'],
+                'message'    => $validated['body'],
+                'status'     => 'pending',
+                'user_id'    => auth()->id(),
+                'created_by' => auth()->id(),
+            ]);
+
+            // Préparer les options (cc/bcc + pièce jointe PDF)
+            $options = [
+                'attachments' => [
+                    [
+                        'path' => $pdfPath,
+                        'name' => $fileName,
+                        'mime' => 'application/pdf',
+                    ],
+                ],
+                'temp_files' => [$pdfPath],
+            ];
+            if (!empty($validated['cc'])) {
+                $options['cc'] = $validated['cc'];
+            }
+            if (!empty($validated['bcc'])) {
+                $options['bcc'] = $validated['bcc'];
+            }
+
+            // Dispatcher le job en arrière-plan
+            SendEmailJob::dispatch([
+                'email'   => $validated['to'],
+                'subject' => $validated['subject'],
+                'message' => $validated['body'],
+                'options' => $options,
+                'log_id'  => $log->id,
+                'user_id' => auth()->id(),
+            ]);
+
+            // Mettre à jour le statut d'envoi du devis immédiatement
+            $devis->statut_envoie_devis = 'envoye';
+            $devis->date_envoi_devis    = now();
+            $devis->envoye_devis_par    = auth()->id();
+            $devis->save();
+
+            return $this->sendSuccessResponse(
+                'Email mis en file d\'attente avec succès',
+                [
+                    'statut_envoie_devis' => 'envoye',
+                    'date_envoi_devis'    => $devis->date_envoi_devis,
+                ],
+                202
+            );
+        } catch (Exception $e) {
+            // Nettoyer le fichier temporaire en cas d'erreur
+            if ($pdfPath && file_exists($pdfPath)) {
+                @unlink($pdfPath);
+            }
             return $this->sendExceptionResponse($e);
         }
     }
