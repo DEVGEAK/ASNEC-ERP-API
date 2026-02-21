@@ -3,10 +3,7 @@
 namespace Asnec\Crm\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
-use App\Services\MistralAIService;
 use App\Traits\AuthUserTrait;
-use Asnec\Crm\App\Http\DTOs\LeadChatResponseDTO;
-use Asnec\Crm\App\Http\Request\ChatLeadRequest;
 use Asnec\Crm\App\Http\Request\StoreLeadRequest;
 use Asnec\Crm\App\Http\Request\UpdateLeadRequest;
 use Asnec\Crm\App\Services\LeadService;
@@ -24,9 +21,11 @@ class LeadController extends ApiResponse
     protected $leadService;
     protected $historiqueService;
 
-    public function __construct(LeadService $leadService, HistoriqueLeadService $historiqueService)
-    {
-        $this->leadService = $leadService;
+    public function __construct(
+        LeadService $leadService,
+        HistoriqueLeadService $historiqueService
+    ) {
+        $this->leadService       = $leadService;
         $this->historiqueService = $historiqueService;
     }
 
@@ -327,9 +326,8 @@ class LeadController extends ApiResponse
                 }
 
                 $raisonSociale = $lead->entreprise ?: $lead->nom_complet ?: ('Client ' . $lead->id);
-                // Mapper le type du lead vers type_personne du tiers
-                // 'Particulier' -> 'PHYSIQUE', 'Entreprise' ou 'Organisation' -> 'MORALE'
-                $typePersonne = ($lead->type === 'Particulier') ? 'PHYSIQUE' : 'MORALE';
+                // Le type du lead correspond directement au type_personne du tiers
+                $typePersonne = $lead->type;
                 $telephone = $lead->telephone ?: 'Non renseigné';
                 $adresse = $lead->adresse ?? 'Adresse non renseignée';
                 $codePostal = $lead->code_postal ?? '00000';
@@ -383,7 +381,7 @@ class LeadController extends ApiResponse
                         'raison_sociale' => $raisonSociale,
                         'type' => 'CLIENT', // Toujours CLIENT pour un lead gagné
                         'type_tiers' => 'CLIENT',
-                        'type_personne' => $typePersonne, // PHYSIQUE ou MORALE selon le type du lead
+                        'type_personne' => $typePersonne, // Entreprise, Organisation ou Particulier
                         'email' => $lead->email,
                         'telephone' => $telephone,
                         'adresse' => $adresse,
@@ -431,116 +429,6 @@ class LeadController extends ApiResponse
         }
     }
 
-    /**
-     * Chat avec l'IA sur l'analyse des leads CRM
-     *
-     * @param ChatLeadRequest $request
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function chat(ChatLeadRequest $request)
-    {
-        try {
-            $data = $request->validated();
-
-            // Récupérer tous les leads avec toutes les relations
-            $leads = Lead::with([
-                'sourceLead',
-                'secteurActivite',
-                'agents.personne',
-                'contacts',
-                'historiques' => function($query) {
-                    $query->orderBy('created_at', 'desc')->limit(10);
-                },
-                'relances' => function($query) {
-                    $query->orderBy('date_prevue', 'desc')->limit(10);
-                },
-                'relances.objetRelance'
-            ])
-            ->get()
-            ->toArray();
-
-            if (empty($leads)) {
-                return $this->sendErrorResponse(
-                    new Exception("Aucun lead trouvé dans le système")
-                );
-            }
-
-            // Initialiser le service Mistral AI
-            $mistralService = new MistralAIService();
-
-            // Formater le contexte des leads
-            $context = $mistralService->formatLeadsContext($leads);
-
-            // Obtenir l'historique de conversation si présent
-            $conversationHistory = $data['conversation_history'] ?? [];
-
-            // Construire les messages pour Mistral avec le prompt spécifique aux leads
-            $messages = [
-                [
-                    'role' => 'system',
-                    'content' => $mistralService->getLeadsSystemPrompt()
-                ]
-            ];
-
-            // Ajouter l'historique de conversation si présent
-            foreach ($conversationHistory as $historyItem) {
-                $messages[] = [
-                    'role' => $historyItem['role'] ?? 'user',
-                    'content' => $historyItem['content'] ?? ''
-                ];
-            }
-
-            // Ajouter le contexte des leads et la question actuelle
-            $messages[] = [
-                'role' => 'user',
-                'content' => $context . "\n\n=== QUESTION ===\n" . $data['message']
-            ];
-
-            // Appeler l'API Mistral directement (sans passer par la méthode chat)
-            $response = \Illuminate\Support\Facades\Http::withHeaders([
-                'Authorization' => 'Bearer WVZSZOa3hZrjtSzGtTK8G47F7oSr6bcD',
-                'Content-Type' => 'application/json',
-            ])->timeout(30)->post('https://api.mistral.ai/v1/chat/completions', [
-                'model' => 'mistral-large-latest',
-                'messages' => $messages,
-                'temperature' => 0.3,
-                'max_tokens' => 1000,
-            ]);
-
-            if ($response->failed()) {
-                Log::error('Mistral API Error for Leads', [
-                    'status' => $response->status(),
-                    'body' => $response->body()
-                ]);
-                throw new \Exception('Erreur lors de la communication avec Mistral AI: ' . $response->body());
-            }
-
-            $responseData = $response->json();
-
-            if (!isset($responseData['choices'][0]['message']['content'])) {
-                throw new \Exception('Réponse invalide de Mistral AI');
-            }
-
-            $aiResponse = trim($responseData['choices'][0]['message']['content']);
-
-            // Créer le DTO de réponse
-            $responseDTO = LeadChatResponseDTO::fromData(
-                $aiResponse,
-                $leads
-            );
-
-            return $this->sendSuccessResponse(
-                "Réponse de l'assistant IA CRM",
-                $responseDTO->toArray()
-            );
-
-        } catch (Exception $e) {
-            Log::error('LeadController::chat - Erreur', [
-                'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-            return $this->sendErrorResponse($e);
-        }
-    }
 }
+
 

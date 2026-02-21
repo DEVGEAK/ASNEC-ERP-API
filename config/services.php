@@ -35,4 +35,21 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | OpenAI
+    |--------------------------------------------------------------------------
+    |
+    | Deux clés distinctes selon l'environnement :
+    |   OPENAI_API_KEY=sk-prod-...     → utilisée en production (APP_ENV=production)
+    |   OPENAI_API_KEY_DEV=sk-dev-...  → utilisée partout ailleurs (local, staging…)
+    |
+    | L'OpenAIService sélectionne automatiquement la bonne clé via app()->environment().
+    |
+    */
+    'openai' => [
+        'api_key'     => env('OPENAI_API_KEY'),
+        'api_key_dev' => env('OPENAI_API_KEY_DEV'),
+    ],
+
 ];

@@ -4,15 +4,31 @@ namespace Asnec\Comptabilite\App\Http\Controllers\Facture;
 
 use App\Http\Controllers\ApiResponse;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Illuminate\Http\Request;
 
 class FactureController extends ApiResponse
 {
     protected IFactureService $factureService;
+    protected IFactureHistoriqueService $historiqueService;
 
-    public function __construct(IFactureService $factureService)
+    public function __construct(IFactureService $factureService, IFactureHistoriqueService $historiqueService)
     {
         $this->factureService = $factureService;
+        $this->historiqueService = $historiqueService;
+    }
+
+    /**
+     * Récupérer l'historique d'un document
+     */
+    public function getHistorique(int $id): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $historique = $this->historiqueService->getHistorique($id);
+            return $this->sendSuccessResponse("Historique du document", $historique);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
     }
 
     public function getAllFactures(): \Illuminate\Http\JsonResponse

@@ -131,7 +131,7 @@ class DevisController extends ApiResponse
                 'opportunite_id' => 'nullable|exists:opportunites,id',
                 'date_proposition' => 'nullable|date',
                 'duree_validite' => 'nullable|integer',
-                'mode_reglement_id' => 'nullable|exists:modes_reglement,id',
+                'mode_reglement_id' => 'nullable|integer',
                 'date_expedition' => 'nullable|date',
                 'date_livraison' => 'nullable|date',
                 'note_public' => 'nullable|string',
@@ -143,6 +143,11 @@ class DevisController extends ApiResponse
                 'montant_reduction' => 'nullable|numeric',
                 'status' => 'nullable|in:en attente,commandee,validee,payée,partielle,a rembourse',
                 'taux_applicable' => 'nullable|in:taux global,taux partiel,standard',
+                'prestations' => 'nullable|array',
+                'prestations.*.prestation_id' => 'required_with:prestations|integer|exists:prestations,id',
+                'prestations.*.quantity' => 'nullable|integer|min:1',
+                'prestations.*.montant_prestation' => 'nullable|numeric|min:0',
+                'prestations.*.contenu' => 'nullable|string',
             ]);
 
             $devis = $this->devisService->updateDevis($validated, $id);

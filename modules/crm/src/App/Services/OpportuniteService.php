@@ -110,22 +110,22 @@ class OpportuniteService implements IOpportuniteService
         ]);
 
         // Recherche globale
+        // JOIN au lieu de orWhereHas pour éviter les sous-requêtes corrélées (catastrophiques à grande échelle)
         if (!empty($filters['search'])) {
             $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('nom_opportunite', 'LIKE', "%{$search}%")
-                  ->orWhere('code_opportunite', 'LIKE', "%{$search}%")
-                  ->orWhereHas('tiers', function ($q) use ($search) {
-                      $q->where('raison_sociale', 'LIKE', "%{$search}%")
-                        ->orWhere('nom', 'LIKE', "%{$search}%")
-                        ->orWhere('prenom', 'LIKE', "%{$search}%")
-                        ->orWhere('code_tiers', 'LIKE', "%{$search}%");
+            $query->leftJoin('tiers AS search_tiers', 'opportunites.tiers_id', '=', 'search_tiers.id')
+                  ->leftJoin('leads AS search_leads', 'opportunites.lead_id', '=', 'search_leads.id')
+                  ->where(function ($q) use ($search) {
+                      $q->where('opportunites.nom_opportunite', 'LIKE', "%{$search}%")
+                        ->orWhere('opportunites.code_opportunite', 'LIKE', "%{$search}%")
+                        ->orWhere('search_tiers.raison_sociale', 'LIKE', "%{$search}%")
+                        ->orWhere('search_tiers.nom', 'LIKE', "%{$search}%")
+                        ->orWhere('search_tiers.prenom', 'LIKE', "%{$search}%")
+                        ->orWhere('search_tiers.code_tiers', 'LIKE', "%{$search}%")
+                        ->orWhere('search_leads.nom_complet', 'LIKE', "%{$search}%")
+                        ->orWhere('search_leads.entreprise', 'LIKE', "%{$search}%");
                   })
-                  ->orWhereHas('lead', function ($q) use ($search) {
-                      $q->where('nom_complet', 'LIKE', "%{$search}%")
-                        ->orWhere('entreprise', 'LIKE', "%{$search}%");
-                  });
-            });
+                  ->select('opportunites.*'); // éviter les colonnes ambiguës via le JOIN
         }
 
         // Filtre par catégorie d'opportunité (permet plusieurs catégories)
@@ -777,6 +777,9 @@ class OpportuniteService implements IOpportuniteService
 
     /**
      * Obtenir les statistiques
+     *
+     * Optimisé : ~40 requêtes séparées → 9 requêtes SQL agrégées.
+     * Aucun ->get() chargant tous les enregistrements en mémoire PHP.
      */
     public function getStatistiques(array $filters = []): array
     {
@@ -813,7 +816,6 @@ class OpportuniteService implements IOpportuniteService
                     break;
             }
         } elseif (isset($filters['date_debut']) || isset($filters['date_fin'])) {
-            // Fallback si seulement les dates sont fournies
             if (isset($filters['date_debut'])) {
                 $query->where('created_at', '>=', $filters['date_debut']);
             }
@@ -822,141 +824,232 @@ class OpportuniteService implements IOpportuniteService
             }
         }
 
-        // Statistiques de base
-        $total = (clone $query)->count();
-        $gagnees = (clone $query)->where('etape_pipeline', 'GAGNE')->count();
-        $perdues = (clone $query)->where('etape_pipeline', 'PERDU')->count();
-        $actives = (clone $query)->actives()->count();
+        $today   = Carbon::today()->toDateString();
+        $in7Days = Carbon::today()->addDays(7)->toDateString();
 
-        $caTotal = (clone $query)->sum('budget_estimatif');
-        $caPondere = (clone $query)->actives()->get()->sum('budget_pondere');
-        $caGagne = (clone $query)->gagnees()->sum('budget_valide');
-        $caPerdu = (clone $query)->perdues()->sum('budget_estimatif');
-        $enCours = $total - $gagnees - $perdues;
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 1 – Tous les agrégats scalaires en une seule passe SQL
+        // ═══════════════════════════════════════════════════════════════
+        $agg = (clone $query)->selectRaw("
+            COUNT(*) AS total,
+            SUM(CASE WHEN etape_pipeline = 'GAGNE' THEN 1 ELSE 0 END) AS gagnees,
+            SUM(CASE WHEN etape_pipeline = 'PERDU' THEN 1 ELSE 0 END) AS perdues,
+            SUM(CASE WHEN etape_pipeline NOT IN ('GAGNE','PERDU') THEN 1 ELSE 0 END) AS actives,
+            SUM(CASE WHEN etape_pipeline = 'STANDBY' THEN 1 ELSE 0 END) AS nb_standby,
 
-        $tauxConversion = $total > 0 ? ($gagnees / $total) * 100 : 0;
-        $tauxPerte = $total > 0 ? ($perdues / $total) * 100 : 0;
-        $tauxAttrition = $tauxPerte; // Alias professionnel
-        $tauxEnCours = $total > 0 ? ($enCours / $total) * 100 : 0;
+            COALESCE(SUM(budget_estimatif), 0) AS ca_total,
+            COALESCE(SUM(CASE WHEN etape_pipeline NOT IN ('GAGNE','PERDU')
+                              THEN budget_estimatif * probabilite / 100 ELSE 0 END), 0) AS ca_pondere,
+            COALESCE(SUM(CASE WHEN etape_pipeline = 'GAGNE' THEN budget_valide ELSE 0 END), 0) AS ca_gagne,
+            COALESCE(SUM(CASE WHEN etape_pipeline = 'PERDU' THEN budget_estimatif ELSE 0 END), 0) AS ca_perdu,
+            COALESCE(SUM(CASE WHEN etape_pipeline = 'STANDBY' THEN budget_estimatif ELSE 0 END), 0) AS ca_standby,
 
-        // 10. Répartition par étape
-        $parEtape = [
-            'QUALIFIE' => (clone $query)->where('etape_pipeline', 'QUALIFIE')->count(),
-            'PROPOSITION' => (clone $query)->where('etape_pipeline', 'PROPOSITION')->count(),
-            'NEGOCIATION' => (clone $query)->where('etape_pipeline', 'NEGOCIATION')->count(),
-            'GAGNE' => $gagnees,
-            'PERDU' => $perdues,
-            'STANDBY' => (clone $query)->where('etape_pipeline', 'STANDBY')->count(),
-        ];
+            COALESCE(AVG(probabilite), 0) AS probabilite_moyenne,
+            COALESCE(AVG(budget_estimatif), 0) AS budget_moyen,
+            COALESCE(AVG(CASE WHEN etape_pipeline = 'GAGNE' THEN budget_valide END), 0) AS ticket_moyen_gagne,
+            COALESCE(AVG(CASE WHEN etape_pipeline = 'PERDU' THEN budget_estimatif END), 0) AS ticket_moyen_perdu,
+            COALESCE(AVG(CASE WHEN etape_pipeline = 'GAGNE' THEN budget_valide - budget_estimatif END), 0) AS ecart_budget_moyen,
 
-        // Budget par étape
-        $budgetParEtape = [
-            'QUALIFIE' => (clone $query)->where('etape_pipeline', 'QUALIFIE')->sum('budget_estimatif'),
-            'PROPOSITION' => (clone $query)->where('etape_pipeline', 'PROPOSITION')->sum('budget_estimatif'),
-            'NEGOCIATION' => (clone $query)->where('etape_pipeline', 'NEGOCIATION')->sum('budget_estimatif'),
-            'GAGNE' => $caGagne,
-            'PERDU' => $caPerdu,
-            'STANDBY' => (clone $query)->where('etape_pipeline', 'STANDBY')->sum('budget_estimatif'),
-        ];
+            COALESCE(SUM(CASE WHEN probabilite > 75 THEN budget_estimatif ELSE 0 END), 0) AS ca_haute_probabilite,
+            COALESCE(SUM(CASE WHEN probabilite BETWEEN 50 AND 75 THEN budget_estimatif ELSE 0 END), 0) AS ca_moyenne_probabilite,
+            COALESCE(SUM(CASE WHEN probabilite < 50 THEN budget_estimatif ELSE 0 END), 0) AS ca_faible_probabilite,
 
-        // 11. Vélocité du pipeline
-        $opportunitesCloses = (clone $query)->whereIn('etape_pipeline', ['GAGNE', 'PERDU'])
-            ->whereNotNull('date_cloture_reelle')->get();
+            COALESCE(SUM(nombre_activite_planifie), 0) AS activites_planifiees,
+            COALESCE(SUM(nombre_activite_realise), 0) AS activites_realisees,
+            COALESCE(SUM(nombre_relance_planifie), 0) AS relances_planifiees,
+            COALESCE(SUM(nombre_relance_realise), 0) AS relances_realisees,
+            COALESCE(SUM(nombre_proposition_effectuee), 0) AS propositions_effectuees,
 
-        $dureeMoyenneCycle = 0;
-        if ($opportunitesCloses->count() > 0) {
-            $totalJours = $opportunitesCloses->sum(function($opp) {
-                return Carbon::parse($opp->date_cloture_reelle)->diffInDays($opp->created_at);
-            });
-            $dureeMoyenneCycle = round($totalJours / $opportunitesCloses->count(), 1);
-        }
+            SUM(CASE WHEN etape_pipeline NOT IN ('GAGNE','PERDU') AND date_cloture_prevue < ? THEN 1 ELSE 0 END) AS opportunites_risque,
+            SUM(CASE WHEN etape_pipeline NOT IN ('GAGNE','PERDU') AND date_cloture_prevue BETWEEN ? AND ? THEN 1 ELSE 0 END) AS opportunites_urgentes,
 
-        // 13. Valeur moyenne
-        $budgetMoyen = $total > 0 ? round($caTotal / $total, 2) : 0;
-        $budgetFinalMoyen = $gagnees > 0 ? round($caGagne / $gagnees, 2) : 0;
+            SUM(CASE WHEN lead_id IS NOT NULL THEN 1 ELSE 0 END) AS total_lead,
+            SUM(CASE WHEN lead_id IS NULL AND tiers_id IS NOT NULL THEN 1 ELSE 0 END) AS total_tiers,
+            SUM(CASE WHEN lead_id IS NOT NULL AND etape_pipeline = 'GAGNE' THEN 1 ELSE 0 END) AS gagnees_lead,
+            SUM(CASE WHEN lead_id IS NULL AND tiers_id IS NOT NULL AND etape_pipeline = 'GAGNE' THEN 1 ELSE 0 END) AS gagnees_tiers,
+            COALESCE(AVG(CASE WHEN lead_id IS NOT NULL THEN budget_estimatif END), 0) AS budget_moyen_lead,
+            COALESCE(AVG(CASE WHEN lead_id IS NULL AND tiers_id IS NOT NULL THEN budget_estimatif END), 0) AS budget_moyen_tiers,
+            COALESCE(AVG(CASE WHEN lead_id IS NOT NULL AND etape_pipeline = 'GAGNE' THEN budget_valide END), 0) AS budget_valide_moyen_lead,
+            COALESCE(AVG(CASE WHEN lead_id IS NULL AND tiers_id IS NOT NULL AND etape_pipeline = 'GAGNE' THEN budget_valide END), 0) AS budget_valide_moyen_tiers,
 
-        // 14. Ticket moyen gagné vs perdu
-        $ticketMoyenGagne = $gagnees > 0 ? round($caGagne / $gagnees, 2) : 0;
-        $ticketMoyenPerdu = $perdues > 0 ? round($caPerdu / $perdues, 2) : 0;
+            COALESCE(AVG(CASE WHEN etape_pipeline IN ('GAGNE','PERDU') AND date_cloture_reelle IS NOT NULL
+                              THEN DATEDIFF(date_cloture_reelle, created_at) END), 0) AS duree_moyenne_cycle
+        ", [$today, $today, $in7Days])->first();
 
-        // 15. Écart budget
-        $opportunitesGagnees = (clone $query)->gagnees()->get();
-        $ecartBudgetMoyen = 0;
-        if ($opportunitesGagnees->count() > 0) {
-            $totalEcart = $opportunitesGagnees->sum(function($opp) {
-                return ($opp->budget_valide - $opp->budget_estimatif);
-            });
-            $ecartBudgetMoyen = round($totalEcart / $opportunitesGagnees->count(), 2);
-        }
+        // Extraire les scalaires
+        $total    = (int)   ($agg->total ?? 0);
+        $gagnees  = (int)   ($agg->gagnees ?? 0);
+        $perdues  = (int)   ($agg->perdues ?? 0);
+        $actives  = (int)   ($agg->actives ?? 0);
+        $nbStandby = (int)  ($agg->nb_standby ?? 0);
+        $enCours  = $total - $gagnees - $perdues;
 
-        // 16. Répartition par priorité
-        $parPriorite = [
-            'HAUTE' => (clone $query)->where('priorite', 'HAUTE')->count(),
-            'MOYENNE' => (clone $query)->where('priorite', 'MOYENNE')->count(),
-            'FAIBLE' => (clone $query)->where('priorite', 'FAIBLE')->count(),
-        ];
+        $caTotal    = round((float) ($agg->ca_total ?? 0), 2);
+        $caPondere  = round((float) ($agg->ca_pondere ?? 0), 2);
+        $caGagne    = round((float) ($agg->ca_gagne ?? 0), 2);
+        $caPerdu    = round((float) ($agg->ca_perdu ?? 0), 2);
+        $caStandby  = round((float) ($agg->ca_standby ?? 0), 2);
 
-        $budgetParPriorite = [
-            'HAUTE' => (clone $query)->where('priorite', 'HAUTE')->sum('budget_estimatif'),
-            'MOYENNE' => (clone $query)->where('priorite', 'MOYENNE')->sum('budget_estimatif'),
-            'FAIBLE' => (clone $query)->where('priorite', 'FAIBLE')->sum('budget_estimatif'),
-        ];
+        $probabiliteMoyenne   = round((float) ($agg->probabilite_moyenne ?? 0), 2);
+        $budgetMoyen          = round((float) ($agg->budget_moyen ?? 0), 2);
+        $ticketMoyenGagne     = round((float) ($agg->ticket_moyen_gagne ?? 0), 2);
+        $ticketMoyenPerdu     = round((float) ($agg->ticket_moyen_perdu ?? 0), 2);
+        $budgetFinalMoyen     = $ticketMoyenGagne;
+        $ecartBudgetMoyen     = round((float) ($agg->ecart_budget_moyen ?? 0), 2);
+        $dureeMoyenneCycle    = round((float) ($agg->duree_moyenne_cycle ?? 0), 1);
 
-        // 18. Opportunités à risque
-        $aujourdhui = Carbon::today();
-        $opportunitesRisque = (clone $query)->actives()
-            ->where('date_cloture_prevue', '<', $aujourdhui)
-            ->count();
+        $caHauteProbabilite   = round((float) ($agg->ca_haute_probabilite ?? 0), 2);
+        $caMoyenneProbabilite = round((float) ($agg->ca_moyenne_probabilite ?? 0), 2);
+        $caFaibleProbabilite  = round((float) ($agg->ca_faible_probabilite ?? 0), 2);
 
-        $opportunitesUrgentes = (clone $query)->actives()
-            ->whereBetween('date_cloture_prevue', [$aujourdhui, $aujourdhui->copy()->addDays(7)])
-            ->count();
+        $activitesPlanifiees    = (int) ($agg->activites_planifiees ?? 0);
+        $activitesRealisees     = (int) ($agg->activites_realisees ?? 0);
+        $relancesPlanifiees     = (int) ($agg->relances_planifiees ?? 0);
+        $relancesRealisees      = (int) ($agg->relances_realisees ?? 0);
+        $propositionsEffectuees = (int) ($agg->propositions_effectuees ?? 0);
 
-        // 21. Répartition par type
-        $parType = [
-            // Statistiques par catégorie d'opportunité (via relation)
-            'par_categorie' => (clone $query)->with('categorieOpportunite:id,name')
-                ->get()
-                ->groupBy('categorie_opportunite_id')
-                ->map(function ($group) {
-                    return $group->count();
-                }),
-        ];
+        $opportunitesRisque   = (int) ($agg->opportunites_risque ?? 0);
+        $opportunitesUrgentes = (int) ($agg->opportunites_urgentes ?? 0);
 
-        $budgetParType = [
-            // Budget par catégorie d'opportunité (via relation)
-            'budget_par_categorie' => (clone $query)->with('categorieOpportunite:id,name')
-                ->get()
-                ->groupBy('categorie_opportunite_id')
-                ->map(function ($group) {
-                    return $group->sum('budget_estimatif');
-                }),
-        ];
+        $totalLead    = (int) ($agg->total_lead ?? 0);
+        $totalTiers   = (int) ($agg->total_tiers ?? 0);
+        $gagneesLead  = (int) ($agg->gagnees_lead ?? 0);
+        $gagneesTiers = (int) ($agg->gagnees_tiers ?? 0);
 
-        // 24. Probabilité moyenne
-        $probabiliteMoyenne = (clone $query)->avg('probabilite') ?? 0;
+        $budgetMoyenLead       = round((float) ($agg->budget_moyen_lead ?? 0), 2);
+        $budgetMoyenTiers      = round((float) ($agg->budget_moyen_tiers ?? 0), 2);
+        $budgetFinalMoyenLead  = round((float) ($agg->budget_valide_moyen_lead ?? 0), 2);
+        $budgetFinalMoyenTiers = round((float) ($agg->budget_valide_moyen_tiers ?? 0), 2);
 
-        // 25. CA attendu par probabilité
-        $caHauteProbabilite = (clone $query)->where('probabilite', '>', 75)->sum('budget_estimatif');
-        $caMoyenneProbabilite = (clone $query)->whereBetween('probabilite', [50, 75])->sum('budget_estimatif');
-        $caFaibleProbabilite = (clone $query)->where('probabilite', '<', 50)->sum('budget_estimatif');
+        $tauxConversion = $total > 0 ? round($gagnees / $total * 100, 2) : 0;
+        $tauxPerte      = $total > 0 ? round($perdues / $total * 100, 2) : 0;
+        $tauxAttrition  = $tauxPerte;
+        $tauxEnCours    = $total > 0 ? round($enCours / $total * 100, 2) : 0;
 
-        // 28-30. Indicateurs d'activité
-        $activitesPlanifiees = (clone $query)->sum('nombre_activite_planifie');
-        $activitesRealisees = (clone $query)->sum('nombre_activite_realise');
         $tauxRealisationActivites = $activitesPlanifiees > 0
-            ? round(($activitesRealisees / $activitesPlanifiees) * 100, 2)
-            : 0;
-
-        $relancesPlanifiees = (clone $query)->sum('nombre_relance_planifie');
-        $relancesRealisees = (clone $query)->sum('nombre_relance_realise');
+            ? round($activitesRealisees / $activitesPlanifiees * 100, 2) : 0;
         $tauxRealisationRelances = $relancesPlanifiees > 0
-            ? round(($relancesRealisees / $relancesPlanifiees) * 100, 2)
-            : 0;
+            ? round($relancesRealisees / $relancesPlanifiees * 100, 2) : 0;
 
-        $propositionsEffectuees = (clone $query)->sum('nombre_proposition_effectuee');
+        $tauxConversionLead  = $totalLead  > 0 ? round($gagneesLead  / $totalLead  * 100, 2) : 0;
+        $tauxConversionTiers = $totalTiers > 0 ? round($gagneesTiers / $totalTiers * 100, 2) : 0;
 
-        // 32. Raisons de perte (top 5)
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 2 – Répartition par étape (count + budget)
+        // ═══════════════════════════════════════════════════════════════
+        $etapeRows = (clone $query)
+            ->selectRaw("etape_pipeline,
+                         COUNT(*) AS nb,
+                         COALESCE(SUM(budget_estimatif), 0) AS budget")
+            ->groupBy('etape_pipeline')
+            ->get()
+            ->keyBy('etape_pipeline');
+
+        $parEtape = [];
+        $budgetParEtape = [];
+        foreach (['QUALIFIE', 'PROPOSITION', 'NEGOCIATION', 'GAGNE', 'PERDU', 'STANDBY'] as $etape) {
+            $row = $etapeRows[$etape] ?? null;
+            $parEtape[$etape]       = $row ? (int) $row->nb : 0;
+            $budgetParEtape[$etape] = $row ? round((float) $row->budget, 2) : 0;
+        }
+        // Cohérence avec les agrégats déjà calculés
+        $budgetParEtape['GAGNE'] = $caGagne;
+        $budgetParEtape['PERDU'] = $caPerdu;
+
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 3 – Répartition par priorité (count + budget)
+        // ═══════════════════════════════════════════════════════════════
+        $prioriteRows = (clone $query)
+            ->selectRaw("priorite, COUNT(*) AS nb, COALESCE(SUM(budget_estimatif), 0) AS budget")
+            ->groupBy('priorite')
+            ->get()
+            ->keyBy('priorite');
+
+        $parPriorite = [];
+        $budgetParPriorite = [];
+        foreach (['HAUTE', 'MOYENNE', 'FAIBLE'] as $priorite) {
+            $row = $prioriteRows[$priorite] ?? null;
+            $parPriorite[$priorite]       = $row ? (int) $row->nb : 0;
+            $budgetParPriorite[$priorite] = $row ? round((float) $row->budget, 2) : 0;
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 4 – Répartition par catégorie d'opportunité
+        // ═══════════════════════════════════════════════════════════════
+        $categorieRows = (clone $query)
+            ->selectRaw("categorie_opportunite_id,
+                         COUNT(*) AS nb,
+                         COALESCE(SUM(budget_estimatif), 0) AS budget")
+            ->groupBy('categorie_opportunite_id')
+            ->get();
+
+        $categorieIds = $categorieRows->pluck('categorie_opportunite_id')->filter()->values()->toArray();
+        $categorieNames = \Asnec\Crm\App\Models\CategorieOpportunite::whereIn('id', $categorieIds)
+            ->select('id', 'name')
+            ->get()
+            ->keyBy('id');
+
+        $parCategorie      = $categorieRows->mapWithKeys(fn($r) => [(string)($r->categorie_opportunite_id ?? 'null') => (int) $r->nb]);
+        $budgetParCategorie = $categorieRows->mapWithKeys(fn($r) => [(string)($r->categorie_opportunite_id ?? 'null') => round((float) $r->budget, 2)]);
+
+        $parType      = ['par_categorie'      => $parCategorie];
+        $budgetParType = ['budget_par_categorie' => $budgetParCategorie];
+
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 5 – CA par type d'opportunité
+        // ═══════════════════════════════════════════════════════════════
+        $typeOppRows = (clone $query)
+            ->selectRaw("type_opportunite,
+                         COUNT(*) AS total,
+                         COALESCE(SUM(budget_estimatif), 0) AS ca_estime,
+                         COALESCE(SUM(CASE WHEN etape_pipeline = 'GAGNE' THEN budget_valide ELSE 0 END), 0) AS ca_gagne")
+            ->groupBy('type_opportunite')
+            ->get()
+            ->keyBy('type_opportunite');
+
+        $typesOpp = ['Nouveau client', 'Upsell', 'Cross-sell', 'Renouvellement'];
+        $caParTypeOpp = [];
+        foreach ($typesOpp as $type) {
+            $row = $typeOppRows[$type] ?? null;
+            $caParTypeOpp[] = [
+                'type'      => $type,
+                'total'     => $row ? (int)   $row->total    : 0,
+                'ca_estime' => $row ? round((float) $row->ca_estime, 2) : 0,
+                'ca_gagne'  => $row ? round((float) $row->ca_gagne,  2) : 0,
+            ];
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 6 – Tranches de montant (budget_estimatif)
+        // ═══════════════════════════════════════════════════════════════
+        $tranchesRows = (clone $query)
+            ->selectRaw("
+                CASE
+                    WHEN budget_estimatif < 10000  THEN '< 10 000'
+                    WHEN budget_estimatif < 50000  THEN '10 000 - 50 000'
+                    WHEN budget_estimatif < 100000 THEN '50 000 - 100 000'
+                    ELSE '> 100 000'
+                END AS tranche,
+                COUNT(*) AS total,
+                COALESCE(SUM(budget_estimatif), 0) AS ca
+            ")
+            ->groupBy('tranche')
+            ->get()
+            ->keyBy('tranche');
+
+        $tranchesMontant = [];
+        foreach (['< 10 000', '10 000 - 50 000', '50 000 - 100 000', '> 100 000'] as $label) {
+            $row = $tranchesRows[$label] ?? null;
+            $tranchesMontant[] = [
+                'tranche' => $label,
+                'total'   => $row ? (int) $row->total : 0,
+                'ca'      => $row ? round((float) $row->ca, 2) : 0,
+            ];
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 7 – Raisons de perte (top 5, par nombre)
+        // ═══════════════════════════════════════════════════════════════
         $raisonsPerte = (clone $query)->perdues()
             ->whereNotNull('raison_perte_id')
             ->where('raison_perte_id', '>', 0)
@@ -966,73 +1059,15 @@ class OpportuniteService implements IOpportuniteService
             ->orderByDesc('total')
             ->limit(5)
             ->get()
-            ->map(function ($item) {
-                return [
-                    'raison_id' => $item->raison_perte_id,
-                    'raison_nom' => $item->raisonPerte->name ?? 'Non définie',
-                    'total' => $item->total,
-                ];
-            });
+            ->map(fn($item) => [
+                'raison_id'  => $item->raison_perte_id,
+                'raison_nom' => $item->raisonPerte->name ?? 'Non définie',
+                'total'      => $item->total,
+            ]);
 
-        // 35-37. Indicateurs Lead vs Tiers
-        $totalLead = (clone $query)->whereNotNull('lead_id')->count();
-        $totalTiers = (clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->count();
-
-        $gagneesLead = (clone $query)->whereNotNull('lead_id')->where('etape_pipeline', 'GAGNE')->count();
-        $gagneesTiers = (clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->where('etape_pipeline', 'GAGNE')->count();
-
-        $tauxConversionLead = $totalLead > 0 ? round(($gagneesLead / $totalLead) * 100, 2) : 0;
-        $tauxConversionTiers = $totalTiers > 0 ? round(($gagneesTiers / $totalTiers) * 100, 2) : 0;
-
-        $budgetMoyenLead = $totalLead > 0
-            ? round((clone $query)->whereNotNull('lead_id')->avg('budget_estimatif'), 2)
-            : 0;
-        $budgetMoyenTiers = $totalTiers > 0
-            ? round((clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->avg('budget_estimatif'), 2)
-            : 0;
-
-        $budgetFinalMoyenLead = $gagneesLead > 0
-            ? round((clone $query)->whereNotNull('lead_id')->where('etape_pipeline', 'GAGNE')->avg('budget_valide'), 2)
-            : 0;
-        $budgetFinalMoyenTiers = $gagneesTiers > 0
-            ? round((clone $query)->whereNull('lead_id')->whereNotNull('tiers_id')->where('etape_pipeline', 'GAGNE')->avg('budget_valide'), 2)
-            : 0;
-
-        // Tranches de montant (budget_estimatif)
-        $tranchesDef = [
-            '< 10 000'          => [0,      10000],
-            '10 000 - 50 000'   => [10000,  50000],
-            '50 000 - 100 000'  => [50000,  100000],
-            '> 100 000'         => [100000, null],
-        ];
-        $tranchesMontant = [];
-        foreach ($tranchesDef as $label => [$min, $max]) {
-            $q = clone $query;
-            if ($max === null) {
-                $q->where('budget_estimatif', '>=', $min);
-            } else {
-                $q->whereBetween('budget_estimatif', [$min, $max]);
-            }
-            $tranchesMontant[] = [
-                'tranche' => $label,
-                'total'   => $q->count(),
-                'ca'      => round($q->sum('budget_estimatif'), 2),
-            ];
-        }
-
-        // CA par type d'opportunité
-        $typesOpp = ['Nouveau client', 'Upsell', 'Cross-sell', 'Renouvellement'];
-        $caParTypeOpp = [];
-        foreach ($typesOpp as $type) {
-            $caParTypeOpp[] = [
-                'type'      => $type,
-                'total'     => (clone $query)->where('type_opportunite', $type)->count(),
-                'ca_estime' => round((clone $query)->where('type_opportunite', $type)->sum('budget_estimatif'), 2),
-                'ca_gagne'  => round((clone $query)->where('type_opportunite', $type)->where('etape_pipeline', 'GAGNE')->sum('budget_valide'), 2),
-            ];
-        }
-
-        // CA perdu par raison de perte (avec montant)
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 8 – CA perdu par raison de perte (top 5, par montant)
+        // ═══════════════════════════════════════════════════════════════
         $caPerduParRaison = (clone $query)->perdues()
             ->whereNotNull('raison_perte_id')
             ->where('raison_perte_id', '>', 0)
@@ -1042,95 +1077,99 @@ class OpportuniteService implements IOpportuniteService
             ->orderByDesc('ca_perdu')
             ->limit(5)
             ->get()
-            ->map(function ($item) {
-                return [
-                    'raison_id'  => $item->raison_perte_id,
-                    'raison_nom' => optional($item->raisonPerte)->name ?? 'Non définie',
-                    'total'      => $item->total,
-                    'ca_perdu'   => round($item->ca_perdu ?? 0, 2),
-                ];
-            });
+            ->map(fn($item) => [
+                'raison_id'  => $item->raison_perte_id,
+                'raison_nom' => optional($item->raisonPerte)->name ?? 'Non définie',
+                'total'      => $item->total,
+                'ca_perdu'   => round($item->ca_perdu ?? 0, 2),
+            ]);
 
-        // Forecast par mois de clôture prévue (6 prochains mois)
+        // ═══════════════════════════════════════════════════════════════
+        // REQUÊTE 9 – Forecast par mois de clôture prévue (6 mois)
+        // ═══════════════════════════════════════════════════════════════
         $forecastParMois = (clone $query)->actives()
             ->whereNotNull('date_cloture_prevue')
             ->where('date_cloture_prevue', '>=', Carbon::today())
             ->where('date_cloture_prevue', '<=', Carbon::today()->addMonths(6))
+            ->selectRaw("
+                DATE_FORMAT(date_cloture_prevue, '%Y-%m') AS mois_key,
+                COALESCE(SUM(budget_estimatif), 0) AS ca_brut,
+                COALESCE(SUM(budget_estimatif * probabilite / 100), 0) AS ca_pondere,
+                COUNT(*) AS nombre
+            ")
+            ->groupBy('mois_key')
+            ->orderBy('mois_key')
             ->get()
-            ->groupBy(fn($opp) => Carbon::parse($opp->date_cloture_prevue)->format('Y-m'))
-            ->map(function ($group, $moisKey) {
-                return [
-                    'mois_key'   => $moisKey,
-                    'mois_label' => Carbon::parse($moisKey . '-01')->locale('fr')->isoFormat('MMM YYYY'),
-                    'ca_brut'    => round($group->sum('budget_estimatif'), 2),
-                    'ca_pondere' => round($group->sum('budget_pondere'), 2),
-                    'nombre'     => $group->count(),
-                ];
-            })
-            ->sortKeys()
+            ->map(fn($row) => [
+                'mois_key'   => $row->mois_key,
+                'mois_label' => Carbon::parse($row->mois_key . '-01')->locale('fr')->isoFormat('MMM YYYY'),
+                'ca_brut'    => round((float) $row->ca_brut, 2),
+                'ca_pondere' => round((float) $row->ca_pondere, 2),
+                'nombre'     => (int) $row->nombre,
+            ])
             ->values();
 
-        // STANDBY récupérable
-        $caStandby = round((clone $query)->where('etape_pipeline', 'STANDBY')->sum('budget_estimatif'), 2);
-        $nbStandby = (clone $query)->where('etape_pipeline', 'STANDBY')->count();
-
         return [
-            // Statistiques de base (existantes)
-            'total' => $total,
-            'gagnees' => $gagnees,
-            'perdues' => $perdues,
-            'en_cours' => $enCours,
-            'actives' => $actives,
-            'ca_total' => round($caTotal, 2),
-            'ca_pondere' => round($caPondere, 2),
-            'ca_gagne' => round($caGagne, 2),
-            'ca_perdu' => round($caPerdu, 2),
-            'taux_conversion' => round($tauxConversion, 2),
-            'taux_perte' => round($tauxPerte, 2),
-            'taux_attrition' => round($tauxAttrition, 2),
-            'taux_en_cours' => round($tauxEnCours, 2),
+            // Indicateurs de base
+            'total'           => $total,
+            'gagnees'         => $gagnees,
+            'perdues'         => $perdues,
+            'en_cours'        => $enCours,
+            'actives'         => $actives,
+            'ca_total'        => $caTotal,
+            'ca_pondere'      => $caPondere,
+            'ca_gagne'        => $caGagne,
+            'ca_perdu'        => $caPerdu,
+            'taux_conversion' => $tauxConversion,
+            'taux_perte'      => $tauxPerte,
+            'taux_attrition'  => $tauxAttrition,
+            'taux_en_cours'   => $tauxEnCours,
 
-            // Nouveaux indicateurs
-            'par_etape' => $parEtape,
-            'budget_par_etape' => $budgetParEtape,
-            'duree_moyenne_cycle' => $dureeMoyenneCycle,
-            'budget_moyen' => $budgetMoyen,
-            'budget_valide_moyen' => $budgetFinalMoyen,
-            'ticket_moyen_gagne' => $ticketMoyenGagne,
-            'ticket_moyen_perdu' => $ticketMoyenPerdu,
-            'ecart_budget_moyen' => $ecartBudgetMoyen,
-            'par_priorite' => $parPriorite,
-            'budget_par_priorite' => $budgetParPriorite,
-            'opportunites_risque' => $opportunitesRisque,
-            'opportunites_urgentes' => $opportunitesUrgentes,
-            'par_type' => $parType,
-            'budget_par_type' => $budgetParType,
-            'probabilite_moyenne' => round($probabiliteMoyenne, 2),
-            'ca_haute_probabilite' => round($caHauteProbabilite, 2),
-            'ca_moyenne_probabilite' => round($caMoyenneProbabilite, 2),
-            'ca_faible_probabilite' => round($caFaibleProbabilite, 2),
-            'activites_planifiees' => $activitesPlanifiees,
-            'activites_realisees' => $activitesRealisees,
+            // Performance pipeline
+            'par_etape'              => $parEtape,
+            'budget_par_etape'       => $budgetParEtape,
+            'duree_moyenne_cycle'    => $dureeMoyenneCycle,
+            'budget_moyen'           => $budgetMoyen,
+            'budget_valide_moyen'    => $budgetFinalMoyen,
+            'ticket_moyen_gagne'     => $ticketMoyenGagne,
+            'ticket_moyen_perdu'     => $ticketMoyenPerdu,
+            'ecart_budget_moyen'     => $ecartBudgetMoyen,
+            'par_priorite'           => $parPriorite,
+            'budget_par_priorite'    => $budgetParPriorite,
+            'opportunites_risque'    => $opportunitesRisque,
+            'opportunites_urgentes'  => $opportunitesUrgentes,
+            'par_type'               => $parType,
+            'budget_par_type'        => $budgetParType,
+            'probabilite_moyenne'    => $probabiliteMoyenne,
+            'ca_haute_probabilite'   => $caHauteProbabilite,
+            'ca_moyenne_probabilite' => $caMoyenneProbabilite,
+            'ca_faible_probabilite'  => $caFaibleProbabilite,
+
+            // Activités & relances
+            'activites_planifiees'       => $activitesPlanifiees,
+            'activites_realisees'        => $activitesRealisees,
             'taux_realisation_activites' => $tauxRealisationActivites,
-            'relances_planifiees' => $relancesPlanifiees,
-            'relances_realisees' => $relancesRealisees,
-            'taux_realisation_relances' => $tauxRealisationRelances,
-            'propositions_effectuees' => $propositionsEffectuees,
+            'relances_planifiees'        => $relancesPlanifiees,
+            'relances_realisees'         => $relancesRealisees,
+            'taux_realisation_relances'  => $tauxRealisationRelances,
+            'propositions_effectuees'    => $propositionsEffectuees,
+
+            // Raisons de perte
             'raisons_perte' => $raisonsPerte,
 
             // Lead vs Tiers
-            'total_lead' => $totalLead,
-            'total_tiers' => $totalTiers,
-            'gagnees_lead' => $gagneesLead,
-            'gagnees_tiers' => $gagneesTiers,
-            'taux_conversion_lead' => $tauxConversionLead,
-            'taux_conversion_tiers' => $tauxConversionTiers,
-            'budget_moyen_lead' => $budgetMoyenLead,
-            'budget_moyen_tiers' => $budgetMoyenTiers,
-            'budget_valide_moyen_lead' => $budgetFinalMoyenLead,
+            'total_lead'              => $totalLead,
+            'total_tiers'             => $totalTiers,
+            'gagnees_lead'            => $gagneesLead,
+            'gagnees_tiers'           => $gagneesTiers,
+            'taux_conversion_lead'    => $tauxConversionLead,
+            'taux_conversion_tiers'   => $tauxConversionTiers,
+            'budget_moyen_lead'       => $budgetMoyenLead,
+            'budget_moyen_tiers'      => $budgetMoyenTiers,
+            'budget_valide_moyen_lead'  => $budgetFinalMoyenLead,
             'budget_valide_moyen_tiers' => $budgetFinalMoyenTiers,
 
-            // Analyse financière & pipeline
+            // Analyse financière
             'tranches_montant'    => $tranchesMontant,
             'ca_par_type_opp'     => $caParTypeOpp,
             'ca_perdu_par_raison' => $caPerduParRaison,

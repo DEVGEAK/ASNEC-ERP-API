@@ -426,6 +426,7 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
                 Route::get('/a-rembourse', 'getFactureARembourse');
                 Route::get('/partiellement-paye', 'getFacturePartiellementPaye');
                 Route::get('/paye', 'getFacturePaye');
+                Route::get('/{id}/historique', 'getHistorique');
 
                 // Route pour créer et payer une facture en une seule opération
                 Route::post('/creer-et-payer', 'creerEtPayerFacture');

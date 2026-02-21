@@ -252,8 +252,8 @@ class OpportuniteController extends ApiResponse
                     ?? $opportunite->nom_opportunite
                     ?? ('Client ' . $opportunite->id);
 
-                // Déterminer le type de personne (PHYSIQUE ou MORALE)
-                $typePersonne = ($sourceLead && $sourceLead->type === 'Particulier') ? 'PHYSIQUE' : 'MORALE';
+                // Le type du lead correspond directement au type_personne du tiers
+                $typePersonne = $sourceLead?->type ?? 'Entreprise';
 
                 $telephone = $opportunite->telephone ?: ($sourceLead?->telephone ?? 'Non renseigné');
                 $email     = $opportunite->email ?: ($sourceLead?->email ?? null);

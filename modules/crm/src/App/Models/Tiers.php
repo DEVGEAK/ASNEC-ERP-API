@@ -112,6 +112,14 @@ class Tiers extends Model
     }
 
     /**
+     * Relation avec les factures du tiers (devis, factures, avoirs)
+     */
+    public function factures(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\Asnec\Comptabilite\App\Models\Facture::class, 'tiers_id');
+    }
+
+    /**
      * Récupérer le statut actuel du tiers
      */
     public function statutActuel(): \Illuminate\Database\Eloquent\Relations\HasOne

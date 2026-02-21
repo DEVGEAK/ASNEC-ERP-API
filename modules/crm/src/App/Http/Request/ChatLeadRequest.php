@@ -7,44 +7,57 @@ use Illuminate\Foundation\Http\FormRequest;
 class ChatLeadRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * L'authentification est gérée par le middleware.
      */
     public function authorize(): bool
     {
-        return true; // L'authentification est gérée par le middleware
+        return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Règles de validation.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
+     * Le champ `mode` détermine le comportement du contrôleur :
+     *   - crm_analysis    : analyse globale de tous les leads (chat libre)
+     *   - email_generation : génération d'un email pour un lead spécifique
+     *
+     * `lead_id` est obligatoire uniquement en mode email_generation.
+     *
+     * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'message' => 'required|string|min:3|max:1000',
-            'conversation_history' => 'sometimes|array',
-            'conversation_history.*.role' => 'required|string|in:user,assistant',
-            'conversation_history.*.content' => 'required|string',
+            'mode'    => 'required|string|in:crm_analysis,email_generation',
+            'message' => 'required|string|min:3|max:2000',
+
+            // Obligatoire uniquement en mode email_generation
+            'lead_id' => 'required_if:mode,email_generation|nullable|integer|exists:leads,id',
+
+            'conversation_history'          => 'sometimes|array',
+            'conversation_history.*.role'   => 'required|string|in:user,assistant',
+            'conversation_history.*.content'=> 'required|string',
         ];
     }
 
     /**
-     * Get custom messages for validator errors.
+     * Messages d'erreur personnalisés.
      *
-     * @return array
+     * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'message.required' => 'Le message est requis',
-            'message.string' => 'Le message doit être une chaîne de caractères',
-            'message.min' => 'Le message doit contenir au moins :min caractères',
-            'message.max' => 'Le message ne peut pas dépasser :max caractères',
-            'conversation_history.array' => 'L\'historique de conversation doit être un tableau',
-            'conversation_history.*.role.required_with' => 'Le rôle est requis pour chaque message de l\'historique',
-            'conversation_history.*.role.in' => 'Le rôle doit être "user" ou "assistant"',
-            'conversation_history.*.content.required_with' => 'Le contenu est requis pour chaque message de l\'historique',
+            'mode.required'    => 'Le mode de chat est requis.',
+            'mode.in'          => 'Le mode doit être "crm_analysis" ou "email_generation".',
+            'message.required' => 'Le message est requis.',
+            'message.min'      => 'Le message doit contenir au moins :min caractères.',
+            'message.max'      => 'Le message ne peut pas dépasser :max caractères.',
+            'lead_id.required_if' => 'Un lead doit être sélectionné pour la génération d\'email.',
+            'lead_id.exists'      => 'Le lead sélectionné est introuvable.',
+            'conversation_history.array'           => 'L\'historique doit être un tableau.',
+            'conversation_history.*.role.in'       => 'Le rôle doit être "user" ou "assistant".',
+            'conversation_history.*.content.required' => 'Le contenu de chaque message est requis.',
         ];
     }
 }

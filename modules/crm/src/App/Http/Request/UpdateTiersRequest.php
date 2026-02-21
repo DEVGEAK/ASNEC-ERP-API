@@ -24,7 +24,7 @@ class UpdateTiersRequest extends FormRequest
     {
         return [
             // Pour les fournisseurs et clients, raison_sociale est toujours requise
-            // Pour les autres types, raison_sociale est requise seulement si type_personne = MORALE
+            // Pour les autres types, raison_sociale est requise si type_personne = Entreprise ou Organisation
             "raison_sociale" => [
                 function ($attribute, $value, $fail) {
                     $type = request()->input('type');
@@ -34,16 +34,16 @@ class UpdateTiersRequest extends FormRequest
                     if (in_array($type, ['FOURNISSEUR', 'CLIENT']) && empty($value)) {
                         $fail('La raison sociale est obligatoire.');
                     }
-                    // Pour les autres types, raison_sociale est requise si type_personne = MORALE
-                    elseif ($typePersonne === 'MORALE' && empty($value)) {
-                        $fail('La raison sociale est obligatoire pour une personne morale.');
+                    // Pour les autres types, raison_sociale est requise si type_personne = Entreprise ou Organisation
+                    elseif (in_array($typePersonne, ['Entreprise', 'Organisation']) && empty($value)) {
+                        $fail('La raison sociale est obligatoire pour une entreprise ou organisation.');
                     }
                 },
                 "nullable",
                 "string",
                 "max:255"
             ],
-            // Le nom n'est requis que pour les personnes physiques qui ne sont pas FOURNISSEUR ou CLIENT
+            // Le nom n'est requis que pour les particuliers qui ne sont pas FOURNISSEUR ou CLIENT
             "nom" => [
                 function ($attribute, $value, $fail) {
                     $type = request()->input('type');
@@ -53,9 +53,9 @@ class UpdateTiersRequest extends FormRequest
                     if (in_array($type, ['FOURNISSEUR', 'CLIENT'])) {
                         return; // Pas de validation pour le nom
                     }
-                    // Pour les autres types, nom est requis si type_personne = PHYSIQUE
-                    if ($typePersonne === 'PHYSIQUE' && empty($value)) {
-                        $fail('Le nom est obligatoire pour une personne physique.');
+                    // Pour les autres types, nom est requis si type_personne = Particulier
+                    if ($typePersonne === 'Particulier' && empty($value)) {
+                        $fail('Le nom est obligatoire pour un particulier.');
                     }
                 },
                 "nullable",
@@ -65,7 +65,7 @@ class UpdateTiersRequest extends FormRequest
             "prenom" => "nullable|string|max:100",
             "code_tiers" => "nullable|string|max:50|unique:tiers,code_tiers," . $this->route("id"),
             "type" => "required|in:CLIENT,FOURNISSEUR",
-            "type_personne" => "required|in:PHYSIQUE,MORALE",
+            "type_personne" => "required|in:Entreprise,Organisation,Particulier",
             "email" => "nullable|email|max:255",
             "email_secondaire" => "nullable|email|max:255",
             "telephone" => "nullable|string|max:20",
@@ -116,7 +116,7 @@ class UpdateTiersRequest extends FormRequest
             "type.required" => "Le type de tiers est obligatoire",
             "type.in" => "Le type doit être CLIENT ou FOURNISSEUR",
             "type_personne.required" => "Le type de personne est obligatoire",
-            "type_personne.in" => "Le type de personne doit être PHYSIQUE ou MORALE",
+            "type_personne.in" => "Le type de personne doit être Entreprise, Organisation ou Particulier",
             "email.email" => "L'adresse email doit être valide",
             "email.max" => "L'email ne doit pas dépasser 255 caractères",
             "telephone.max" => "Le téléphone ne doit pas dépasser 20 caractères",

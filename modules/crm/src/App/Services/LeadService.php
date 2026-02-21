@@ -56,11 +56,6 @@ class LeadService implements LeadInterface
             'secteurActivite:id,name',
             'agents' => function ($query) {
                 $query->with('personne:id,nom,prenom');
-            },
-            'leadsAgents' => function ($query) {
-                $query->with(['agent' => function ($q) {
-                    $q->with('personne:id,nom,prenom');
-                }]);
             }
         ]);
 

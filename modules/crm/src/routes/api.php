@@ -30,6 +30,8 @@ use Asnec\Crm\App\Http\Controllers\CrmParametreController;
 use Asnec\Crm\App\Http\Controllers\ModeleFactureController;
 use Asnec\Crm\App\Http\Controllers\DocumentCrmController;
 use Asnec\Crm\App\Http\Controllers\VilleController;
+use Asnec\Crm\App\Http\Controllers\CrmAssistantController;
+use Asnec\Crm\App\Http\Controllers\CrmGlobalAssistantController;
 
 Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
@@ -89,15 +91,18 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::get('/indicateurs-avances', [LeadStatistiqueController::class, 'getIndicateursAvances']);
         });
 
+        // Assistant IA CRM (lead, opportunité, tiers)
+        Route::post('assistant/chat', [CrmAssistantController::class, 'chat']);
+
+        // Assistant IA global (analyse CRM + génération email)
+        Route::post('chat', [CrmGlobalAssistantController::class, 'chat']);
+
         // Routes pour les leads
         Route::prefix('leads')->group(function () {
             Route::get('/', [LeadController::class, 'getAllLeads']);
 
             // Route pour récupérer les leads avec filtres et pagination
             Route::get('/filtered', [LeadController::class, 'getLeadsFiltered']);
-
-            // Route pour le chat IA d'analyse des leads (AVANT les routes avec {id})
-            Route::post('chat', [LeadController::class, 'chat']);
 
             Route::post('/', [LeadController::class, 'createLead']);
             Route::get('/{id}', [LeadController::class, 'getLead']);

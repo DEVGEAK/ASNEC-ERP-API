@@ -5,7 +5,10 @@ namespace Asnec\Ventes\App\Services;
 use App\Traits\AuthUserTrait;
 use Asnec\Ventes\App\Interfaces\DevisInterface;
 use Asnec\Raa\App\Models\Facture;
+use Asnec\Raa\App\Models\FacturePrestation;
+use Asnec\Comptabilite\App\Models\FacturePrestationTaxe;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 
@@ -84,12 +87,114 @@ class DevisService implements DevisInterface
      */
     public function updateDevis(array $data, int $id): mixed
     {
-        $devis = Facture::where('type', 'proforma')->findOrFail($id);
-        $devis->update(array_merge($data, [
-            'updated_by' => $this->getAuthenticatedUserId(),
-        ]));
+        return DB::transaction(function () use ($data, $id) {
+            $devis = Facture::where('type', 'proforma')->findOrFail($id);
 
-        return $devis;
+            $prestations = $data['prestations'] ?? null;
+            unset($data['prestations']);
+
+            $devis->update(array_merge($data, [
+                'updated_by' => $this->getAuthenticatedUserId(),
+            ]));
+
+            if ($prestations !== null) {
+                // Supprimer les anciennes prestations (soft-delete)
+                $devis->facture_prestations()->delete();
+
+                // Créer les nouvelles prestations avec leurs taxes
+                foreach ($prestations as $prestationData) {
+                    $fp = FacturePrestation::create([
+                        'facture_id' => $devis->id,
+                        'prestation_id' => $prestationData['prestation_id'],
+                        'quantity' => $prestationData['quantity'] ?? 1,
+                        'montant_prestation' => $prestationData['montant_prestation'] ?? 0,
+                        'contenu' => $prestationData['contenu'] ?? null,
+                        'created_by' => $this->getAuthenticatedUserId(),
+                    ]);
+
+                    $this->addTaxesFromCategorie($fp);
+                }
+
+                // Recalculer les montants sur la facture
+                $this->recalculerMontants($devis);
+            }
+
+            return $devis->fresh($this->detailRelations);
+        });
+    }
+
+    /**
+     * Recalcule et met à jour les montants (HT, taxes, TTC, à payer, restant) sur la facture
+     */
+    private function recalculerMontants(Facture $devis): void
+    {
+        $fps = FacturePrestation::where('facture_id', $devis->id)->get();
+
+        $montantHT  = 0.0;
+        $montantTVA = 0.0;
+
+        foreach ($fps as $fp) {
+            $montantHT += (float) $fp->montant_prestation * (int) $fp->quantity;
+
+            $montantTVA += (float) FacturePrestationTaxe::where('facture_prestation_id', $fp->id)
+                ->sum('montant_taxe');
+        }
+
+        $montantTotal    = $montantHT + $montantTVA;
+        $montantReduction = (float) ($devis->montant_reduction ?? 0);
+        $montantAPayer   = $montantTotal - $montantReduction;
+        $montantRestant  = $montantAPayer - (float) ($devis->montant_paye ?? 0);
+
+        $devis->update([
+            'montant_ht'      => round($montantHT, 2),
+            'montant_tva'     => round($montantTVA, 2),
+            'montant_ttc'     => round($montantTotal, 2),
+            'montant_total'   => round($montantTotal, 2),
+            'montant_a_payer' => round($montantAPayer, 2),
+            'montant_restant' => round(max($montantRestant, 0), 2),
+        ]);
+    }
+
+    /**
+     * Ajoute les taxes à une ligne de prestation selon la catégorie de prestation
+     */
+    private function addTaxesFromCategorie(FacturePrestation $fp): void
+    {
+        $prestation = \Asnec\Referentiels\App\Models\Prestation::with('categoriePrestation.taxes.enfants')
+            ->find($fp->prestation_id);
+
+        if (!$prestation || !$prestation->categoriePrestation) {
+            return;
+        }
+
+        $montantLigne = (float) $fp->montant_prestation * (int) $fp->quantity;
+
+        foreach ($prestation->categoriePrestation->taxes as $taxe) {
+            $montantParent = ($montantLigne * (float) $taxe->taux) / 100;
+
+            $taxeParente = FacturePrestationTaxe::create([
+                'facture_prestation_id' => $fp->id,
+                'taxe_id' => $taxe->id,
+                'montant_taxe' => $montantParent,
+                'taux' => $taxe->taux,
+                'is_parent' => true,
+                'parent_taxe_id' => null,
+                'created_by' => Auth::id(),
+            ]);
+
+            foreach ($taxe->enfants as $enfant) {
+                $tauxSurParent = $enfant->taux_applicable_parent ?? $enfant->taux;
+                FacturePrestationTaxe::create([
+                    'facture_prestation_id' => $fp->id,
+                    'taxe_id' => $enfant->id,
+                    'montant_taxe' => ($montantParent * (float) $tauxSurParent) / 100,
+                    'taux' => $tauxSurParent,
+                    'is_parent' => false,
+                    'parent_taxe_id' => $taxeParente->id,
+                    'created_by' => Auth::id(),
+                ]);
+            }
+        }
     }
 
     /**

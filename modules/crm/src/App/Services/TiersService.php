@@ -299,7 +299,7 @@ class TiersService implements TiersInterface
      * 
      * LOGIQUE :
      * 1. Détermine la raison sociale (entreprise > nom_complet > email > "Client {id}")
-     * 2. Détermine le type de personne (PHYSIQUE si Particulier, MORALE sinon)
+     * 2. Détermine le type de personne (Particulier, Entreprise ou Organisation)
      * 3. Génère le code_tiers automatiquement (CLI00001, CLI00002, etc.)
      * 4. Mappe tous les champs du Lead vers les champs Tiers
      * 5. Gère les valeurs par défaut pour les champs obligatoires
@@ -321,7 +321,7 @@ class TiersService implements TiersInterface
             ?: $lead->nom_complet
             ?: ($lead->email ?? 'Client ' . $lead->id);
 
-        $typePersonne = $lead->type === 'Particulier' ? 'PHYSIQUE' : 'MORALE';
+        $typePersonne = $lead->type; // Entreprise, Organisation ou Particulier
         $primaryType = $this->resolveClientPrimaryType();
 
         $payload = [
@@ -460,7 +460,7 @@ class TiersService implements TiersInterface
         }
 
         if (Schema::hasColumn('tiers', 'type_personne') && !$tiers->type_personne) {
-            $updates['type_personne'] = $lead->type === 'Particulier' ? 'PHYSIQUE' : 'MORALE';
+            $updates['type_personne'] = $lead->type; // Entreprise, Organisation ou Particulier
         }
 
         if (Schema::hasColumn('tiers', 'notes') && $lead->note_interne) {
@@ -788,7 +788,7 @@ class TiersService implements TiersInterface
      * 1. Filtre par statut actif (actif = true/false)
      * 2. Filtre par type principal (CLIENT, FOURNISSEUR, PROSPECT)
      * 3. Filtre par type_tiers (distinction CLIENT/FOURNISSEUR)
-     * 4. Filtre par type de personne (PHYSIQUE, MORALE)
+     * 4. Filtre par type de personne (Entreprise, Organisation, Particulier)
      * 5. Filtre par secteur d'activité (secteur_activite_id)
      * 6. Filtre par source de lead (source_leads_id)
      * 7. Filtre par ville (ville_id)
@@ -807,7 +807,7 @@ class TiersService implements TiersInterface
      *   - actif: bool
      *   - type: string (CLIENT, FOURNISSEUR, PROSPECT)
      *   - type_tiers: string
-     *   - type_personne: string (PHYSIQUE, MORALE)
+     *   - type_personne: string (Entreprise, Organisation, Particulier)
      *   - secteur_activite_id: int
      *   - source_leads_id: int
      *   - ville_id: int
@@ -1346,27 +1346,26 @@ class TiersService implements TiersInterface
     }
 
     /**
-     * Déterminer le type de personne (PHYSIQUE/MORALE) à partir d'un Lead
-     * 
-     * IMPORTANCE : Mapping du type Lead vers type_personne Tiers
+     * Déterminer le type de personne à partir d'un Lead
+     *
+     * IMPORTANCE : Le type du lead correspond directement au type_personne du tiers
      * Utilisée pour la conversion Lead -> Tiers
-     * 
+     *
      * LOGIQUE :
-     * - Si lead->type === 'Particulier' : retourne 'PHYSIQUE'
-     * - Sinon : retourne 'MORALE'
-     * 
+     * - Retourne directement lead->type : 'Particulier', 'Entreprise' ou 'Organisation'
+     *
      * NOTE : Cette fonction est définie mais semble peu utilisée actuellement
      * La logique similaire est directement dans buildClientTiersPayloadFromLead()
-     * 
+     *
      * LIENS :
      * - Logique similaire dans buildClientTiersPayloadFromLead() ligne 135
-     * 
+     *
      * @param Lead $lead Lead source
-     * @return string 'PHYSIQUE' ou 'MORALE'
+     * @return string 'Entreprise', 'Organisation' ou 'Particulier'
      */
     protected function resolveClientPersonType(Lead $lead): string
     {
-        return $lead->type === 'Particulier' ? 'PHYSIQUE' : 'MORALE';
+        return $lead->type; // Entreprise, Organisation ou Particulier
     }
 }
 
