@@ -18,21 +18,29 @@ class ChatLeadRequest extends FormRequest
      * Règles de validation.
      *
      * Le champ `mode` détermine le comportement du contrôleur :
-     *   - crm_analysis    : analyse globale de tous les leads (chat libre)
-     *   - email_generation : génération d'un email pour un lead spécifique
+     *   - crm_analysis           : analyse globale de tous les leads (chat libre)
+     *   - email_generation       : génération d'un email pour un lead spécifique
+     *   - analytics_leads        : analyse des statistiques leads (contexte stats)
+     *   - analytics_opportunites : analyse des statistiques opportunités (contexte stats)
      *
      * `lead_id` est obligatoire uniquement en mode email_generation.
+     * `periode`, `date_debut`, `date_fin` optionnels pour analytics_leads et analytics_opportunites.
      *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'mode'    => 'required|string|in:crm_analysis,email_generation',
+            'mode'    => 'required|string|in:crm_analysis,email_generation,analytics_leads,analytics_opportunites',
             'message' => 'required|string|min:3|max:2000',
 
             // Obligatoire uniquement en mode email_generation
             'lead_id' => 'required_if:mode,email_generation|nullable|integer|exists:leads,id',
+
+            // Optionnels pour analytics_leads et analytics_opportunites
+            'periode'    => 'sometimes|string|in:today,week,month,year,last_year,custom',
+            'date_debut' => 'sometimes|nullable|date',
+            'date_fin'   => 'sometimes|nullable|date|after_or_equal:date_debut',
 
             'conversation_history'          => 'sometimes|array',
             'conversation_history.*.role'   => 'required|string|in:user,assistant',
@@ -49,7 +57,7 @@ class ChatLeadRequest extends FormRequest
     {
         return [
             'mode.required'    => 'Le mode de chat est requis.',
-            'mode.in'          => 'Le mode doit être "crm_analysis" ou "email_generation".',
+            'mode.in'          => 'Le mode doit être "crm_analysis", "email_generation", "analytics_leads" ou "analytics_opportunites".',
             'message.required' => 'Le message est requis.',
             'message.min'      => 'Le message doit contenir au moins :min caractères.',
             'message.max'      => 'Le message ne peut pas dépasser :max caractères.',

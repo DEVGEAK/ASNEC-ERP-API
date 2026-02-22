@@ -70,6 +70,22 @@ class LeadChatResponseDTO
     }
 
     /**
+     * Fabrique pour le mode analytics (leads ou opportunités).
+     */
+    public static function forAnalytics(string $analyticsType, string $response, int $statsCount, string $modelUsed): self
+    {
+        return new self(
+            type:        $analyticsType,
+            response:    $response,
+            lead_id:     null,
+            lead_name:   null,
+            leads_count: $statsCount,
+            email:       null,
+            model_used:  $modelUsed,
+        );
+    }
+
+    /**
      * Fabrique pour le mode génération d'email (un lead spécifique).
      *
      * @param array{objet: string, corps: string}|null $email
