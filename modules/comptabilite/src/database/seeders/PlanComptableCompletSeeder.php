@@ -23,7 +23,7 @@ class PlanComptableCompletSeeder extends Seeder
     public function run(): void
     {
         // Récupérer le premier utilisateur pour created_by
-        $userId = DB::table('users')->first()->id ?? 1;
+        $userId = DB::table('users')->first()?->id;
         
         // Créer ou récupérer toutes les catégories nécessaires
         $categorieFinancement = CategoriePlanComptable::firstOrCreate(

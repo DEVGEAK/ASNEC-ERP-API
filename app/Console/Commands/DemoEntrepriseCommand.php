@@ -49,9 +49,10 @@ class DemoEntrepriseCommand extends Command
         $this->info('   • 10 articles (certains avec taxes, d\'autres sans)');
         $this->info('   • 10 services (tous avec taxes)');
         $this->info('   • 10 tarifications');
-        $this->info('   • 20 leads');
+        $this->info('   • 500 leads (avec ville_id)');
+        $this->info('   • Tiers (clients) générés depuis les leads gagnés');
         $this->info('   • 10 catégories d\'opportunité');
-        $this->info('   • 30 opportunités');
+        $this->info('   • 1200 opportunités');
         $this->info('   • 11 propositions commerciales');
         $this->info('   • Notes pour les leads (1-4 par lead)');
         $this->info('   • Contacts pour les leads (1-3 par lead)');

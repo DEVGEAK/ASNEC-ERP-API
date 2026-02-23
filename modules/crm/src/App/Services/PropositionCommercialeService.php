@@ -55,16 +55,12 @@ class PropositionCommercialeService implements IPropositionCommercialeService
         // Forcer le tag à 'client' car une proposition commerciale est toujours pour un client
         $data['tag'] = 'client';
         
-        // Convertir le status si nécessaire pour compatibilité
-        if (isset($data['status']) && $data['status'] === 'en attente') {
-            $data['status'] = 'EN_ATTENTE'; // Convertir vers la valeur enum correcte
-            $data['etat_validation_interne'] = 'brouillon';
-            $data['statut_envoie_devis'] = 'en_attente';
-        } elseif (!isset($data['etat_validation_interne'])) {
-            $data['status'] = $data['status'] ?? 'EN_ATTENTE'; // Valeur par défaut
+        // Utiliser les colonnes actuelles (etat_validation_interne, statut_envoie_devis) - pas de colonne status
+        if (!isset($data['etat_validation_interne'])) {
             $data['etat_validation_interne'] = 'brouillon';
             $data['statut_envoie_devis'] = 'en_attente';
         }
+        unset($data['status']); // La table factures n'a pas de colonne status
 
         return $this->factureService->create($data);
     }
@@ -74,12 +70,7 @@ class PropositionCommercialeService implements IPropositionCommercialeService
      */
     public function updatePropositionCommerciale(int $id, array $data)
     {
-        // Convertir le status si nécessaire pour compatibilité
-        if (isset($data['status']) && $data['status'] === 'en attente') {
-            $data['status'] = 'EN_ATTENTE'; // Convertir vers la valeur enum correcte
-            $data['etat_validation_interne'] = 'brouillon';
-            $data['statut_envoie_devis'] = 'en_attente';
-        }
+        unset($data['status']); // La table factures n'a pas de colonne status
 
         return $this->factureService->update($id, $data);
     }

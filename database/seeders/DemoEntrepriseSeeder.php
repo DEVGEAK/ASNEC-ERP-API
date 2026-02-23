@@ -110,6 +110,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'Partenaire stratégique', 'Projet pilote', 'Extension de contrat',
                 'Migration', 'Formation', 'Support technique'
             ])->delete();
+            DB::table('tiers')->where('code_tiers', 'LIKE', 'CLI-DEMO-%')->delete();
             DB::table('leads')->where('code_lead_sys', 'LIKE', 'LED%')->where('email', 'LIKE', 'demo_lead_%@example.com')->delete();
             
             // Nettoyage des pays et villes de démonstration
@@ -126,17 +127,44 @@ class DemoEntrepriseSeeder extends Seeder
         }
         $this->command->info('✅ Nettoyage terminé');
 
-        // Créer un utilisateur de démonstration si nécessaire
+        // Créer un utilisateur de démonstration si nécessaire (requis pour PlanComptableCompletSeeder et autres)
         $user = DB::table('users')->first();
         if (!$user) {
-            $userId = DB::table('users')->insertGetId([
-                'name' => 'Admin Demo',
-                'email' => 'admin@demo.com',
-                'password' => Hash::make('password'),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            $this->command->info('✅ Utilisateur de démonstration créé');
+            $agent = DB::table('agents')->first();
+            if (!$agent && Schema::hasTable('personnes')) {
+                // Créer une personne + agent minimal pour permettre la création de l'utilisateur
+                $personneId = DB::table('personnes')->insertGetId([
+                    'nom' => 'Admin',
+                    'prenom' => 'Démo',
+                    'sexe' => 'M',
+                    'date_naissance' => '1990-01-01',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $agentId = DB::table('agents')->insertGetId([
+                    'personne_id' => $personneId,
+                    'matricule' => 'AG-DEMO-001',
+                    'email' => 'admin@demo.com',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $agent = (object) ['id' => $agentId];
+                $this->command->info('✅ Agent de démonstration créé');
+            }
+            if ($agent) {
+                $userId = DB::table('users')->insertGetId([
+                    'username' => 'admin_demo',
+                    'email' => 'admin@demo.com',
+                    'password' => Hash::make('password'),
+                    'agent_id' => $agent->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $this->command->info('✅ Utilisateur de démonstration créé');
+            } else {
+                $this->command->warn('⚠️  Aucun agent trouvé. Impossible de créer l\'utilisateur de démonstration.');
+                $userId = null;
+            }
         } else {
             $userId = $user->id;
         }
@@ -1305,9 +1333,10 @@ class DemoEntrepriseSeeder extends Seeder
         $interets = ['FAIBLE', 'MOYEN', 'ELEVE'];
         $tailles = ['1-5', '6-10', '11-20', '20-50', '51-100', '101 +'];
 
-        for ($i = 0; $i < 20; $i++) {
+        for ($i = 0; $i < 5000; $i++) {
             $type = $faker->randomElement($types);
-            $etatLead = $faker->randomElement($etats);
+            // 4800 leads GAGNE pour obtenir 4800 tiers, 200 avec autres statuts
+            $etatLead = $i < 4800 ? 'GAGNE' : $faker->randomElement(['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'PERDU', 'STANDBY']);
             $interet = $faker->randomElement($interets);
             $createdAt = Carbon::now()->subDays($faker->numberBetween(1, 90));
             
@@ -1344,6 +1373,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'fonction' => $faker->jobTitle(),
                 'source_leads_id' => !empty($sourcesLeads) ? $faker->randomElement($sourcesLeads) : null,
                 'secteur_activite_id' => !empty($secteursActivites) ? $faker->randomElement($secteursActivites) : null,
+                'ville_id' => !empty($villesCrees) ? $faker->randomElement($villesCrees) : null,
                 'type' => $type,
                 'taille' => $type !== 'Particulier' ? $faker->randomElement($tailles) : null,
                 'interet' => $interet,
@@ -1371,6 +1401,40 @@ class DemoEntrepriseSeeder extends Seeder
             $leadsCrees[] = $leadId;
         }
         $this->command->info('✅ ' . count($leadsCrees) . ' leads créés');
+
+        // 22.2. Création des tiers (clients) depuis les leads gagnés
+        $this->command->info('🏢 Création des tiers (clients) depuis les leads gagnés...');
+        $tiersCrees = []; // map: lead_id => tiers_id
+        $tiersDemoCount = 0;
+        $gaigneLeads = DB::table('leads')->whereIn('id', $leadsCrees)->where('etat_lead', 'GAGNE')->get();
+        foreach ($gaigneLeads as $idx => $lead) {
+            $codePostal = str_pad($faker->numberBetween(10000, 99999), 5, '0', STR_PAD_LEFT);
+            $tiersId = DB::table('tiers')->insertGetId([
+                'code_tiers'          => 'CLI-DEMO-' . str_pad($idx + 1, 5, '0', STR_PAD_LEFT),
+                'type'                => 'CLIENT',
+                'type_tiers'          => 'CLIENT',
+                'type_personne'       => in_array($lead->type, ['Particulier', 'Entreprise', 'Organisation']) ? $lead->type : 'Entreprise',
+                'raison_sociale'      => $lead->entreprise ?? $lead->nom_complet ?? ('Client Démo ' . ($idx + 1)),
+                'nom'                 => $lead->type === 'Particulier' ? $faker->lastName() : null,
+                'prenom'              => $lead->type === 'Particulier' ? $faker->firstName() : null,
+                'adresse'             => $faker->streetAddress(),
+                'ville_id'            => $lead->ville_id,
+                'source_leads_id'     => $lead->source_leads_id,
+                'secteur_activite_id' => $lead->secteur_activite_id,
+                'code_postal'         => $codePostal,
+                'telephone'           => $lead->telephone,
+                'email'               => $lead->email,
+                'taille'              => $lead->taille,
+                'actif'               => true,
+                'date_premier_contact' => $lead->created_at,
+                'created_by'          => $userId,
+                'created_at'          => $lead->created_at,
+                'updated_at'          => $lead->updated_at,
+            ]);
+            $tiersCrees[$lead->id] = $tiersId;
+            $tiersDemoCount++;
+        }
+        $this->command->info('✅ ' . $tiersDemoCount . ' tiers (clients) créés depuis les leads gagnés');
 
         // 22.5. Génération des Catégories d'Opportunité
         $this->command->info('🏷️  Création des catégories d\'opportunité...');
@@ -1405,7 +1469,7 @@ class DemoEntrepriseSeeder extends Seeder
         $priorites = ['Critique', 'Haute', 'Moyenne', 'Basse'];
         $year = now()->year;
 
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < 12000; $i++) {
             $leadId = $faker->boolean(70) && !empty($leadsCrees) ? $faker->randomElement($leadsCrees) : null;
             $etapePipeline = $faker->randomElement($etapesPipeline);
             $categorieOppId = !empty($categoriesOpportunite) ? $faker->randomElement($categoriesOpportunite) : null;
@@ -1438,7 +1502,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'code_opportunite' => $codeOpportunite,
                 'nom_opportunite' => "Opportunité - " . ($lead ? ($lead->entreprise ?? $lead->nom_complet) : $faker->company()),
                 'lead_id' => $leadId,
-                'tiers_id' => null,
+                'tiers_id' => ($etapePipeline === 'GAGNE' && $leadId && isset($tiersCrees[$leadId])) ? $tiersCrees[$leadId] : null,
                 'categorie_opportunite_id' => $categorieOppId,
                 'date_creation' => $dateCreation->format('Y-m-d H:i:s'),
                 'date_cloture_prevue' => $dateCloturePrevue->format('Y-m-d'),
@@ -1475,7 +1539,10 @@ class DemoEntrepriseSeeder extends Seeder
             $modesReglement = DB::table('modes_reglement')->where('status', 'actif')->pluck('id')->toArray();
         }
 
-        for ($i = 0; $i < 11; $i++) {
+        for ($i = 0; $i < 5600; $i++) {
+            if ($i > 0 && $i % 500 === 0) {
+                $this->command->info('   ... ' . $i . ' propositions créées');
+            }
             // Sélectionner une opportunité aléatoire
             $opportuniteId = !empty($opportunitesCrees) ? $faker->randomElement($opportunitesCrees) : null;
             $opportunite = $opportuniteId ? DB::table('opportunites')->find($opportuniteId) : null;
@@ -1488,11 +1555,11 @@ class DemoEntrepriseSeeder extends Seeder
             $factureId = DB::table('factures')->insertGetId([
                 'opportunite_id' => $opportuniteId,
                 'lead_id' => $leadId,
-                'tiers_id' => null,
+                'tiers_id' => $opportunite && !empty($opportunite->tiers_id) ? $opportunite->tiers_id : null,
                 'patient_id' => null,
                 'reception_id' => null,
                 'type' => 'proforma',
-                'status' => 'EN_ATTENTE', // Statut par défaut pour les propositions commerciales
+                'etat_validation_interne' => 'brouillon',
                 'taux_applicable' => 'standard',
                 'date_proposition' => $dateProposition->format('Y-m-d'),
                 'duree_validite' => $faker->numberBetween(15, 60),

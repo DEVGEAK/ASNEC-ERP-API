@@ -196,7 +196,6 @@ class FactureCreationService implements IFactureCreationService
     {
         $statuts = [
             'etat_validation_interne' => $data['etat_validation_interne'] ?? 'brouillon',
-            'etat_general' => 'actif',
         ];
 
         if ($type === 'proforma') {
