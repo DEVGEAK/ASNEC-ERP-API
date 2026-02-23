@@ -250,7 +250,9 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
         $query = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']]);
 
         $total = (clone $query)->count();
-        $qualifies = (clone $query)->where('etat_lead', 'QUALIFIE')->count();
+        // Un lead est "qualifié" s'il a atteint ou dépassé l'étape QUALIFIE
+        // (QUALIFIE → PROPOSITION → GAGNE sont toutes des étapes post-qualification)
+        $qualifies = (clone $query)->whereIn('etat_lead', ['QUALIFIE', 'PROPOSITION', 'GAGNE'])->count();
         $fortInteret = (clone $query)->where('interet', 'ELEVE')->count();
 
         // Score moyen
@@ -310,6 +312,9 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
         // Nombre total de propositions émises
         $totalPropositions = (clone $query)->sum('nombre_proposition_effectuee');
 
+        // Taux de leads ayant reçu une proposition (PROPOSITION ou GAGNE)
+        $leadsAvecProposition = (clone $query)->whereIn('etat_lead', ['PROPOSITION', 'GAGNE'])->count();
+
         // Délai moyen de conversion (en jours)
         $delaiConversion = (clone $query)
             ->whereNotNull('date_gagne')
@@ -323,6 +328,7 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             'taux_perte' => $total > 0 ? round(($perdus / $total) * 100, 2) : 0,
             'montant_moyen_valide' => round($montantMoyenValide, 2),
             'total_propositions' => $totalPropositions,
+            'taux_leads_avec_proposition' => $total > 0 ? round(($leadsAvecProposition / $total) * 100, 2) : 0,
             'delai_moyen_conversion_jours' => round($delaiConversion, 1),
         ];
     }
@@ -368,6 +374,7 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             ->delai_moyen ?? 0;
 
         // Leads sans interaction récente (> 30 jours)
+        $total = (clone $query)->count();
         $sansSuivi = (clone $query)
             ->whereNotNull('date_derniere_interaction')
             ->where(DB::raw('DATEDIFF(NOW(), date_derniere_interaction)'), '>', 30)
@@ -379,14 +386,15 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             : 0;
 
         return [
-            'taux_relance_effectuee' => $tauxRelance,
-            'taux_activite_realisee' => $tauxActivite,
-            'delai_moyen_entre_interactions_jours' => round($delaiInteraction, 1),
-            'leads_sans_interaction_30j' => $sansSuivi,
+            'taux_realisation_relances' => $tauxRelance,
+            'taux_realisation_activites' => $tauxActivite,
+            'delai_moyen_derniere_interaction_jours' => round($delaiInteraction, 1),
+            'taux_leads_inactifs_30j' => $total > 0 ? round(($sansSuivi / $total) * 100, 2) : 0,
             'ratio_propositions_relances' => $ratioPropositionsRelances,
             'total_relances_planifiees' => $stats->total_planifie,
             'total_relances_realisees' => $stats->total_realise,
-            'total_propositions' => $stats->propositions,
+            'total_activites_planifiees' => $stats->activites_planifiees,
+            'total_activites_realisees' => $stats->activites_realisees,
         ];
     }
 
@@ -425,10 +433,14 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             '))
             ->first();
 
+        $tauxMaterialisation = $valeurPotentielle > 0
+            ? round(($valeurReelle / $valeurPotentielle) * 100, 2)
+            : 0;
+
         return [
-            'valeur_potentielle_pipeline' => round($valeurPotentielle, 2),
-            'valeur_reelle_pipeline' => round($valeurReelle, 2),
-            'duree_moyenne_pipeline_jours' => round($dureeStats->duree_moyenne ?? 0, 1),
+            'valeur_potentielle' => round($valeurPotentielle, 2),
+            'valeur_reelle' => round($valeurReelle, 2),
+            'taux_materialisation' => $tauxMaterialisation,
         ];
     }
 
@@ -453,8 +465,8 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
                 return [
                     'source_id' => $item->source_leads_id,
                     'source_nom' => $item->sourceLead->name ?? 'Non définie',
-                    'total' => $item->total,
-                    'gagnes' => $item->gagnes,
+                    'total_leads' => $item->total,
+                    'leads_gagnes' => $item->gagnes,
                     'taux_conversion' => $tauxConversion,
                 ];
             });
@@ -469,6 +481,10 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
     {
         $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
 
+        $totalPerdus = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
+            ->where('etat_lead', 'PERDU')
+            ->count();
+
         $stats = Lead::whereBetween('created_at', [$dates['debut'], $dates['fin']])
             ->where('etat_lead', 'PERDU')
             ->select(
@@ -478,11 +494,12 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             ->with('raisonPerte:id,name')
             ->groupBy('raison_perte_id')
             ->get()
-            ->map(function ($item) {
+            ->map(function ($item) use ($totalPerdus) {
                 return [
                     'raison_id' => $item->raison_perte_id,
                     'raison_nom' => $item->raisonPerte->name ?? 'Non définie',
-                    'total' => $item->total,
+                    'nombre_pertes' => $item->total,
+                    'pourcentage_pertes' => $totalPerdus > 0 ? round(($item->total / $totalPerdus) * 100, 2) : 0,
                 ];
             });
 

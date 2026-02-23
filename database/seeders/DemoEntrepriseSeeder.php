@@ -15,11 +15,24 @@ use Asnec\Facades\ASNEC;
 
 class DemoEntrepriseSeeder extends Seeder
 {
+    /** Nombre max de leads (null = défaut 5000) */
+    public ?int $maxLeads = null;
+
+    /** Nombre max d'opportunités (null = défaut 12000) */
+    public ?int $maxOpportunites = null;
+
+    /** Nombre max de factures / propositions commerciales (null = défaut 5600) */
+    public ?int $maxFactures = null;
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
+        $maxLeads = $this->maxLeads ?? 5000;
+        $maxOpportunites = $this->maxOpportunites ?? 12000;
+        $maxFactures = $this->maxFactures ?? 5600;
+        $nbLeadsGagne = max(0, $maxLeads - 2); // au moins 2 leads non GAGNE pour variété
         $this->command->info('🚀 Démarrage du seeding des données de démonstration...');
 
         // Nettoyage des données existantes (pour éviter les doublons)
@@ -1333,10 +1346,9 @@ class DemoEntrepriseSeeder extends Seeder
         $interets = ['FAIBLE', 'MOYEN', 'ELEVE'];
         $tailles = ['1-5', '6-10', '11-20', '20-50', '51-100', '101 +'];
 
-        for ($i = 0; $i < 5000; $i++) {
+        for ($i = 0; $i < $maxLeads; $i++) {
             $type = $faker->randomElement($types);
-            // 4800 leads GAGNE pour obtenir 4800 tiers, 200 avec autres statuts
-            $etatLead = $i < 4800 ? 'GAGNE' : $faker->randomElement(['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'PERDU', 'STANDBY']);
+            $etatLead = $i < $nbLeadsGagne ? 'GAGNE' : $faker->randomElement(['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'PERDU', 'STANDBY']);
             $interet = $faker->randomElement($interets);
             $createdAt = Carbon::now()->subDays($faker->numberBetween(1, 90));
             
@@ -1469,7 +1481,7 @@ class DemoEntrepriseSeeder extends Seeder
         $priorites = ['Critique', 'Haute', 'Moyenne', 'Basse'];
         $year = now()->year;
 
-        for ($i = 0; $i < 12000; $i++) {
+        for ($i = 0; $i < $maxOpportunites; $i++) {
             $leadId = $faker->boolean(70) && !empty($leadsCrees) ? $faker->randomElement($leadsCrees) : null;
             $etapePipeline = $faker->randomElement($etapesPipeline);
             $categorieOppId = !empty($categoriesOpportunite) ? $faker->randomElement($categoriesOpportunite) : null;
@@ -1539,8 +1551,8 @@ class DemoEntrepriseSeeder extends Seeder
             $modesReglement = DB::table('modes_reglement')->where('status', 'actif')->pluck('id')->toArray();
         }
 
-        for ($i = 0; $i < 5600; $i++) {
-            if ($i > 0 && $i % 500 === 0) {
+        for ($i = 0; $i < $maxFactures; $i++) {
+            if ($i > 0 && $maxFactures > 100 && $i % 500 === 0) {
                 $this->command->info('   ... ' . $i . ' propositions créées');
             }
             // Sélectionner une opportunité aléatoire

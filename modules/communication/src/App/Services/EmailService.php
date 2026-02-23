@@ -121,8 +121,8 @@ class EmailService
                 'log_id' => $log->id
             ]);
 
-            // Toujours utiliser afterResponse() pour ne pas bloquer la requête HTTP
-            // Le job sera exécuté après l'envoi de la réponse au client
+            // Dispatcher vers la queue database (async - ne bloque pas la requête HTTP)
+            // NB: afterResponse() force dispatchSync() dans terminate() - à éviter
             SendEmailJob::dispatch([
                 'email' => $data['to'],
                 'subject' => $data['subject'],
@@ -131,9 +131,9 @@ class EmailService
                 'log_id' => $log->id,
                 'lead_id' => $data['lead_id'] ?? null,
                 'opportunite_id' => $data['opportunite_id'] ?? null,
-            ])->afterResponse();
-            
-            Log::info('EmailService::sendEmail - Job dispatché avec afterResponse (non-bloquant)');
+            ]);
+
+            Log::info('EmailService::sendEmail - Job dispatché vers la queue database');
 
             DB::commit();
 

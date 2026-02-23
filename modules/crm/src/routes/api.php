@@ -22,6 +22,7 @@ use Asnec\Crm\App\Http\Controllers\LeadStatistiqueController;
 use Asnec\Crm\App\Http\Controllers\CompetitorController;
 use Asnec\Crm\App\Http\Controllers\PropositionCommercialeController;
 use Asnec\Crm\App\Http\Controllers\LeadEmailController;
+use Asnec\Crm\App\Http\Controllers\LeadSmsController;
 use Asnec\Crm\App\Http\Controllers\RaisonPerteController;
 use Asnec\Crm\App\Http\Controllers\RaisonGagneController;
 use Asnec\Crm\App\Http\Controllers\EquipeController;
@@ -119,11 +120,15 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
             Route::get('/{id}/historique', [LeadController::class, 'getHistorique']);
             Route::put('/{id}/change-etat', [LeadController::class, 'changeEtat']);
 
-            // Routes pour l'envoi d'emails aux leads
+            // Routes pour l'envoi d'emails aux leads (async via Job)
             Route::post('/{leadId}/send-email', [LeadEmailController::class, 'sendToLead']);
             Route::post('/{leadId}/send-template-email', [LeadEmailController::class, 'sendTemplateToLead']);
             Route::post('/{leadId}/send-proposal', [LeadEmailController::class, 'sendProposal']);
             Route::post('/send-bulk-email', [LeadEmailController::class, 'sendBulkToLeads']);
+
+            // Routes pour l'envoi de SMS aux leads (async via Job)
+            Route::post('/{leadId}/send-sms', [LeadSmsController::class, 'sendToLead']);
+            Route::post('/send-bulk-sms', [LeadSmsController::class, 'sendBulkToLeads']);
 
             // Routes pour les contacts de leads
             Route::get('/{leadId}/contacts', [LeadContactController::class, 'index']);

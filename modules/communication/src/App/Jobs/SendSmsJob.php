@@ -23,6 +23,8 @@ class SendSmsJob implements ShouldQueue
     public array $options;
     public ?int $userId;
     public ?string $reference;
+    public ?int $leadId;
+    public ?int $opportuniteId;
 
     /**
      * Configuration du job
@@ -42,11 +44,13 @@ class SendSmsJob implements ShouldQueue
         ?int $userId = null,
         ?string $reference = null
     ) {
-        $this->recipient = $recipient;
-        $this->message = $message;
-        $this->options = $options;
-        $this->userId = $userId;
-        $this->reference = $reference;
+        $this->recipient    = $recipient;
+        $this->message      = $message;
+        $this->options      = $options;
+        $this->userId       = $userId;
+        $this->reference    = $reference;
+        $this->leadId       = $options['lead_id'] ?? null;
+        $this->opportuniteId = $options['opportunite_id'] ?? null;
 
         // Définir la queue selon la priorité
         $this->onQueue($this->determineQueue($options));
@@ -103,6 +107,16 @@ class SendSmsJob implements ShouldQueue
 
                 // Mettre à jour le log de communication
                 $this->updateCommunicationLog($enrichedOptions['log_id'] ?? null, 'sent', $result);
+
+                // Intégration CRM : log historique + date interaction
+                if ($this->leadId) {
+                    $this->createLeadHistorique();
+                    $this->updateLeadInteractionDate();
+                }
+
+                if ($this->opportuniteId) {
+                    $this->createOpportuniteHistorique();
+                }
 
                 // Marquer le job comme réussi
                 $this->delete();
@@ -214,6 +228,95 @@ class SendSmsJob implements ShouldQueue
         }
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Intégration CRM
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Enregistrer dans l'historique du lead (HistoriqueLead)
+     */
+    private function createLeadHistorique(): void
+    {
+        try {
+            if (!class_exists(\Asnec\Crm\App\Models\HistoriqueLead::class)) {
+                Log::warning('HistoriqueLead model not found, skipping SMS historique creation');
+                return;
+            }
+
+            $action      = $this->options['historique_action'] ?? 'sms_sent';
+            $description = $this->options['historique_description']
+                ?? "SMS envoyé : " . mb_substr($this->message, 0, 80) . (mb_strlen($this->message) > 80 ? '…' : '');
+
+            \Asnec\Crm\App\Models\HistoriqueLead::log(
+                $this->leadId,
+                $action,
+                $description,
+                [
+                    'entity_type' => 'sms',
+                    'recipient'   => $this->maskPhone($this->recipient),
+                    'message'     => mb_substr($this->message, 0, 160),
+                ]
+            );
+        } catch (Exception $e) {
+            Log::error('Failed to create HistoriqueLead for SMS', [
+                'lead_id' => $this->leadId,
+                'error'   => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Mettre à jour date_derniere_interaction du lead
+     */
+    private function updateLeadInteractionDate(): void
+    {
+        try {
+            if (!class_exists(\Asnec\Crm\App\Models\Lead::class)) {
+                return;
+            }
+
+            \Asnec\Crm\App\Models\Lead::where('id', $this->leadId)
+                ->update(['date_derniere_interaction' => now()]);
+        } catch (Exception $e) {
+            Log::error('Failed to update Lead interaction date for SMS', [
+                'lead_id' => $this->leadId,
+                'error'   => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Enregistrer dans l'historique de l'opportunité
+     */
+    private function createOpportuniteHistorique(): void
+    {
+        try {
+            if (!class_exists(\Asnec\Crm\App\Models\HistoriqueOpportunite::class)) {
+                return;
+            }
+
+            \Asnec\Crm\App\Models\HistoriqueOpportunite::log(
+                $this->opportuniteId,
+                'sms_sent',
+                null,
+                null,
+                null,
+                [
+                    'entity_type' => 'sms',
+                    'recipient'   => $this->maskPhone($this->recipient),
+                    'message'     => mb_substr($this->message, 0, 160),
+                ]
+            );
+        } catch (Exception $e) {
+            Log::error('Failed to create HistoriqueOpportunite for SMS', [
+                'opportunite_id' => $this->opportuniteId,
+                'error'          => $e->getMessage(),
+            ]);
+        }
+    }
+
     /**
      * Méthodes statiques pour faciliter la création
      */
@@ -278,6 +381,37 @@ class SendSmsJob implements ShouldQueue
         ?int $userId = null
     ): string {
         return self::sendLater($recipient, $message, ['priority' => 'urgent'], $userId, 'urgent');
+    }
+
+    /**
+     * Dispatcher un SMS (alias sémantique de sendLater)
+     * Utilisé par les campagnes, les modules CRM, etc.
+     */
+    public static function dispatchSms(
+        string $recipient,
+        string $message,
+        array $options = [],
+        ?int $userId = null,
+        ?string $reference = null
+    ): string {
+        return self::sendLater($recipient, $message, $options, $userId, $reference);
+    }
+
+    /**
+     * Dispatcher un SMS depuis un template
+     * Le template est résolu par le CommunicationManager via options['template_code']
+     */
+    public static function dispatchTemplate(
+        string $recipient,
+        string $templateCode,
+        array $variables = [],
+        array $options = [],
+        ?int $userId = null
+    ): string {
+        $options['template_code']      = $templateCode;
+        $options['template_variables'] = $variables;
+
+        return self::sendLater($recipient, '', $options, $userId, $templateCode);
     }
 
     /**

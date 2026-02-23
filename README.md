@@ -66,19 +66,29 @@ php artisan articles-services:generate --force
 
 php artisan articles-services:generate
 
-php artisan create-module.php nomModule
-
 php create-module-structure.php nomdumodule
 
-php artisan db:seed --class="Asnec\Comptabilite\Database\Seeders\EntrepriseSeeder"
-
-Réinitialisation complète
-php artisan crm:seed --fresh
-
-Ajout de données
-php artisan crm:seed
-
-
-php artisan demo:entreprise
-
 php artisan setup:entreprise
+
+
+# Plus de leads
+php artisan demo-client:entreprise --leads=50
+
+# Autres volumes
+php artisan demo-client:entreprise --opportunites=60 --factures=40
+
+# Tout en une fois
+php artisan demo-client:entreprise --leads=25 --opportunites=50 --factures=45
+
+
+Commande queue worker (à lancer dans ASNEC-ERP-API) :
+
+php artisan queue:work --queue=email-urgent,email-high,email,email-low
+
+Ou pour le dev (se relance automatiquement) :
+
+php artisan queue:listen --queue=email-urgent,email-high,email,email-low
+
+Relancer les jobs échoués :
+
+php artisan queue:retry all

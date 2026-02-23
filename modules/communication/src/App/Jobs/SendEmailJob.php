@@ -327,9 +327,10 @@ class SendEmailJob implements ShouldQueue
         // Mise à jour du log en base
         $this->updateLogStatus('sent', null, $result);
 
-        // Créer une activité CRM si lead_id est fourni
+        // Créer l'historique lead si lead_id est fourni
         if ($this->leadId) {
-            $this->createCrmActivity();
+            $this->createLeadHistorique();
+            $this->updateLeadInteractionDate();
         }
 
         // Enregistrer dans l'historique de l'opportunité si opportunite_id est fourni
@@ -379,6 +380,68 @@ class SendEmailJob implements ShouldQueue
             Log::error('Failed to create CRM activity for email', [
                 'lead_id' => $this->leadId,
                 'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Enregistrer dans l'historique du lead (HistoriqueLead)
+     */
+    private function createLeadHistorique(): void
+    {
+        try {
+            if (!class_exists(\Asnec\Crm\App\Models\HistoriqueLead::class)) {
+                Log::warning('HistoriqueLead model not found, skipping historique creation');
+                return;
+            }
+
+            $action      = $this->options['historique_action'] ?? 'email_sent';
+            $description = $this->options['historique_description']
+                ?? "Email envoyé : " . ($this->subject ?? ($this->templateCode ?? 'Sans sujet'));
+
+            \Asnec\Crm\App\Models\HistoriqueLead::log(
+                $this->leadId,
+                $action,
+                $description,
+                [
+                    'entity_type'   => 'email',
+                    'recipient'     => $this->email,
+                    'subject'       => $this->subject,
+                    'template_code' => $this->templateCode,
+                    'has_attachments' => isset($this->options['attachments']) && count($this->options['attachments']) > 0,
+                ]
+            );
+
+            Log::info('HistoriqueLead créé pour email', [
+                'lead_id' => $this->leadId,
+                'action'  => $action,
+            ]);
+        } catch (Exception $e) {
+            Log::error('Failed to create HistoriqueLead for email', [
+                'lead_id' => $this->leadId,
+                'error'   => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Mettre à jour date_derniere_interaction du lead
+     */
+    private function updateLeadInteractionDate(): void
+    {
+        try {
+            if (!class_exists(\Asnec\Crm\App\Models\Lead::class)) {
+                return;
+            }
+
+            \Asnec\Crm\App\Models\Lead::where('id', $this->leadId)
+                ->update(['date_derniere_interaction' => now()]);
+
+            Log::info('Lead date_derniere_interaction mise à jour', ['lead_id' => $this->leadId]);
+        } catch (Exception $e) {
+            Log::error('Failed to update Lead interaction date', [
+                'lead_id' => $this->leadId,
+                'error'   => $e->getMessage(),
             ]);
         }
     }

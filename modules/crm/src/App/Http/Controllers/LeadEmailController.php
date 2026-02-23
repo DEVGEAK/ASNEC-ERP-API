@@ -3,142 +3,95 @@
 namespace Asnec\Crm\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
-use Asnec\Communication\App\Services\EmailManager;
+use Asnec\Communication\App\Jobs\SendEmailJob;
 use Asnec\Crm\App\Services\LeadService;
 use Asnec\Crm\App\Models\Lead;
-use Asnec\Crm\App\Models\HistoriqueLead;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 use Exception;
 
 class LeadEmailController extends ApiResponse
 {
-    protected EmailManager $emailManager;
     protected LeadService $leadService;
 
-    public function __construct(
-        EmailManager $emailManager,
-        LeadService $leadService
-    ) {
-        $this->emailManager = $emailManager;
+    public function __construct(LeadService $leadService)
+    {
         $this->leadService = $leadService;
     }
 
     /**
-     * Envoyer un email à un lead
+     * Envoyer un email à un lead (via Job asynchrone)
      *
      * POST /api/v1/crm/leads/{leadId}/send-email
      */
     public function sendToLead(Request $request, $leadId): JsonResponse
     {
         try {
-            // Validation
             $validator = Validator::make($request->all(), [
-                'subject' => 'required|string|max:255',
-                'message' => 'required|string',
-                'template_code' => 'nullable|string',
-                'content_type' => 'nullable|in:html,text',
-                'attachments' => 'nullable|array',
-                'attachments.*.path' => 'required|string',
-                'attachments.*.name' => 'nullable|string',
-                'tags' => 'nullable|array',
+                'subject'              => 'required|string|max:255',
+                'message'              => 'required|string',
+                'content_type'         => 'nullable|in:html,text',
+                'attachments'          => 'nullable|array',
+                'attachments.*.path'   => 'required|string',
+                'attachments.*.name'   => 'nullable|string',
+                'tags'                 => 'nullable|array',
             ]);
 
             if ($validator->fails()) {
                 return $this->sendErrorResponse('Validation échouée', $validator->errors(), 422);
             }
 
-            // Récupérer le lead
             $lead = $this->leadService->getLead($leadId);
-
             if (!$lead) {
                 return $this->sendErrorResponse('Lead introuvable', null, 404);
             }
 
-            // Vérifier qu'il y a une adresse email
             $email = $lead->email;
             if (empty($email)) {
-                return $this->sendErrorResponse('Le lead n\'a pas d\'adresse email', null, 400);
+                return $this->sendErrorResponse("Le lead n'a pas d'adresse email", null, 400);
             }
 
-            // Options d'envoi
-            $options = [
-                'content_type' => $request->input('content_type', 'html'),
-                'attachments' => $request->input('attachments', []),
-                'tags' => array_merge(
-                    ['crm', 'lead', "lead_id_{$leadId}"],
-                    $request->input('tags', [])
-                ),
-                'track_opens' => true,
-                'track_clicks' => true,
-                'provider' => 'brevo'
-            ];
+            SendEmailJob::dispatch([
+                'email'   => $email,
+                'subject' => $request->input('subject'),
+                'message' => $request->input('message'),
+                'options' => [
+                    'content_type'           => $request->input('content_type', 'html'),
+                    'attachments'            => $request->input('attachments', []),
+                    'tags'                   => array_merge(
+                        ['crm', 'lead', "lead_id_{$leadId}"],
+                        $request->input('tags', [])
+                    ),
+                    'track_opens'            => true,
+                    'track_clicks'           => true,
+                    'provider'               => 'brevo',
+                    'historique_action'      => 'email_sent',
+                    'historique_description' => "Email envoyé : " . $request->input('subject'),
+                ],
+                'lead_id' => (int) $leadId,
+                'user_id' => Auth::id(),
+            ]);
 
-            // Envoyer l'email
-            $result = $this->emailManager->send(
-                $email,
-                $request->input('subject'),
-                $request->input('message'),
-                $options
+            return $this->sendSuccessResponse(
+                'Email ajouté à la file d\'envoi',
+                ['lead' => ['id' => $lead->id, 'email' => $email], 'queued' => true],
+                202
             );
-
-            if ($result['success']) {
-                // Mettre à jour date_derniere_interaction du lead
-                $leadModel = Lead::find($leadId);
-                if ($leadModel) {
-                    $leadModel->date_derniere_interaction = now();
-                    $leadModel->saveQuietly();
-                }
-
-                // Enregistrer dans l'historique du lead
-                HistoriqueLead::log(
-                    $leadId,
-                    'email_sent',
-                    "Email envoyé : " . $request->input('subject'),
-                    [
-                        'entity_type' => 'email',
-                        'recipient' => $email,
-                        'subject' => $request->input('subject'),
-                        'message_id' => $result['data']['message_id'] ?? null,
-                        'content_type' => $request->input('content_type', 'html'),
-                    ]
-                );
-
-                return $this->sendSuccessResponse(
-                    'Email envoyé avec succès au lead',
-                    [
-                        'lead' => [
-                            'id' => $lead->id,
-                            'name' => $lead->entreprise,
-                            'email' => $email
-                        ],
-                        'email_result' => $result['data']
-                    ],
-                    200
-                );
-            } else {
-                return $this->sendErrorResponse(
-                    'Erreur lors de l\'envoi de l\'email',
-                    $result,
-                    500
-                );
-            }
 
         } catch (Exception $e) {
             Log::error('LeadEmailController::sendToLead error', [
                 'lead_id' => $leadId,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'error'   => $e->getMessage(),
             ]);
-
             return $this->sendExceptionResponse($e);
         }
     }
 
     /**
-     * Envoyer un email à plusieurs leads
+     * Envoyer un email à plusieurs leads (via Jobs asynchrones)
      *
      * POST /api/v1/crm/leads/send-bulk-email
      */
@@ -146,12 +99,11 @@ class LeadEmailController extends ApiResponse
     {
         try {
             $validator = Validator::make($request->all(), [
-                'lead_ids' => 'required|array|min:1|max:500',
-                'lead_ids.*' => 'required|integer',
-                'subject' => 'required|string|max:255',
-                'message' => 'required|string',
+                'lead_ids'     => 'required|array|min:1|max:500',
+                'lead_ids.*'   => 'required|integer',
+                'subject'      => 'required|string|max:255',
+                'message'      => 'required|string',
                 'content_type' => 'nullable|in:html,text',
-                'batch_size' => 'nullable|integer|min:1|max:100',
             ]);
 
             if ($validator->fails()) {
@@ -160,83 +112,53 @@ class LeadEmailController extends ApiResponse
 
             $leadIds = $request->input('lead_ids');
 
-            // Récupérer les leads et leurs emails
             $leads = Lead::whereIn('id', $leadIds)
                 ->whereNotNull('email')
                 ->where('email', '!=', '')
-                ->get();
+                ->get(['id', 'email']);
 
             if ($leads->isEmpty()) {
                 return $this->sendErrorResponse('Aucun lead avec email trouvé', null, 404);
             }
 
-            $recipients = $leads->pluck('email')->toArray();
+            $userId    = Auth::id();
+            $subject   = $request->input('subject');
+            $message   = $request->input('message');
+            $contentType = $request->input('content_type', 'html');
+            $queued    = 0;
 
-            // Options d'envoi
-            $options = [
-                'content_type' => $request->input('content_type', 'html'),
-                'batch_size' => $request->input('batch_size'),
-                'tags' => ['crm', 'lead', 'bulk_email'],
-                'provider' => 'brevo'
-            ];
-
-            // Envoyer les emails en masse
-            $result = $this->emailManager->sendBulk(
-                $recipients,
-                $request->input('subject'),
-                $request->input('message'),
-                $options
-            );
-
-            if ($result['success']) {
-                // Mettre à jour date_derniere_interaction pour tous les leads
-                Lead::whereIn('id', $leadIds)->update([
-                    'date_derniere_interaction' => now()
-                ]);
-
-                // Enregistrer dans l'historique de chaque lead
-                foreach ($leadIds as $leadId) {
-                    HistoriqueLead::log(
-                        $leadId,
-                        'email_sent_bulk',
-                        "Email en masse envoyé : " . $request->input('subject'),
-                        [
-                            'entity_type' => 'email',
-                            'subject' => $request->input('subject'),
-                            'is_bulk' => true,
-                            'total_recipients' => count($recipients),
-                        ]
-                    );
-                }
-
-                return $this->sendSuccessResponse(
-                    'Emails envoyés en masse avec succès',
-                    [
-                        'total_leads' => count($leadIds),
-                        'emails_sent' => count($recipients),
-                        'email_result' => $result['data']
+            foreach ($leads as $lead) {
+                SendEmailJob::dispatch([
+                    'email'   => $lead->email,
+                    'subject' => $subject,
+                    'message' => $message,
+                    'options' => [
+                        'content_type'           => $contentType,
+                        'tags'                   => ['crm', 'lead', "lead_id_{$lead->id}", 'bulk_email'],
+                        'provider'               => 'brevo',
+                        'historique_action'      => 'email_sent_bulk',
+                        'historique_description' => "Email en masse envoyé : {$subject}",
                     ],
-                    200
-                );
-            } else {
-                return $this->sendErrorResponse(
-                    'Erreur lors de l\'envoi en masse',
-                    $result,
-                    500
-                );
+                    'lead_id' => $lead->id,
+                    'user_id' => $userId,
+                ]);
+                $queued++;
             }
 
-        } catch (Exception $e) {
-            Log::error('LeadEmailController::sendBulkToLeads error', [
-                'error' => $e->getMessage()
-            ]);
+            return $this->sendSuccessResponse(
+                'Emails ajoutés à la file d\'envoi',
+                ['total_leads' => count($leadIds), 'emails_queued' => $queued, 'queued' => true],
+                202
+            );
 
+        } catch (Exception $e) {
+            Log::error('LeadEmailController::sendBulkToLeads error', ['error' => $e->getMessage()]);
             return $this->sendExceptionResponse($e);
         }
     }
 
     /**
-     * Envoyer un email avec template à un lead
+     * Envoyer un email avec template à un lead (via Job asynchrone)
      *
      * POST /api/v1/crm/leads/{leadId}/send-template-email
      */
@@ -245,106 +167,68 @@ class LeadEmailController extends ApiResponse
         try {
             $validator = Validator::make($request->all(), [
                 'template_code' => 'required|string',
-                'subject' => 'nullable|string|max:255',
-                'variables' => 'nullable|array',
-                'attachments' => 'nullable|array',
+                'subject'       => 'nullable|string|max:255',
+                'variables'     => 'nullable|array',
+                'attachments'   => 'nullable|array',
             ]);
 
             if ($validator->fails()) {
                 return $this->sendErrorResponse('Validation échouée', $validator->errors(), 422);
             }
 
-            // Récupérer le lead
             $lead = $this->leadService->getLead($leadId);
-
             if (!$lead) {
                 return $this->sendErrorResponse('Lead introuvable', null, 404);
             }
 
             $email = $lead->email;
             if (empty($email)) {
-                return $this->sendErrorResponse('Le lead n\'a pas d\'adresse email', null, 400);
+                return $this->sendErrorResponse("Le lead n'a pas d'adresse email", null, 400);
             }
 
-            // Variables pour le template (enrichies avec les données du lead)
+            // Enrichir les variables avec les données du lead
             $variables = array_merge([
                 'lead_entreprise' => $lead->entreprise,
-                'lead_nom' => $lead->nom,
-                'lead_prenom' => $lead->prenom,
-                'lead_secteur' => $lead->secteurActivite->libelle ?? 'N/A',
-                'lead_score' => $lead->score,
+                'lead_nom'        => $lead->nom,
+                'lead_prenom'     => $lead->prenom,
+                'lead_secteur'    => $lead->secteurActivite->libelle ?? 'N/A',
+                'lead_score'      => $lead->score,
             ], $request->input('variables', []));
 
-            // Options d'envoi
-            $options = [
-                'subject' => $request->input('subject'),
-                'attachments' => $request->input('attachments', []),
-                'tags' => ['crm', 'lead', "lead_id_{$leadId}", 'template'],
-                'provider' => 'brevo'
-            ];
+            SendEmailJob::dispatch([
+                'email'              => $email,
+                'subject'            => $request->input('subject'),
+                'template_code'      => $request->input('template_code'),
+                'template_variables' => $variables,
+                'options'            => [
+                    'attachments'            => $request->input('attachments', []),
+                    'tags'                   => ['crm', 'lead', "lead_id_{$leadId}", 'template'],
+                    'provider'               => 'brevo',
+                    'historique_action'      => 'email_sent_template',
+                    'historique_description' => "Email template envoyé" .
+                        ($request->input('subject') ? " : " . $request->input('subject') : ""),
+                ],
+                'lead_id' => (int) $leadId,
+                'user_id' => Auth::id(),
+            ]);
 
-            // Envoyer avec template
-            $result = $this->emailManager->sendFromTemplate(
-                $email,
-                $request->input('template_code'),
-                $variables,
-                $options
+            return $this->sendSuccessResponse(
+                'Email template ajouté à la file d\'envoi',
+                ['lead' => ['id' => $lead->id, 'email' => $email], 'queued' => true],
+                202
             );
-
-            if ($result['success']) {
-                // Mettre à jour date_derniere_interaction du lead
-                $leadModel = Lead::find($leadId);
-                if ($leadModel) {
-                    $leadModel->date_derniere_interaction = now();
-                    $leadModel->saveQuietly();
-                }
-
-                // Enregistrer dans l'historique du lead
-                HistoriqueLead::log(
-                    $leadId,
-                    'email_sent_template',
-                    "Email template envoyé" . ($request->input('subject') ? " : " . $request->input('subject') : ""),
-                    [
-                        'entity_type' => 'email',
-                        'recipient' => $email,
-                        'template_code' => $request->input('template_code'),
-                        'subject' => $request->input('subject'),
-                        'is_template' => true,
-                    ]
-                );
-
-                return $this->sendSuccessResponse(
-                    'Email template envoyé avec succès au lead',
-                    [
-                        'lead' => [
-                            'id' => $lead->id,
-                            'name' => $lead->entreprise,
-                            'email' => $email
-                        ],
-                        'email_result' => $result['data']
-                    ],
-                    200
-                );
-            } else {
-                return $this->sendErrorResponse(
-                    'Erreur lors de l\'envoi',
-                    $result,
-                    500
-                );
-            }
 
         } catch (Exception $e) {
             Log::error('LeadEmailController::sendTemplateToLead error', [
                 'lead_id' => $leadId,
-                'error' => $e->getMessage()
+                'error'   => $e->getMessage(),
             ]);
-
             return $this->sendExceptionResponse($e);
         }
     }
 
     /**
-     * Envoyer un email avec proposition commerciale au lead
+     * Envoyer une proposition commerciale par email (via Job asynchrone)
      *
      * POST /api/v1/crm/leads/{leadId}/send-proposal
      */
@@ -352,9 +236,9 @@ class LeadEmailController extends ApiResponse
     {
         try {
             $validator = Validator::make($request->all(), [
-                'proposal_file' => 'required|string', // Chemin vers le fichier PDF
-                'subject' => 'nullable|string|max:255',
-                'message' => 'nullable|string',
+                'proposal_file' => 'required|string',
+                'subject'       => 'nullable|string|max:255',
+                'message'       => 'nullable|string',
             ]);
 
             if ($validator->fails()) {
@@ -362,17 +246,16 @@ class LeadEmailController extends ApiResponse
             }
 
             $lead = $this->leadService->getLead($leadId);
-
             if (!$lead) {
                 return $this->sendErrorResponse('Lead introuvable', null, 404);
             }
 
             $email = $lead->email;
             if (empty($email)) {
-                return $this->sendErrorResponse('Le lead n\'a pas d\'adresse email', null, 400);
+                return $this->sendErrorResponse("Le lead n'a pas d'adresse email", null, 400);
             }
 
-            // Message par défaut si non fourni
+            $subject = $request->input('subject') ?? "Proposition Commerciale - {$lead->entreprise}";
             $message = $request->input('message') ??
                 "<h2>Proposition Commerciale - {$lead->entreprise}</h2>
                 <p>Bonjour {$lead->nom} {$lead->prenom},</p>
@@ -380,78 +263,38 @@ class LeadEmailController extends ApiResponse
                 <p>N'hésitez pas à nous contacter pour toute question.</p>
                 <p>Cordialement,<br>L'équipe ASNEC</p>";
 
-            $subject = $request->input('subject') ?? "Proposition Commerciale - {$lead->entreprise}";
+            SendEmailJob::dispatch([
+                'email'   => $email,
+                'subject' => $subject,
+                'message' => $message,
+                'options' => [
+                    'content_type' => 'html',
+                    'attachments'  => [[
+                        'path' => $request->input('proposal_file'),
+                        'name' => "Proposition_Commerciale_{$lead->entreprise}.pdf",
+                    ]],
+                    'tags'                   => ['crm', 'lead', "lead_id_{$leadId}", 'proposal'],
+                    'track_opens'            => true,
+                    'track_clicks'           => true,
+                    'provider'               => 'brevo',
+                    'historique_action'      => 'email_sent_proposal',
+                    'historique_description' => "Proposition commerciale envoyée : {$subject}",
+                ],
+                'lead_id' => (int) $leadId,
+                'user_id' => Auth::id(),
+            ]);
 
-            // Préparer la pièce jointe
-            $attachments = [[
-                'path' => $request->input('proposal_file'),
-                'name' => "Proposition_Commerciale_{$lead->entreprise}.pdf"
-            ]];
-
-            $options = [
-                'content_type' => 'html',
-                'attachments' => $attachments,
-                'tags' => ['crm', 'lead', "lead_id_{$leadId}", 'proposal'],
-                'track_opens' => true,
-                'track_clicks' => true,
-                'provider' => 'brevo'
-            ];
-
-            $result = $this->emailManager->send(
-                $email,
-                $subject,
-                $message,
-                $options
+            return $this->sendSuccessResponse(
+                'Proposition commerciale ajoutée à la file d\'envoi',
+                ['lead' => ['id' => $lead->id, 'email' => $email], 'queued' => true],
+                202
             );
-
-            if ($result['success']) {
-                // Mettre à jour date_derniere_interaction du lead
-                $leadModel = Lead::find($leadId);
-                if ($leadModel) {
-                    $leadModel->date_derniere_interaction = now();
-                    $leadModel->saveQuietly();
-                }
-
-                // Enregistrer dans l'historique du lead
-                HistoriqueLead::log(
-                    $leadId,
-                    'email_sent_proposal',
-                    "Proposition commerciale envoyée par email : " . $subject,
-                    [
-                        'entity_type' => 'email',
-                        'recipient' => $email,
-                        'subject' => $subject,
-                        'is_proposal' => true,
-                        'proposal_file' => $request->input('proposal_file'),
-                    ]
-                );
-
-                return $this->sendSuccessResponse(
-                    'Proposition commerciale envoyée avec succès',
-                    [
-                        'lead' => [
-                            'id' => $lead->id,
-                            'name' => $lead->entreprise,
-                            'email' => $email
-                        ],
-                        'email_result' => $result['data']
-                    ],
-                    200
-                );
-            } else {
-                return $this->sendErrorResponse(
-                    'Erreur lors de l\'envoi',
-                    $result,
-                    500
-                );
-            }
 
         } catch (Exception $e) {
             Log::error('LeadEmailController::sendProposal error', [
                 'lead_id' => $leadId,
-                'error' => $e->getMessage()
+                'error'   => $e->getMessage(),
             ]);
-
             return $this->sendExceptionResponse($e);
         }
     }
