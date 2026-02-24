@@ -78,7 +78,7 @@ php artisan demo-client:entreprise --leads=50
 php artisan demo-client:entreprise --opportunites=60 --factures=40
 
 # Tout en une fois
-php artisan demo-client:entreprise --leads=25 --opportunites=50 --factures=45
+php artisan demo-client:entreprise --leads=250 --opportunites=650 --factures=700
 
 
 Commande queue worker (à lancer dans ASNEC-ERP-API) :

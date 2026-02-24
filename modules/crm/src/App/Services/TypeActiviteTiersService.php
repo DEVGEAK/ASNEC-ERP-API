@@ -14,7 +14,10 @@ class TypeActiviteTiersService implements TypeActiviteTiersInterface
 
     public function getAllTypeActiviteTiers()
     {
-        return TypeActiviteTiers::with(['created_by', 'updated_by', 'delete_by'])->get();
+        return TypeActiviteTiers::with(['created_by', 'updated_by', 'delete_by'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     public function getTypeActiviteTiers(int $id)

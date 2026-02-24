@@ -26,9 +26,10 @@ class ObjetRelanceService implements ObjetRelanceInterface
         }
 
         // Tri
-        $sortBy = request()->get('sort_by', 'name');
-        $sortOrder = request()->get('sort_order', 'asc');
+        $sortBy = request()->get('sort_by', 'created_at');
+        $sortOrder = request()->get('sort_order', 'desc');
         $query->orderBy($sortBy, $sortOrder);
+        $query->orderByDesc('id');
 
         // Pagination
         $perPage = min(request()->get('per_page', 15), 100);

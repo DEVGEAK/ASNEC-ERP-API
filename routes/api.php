@@ -4,6 +4,7 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
 use App\Http\Controllers\Api\TypePrestationComptableController;
+use App\Http\Controllers\AppNotificationController;
 use App\Http\Controllers\Authentification\AuthController;
 use Asnec\Consultations\App\Http\Controllers\ConsultationController;
 use Asnec\Consultations\App\Http\Controllers\PrescriptionController;
@@ -13,6 +14,16 @@ Route::prefix("v1")->middleware(['cors'])->group(function(){
     Route::post("authentification/web", [AuthController::class, "login"]);
     Route::middleware("auth:api")->group(function(){
         Route::post("logout", [AuthController::class, "logout"]);
+
+        // ── Notifications système (générique, tous modules) ───────────────
+        Route::prefix('notifications')->group(function () {
+            Route::get('/',         [AppNotificationController::class, 'index']);
+            Route::get('/count',    [AppNotificationController::class, 'count']);
+            Route::get('/stream',   [AppNotificationController::class, 'stream']);
+            Route::put('/lu-tout',  [AppNotificationController::class, 'marquerToutLu']);
+            Route::put('/{id}/lu',  [AppNotificationController::class, 'marquerLu']);
+            Route::delete('/{id}',  [AppNotificationController::class, 'destroy']);
+        });
 
         // Routes pour les types de comptes bancaires
         Route::apiResource('type-compte-bancaires', TypeCompteBancaireController::class);

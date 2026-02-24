@@ -14,7 +14,10 @@ class SecteurActiviteTiersService implements SecteurActiviteTiersInterface
 
     public function getAllSecteurActiviteTiers()
     {
-        return SecteurActiviteTiers::with(['created_by', 'updated_by', 'delete_by'])->get();
+        return SecteurActiviteTiers::with(['created_by', 'updated_by', 'delete_by'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     public function getSecteurActiviteTiers(int $id)

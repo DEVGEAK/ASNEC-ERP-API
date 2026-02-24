@@ -14,7 +14,10 @@ class SourceLeadService implements SourceLeadInterface
 
     public function getAllSourceLeads()
     {
-        return SourceLead::with(['created_by', 'updated_by', 'delete_by'])->get();
+        return SourceLead::with(['created_by', 'updated_by', 'delete_by'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     public function getSourceLead(int $id)

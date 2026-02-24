@@ -13,7 +13,10 @@ class CategorieOpportuniteService
 
     public function getAllCategorieOpportunites()
     {
-        return CategorieOpportunite::with(['created_by', 'updated_by', 'deleted_by'])->get();
+        return CategorieOpportunite::with(['created_by', 'updated_by', 'deleted_by'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     public function getCategorieOpportunite(int $id)

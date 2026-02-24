@@ -14,7 +14,10 @@ class TypeNoteTiersService implements TypeNoteTiersInterface
 
     public function getAllTypeNoteTiers()
     {
-        return TypeNoteTiers::with(['created_by', 'updated_by', 'delete_by'])->get();
+        return TypeNoteTiers::with(['created_by', 'updated_by', 'delete_by'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     public function getTypeNoteTiers(int $id)

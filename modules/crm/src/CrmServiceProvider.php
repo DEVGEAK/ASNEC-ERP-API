@@ -2,6 +2,7 @@
 
 namespace Asnec\Crm;
 
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 
 // Interfaces
@@ -100,6 +101,7 @@ class CrmServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 \Asnec\Crm\App\Console\Commands\SeedCrmCommand::class,
+                \Asnec\Crm\App\Console\Commands\EnvoyerRappelsCrmCommand::class,
             ]);
         }
     }
@@ -121,5 +123,13 @@ class CrmServiceProvider extends ServiceProvider
         // Enregistrer les observers pour la synchronisation avec l'agenda
         ActiviteCrm::observe(ActiviteCrmAgendaObserver::class);
         SuiviRelanceTiers::observe(SuiviRelanceTiersAgendaObserver::class);
+
+        // ── Scheduler CRM ────────────────────────────────────────────────────
+        // Rappels activités et relances : J et J-1 envoyés chaque matin à 7h00
+        Schedule::command('crm:envoyer-rappels')
+            ->dailyAt('07:00')
+            ->timezone('Africa/Brazzaville')
+            ->withoutOverlapping()
+            ->description('Rappels CRM — Activités et relances planifiées (J et J-1)');
     }
 }
