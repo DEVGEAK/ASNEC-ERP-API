@@ -14,7 +14,7 @@ pour leurs **activités planifiées** et leurs **relances planifiées** à venir
 
 Les rappels sont envoyés en deux temps :
 - **J** — le jour même de l'échéance
-- **J-N** — N jours avant l'échéance (configurable via `erp_configurations`)
+- **J-N** — N jours avant l'échéance (configurable via `settings_emails_configurations`)
 
 > Seuls les enregistrements avec `statut = 'PLANIFIE'` sont traités.
 > Les statuts `EN_COURS`, `TERMINE`, `ANNULE` sont ignorés.
@@ -80,7 +80,7 @@ php artisan schedule:run
         │
         ▼
 CrmServiceProvider::boot()
-  └─ lit valeur depuis erp_configurations (tag: RAPPEL_EMAIL_EVENTS)
+  └─ lit valeur depuis settings_emails_configurations (tag: RAPPEL_EMAIL_EVENTS)
   └─ planifie crm:envoyer-rappels à {valeur}:00
         │
         ▼
@@ -107,7 +107,7 @@ Flag anti-doublon posé à true (rappel_j_envoye ou rappel_j_moins_1_envoye)
 
 ## Configuration dynamique
 
-Le comportement du scheduler est piloté par la table `erp_configurations` (tag : `RAPPEL_EMAIL_EVENTS`) :
+Le comportement du scheduler est piloté par la table `settings_emails_configurations` (tag : `RAPPEL_EMAIL_EVENTS`) :
 
 | Paramètre | Champ DB | Valeur par défaut | Effet |
 |---|---|---|---|
@@ -116,13 +116,13 @@ Le comportement du scheduler est piloté par la table `erp_configurations` (tag 
 
 **Modifier l'heure d'envoi :**
 ```sql
-UPDATE erp_configurations SET valeur = 8 WHERE tag = 'RAPPEL_EMAIL_EVENTS';
+UPDATE settings_emails_configurations SET valeur = 8 WHERE tag = 'RAPPEL_EMAIL_EVENTS';
 -- Prochain redémarrage du scheduler → job planifié à 08h00
 ```
 
 **Modifier le délai de rappel :**
 ```sql
-UPDATE erp_configurations SET jour_rappel = 2 WHERE tag = 'RAPPEL_EMAIL_EVENTS';
+UPDATE settings_emails_configurations SET jour_rappel = 2 WHERE tag = 'RAPPEL_EMAIL_EVENTS';
 -- Le service cherchera les événements 2 jours à l'avance
 ```
 
@@ -243,7 +243,7 @@ GROUP BY type;
 
 ## Checklist de mise en production
 
-- [ ] Migration `erp_configurations` exécutée
+- [ ] Migration `settings_emails_configurations` exécutée
 - [ ] Seeder `EmailConfigurationSeeder` exécuté (donnée `RAPPEL_EMAIL_EVENTS` présente)
 - [ ] Commande visible : `php artisan list | grep crm`
 - [ ] Heure correcte : `php artisan schedule:list` affiche `crm:envoyer-rappels` à `10:00`

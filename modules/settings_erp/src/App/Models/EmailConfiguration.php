@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class EmailConfiguration extends Model
 {
-    protected $table = 'erp_configurations';
+    protected $table = 'settings_emails_configurations';
 
     protected $fillable = [
         'nom',

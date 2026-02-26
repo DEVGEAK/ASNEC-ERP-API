@@ -58,7 +58,7 @@ flags anti-doublon, destinataires et commandes de monitoring.
 
 Fonctionnalités qui l'utilisent :
 - `crm:envoyer-rappels` — rappels automatiques activités (`activite_crm`) et relances (`suivi_relances_tiers`)
-- `CrmServiceProvider` — scheduling dynamique piloté par `erp_configurations`
+- `CrmServiceProvider` — scheduling dynamique piloté par `settings_emails_configurations`
 - `RappelCrmService` — logique de filtrage (`statut = 'PLANIFIE'` uniquement) et envoi
 - Contacts externes : `contact_tiers` (email + téléphone) et `lead_contacts` (email + téléphone)
 
@@ -67,7 +67,7 @@ Fonctionnalités qui l'utilisent :
 ### ErpConfigurations.md
 **Importance : Transversale — pilote le comportement des schedulers sans modifier le code**
 
-Documente la table `erp_configurations` (module `settings_erp`) : structure, lecture depuis un
+Documente la table `settings_emails_configurations` (module `settings_erp`) : structure, lecture depuis un
 ServiceProvider ou un Service, ajout de nouveaux tags, tableau des tags existants.
 
 Fonctionnalités qui l'utilisent :

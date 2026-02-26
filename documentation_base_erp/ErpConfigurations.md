@@ -1,14 +1,14 @@
 # ErpConfigurations — Table de paramétrage du scheduler
 
 **Module :** `modules/settings_erp`
-**Table :** `erp_configurations`
+**Table :** `settings_emails_configurations`
 **Implémenté le :** 2026-02-26
 
 ---
 
 ## Rôle
 
-`erp_configurations` est la table centrale de paramétrage des tâches planifiées de l'ERP.
+`settings_emails_configurations` est la table centrale de paramétrage des tâches planifiées de l'ERP.
 Chaque ligne représente un comportement configurable, identifié par un `tag` unique.
 Les jobs et schedulers lisent cette table au runtime pour adapter leur comportement sans toucher au code.
 
@@ -153,7 +153,7 @@ modules/settings_erp/
 │   │   └── EmailConfiguration.php
 │   └── database/
 │       ├── migrations/
-│       │   └── 2026_02_26_000001_create_erp_configurations_table.php
+│       │   └── 2026_02_26_000001_create_settings_emails_configurations_table.php
 │       └── seeders/
 │           └── EmailConfigurationSeeder.php
 ```
