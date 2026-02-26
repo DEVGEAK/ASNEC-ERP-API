@@ -995,6 +995,10 @@ class OpportuniteService implements IOpportuniteService
         $parType      = ['par_categorie'      => $parCategorie];
         $budgetParType = ['budget_par_categorie' => $budgetParCategorie];
 
+        // Valeur totale du pipeline (opportunités ouvertes : non gagnées, non perdues)
+        $caOuvert = ($budgetParEtape['QUALIFIE'] ?? 0) + ($budgetParEtape['PROPOSITION'] ?? 0)
+            + ($budgetParEtape['NEGOCIATION'] ?? 0) + ($budgetParEtape['STANDBY'] ?? 0);
+
         // ═══════════════════════════════════════════════════════════════
         // REQUÊTE 5 – CA par type d'opportunité
         // ═══════════════════════════════════════════════════════════════
@@ -1118,6 +1122,7 @@ class OpportuniteService implements IOpportuniteService
             'actives'         => $actives,
             'ca_total'        => $caTotal,
             'ca_pondere'      => $caPondere,
+            'ca_ouvert'       => round($caOuvert, 2),
             'ca_gagne'        => $caGagne,
             'ca_perdu'        => $caPerdu,
             'taux_conversion' => $tauxConversion,
