@@ -12,6 +12,7 @@ interface SuiviRelanceTiersInterface
     public function getRelancesByTiers(int $tiersId);
     public function getRelancesByLead(int $leadId);
     public function getRelancesByOpportunite(int $opportuniteId);
+    public function getRelancesDuJour(string $date);
 }
 
 

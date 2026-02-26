@@ -17,6 +17,28 @@ class SuiviRelanceTiersController extends ApiResponse
         $this->suiviRelanceService = $suiviRelanceService;
     }
 
+    /**
+     * Relances du jour (filtrées par date_prevue, tous statuts).
+     */
+    public function getRelancesDuJour(string $date): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $relances = $this->suiviRelanceService->getRelancesDuJour($date);
+            $relancesArray = $relances->map(function ($relance) {
+                $arr = $relance->toArray();
+                if ($relance->objetRelance) {
+                    $arr['objet_relance'] = $relance->objetRelance->toArray();
+                }
+                $arr['date_prevue'] = $relance->date_prevue ? $relance->date_prevue->format('Y-m-d H:i:s') : null;
+                $arr['date_realisee'] = $relance->date_realisee ? $relance->date_realisee->format('Y-m-d H:i:s') : null;
+                return $arr;
+            });
+            return $this->sendSuccessResponse('Relances du jour', $relancesArray->values()->all());
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
     public function getAllSuiviRelances(): \Illuminate\Http\JsonResponse
     {
         try {

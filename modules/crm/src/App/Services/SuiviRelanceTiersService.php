@@ -215,6 +215,22 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
             ->orderBy('date_prevue', 'desc')
             ->get();
     }
+
+    /**
+     * Relances du jour : filtrées par date_prevue (peu importe le statut).
+     */
+    public function getRelancesDuJour(string $date)
+    {
+        return SuiviRelanceTiers::whereDate('date_prevue', $date)
+            ->with([
+                'tiers:id,raison_sociale,nom,prenom',
+                'lead:id,entreprise,nom_complet',
+                'opportunite:id,nom_opportunite',
+                'objetRelance:id,name'
+            ])
+            ->orderBy('date_prevue')
+            ->get();
+    }
 }
 
 

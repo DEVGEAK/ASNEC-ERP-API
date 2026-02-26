@@ -239,6 +239,7 @@ Route::prefix("api/v1/crm")->middleware(['cors'])->group(function(){
 
         // Routes pour les relances
         Route::prefix('suivi-relances-tiers')->group(function () {
+            Route::get('/du-jour/{date}', [SuiviRelanceTiersController::class, 'getRelancesDuJour']);
             Route::get('/', [SuiviRelanceTiersController::class, 'getAllSuiviRelances']);
             Route::get('/{id}', [SuiviRelanceTiersController::class, 'getSuiviRelance']);
             Route::post('/', [SuiviRelanceTiersController::class, 'createSuiviRelance']);

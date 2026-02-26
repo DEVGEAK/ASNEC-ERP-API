@@ -122,11 +122,11 @@ class EvenementAgendaService implements IEvenementAgendaService
             ->get();
     }
 
+    /**
+     * Événements du jour : filtrés uniquement par date_debut (peu importe le statut).
+     */
     public function getEvenementsByDay(string $date)
     {
-        $debut = Carbon::parse($date)->startOfDay();
-        $fin = Carbon::parse($date)->endOfDay();
-
         return EvenementAgenda::with([
             'user:id,username',
             'rappels',
@@ -134,7 +134,7 @@ class EvenementAgendaService implements IEvenementAgendaService
             'opportunite:id,nom_opportunite,code_opportunite',
             'tiers:id,raison_sociale,nom,prenom,email'
         ])
-            ->entreDates($debut, $fin)
+            ->whereDate('date_debut', $date)
             ->orderBy('date_debut')
             ->get();
     }
