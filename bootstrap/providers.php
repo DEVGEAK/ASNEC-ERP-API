@@ -25,4 +25,5 @@ return [
     \Asnec\Facturation\FacturationServiceProvider::class,
     \Asnec\Paiements\PaiementsServiceProvider::class,
     \Asnec\Etablissement\EtablissementServiceProvider::class,
+    \Asnec\SettingsErp\SettingsErpServiceProvider::class,
 ];

@@ -2,6 +2,7 @@
 
 namespace Asnec\Crm;
 
+use Asnec\SettingsErp\App\Models\EmailConfiguration;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 
@@ -125,11 +126,22 @@ class CrmServiceProvider extends ServiceProvider
         SuiviRelanceTiers::observe(SuiviRelanceTiersAgendaObserver::class);
 
         // ── Scheduler CRM ────────────────────────────────────────────────────
-        // Rappels activités et relances : J et J-1 envoyés chaque matin à 7h00
+        // L'heure d'envoi est lue depuis email_configurations (tag: RAPPEL_EMAIL_EVENTS).
+        // Fallback à 07:00 si la table est inaccessible (ex: première migration).
+        $heure = '07:00';
+        try {
+            $config = EmailConfiguration::getByTag('RAPPEL_EMAIL_EVENTS');
+            if ($config) {
+                $heure = str_pad($config->valeur, 2, '0', STR_PAD_LEFT) . ':00';
+            }
+        } catch (\Throwable) {
+            // table absente en phase de migration initiale — on garde le fallback
+        }
+
         Schedule::command('crm:envoyer-rappels')
-            ->dailyAt('07:00')
+            ->dailyAt($heure)
             ->timezone('Africa/Brazzaville')
             ->withoutOverlapping()
-            ->description('Rappels CRM — Activités et relances planifiées (J et J-1)');
+            ->description('Rappels CRM — Activités et relances planifiées (J et J-jour_rappel)');
     }
 }

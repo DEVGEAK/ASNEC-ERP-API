@@ -127,7 +127,7 @@ class SendDayOfAppointmentSmsCommand extends Command
 
         try {
             // Envoyer le SMS avec priorité haute (jour J)
-            sms()->send($telephone, $message, ['priority' => 'high']);
+            sms()->send($telephone, $message, 'high');
 
             // Log du succès
             Log::info('Rappel jour J SMS envoyé', [
