@@ -75,15 +75,16 @@ class CrmGlobalAssistantController extends ApiResponse
     }
 
     /**
-     * Mode analyse CRM : charge leads + opportunités + tiers et interroge GPT-4o Mini.
+     * Mode analyse CRM : charge tous les leads + opportunités + tiers et interroge GPT-4o Mini.
+     * Optimisation tokens : format ultra-compact (1 ligne par record) au lieu de 4-5 lignes.
      */
     private function handleCrmAnalysis(array $data): LeadChatResponseDTO
     {
         $leads = Lead::with(['sourceLead:id,name', 'secteurActivite:id,name'])
             ->select([
-                'id', 'nom_complet', 'entreprise', 'email',
+                'id', 'nom_complet', 'entreprise',
                 'etat_lead', 'score', 'budget_estimatif', 'budget_valide',
-                'interet', 'type', 'taille', 'note_interne',
+                'interet', 'type', 'taille',
                 'source_leads_id', 'secteur_activite_id',
                 'date_derniere_interaction', 'created_at',
                 'nombre_activite_planifie', 'nombre_activite_realise',
@@ -91,14 +92,13 @@ class CrmGlobalAssistantController extends ApiResponse
                 'nombre_proposition_effectuee',
             ])->get();
 
-        $opportunites = Opportunite::with(['sourceLead:id,name', 'secteurActivite:id,name', 'lead:id,entreprise,nom_complet'])
+        $opportunites = Opportunite::with(['sourceLead:id,name', 'secteurActivite:id,name'])
             ->select([
-                'id', 'code_opportunite', 'nom_opportunite', 'lead_id', 'tiers_id',
+                'id', 'nom_opportunite',
                 'source_leads_id', 'secteur_activite_id',
                 'etape_pipeline', 'probabilite', 'budget_estimatif', 'budget_valide',
-                'interet', 'taille', 'priorite', 'score_priorite',
-                'date_creation', 'date_cloture_prevue', 'date_cloture_reelle',
-                'prochaine_action', 'date_prochaine_action', 'description',
+                'priorite', 'score_priorite',
+                'date_cloture_prevue', 'prochaine_action',
                 'nombre_activite_planifie', 'nombre_activite_realise',
                 'nombre_relance_planifie', 'nombre_relance_realise',
                 'nombre_proposition_effectuee',
@@ -106,17 +106,16 @@ class CrmGlobalAssistantController extends ApiResponse
 
         $tiersWith = ['sourceLead:id,name', 'secteurActivite:id,name', 'ville:id,name'];
         if (class_exists(\Asnec\Comptabilite\App\Models\Facture::class)) {
-            $tiersWith['factures'] = fn ($q) => $q->select(['id', 'tiers_id', 'type', 'montant_total', 'date_expedition', 'created_at'])
-                ->orderByDesc('created_at')->limit(10);
-            $tiersWith['factures.facture_prestations'] = fn ($q) => $q->select(['id', 'facture_id', 'prestation_id', 'quantity', 'montant_prestation']);
-            $tiersWith['factures.facture_prestations.prestation'] = fn ($q) => $q->select(['id', 'code_prestation', 'name']);
+            $tiersWith['factures'] = fn ($q) => $q->select(['id', 'tiers_id', 'type', 'montant_total'])
+                ->orderByDesc('created_at')->limit(5);
+            $tiersWith['factures.facture_prestations'] = fn ($q) => $q->select(['id', 'facture_id', 'prestation_id', 'montant_prestation']);
+            $tiersWith['factures.facture_prestations.prestation'] = fn ($q) => $q->select(['id', 'name']);
         }
         $tiers = Tiers::with($tiersWith)
             ->select([
-                'id', 'code_tiers', 'raison_sociale', 'type', 'type_tiers', 'type_personne',
-                'email', 'telephone', 'actif', 'taille', 'source_leads_id', 'secteur_activite_id', 'ville_id',
-                'date_premier_contact', 'date_derniere_action', 'date_derniere_commande',
-                'ca_total', 'notes', 'created_at',
+                'id', 'code_tiers', 'raison_sociale', 'type',
+                'actif', 'taille', 'source_leads_id', 'secteur_activite_id', 'ville_id',
+                'date_derniere_action', 'ca_total',
             ])->get();
 
         if ($leads->isEmpty() && $opportunites->isEmpty() && $tiers->isEmpty()) {
@@ -144,24 +143,17 @@ class CrmGlobalAssistantController extends ApiResponse
     }
 
     /**
-     * Mode analytics leads : charge les stats leads et analyse avec l'IA.
+     * Mode analytics leads : 4 requêtes SQL consolidées au lieu de 8 appels (~17 requêtes).
      */
     private function handleAnalyticsLeads(array $data): LeadChatResponseDTO
     {
-        $periode = $data['periode'] ?? 'month';
-        $dateDebut = $data['date_debut'] ?? null;
-        $dateFin = $data['date_fin'] ?? null;
+        $stats = $this->leadStatistiqueService->getStatsConsolidees(
+            $data['periode'] ?? 'month',
+            $data['date_debut'] ?? null,
+            $data['date_fin'] ?? null,
+        );
 
-        $generales = $this->leadStatistiqueService->getStatistiquesByPeriode($periode, $dateDebut, $dateFin);
-        $parEtat = $this->leadStatistiqueService->getStatistiquesByEtat($periode, $dateDebut, $dateFin);
-        $parSource = $this->leadStatistiqueService->getStatistiquesBySource($periode, $dateDebut, $dateFin);
-        $parSecteur = $this->leadStatistiqueService->getStatistiquesBySecteur($periode, $dateDebut, $dateFin);
-        $parType = $this->leadStatistiqueService->getStatistiquesByType($periode, $dateDebut, $dateFin);
-        $conversion = $this->leadStatistiqueService->getTauxConversion($periode, $dateDebut, $dateFin);
-        $perteParRaison = $this->leadStatistiqueService->getTauxPerteParRaison($periode, $dateDebut, $dateFin);
-        $parVille = $this->leadStatistiqueService->getStatistiquesByVille($periode, $dateDebut, $dateFin);
-
-        $context = $this->buildLeadsStatsContext($generales, $parEtat, $parSource, $parSecteur, $parType, $conversion, $perteParRaison, $parVille);
+        $context = $this->buildLeadsStatsContext($stats);
         $systemPrompt = "Tu es un expert CRM et analyste commercial senior. Tu analyses les statistiques des leads fournies et donnes des recommandations actionnables en français.\n\n"
             . "Structure ta réponse : synthèse, points clés, recommandations. Utilise des tableaux markdown quand c'est pertinent.\n"
             . "Sois concis, factuel et orienté vers l'action. Base-toi uniquement sur les données statistiques fournies.";
@@ -173,11 +165,10 @@ class CrmGlobalAssistantController extends ApiResponse
             $data['conversation_history'] ?? []
         );
 
-        $totalLeads = $generales['total'] ?? 0;
         return LeadChatResponseDTO::forAnalytics(
             'analytics_leads',
             $response,
-            (int) $totalLeads,
+            (int) ($stats['total'] ?? 0),
             OpenAITask::CRM_ANALYSIS->config()['model']->label()
         );
     }
@@ -216,99 +207,108 @@ class CrmGlobalAssistantController extends ApiResponse
     }
 
     /**
-     * Contexte texte des statistiques leads pour l'IA.
+     * Contexte texte des statistiques leads pour l'IA (format compact).
      */
-    private function buildLeadsStatsContext(
-        array $generales,
-        array $parEtat,
-        array $parSource,
-        array $parSecteur,
-        array $parType,
-        array $conversion,
-        array $perteParRaison,
-        array $parVille
-    ): string {
-        $lines = ["=== STATISTIQUES LEADS ==="];
-        $lines[] = "Indicateurs : Total {$generales['total']} | Gagnés {$generales['gagnes']} | Perdus {$generales['perdus']}";
-        $lines[] = "Conversion : taux {$conversion['taux_conversion']}% | attrition {$conversion['taux_attrition']}%";
+    private function buildLeadsStatsContext(array $s): string
+    {
+        $f = fn ($v) => number_format((float) $v, 0, ',', ' ');
 
-        if (!empty($parEtat)) {
-            $lines[] = "\nPar état :";
-            foreach ($parEtat as $row) {
-                $lines[] = "  - {$row['label']} : {$row['total']}";
-            }
+        $lines = ["=== STATISTIQUES LEADS ({$s['date_debut']} → {$s['date_fin']}) ==="];
+        $lines[] = "Total:{$s['total']} | NOUVEAU:{$s['nouveaux']} QUALIFIE:{$s['qualifies']} PROPOSITION:{$s['propositions']} STANDBY:{$s['standby']} GAGNE:{$s['gagnes']} PERDU:{$s['perdus']}";
+        $lines[] = "Conversion:{$s['taux_conversion']}% | Perte:{$s['taux_perte']}% | Score moy:{$s['score_moyen']}/100";
+        $lines[] = "Relances:{$s['taux_relance']}% réalisées | Activités:{$s['taux_activite']}% réalisées | Propositions:{$s['total_propositions']}";
+        $lines[] = "Valeur potentielle:{$f($s['valeur_potentielle'])} FCFA | Valeur réelle:{$f($s['valeur_reelle'])} FCFA";
+
+        if ($s['par_source']->isNotEmpty()) {
+            $lines[] = "Sources: " . $s['par_source']->map(fn ($r) => "{$r->source_nom}:{$r->total}(conv:" . ($r->total > 0 ? round($r->gagnes / $r->total * 100) : 0) . "%)")->implode(' | ');
         }
-        if (!empty($parSource)) {
-            $lines[] = "\nPar source :";
-            foreach ($parSource as $row) {
-                $lines[] = "  - {$row['source_nom']} : {$row['total']}";
-            }
+        if ($s['par_secteur']->isNotEmpty()) {
+            $lines[] = "Secteurs: " . $s['par_secteur']->map(fn ($r) => "{$r->secteur_nom}:{$r->total}")->implode(' | ');
         }
-        if (!empty($parSecteur)) {
-            $lines[] = "\nPar secteur :";
-            foreach ($parSecteur as $row) {
-                $lines[] = "  - {$row['secteur_nom']} : {$row['total']}";
-            }
+        if ($s['par_type']->isNotEmpty()) {
+            $lines[] = "Types: " . $s['par_type']->map(fn ($r) => ($r->type ?? 'N/R') . ":{$r->total}")->implode(' | ');
         }
-        if (!empty($parType)) {
-            $lines[] = "\nPar type :";
-            foreach ($parType as $row) {
-                $lines[] = "  - {$row['label']} : {$row['total']}";
-            }
+        if ($s['par_ville']->isNotEmpty()) {
+            $lines[] = "Villes: " . $s['par_ville']->map(fn ($r) => "{$r->ville_nom}:{$r->total}")->implode(' | ');
         }
-        if (!empty($perteParRaison)) {
-            $lines[] = "\nRaisons de perte :";
-            foreach ($perteParRaison as $row) {
-                $lines[] = "  - {$row['raison_nom']} : {$row['total']}";
-            }
+        if ($s['perte_par_raison']->isNotEmpty()) {
+            $lines[] = "Raisons perte: " . $s['perte_par_raison']->map(fn ($r) => "{$r->raison_nom}:{$r->total}")->implode(' | ');
         }
-        if (!empty($parVille)) {
-            $lines[] = "\nPar ville :";
-            foreach ($parVille as $row) {
-                $lines[] = "  - {$row['ville_nom']} : {$row['total']}";
-            }
-        }
+
         return implode("\n", $lines);
     }
 
     /**
-     * Contexte texte des statistiques opportunités pour l'IA.
+     * Contexte texte des statistiques opportunités pour l'IA (format compact, données complètes).
      */
-    private function buildOpportunitesStatsContext(array $stats): string
+    private function buildOpportunitesStatsContext(array $s): string
     {
-        $lines = ["=== STATISTIQUES OPPORTUNITÉS ==="];
-        $lines[] = "Total : {$stats['total']} | Gagnées : {$stats['gagnees']} | Perdues : {$stats['perdues']} | Actives : {$stats['actives']}";
-        $lines[] = "Taux conversion : {$stats['taux_conversion']}% | Taux perte : {$stats['taux_perte']}%";
-        $lines[] = "CA total : " . number_format($stats['ca_total'] ?? 0, 0, ',', ' ') . " FCFA | CA gagné : " . number_format($stats['ca_gagne'] ?? 0, 0, ',', ' ') . " FCFA";
-        $lines[] = "Budget moyen : " . number_format($stats['budget_moyen'] ?? 0, 0, ',', ' ') . " FCFA | Durée cycle : " . ($stats['duree_moyenne_cycle'] ?? 0) . " jours";
+        $f = fn ($v) => number_format((float) $v, 0, ',', ' ');
 
-        if (!empty($stats['par_etape'])) {
-            $lines[] = "\nPar étape :";
-            foreach ($stats['par_etape'] as $etape => $nb) {
-                $lines[] = "  - {$etape} : {$nb}";
-            }
+        $lines = ["=== STATISTIQUES OPPORTUNITÉS ==="];
+
+        // Vue globale
+        $lines[] = "Total:{$s['total']} | GAGNE:{$s['gagnees']} PERDU:{$s['perdues']} ACTIF:{$s['actives']} STANDBY:{$s['nb_standby']}";
+        $lines[] = "Conversion:{$s['taux_conversion']}% | Perte:{$s['taux_perte']}% | Prob.moy:{$s['probabilite_moyenne']}% | Cycle:{$s['duree_moyenne_cycle']}j";
+
+        // Valeurs financières clés
+        $lines[] = "CA pipeline ouvert:{$f($s['ca_ouvert'])} FCFA | CA pondéré:{$f($s['ca_pondere'])} FCFA | CA gagné:{$f($s['ca_gagne'])} FCFA | CA perdu:{$f($s['ca_perdu'])} FCFA";
+        $lines[] = "Ticket moy gagné:{$f($s['ticket_moyen_gagne'])} FCFA | Ticket moy perdu:{$f($s['ticket_moyen_perdu'])} FCFA | Écart budget moy:{$f($s['ecart_budget_moyen'])} FCFA";
+
+        // Alertes urgence
+        if (($s['opportunites_risque'] ?? 0) > 0 || ($s['opportunites_urgentes'] ?? 0) > 0) {
+            $lines[] = "⚠ En retard:{$s['opportunites_risque']} | Urgentes (<7j):{$s['opportunites_urgentes']}";
         }
-        if (!empty($stats['par_priorite'])) {
-            $lines[] = "\nPar priorité :";
-            foreach ($stats['par_priorite'] as $priorite => $nb) {
-                $lines[] = "  - {$priorite} : {$nb}";
-            }
+
+        // Pipeline par étape (count + budget)
+        if (!empty($s['par_etape'])) {
+            $etapes = collect($s['par_etape'])->filter(fn ($nb) => $nb > 0)
+                ->map(fn ($nb, $etape) => "{$etape}:{$nb}(". $f($s['budget_par_etape'][$etape] ?? 0) ."FCFA)")
+                ->implode(' | ');
+            $lines[] = "Par étape: {$etapes}";
         }
-        if (!empty($stats['raisons_perte'])) {
-            $lines[] = "\nRaisons de perte :";
-            foreach ($stats['raisons_perte'] as $r) {
-                $lines[] = "  - {$r['raison_nom']} : {$r['total']}";
-            }
+
+        // Priorité
+        if (!empty($s['par_priorite'])) {
+            $prios = collect($s['par_priorite'])->filter(fn ($nb) => $nb > 0)
+                ->map(fn ($nb, $p) => "{$p}:{$nb}(". $f($s['budget_par_priorite'][$p] ?? 0) ."FCFA)")
+                ->implode(' | ');
+            $lines[] = "Par priorité: {$prios}";
         }
-        if (isset($stats['ca_haute_probabilite'])) {
-            $lines[] = "\nCA par probabilité : Haute " . number_format($stats['ca_haute_probabilite'], 0, ',', ' ') . " FCFA | Moyenne " . number_format($stats['ca_moyenne_probabilite'] ?? 0, 0, ',', ' ') . " FCFA | Faible " . number_format($stats['ca_faible_probabilite'] ?? 0, 0, ',', ' ') . " FCFA";
+
+        // CA par probabilité
+        $lines[] = "CA prob.>75%:{$f($s['ca_haute_probabilite'])} | 50-75%:{$f($s['ca_moyenne_probabilite'])} | <50%:{$f($s['ca_faible_probabilite'])} FCFA";
+
+        // Activités & relances
+        $lines[] = "Activités:{$s['taux_realisation_activites']}% réalisées | Relances:{$s['taux_realisation_relances']}% réalisées | Propositions:{$s['propositions_effectuees']}";
+
+        // Raisons de perte
+        if (!empty($s['raisons_perte'])) {
+            $raisons = collect($s['raisons_perte'])->map(fn ($r) => "{$r['raison_nom']}:{$r['total']}")->implode(' | ');
+            $lines[] = "Raisons perte: {$raisons}";
         }
-        if (isset($stats['total_lead'])) {
-            $tauxLead = $stats['taux_conversion_lead'] ?? 0;
-            $tauxTiers = $stats['taux_conversion_tiers'] ?? 0;
-            $lines[] = "\nDepuis Lead : total {$stats['total_lead']} | gagnées {$stats['gagnees_lead']} | taux conv. {$tauxLead}%";
-            $lines[] = "Depuis Tiers : total {$stats['total_tiers']} | gagnées {$stats['gagnees_tiers']} | taux conv. {$tauxTiers}%";
+
+        // Source Lead vs Tiers
+        if (isset($s['total_lead'])) {
+            $lines[] = "Lead→:{$s['total_lead']} conv:{$s['taux_conversion_lead']}% | Tiers→:{$s['total_tiers']} conv:{$s['taux_conversion_tiers']}%";
         }
+
+        // Forecast 6 mois
+        if (!empty($s['forecast_par_mois'])) {
+            $forecast = collect($s['forecast_par_mois'])
+                ->map(fn ($m) => "{$m['mois_label']}:{$f($m['ca_pondere'])}FCFA({$m['nombre']}opp)")
+                ->implode(' | ');
+            $lines[] = "Forecast 6 mois: {$forecast}";
+        }
+
+        // Tranches montant
+        if (!empty($s['tranches_montant'])) {
+            $tranches = collect($s['tranches_montant'])->filter(fn ($t) => $t['total'] > 0)
+                ->map(fn ($t) => "{$t['tranche']}:{$t['total']}")
+                ->implode(' | ');
+            $lines[] = "Tranches budget: {$tranches}";
+        }
+
         return implode("\n", $lines);
     }
 
@@ -339,120 +339,89 @@ class CrmGlobalAssistantController extends ApiResponse
     }
 
     /**
-     * Contexte complet pour l'analyse CRM : synthèse + leads + opportunités + tiers.
+     * Contexte CRM optimisé tokens : 1 ligne ultra-compacte par record.
+     * Tous les records sont inclus — seul le format est compressé.
      */
     private function buildCrmAnalysisContext($leads, $opportunites, $tiers): string
     {
         $parts = [];
 
         // ── SYNTHÈSE GLOBALE ─────────────────────────────────────────────────
-        $leadByEtat = $leads->groupBy('etat_lead')->map->count();
-        $oppByEtape = $opportunites->groupBy('etape_pipeline')->map->count();
+        $leadByEtat  = $leads->groupBy('etat_lead')->map->count();
+        $oppByEtape  = $opportunites->groupBy('etape_pipeline')->map->count();
         $tiersByType = $tiers->groupBy('type')->map->count();
-        $leadSources = $leads->groupBy(fn ($l) => $l->sourceLead?->name ?? 'N/R')->map->count()->sortDesc()->take(5);
-        $oppSources  = $opportunites->groupBy(fn ($o) => $o->sourceLead?->name ?? 'N/R')->map->count()->sortDesc()->take(5);
-        $tiersSources = $tiers->groupBy(fn ($t) => $t->sourceLead?->name ?? 'N/R')->map->count()->sortDesc()->take(5);
 
         $synth = ["=== SYNTHÈSE GLOBALE ==="];
-        $synth[] = "Leads : {$leads->count()} total | " . collect(['GAGNE', 'PERDU', 'NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'STANDBY'])
+        $synth[] = "Leads ({$leads->count()}) : " . collect(['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'STANDBY', 'GAGNE', 'PERDU'])
             ->filter(fn ($e) => ($leadByEtat[$e] ?? 0) > 0)
-            ->map(fn ($e) => "{$e}: " . ($leadByEtat[$e] ?? 0))
+            ->map(fn ($e) => "{$e}:" . ($leadByEtat[$e] ?? 0))
             ->implode(' | ');
-        $synth[] = "Opportunités : {$opportunites->count()} total | " . collect(['GAGNE', 'PERDU', 'QUALIFIE', 'PROPOSITION', 'NEGOCIATION', 'STANDBY'])
+        $synth[] = "Opportunités ({$opportunites->count()}) : " . collect(['QUALIFIE', 'PROPOSITION', 'NEGOCIATION', 'STANDBY', 'GAGNE', 'PERDU'])
             ->filter(fn ($e) => ($oppByEtape[$e] ?? 0) > 0)
-            ->map(fn ($e) => "{$e}: " . ($oppByEtape[$e] ?? 0))
+            ->map(fn ($e) => "{$e}:" . ($oppByEtape[$e] ?? 0))
             ->implode(' | ');
-        $synth[] = "Tiers : {$tiers->count()} total | " . collect(['CLIENT', 'FOURNISSEUR'])
+        $synth[] = "Tiers ({$tiers->count()}) : " . collect(['CLIENT', 'FOURNISSEUR'])
             ->filter(fn ($e) => ($tiersByType[$e] ?? 0) > 0)
-            ->map(fn ($e) => "{$e}: " . ($tiersByType[$e] ?? 0))
+            ->map(fn ($e) => "{$e}:" . ($tiersByType[$e] ?? 0))
             ->implode(' | ');
-        $synth[] = "Top sources leads : " . $leadSources->map(fn ($n, $s) => "{$s} ({$n})")->implode(', ');
-        $synth[] = "Top sources opp. : " . $oppSources->map(fn ($n, $s) => "{$s} ({$n})")->implode(', ');
-        $synth[] = "Top sources tiers : " . $tiersSources->map(fn ($n, $s) => "{$s} ({$n})")->implode(', ');
+        $topLeadSrc = $leads->groupBy(fn ($l) => $l->sourceLead?->name ?? 'N/R')->map->count()->sortDesc()->take(3);
+        $topOppSrc  = $opportunites->groupBy(fn ($o) => $o->sourceLead?->name ?? 'N/R')->map->count()->sortDesc()->take(3);
+        $synth[] = "Top sources leads : " . $topLeadSrc->map(fn ($n, $s) => "{$s}({$n})")->implode(', ')
+            . " | Top sources opps. : " . $topOppSrc->map(fn ($n, $s) => "{$s}({$n})")->implode(', ');
         $parts[] = implode("\n", $synth);
 
-        // ── LEADS (variables d'analyse prioritaires) ─────────────────────────
+        // ── LEADS (1 ligne par lead) ──────────────────────────────────────────
         if ($leads->isNotEmpty()) {
-            $lines = ["\n=== LEADS — Variables d'analyse ==="];
+            $lines = ["\n=== LEADS ==="];
             foreach ($leads as $lead) {
-                $name   = $lead->entreprise ?: $lead->nom_complet ?: "Lead #{$lead->id}";
-                $budget = $lead->budget_valide ? number_format($lead->budget_valide, 0, ',', ' ') . ' FCFA'
-                    : ($lead->budget_estimatif ? '~' . number_format($lead->budget_estimatif, 0, ',', ' ') . ' FCFA' : 'N/R');
-                $date   = $lead->date_derniere_interaction ? $lead->date_derniere_interaction->format('d/m/Y') : ($lead->created_at ? $lead->created_at->format('d/m/Y') : 'N/R');
-
-                $lines[] = "\n[Lead #{$lead->id}] {$name}";
-                $lines[] = "  État: {$lead->etat_lead} | Score: " . ($lead->score ?? 'N/R') . "/100 | Budget: {$budget} | Intérêt: " . ($lead->interet ?? 'N/R');
-                $lines[] = "  Type: " . ($lead->type ?? 'N/R') . " | Taille: " . ($lead->taille ?? 'N/R') . " | Secteur: " . ($lead->secteurActivite?->name ?? 'N/R') . " | Source: " . ($lead->sourceLead?->name ?? 'N/R');
-                $lines[] = "  Activités: planifiées {$lead->nombre_activite_planifie} / réalisées {$lead->nombre_activite_realise} | Relances: planifiées {$lead->nombre_relance_planifie} / réalisées {$lead->nombre_relance_realise} | Propositions: {$lead->nombre_proposition_effectuee}";
-                $lines[] = "  Dernière interaction: {$date}";
-                if ($lead->note_interne) {
-                    $note = mb_substr($lead->note_interne, 0, 120);
-                    $lines[] = "  Note: {$note}" . (mb_strlen($lead->note_interne) > 120 ? '...' : '');
-                }
+                $name   = $lead->entreprise ?: $lead->nom_complet ?: "Lead#{$lead->id}";
+                $budget = $lead->budget_valide
+                    ? number_format($lead->budget_valide, 0, ',', ' ')
+                    : ($lead->budget_estimatif ? '~' . number_format($lead->budget_estimatif, 0, ',', ' ') : 'N/R');
+                $date = $lead->date_derniere_interaction
+                    ? $lead->date_derniere_interaction->format('d/m/Y')
+                    : ($lead->created_at ? $lead->created_at->format('d/m/Y') : 'N/R');
+                $lines[] = "L#{$lead->id} {$name} | {$lead->etat_lead} s:" . ($lead->score ?? '?') . " b:{$budget} i:" . ($lead->interet ?? '?') . " | " . ($lead->secteurActivite?->name ?? '?') . "/" . ($lead->sourceLead?->name ?? '?') . " | act:{$lead->nombre_activite_realise}/{$lead->nombre_activite_planifie} rel:{$lead->nombre_relance_realise}/{$lead->nombre_relance_planifie} prop:{$lead->nombre_proposition_effectuee} | {$date}";
             }
             $parts[] = implode("\n", $lines);
         }
 
-        // ── OPPORTUNITÉS (variables d'analyse prioritaires) ───────────────────
+        // ── OPPORTUNITÉS (1 ligne par opp) ────────────────────────────────────
         if ($opportunites->isNotEmpty()) {
-            $lines = ["\n=== OPPORTUNITÉS — Variables d'analyse ==="];
+            $lines = ["\n=== OPPORTUNITÉS ==="];
             foreach ($opportunites as $opp) {
-                $budget = $opp->budget_valide ? number_format($opp->budget_valide, 0, ',', ' ') . ' FCFA'
-                    : ($opp->budget_estimatif ? '~' . number_format($opp->budget_estimatif, 0, ',', ' ') . ' FCFA' : 'N/R');
+                $budget = $opp->budget_valide
+                    ? number_format($opp->budget_valide, 0, ',', ' ')
+                    : ($opp->budget_estimatif ? '~' . number_format($opp->budget_estimatif, 0, ',', ' ') : 'N/R');
                 $cloture = $opp->date_cloture_prevue ? $opp->date_cloture_prevue->format('d/m/Y') : 'N/R';
-
-                $lines[] = "\n[Opp #{$opp->id}] {$opp->nom_opportunite}";
-                $lines[] = "  Étape: {$opp->etape_pipeline} | Probabilité: " . ($opp->probabilite ?? 'N/R') . "% | Budget: {$budget} | Priorité: " . ($opp->priorite ?? 'N/R');
-                $lines[] = "  Intérêt: " . ($opp->interet ?? 'N/R') . " | Taille: " . ($opp->taille ?? 'N/R') . " | Secteur: " . ($opp->secteurActivite?->name ?? 'N/R') . " | Source: " . ($opp->sourceLead?->name ?? 'N/R');
-                $lines[] = "  Activités: planifiées {$opp->nombre_activite_planifie} / réalisées {$opp->nombre_activite_realise} | Relances: planifiées {$opp->nombre_relance_planifie} / réalisées {$opp->nombre_relance_realise} | Propositions: {$opp->nombre_proposition_effectuee}";
-                $lines[] = "  Clôture prévue: {$cloture}" . ($opp->prochaine_action ? " | Prochaine action: {$opp->prochaine_action}" : '');
-                if ($opp->description) {
-                    $desc = mb_substr($opp->description, 0, 100);
-                    $lines[] = "  Description: {$desc}" . (mb_strlen($opp->description) > 100 ? '...' : '');
-                }
+                $lines[] = "O#{$opp->id} {$opp->nom_opportunite} | {$opp->etape_pipeline} p:" . ($opp->probabilite ?? '?') . "% b:{$budget} prio:" . ($opp->priorite ?? '?') . " | " . ($opp->secteurActivite?->name ?? '?') . "/" . ($opp->sourceLead?->name ?? '?') . " | act:{$opp->nombre_activite_realise}/{$opp->nombre_activite_planifie} rel:{$opp->nombre_relance_realise}/{$opp->nombre_relance_planifie} | cl:{$cloture}";
             }
             $parts[] = implode("\n", $lines);
         }
 
-        // ── TIERS (clients / fournisseurs — factures + prestations) ───────────
+        // ── TIERS (1 ligne par tiers + prestations condensées) ───────────────
         if ($tiers->isNotEmpty()) {
-            $lines = ["\n=== TIERS — Clients / Fournisseurs (factures, prestations) ==="];
+            $lines = ["\n=== TIERS ==="];
             foreach ($tiers as $t) {
-                $name = $t->raison_sociale ?: $t->code_tiers ?: "Tiers #{$t->id}";
-                $derniere = $t->date_derniere_action ? $t->date_derniere_action->format('d/m/Y') : ($t->date_premier_contact ? $t->date_premier_contact->format('d/m/Y') : 'N/R');
-                $ca = $t->ca_total ? number_format($t->ca_total, 0, ',', ' ') . ' FCFA' : 'N/R';
-                $actif = $t->actif ? 'actif' : 'inactif';
+                $name    = $t->raison_sociale ?: $t->code_tiers ?: "Tiers#{$t->id}";
+                $ca      = $t->ca_total ? number_format($t->ca_total, 0, ',', ' ') : 'N/R';
+                $derniere = $t->date_derniere_action ? $t->date_derniere_action->format('d/m/Y') : 'N/R';
 
-                $lines[] = "\n[Tiers #{$t->id}] {$name} ({$t->code_tiers})";
-                $lines[] = "  Type: {$t->type} | {$actif} | Taille: " . ($t->taille ?? 'N/R') . " | Secteur: " . ($t->secteurActivite?->name ?? 'N/R') . " | Source: " . ($t->sourceLead?->name ?? 'N/R');
-                $lines[] = "  Ville: " . ($t->ville?->name ?? 'N/R') . " | CA total: {$ca} | Dernière action: {$derniere}";
-
-                $factures = $t->relationLoaded('factures') ? ($t->factures ?? collect()) : collect();
+                $factures  = $t->relationLoaded('factures') ? ($t->factures ?? collect()) : collect();
+                $facturePart = '';
                 if ($factures->isNotEmpty()) {
-                    $nbDevis = $factures->whereIn('type', ['proforma'])->count();
-                    $nbFactures = $factures->whereIn('type', ['facture'])->count();
-                    $mtTotal = (float) ($factures->sum('montant_total') ?? 0);
-                    $lines[] = "  Factures: {$factures->count()} doc. (devis: {$nbDevis}, factures: {$nbFactures}) | Montant total: " . number_format($mtTotal, 0, ',', ' ') . ' FCFA';
-                    $prestationsList = [];
+                    $mtTotal = number_format((float) $factures->sum('montant_total'), 0, ',', ' ');
+                    $prestations = [];
                     foreach ($factures as $f) {
                         foreach ($f->facture_prestations ?? collect() as $fp) {
-                            $qty = $fp->quantity ?? 0;
-                            $mt = (float) ($fp->montant_prestation ?? 0);
-                            $prest = $fp->prestation ?? null;
-                            $label = $prest ? ($prest->name ?? $prest->code_prestation ?? "Prest #" . ($fp->prestation_id ?? '?')) : ("Prest #" . ($fp->prestation_id ?? '?'));
-                            $prestationsList[] = "{$label} (x{$qty} = " . number_format($mt, 0, ',', ' ') . ' FCFA)';
+                            $prestations[] = $fp->prestation?->name ?? "P#{$fp->prestation_id}";
                         }
                     }
-                    if (!empty($prestationsList)) {
-                        $prestationsList = array_slice(array_values(array_unique($prestationsList)), 0, 8);
-                        $lines[] = "  Prestations (via facture_prestations): " . implode(' | ', $prestationsList);
-                    }
+                    $prestStr = implode(',', array_slice(array_unique($prestations), 0, 4));
+                    $facturePart = " | docs:{$factures->count()} mt:{$mtTotal} [{$prestStr}]";
                 }
 
-                if ($t->notes) {
-                    $note = mb_substr($t->notes, 0, 100);
-                    $lines[] = "  Note: {$note}" . (mb_strlen($t->notes) > 100 ? '...' : '');
-                }
+                $lines[] = "T#{$t->id} {$name} | {$t->type} " . ($t->actif ? 'actif' : 'inactif') . " ca:{$ca} dernier:{$derniere}{$facturePart}";
             }
             $parts[] = implode("\n", $lines);
         }

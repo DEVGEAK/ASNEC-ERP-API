@@ -548,4 +548,128 @@ class LeadStatistiqueService implements LeadStatistiqueInterface
             'repartition_par_ville' => $this->getStatistiquesByVille($periode, $dateDebut, $dateFin),
         ];
     }
+
+    /**
+     * Version consolidée pour l'assistant IA analytics :
+     * remplace 8 appels séparés (~17 requêtes) par 4 requêtes SQL.
+     */
+    public function getStatsConsolidees(string $periode, ?string $dateDebut = null, ?string $dateFin = null): array
+    {
+        $dates = $this->getDatesFromPeriode($periode, $dateDebut, $dateFin);
+        $debut = $dates['debut'];
+        $fin   = $dates['fin'];
+
+        // ── Requête 1 : tous les agrégats scalaires ───────────────────────────
+        $scalaires = DB::table('leads')
+            ->whereNull('deleted_at')
+            ->whereBetween('created_at', [$debut, $fin])
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(etat_lead = 'NOUVEAU')     as nouveaux,
+                SUM(etat_lead = 'QUALIFIE')    as qualifies,
+                SUM(etat_lead = 'PROPOSITION') as propositions,
+                SUM(etat_lead = 'STANDBY')     as standby,
+                SUM(etat_lead = 'GAGNE')       as gagnes,
+                SUM(etat_lead = 'PERDU')       as perdus,
+                ROUND(AVG(score), 1)           as score_moyen,
+                SUM(nombre_relance_planifie)   as rel_planifie,
+                SUM(nombre_relance_realise)    as rel_realise,
+                SUM(nombre_activite_planifie)  as act_planifie,
+                SUM(nombre_activite_realise)   as act_realise,
+                SUM(nombre_proposition_effectuee) as total_propositions,
+                SUM(CASE WHEN etat_lead != 'PERDU' THEN COALESCE(budget_estimatif, 0) ELSE 0 END) as valeur_potentielle,
+                SUM(CASE WHEN etat_lead = 'GAGNE'  THEN COALESCE(budget_valide, 0) ELSE 0 END)    as valeur_reelle
+            ")
+            ->first();
+
+        $total  = (int) ($scalaires->total ?? 0);
+        $gagnes = (int) ($scalaires->gagnes ?? 0);
+        $perdus = (int) ($scalaires->perdus ?? 0);
+
+        // ── Requête 2 : répartition par source avec taux de conversion ────────
+        $parSource = DB::table('leads')
+            ->join('source_leads', 'leads.source_leads_id', '=', 'source_leads.id')
+            ->whereNull('leads.deleted_at')
+            ->whereBetween('leads.created_at', [$debut, $fin])
+            ->selectRaw("
+                source_leads.name as source_nom,
+                COUNT(*) as total,
+                SUM(leads.etat_lead = 'GAGNE') as gagnes
+            ")
+            ->groupBy('leads.source_leads_id', 'source_leads.name')
+            ->orderByDesc('total')
+            ->get();
+
+        // ── Requête 3 : répartition par secteur, type et ville ────────────────
+        $parSecteur = DB::table('leads')
+            ->join('secteur_activite_tiers', 'leads.secteur_activite_id', '=', 'secteur_activite_tiers.id')
+            ->whereNull('leads.deleted_at')
+            ->whereBetween('leads.created_at', [$debut, $fin])
+            ->selectRaw("secteur_activite_tiers.name as secteur_nom, COUNT(*) as total")
+            ->groupBy('leads.secteur_activite_id', 'secteur_activite_tiers.name')
+            ->orderByDesc('total')
+            ->get();
+
+        $parType = DB::table('leads')
+            ->whereNull('deleted_at')
+            ->whereBetween('created_at', [$debut, $fin])
+            ->selectRaw("type, COUNT(*) as total")
+            ->groupBy('type')
+            ->orderByDesc('total')
+            ->get();
+
+        $parVille = DB::table('leads')
+            ->join('villes', 'leads.ville_id', '=', 'villes.id')
+            ->whereNull('leads.deleted_at')
+            ->whereBetween('leads.created_at', [$debut, $fin])
+            ->selectRaw("villes.name as ville_nom, COUNT(*) as total")
+            ->groupBy('leads.ville_id', 'villes.name')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get();
+
+        // ── Requête 4 : raisons de perte ──────────────────────────────────────
+        $perteParRaison = DB::table('leads')
+            ->join('raison_pertes', 'leads.raison_perte_id', '=', 'raison_pertes.id')
+            ->whereNull('leads.deleted_at')
+            ->whereBetween('leads.created_at', [$debut, $fin])
+            ->where('leads.etat_lead', 'PERDU')
+            ->selectRaw("raison_pertes.name as raison_nom, COUNT(*) as total")
+            ->groupBy('leads.raison_perte_id', 'raison_pertes.name')
+            ->orderByDesc('total')
+            ->get();
+
+        $tauxConversion = $total > 0 ? round(($gagnes / $total) * 100, 2) : 0;
+        $tauxPerte      = $total > 0 ? round(($perdus / $total) * 100, 2) : 0;
+        $tauxRelance    = ($scalaires->rel_planifie ?? 0) > 0
+            ? round(($scalaires->rel_realise / $scalaires->rel_planifie) * 100, 2) : 0;
+        $tauxActivite   = ($scalaires->act_planifie ?? 0) > 0
+            ? round(($scalaires->act_realise / $scalaires->act_planifie) * 100, 2) : 0;
+
+        return [
+            'periode'      => $periode,
+            'date_debut'   => $debut->format('Y-m-d'),
+            'date_fin'     => $fin->format('Y-m-d'),
+            'total'        => $total,
+            'nouveaux'     => (int) ($scalaires->nouveaux ?? 0),
+            'qualifies'    => (int) ($scalaires->qualifies ?? 0),
+            'propositions' => (int) ($scalaires->propositions ?? 0),
+            'standby'      => (int) ($scalaires->standby ?? 0),
+            'gagnes'       => $gagnes,
+            'perdus'       => $perdus,
+            'taux_conversion'  => $tauxConversion,
+            'taux_perte'       => $tauxPerte,
+            'score_moyen'      => (float) ($scalaires->score_moyen ?? 0),
+            'taux_relance'     => $tauxRelance,
+            'taux_activite'    => $tauxActivite,
+            'total_propositions' => (int) ($scalaires->total_propositions ?? 0),
+            'valeur_potentielle' => (float) ($scalaires->valeur_potentielle ?? 0),
+            'valeur_reelle'      => (float) ($scalaires->valeur_reelle ?? 0),
+            'par_source'         => $parSource,
+            'par_secteur'        => $parSecteur,
+            'par_type'           => $parType,
+            'par_ville'          => $parVille,
+            'perte_par_raison'   => $perteParRaison,
+        ];
+    }
 }

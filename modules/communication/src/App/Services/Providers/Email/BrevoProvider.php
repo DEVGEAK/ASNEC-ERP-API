@@ -213,6 +213,35 @@ class BrevoProvider extends AbstractEmailProvider
             } else {
                 $errorMessage = $responseData['message'] ?? $responseData['error'] ?? 'Erreur Brevo inconnue';
 
+                // Détection spécifique : IP du serveur non autorisée sur Brevo
+                if ($this->isIpWhitelistError($errorMessage)) {
+                    $serverIp = $this->getServerIp();
+                    Log::critical('BrevoProvider — IP serveur non autorisée sur Brevo', [
+                        'error_brevo'    => $errorMessage,
+                        'status_code'    => $statusCode,
+                        'server_ip'      => $serverIp,
+                        'action_requise' => "Ajouter l'IP [{$serverIp}] sur https://app.brevo.com/security/authorised_ips",
+                        'to'             => $emailData['to'][0]['email'] ?? 'unknown',
+                        'subject'        => $emailData['subject'] ?? 'unknown',
+                    ]);
+
+                    return [
+                        'success'       => false,
+                        'data'          => null,
+                        'error'         => "BREVO_IP_NOT_WHITELISTED: IP [{$serverIp}] non autorisée. Ajoutez-la sur https://app.brevo.com/security/authorised_ips",
+                        'status_code'   => $statusCode,
+                        'response_body' => $responseData,
+                        'ip_whitelist_error' => true,
+                    ];
+                }
+
+                Log::error('BrevoProvider — Erreur envoi email', [
+                    'error'       => $errorMessage,
+                    'status_code' => $statusCode,
+                    'to'          => $emailData['to'][0]['email'] ?? 'unknown',
+                    'response'    => $responseData,
+                ]);
+
                 return [
                     'success' => false,
                     'data' => null,
@@ -260,6 +289,30 @@ class BrevoProvider extends AbstractEmailProvider
                 'raw_response' => json_encode($response)
             ];
         }
+    }
+
+    /**
+     * Détecter si l'erreur Brevo est due à une IP non autorisée
+     */
+    private function isIpWhitelistError(string $message): bool
+    {
+        $lower = strtolower($message);
+        return str_contains($lower, 'unrecognised ip')
+            || str_contains($lower, 'unrecognized ip')
+            || str_contains($lower, 'unauthorized ip')
+            || str_contains($lower, 'ip address')
+            || str_contains($lower, 'authorised ip')
+            || str_contains($lower, 'authorized ip');
+    }
+
+    /**
+     * Obtenir l'IP publique du serveur
+     */
+    private function getServerIp(): string
+    {
+        return $_SERVER['SERVER_ADDR']
+            ?? gethostbyname(gethostname())
+            ?? 'IP inconnue';
     }
 
     /**

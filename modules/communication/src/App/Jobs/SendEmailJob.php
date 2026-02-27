@@ -497,6 +497,21 @@ class SendEmailJob implements ShouldQueue
     {
         $this->logJobFailure($error);
 
+        // Erreur IP non autorisée : inutile de retenter, fail immédiat
+        if ($this->isIpWhitelistError($error)) {
+            Log::critical('SendEmailJob — Échec définitif : IP non autorisée sur Brevo. Aucun retry.', [
+                'error'   => $error,
+                'email'   => $this->maskEmail($this->email),
+                'log_id'  => $this->logId,
+                'action'  => 'Ajouter l\'IP du serveur sur https://app.brevo.com/security/authorised_ips',
+            ]);
+            $this->updateLogStatus('failed', $error);
+            $this->executeFailureCallback($error);
+            $this->cleanupTempFiles();
+            $this->fail(new Exception($error));
+            return;
+        }
+
         // Si c'est la dernière tentative, marquer comme échoué définitivement
         if ($this->attempts() >= $this->tries) {
             $this->updateLogStatus('failed', $error);
@@ -509,6 +524,18 @@ class SendEmailJob implements ShouldQueue
 
         // Re-lancer l'exception pour déclencher le retry
         throw new Exception($error);
+    }
+
+    /**
+     * Détecter si l'erreur est liée à une IP non autorisée sur Brevo
+     */
+    private function isIpWhitelistError(string $error): bool
+    {
+        $lower = strtolower($error);
+        return str_contains($lower, 'brevo_ip_not_whitelisted')
+            || str_contains($lower, 'unrecognised ip')
+            || str_contains($lower, 'unrecognized ip')
+            || str_contains($lower, 'authorised_ips');
     }
 
     /**
