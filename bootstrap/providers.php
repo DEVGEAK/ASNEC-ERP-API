@@ -26,4 +26,5 @@ return [
     \Asnec\Paiements\PaiementsServiceProvider::class,
     \Asnec\Etablissement\EtablissementServiceProvider::class,
     \Asnec\SettingsErp\SettingsErpServiceProvider::class,
+    \Asnec\Messagerie\MessagerieServiceProvider::class,
 ];

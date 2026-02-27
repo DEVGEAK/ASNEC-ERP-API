@@ -84,7 +84,10 @@
             "Asnec\\Etablissement\\Database\\Factories\\": "modules/etablissement/src/database/factories/",
             "Asnec\\SettingsErp\\": "modules/settings_erp/src/",
             "Asnec\\SettingsErp\\Database\\Seeders\\": "modules/settings_erp/src/database/seeders/",
-            "Asnec\\SettingsErp\\Database\\Factories\\": "modules/settings_erp/src/database/factories/"
+            "Asnec\\SettingsErp\\Database\\Factories\\": "modules/settings_erp/src/database/factories/",
+            "Asnec\\Messagerie\\": "modules/messagerie/src/",
+            "Asnec\\Messagerie\\Database\\Seeders\\": "modules/messagerie/src/database/seeders/",
+            "Asnec\\Messagerie\\Database\\Factories\\": "modules/messagerie/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -120,7 +123,8 @@
             "Asnec\\Achats\\": "modules/achats/src/",
             "Asnec\\Facturation\\": "modules/facturation/src/",
             "Asnec\\Paiements\\": "modules/paiements/src/",
-            "Asnec\\SettingsErp\\": "modules/settings_erp/src/"
+            "Asnec\\SettingsErp\\": "modules/settings_erp/src/",
+            "Asnec\\Messagerie\\": "modules/messagerie/src/"
         }
     },
     "scripts": {
