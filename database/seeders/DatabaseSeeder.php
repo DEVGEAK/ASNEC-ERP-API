@@ -38,6 +38,7 @@ use Asnec\Users\database\seeders\UserSeeder;
 use Asnec\Comptabilite\Database\Seeders\AccountAccountTypeSeeder;
 use Asnec\Comptabilite\Database\Seeders\PermissionFactureSeeder;
 use Asnec\Comptabilite\Database\Seeders\ModesReglementSeeder;
+use Asnec\SettingsErp\Database\Seeders\EmailConfigurationSeeder;
 use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
@@ -95,6 +96,9 @@ class DatabaseSeeder extends Seeder
             AccountAccountTypeSeeder::class,
             PermissionFactureSeeder::class,
             ModesReglementSeeder::class,
+
+            // SETTINGS ERP
+            EmailConfigurationSeeder::class,
         ]);
     }
 }
