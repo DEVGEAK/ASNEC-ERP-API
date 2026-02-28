@@ -7,9 +7,7 @@ use Asnec\Communication\App\Models\CommunicationLog;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Facturation\App\Interfaces\IFacturationEnvoiService;
 use Asnec\Facturation\App\Interfaces\IFacturationHistoriqueService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class FacturationEnvoiService implements IFacturationEnvoiService
 {
@@ -20,32 +18,10 @@ class FacturationEnvoiService implements IFacturationEnvoiService
 
     public function envoyerDevis(int $id, int $userId, array $options = [])
     {
-        $pdfPath = null;
-
         DB::beginTransaction();
 
         try {
-            $facture = Facture::where('type', 'proforma')
-                ->with([
-                    'tiers',
-                    'lead',
-                    'modeReglement',
-                    'facture_prestations',
-                    'facture_prestations.prestation',
-                    'facture_prestations.taxes',
-                    'facture_prestations.taxes.taxe',
-                    'facture_prestations.taxes.enfantsTaxes',
-                    'facture_prestations.taxes.enfantsTaxes.taxe',
-                ])
-                ->findOrFail($id);
-
-            $pdf = Pdf::loadView('documents.devis', ['devis' => $facture])
-                ->setPaper('a4', 'portrait');
-
-            $fileName = 'Devis_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
-            $storagePath = 'temp/devis/' . $fileName;
-            Storage::put($storagePath, $pdf->output());
-            $pdfPath = Storage::path($storagePath);
+            $facture = Facture::where('type', 'proforma')->findOrFail($id);
 
             $log = CommunicationLog::create([
                 'channel' => 'email',
@@ -59,14 +35,7 @@ class FacturationEnvoiService implements IFacturationEnvoiService
                 'created_by' => $userId,
             ]);
 
-            $jobOptions = [
-                'attachments' => [[
-                    'path' => $pdfPath,
-                    'name' => $fileName,
-                    'mime' => 'application/pdf',
-                ]],
-                'temp_files' => [$pdfPath],
-            ];
+            $jobOptions = [];
 
             if (!empty($options['cc'])) {
                 $jobOptions['cc'] = $options['cc'];
@@ -83,6 +52,8 @@ class FacturationEnvoiService implements IFacturationEnvoiService
                 'options' => $jobOptions,
                 'log_id' => $log->id,
                 'user_id' => $userId,
+                'facture_id' => $id,
+                'document_type' => 'devis',
             ]);
 
             $facture->update([
@@ -103,40 +74,16 @@ class FacturationEnvoiService implements IFacturationEnvoiService
             return $facture->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            if ($pdfPath && file_exists($pdfPath)) {
-                @unlink($pdfPath);
-            }
             throw $e;
         }
     }
 
     public function envoyerFacture(int $id, int $userId, array $options = [])
     {
-        $pdfPath = null;
-
         DB::beginTransaction();
 
         try {
-            $facture = Facture::where('type', 'facture')
-                ->with([
-                    'tiers',
-                    'modeReglement',
-                    'facture_prestations',
-                    'facture_prestations.prestation',
-                    'facture_prestations.taxes',
-                    'facture_prestations.taxes.taxe',
-                    'facture_prestations.taxes.enfantsTaxes',
-                    'facture_prestations.taxes.enfantsTaxes.taxe',
-                ])
-                ->findOrFail($id);
-
-            $pdf = Pdf::loadView('documents.facture', ['facture' => $facture])
-                ->setPaper('a4', 'portrait');
-
-            $fileName = 'Facture_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
-            $storagePath = 'temp/factures/' . $fileName;
-            Storage::put($storagePath, $pdf->output());
-            $pdfPath = Storage::path($storagePath);
+            $facture = Facture::where('type', 'facture')->findOrFail($id);
 
             $log = CommunicationLog::create([
                 'channel' => 'email',
@@ -150,14 +97,7 @@ class FacturationEnvoiService implements IFacturationEnvoiService
                 'created_by' => $userId,
             ]);
 
-            $jobOptions = [
-                'attachments' => [[
-                    'path' => $pdfPath,
-                    'name' => $fileName,
-                    'mime' => 'application/pdf',
-                ]],
-                'temp_files' => [$pdfPath],
-            ];
+            $jobOptions = [];
 
             if (!empty($options['cc'])) {
                 $jobOptions['cc'] = $options['cc'];
@@ -174,6 +114,8 @@ class FacturationEnvoiService implements IFacturationEnvoiService
                 'options' => $jobOptions,
                 'log_id' => $log->id,
                 'user_id' => $userId,
+                'facture_id' => $id,
+                'document_type' => 'facture',
             ]);
 
             $facture->update([
@@ -194,9 +136,6 @@ class FacturationEnvoiService implements IFacturationEnvoiService
             return $facture->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
-            if ($pdfPath && file_exists($pdfPath)) {
-                @unlink($pdfPath);
-            }
             throw $e;
         }
     }

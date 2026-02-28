@@ -4,12 +4,15 @@ namespace Asnec\Communication\App\Jobs;
 
 use Asnec\Communication\App\Services\CommunicationManager;
 use Asnec\Communication\App\Models\CommunicationLog;
+use Asnec\Comptabilite\App\Models\Facture;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Exception;
 
 class SendEmailJob implements ShouldQueue
@@ -42,6 +45,8 @@ class SendEmailJob implements ShouldQueue
 
     protected ?int $leadId;
     protected ?int $opportuniteId;
+    protected ?int $factureId;
+    protected ?string $documentType;
 
     /**
      * Créer une nouvelle instance du job
@@ -74,6 +79,8 @@ class SendEmailJob implements ShouldQueue
             $this->userId = $data['user_id'] ?? null;
             $this->leadId = $data['lead_id'] ?? null;
             $this->opportuniteId = $data['opportunite_id'] ?? null;
+            $this->factureId = $data['facture_id'] ?? null;
+            $this->documentType = $data['document_type'] ?? null;
         }
 
         // Configuration de la queue
@@ -89,9 +96,9 @@ class SendEmailJob implements ShouldQueue
             $this->delay($this->options['delay']);
         }
 
-        // Timeout personnalisé si gros fichiers
-        if (isset($this->options['attachments']) && count($this->options['attachments']) > 0) {
-            $this->timeout = 600; // 10 minutes pour les emails avec PJ
+        // Timeout personnalisé si gros fichiers ou génération PDF
+        if ((isset($this->options['attachments']) && count($this->options['attachments']) > 0) || $this->factureId) {
+            $this->timeout = 600; // 10 minutes pour les emails avec PJ / génération PDF
         }
     }
 
@@ -111,6 +118,11 @@ class SendEmailJob implements ShouldQueue
 
         try {
             $this->logJobStart();
+
+            // Génération du PDF si demandée (avant la validation des pièces jointes)
+            if ($this->factureId) {
+                $this->generateAndAttachPdf();
+            }
 
             // Validation des données
             $this->validateEmailData();
@@ -169,6 +181,53 @@ class SendEmailJob implements ShouldQueue
     | Méthodes d'envoi
     |--------------------------------------------------------------------------
     */
+
+    /**
+     * Générer le PDF et l'ajouter aux pièces jointes du job
+     */
+    private function generateAndAttachPdf(): void
+    {
+        $relations = [
+            'tiers',
+            'modeReglement',
+            'facture_prestations',
+            'facture_prestations.prestation',
+            'facture_prestations.taxes',
+            'facture_prestations.taxes.taxe',
+            'facture_prestations.taxes.enfantsTaxes',
+            'facture_prestations.taxes.enfantsTaxes.taxe',
+        ];
+
+        if ($this->documentType === 'devis') {
+            $relations[] = 'lead';
+            $facture = Facture::with($relations)->where('type', 'proforma')->findOrFail($this->factureId);
+            $pdf = Pdf::loadView('documents.devis', ['devis' => $facture])->setPaper('a4', 'portrait');
+            $fileName = 'Devis_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
+            $storagePath = 'temp/devis/' . $fileName;
+        } else {
+            $facture = Facture::with($relations)->where('type', 'facture')->findOrFail($this->factureId);
+            $pdf = Pdf::loadView('documents.facture', ['facture' => $facture])->setPaper('a4', 'portrait');
+            $fileName = 'Facture_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
+            $storagePath = 'temp/factures/' . $fileName;
+        }
+
+        Storage::put($storagePath, $pdf->output());
+        $pdfPath = Storage::path($storagePath);
+
+        // Enregistrer immédiatement pour nettoyage garanti en cas d'échec
+        $this->options['temp_files'][] = $pdfPath;
+        $this->options['attachments'][] = [
+            'path' => $pdfPath,
+            'name' => $fileName,
+            'mime' => 'application/pdf',
+        ];
+
+        Log::info('SendEmailJob — PDF généré', [
+            'facture_id' => $this->factureId,
+            'document_type' => $this->documentType,
+            'file' => $fileName,
+        ]);
+    }
 
     /**
      * Envoyer un email simple
