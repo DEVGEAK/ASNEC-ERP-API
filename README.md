@@ -97,30 +97,10 @@ php artisan categories-prestations:generate --categories=10 --categories-biens=1
 php artisan medical:generate --categories-symptomes=200 --categories-plaintes=200 --categories-pathologies=200 --batch=100
 ```
 
-### Patients et réceptions
-
-```bash
-php artisan patients:generate --count=300 --batch=100
-php artisan receptions:generate --count=300 --batch=100
-```
-
-### Rendez-vous
-
-```bash
-php artisan rendezvous:generate --count=700 --batch=100
-```
-
 ### Départements
 
 ```bash
 php artisan departments:generate --departments=200
-```
-
-### Consultations et assistantes
-
-```bash
-php artisan assistant-consultations:generate --count=100 --batch=20
-php artisan consultations:generate --count=100 --batch=20 --force
 ```
 
 ### Hypothèses médicales

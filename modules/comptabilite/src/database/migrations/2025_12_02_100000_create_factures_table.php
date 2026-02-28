@@ -14,8 +14,6 @@ return new class extends Migration
         if (!Schema::hasTable('factures')) {
             Schema::create('factures', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('reception_id')->nullable();
-            $table->unsignedBigInteger('patient_id')->nullable();
             // Champs CRM
             $table->unsignedBigInteger('opportunite_id')->nullable();
             $table->unsignedBigInteger('tiers_id')->nullable();
@@ -210,8 +208,6 @@ return new class extends Migration
             $table->unsignedBigInteger('envoye_facture_par')->nullable()
                   ->comment('Utilisateur qui a envoyé la facture');
 
-            $table->foreign('reception_id')->references('id')->on('receptions')->cascadeOnDelete();
-            $table->foreign('patient_id')->references('id')->on('patients')->cascadeOnDelete();
             
             // Clés étrangères CRM (les tables CRM doivent être créées avant cette migration)
             $table->foreign('opportunite_id')->references('id')->on('opportunites')->nullOnDelete();
