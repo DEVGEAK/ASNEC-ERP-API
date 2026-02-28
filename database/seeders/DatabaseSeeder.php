@@ -6,7 +6,8 @@ use Asnec\Referentiels\database\seeders\DatabaseReferentielSeeder;
 use Asnec\Users\database\seeders\DatabaseUserSeeder;
 use Asnec\Crm\Database\Seeders\DatabaseCrmSeeder;
 use Asnec\Comptabilite\Database\Seeders\DatabaseComptabiliteSeeder;
-use Asnec\SettingsErp\Database\Seeders\EmailConfigurationSeeder;
+use Asnec\Stocks\database\seeders\DatabaseStocksSeeder;
+use Asnec\SettingsErp\Database\Seeders\DatabaseSettingsErpSeeder;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -31,8 +32,11 @@ class DatabaseSeeder extends Seeder
             // COMPTABILITE
             DatabaseComptabiliteSeeder::class,
 
+            // STOCKS
+            DatabaseStocksSeeder::class,
+
             // SETTINGS ERP
-            EmailConfigurationSeeder::class,
+            DatabaseSettingsErpSeeder::class,
         ]);
     }
 }
