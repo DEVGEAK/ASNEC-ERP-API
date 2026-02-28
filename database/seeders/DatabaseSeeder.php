@@ -1,36 +1,14 @@
 <?php
 
 namespace Database\Seeders;
-use Asnec\Referentiels\database\seeders\CategoriePrestationSeeder;
-use Asnec\Referentiels\database\seeders\CategoryDepartmentSeeder;
-use Asnec\Referentiels\database\seeders\DepartementSeeder;
-use Asnec\Referentiels\database\seeders\DepartmentPrestationSeeder;
-use Asnec\Referentiels\database\seeders\FonctionSeeder;
-use Asnec\Referentiels\database\seeders\GroupSeeder;
-use Asnec\Referentiels\database\seeders\ModuleSeeder;
-use Asnec\Referentiels\database\seeders\PermissionSeeder;
-use Asnec\Referentiels\database\seeders\PrestationSeeder;
-use Asnec\Referentiels\database\seeders\PrestationTarificationSeeder;
-use Asnec\Referentiels\database\seeders\ProfessionSeeder;
-use Asnec\Referentiels\database\seeders\QualificationSeeder;
-use Asnec\Referentiels\database\seeders\RoleSeeder;
-use Asnec\Referentiels\database\seeders\SetpModuleSeeder;
-use Asnec\Referentiels\database\seeders\TarificationSeeder;
-use Asnec\Referentiels\database\seeders\TypeDepartmentSeeder;
-use Asnec\Referentiels\database\seeders\VersionTarificationSeeder;
-use Asnec\Users\database\seeders\AgentDepartmentSeeder;
-use Asnec\Users\database\seeders\AgentSeeder;
-use Asnec\Users\database\seeders\FonctionAgentSeeder;
-use Asnec\Users\database\seeders\QualificationAgentSeeder;
-use Asnec\Users\database\seeders\RolePermissionSeeder;
-use Asnec\Users\database\seeders\UserGroupSeeder;
-use Asnec\Users\database\seeders\UserRoleSeeder;
-use Asnec\Users\database\seeders\UserSeeder;
-use Asnec\Comptabilite\Database\Seeders\AccountAccountTypeSeeder;
-use Asnec\Comptabilite\Database\Seeders\PermissionFactureSeeder;
-use Asnec\Comptabilite\Database\Seeders\ModesReglementSeeder;
+
+use Asnec\Referentiels\database\seeders\DatabaseReferentielSeeder;
+use Asnec\Users\database\seeders\DatabaseUserSeeder;
+use Asnec\Crm\Database\Seeders\DatabaseCrmSeeder;
+use Asnec\Comptabilite\Database\Seeders\DatabaseComptabiliteSeeder;
 use Asnec\SettingsErp\Database\Seeders\EmailConfigurationSeeder;
 use Illuminate\Database\Seeder;
+
 class DatabaseSeeder extends Seeder
 {
     /**
@@ -39,43 +17,19 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            //REFERENTIELS
-            CategoryDepartmentSeeder::class,
-            ModuleSeeder::class,
-            FonctionSeeder::class,
-            ProfessionSeeder::class,
-            QualificationSeeder::class,
-            TarificationSeeder::class,
-            VersionTarificationSeeder::class,
-            CategoriePrestationSeeder::class,
-            PrestationSeeder::class,
-            TypeDepartmentSeeder::class,
-
-            DepartementSeeder::class,
-            PermissionSeeder::class,
-            RoleSeeder::class,
-            GroupSeeder::class,
-            SetpModuleSeeder::class,
+            // REFERENTIELS
+            DatabaseReferentielSeeder::class,
 
             PersonneSeeder::class,
-            AgentSeeder::class,
-            UserSeeder::class,
 
-            RolePermissionSeeder::class,
-            AgentDepartmentSeeder::class,
-            UserGroupSeeder::class,
-            UserRoleSeeder::class,
+            // USERS
+            DatabaseUserSeeder::class,
 
-            QualificationAgentSeeder::class,
-            FonctionAgentSeeder::class,
-
-            DepartmentPrestationSeeder::class,
-            PrestationTarificationSeeder::class,
+            // CRM
+            DatabaseCrmSeeder::class,
 
             // COMPTABILITE
-            AccountAccountTypeSeeder::class,
-            PermissionFactureSeeder::class,
-            ModesReglementSeeder::class,
+            DatabaseComptabiliteSeeder::class,
 
             // SETTINGS ERP
             EmailConfigurationSeeder::class,

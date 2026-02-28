@@ -5,7 +5,7 @@ namespace Asnec\Comptabilite\Database\Seeders;
 use Illuminate\Database\Seeder;
 use Asnec\Comptabilite\App\Models\PositionFiscale;
 use Asnec\Comptabilite\App\Models\TauxTva;
-use App\Models\Entreprise;
+use Asnec\Comptabilite\App\Models\Entreprise;
 use Illuminate\Support\Str;
 
 class PositionFiscaleSeeder extends Seeder
