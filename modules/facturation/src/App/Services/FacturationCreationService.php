@@ -64,8 +64,6 @@ class FacturationCreationService implements IFacturationCreationService
                 'lead_id' => $data['lead_id'] ?? null,
                 'tiers_id' => $data['tiers_id'] ?? null,
                 'tag' => $tag,
-                'patient_id' => $data['patient_id'] ?? null,
-                'reception_id' => $data['reception_id'] ?? null,
                 'type' => $type,
                 'taux_applicable' => $data['taux_applicable'] ?? 'standard',
                 'date_proposition' => $data['date_proposition'] ?? ($type === 'proforma' ? now()->format('Y-m-d') : null),

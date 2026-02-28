@@ -45,7 +45,7 @@ class FacturationModificationService implements IFacturationModificationService
 
             $updateData = [];
             $allowedFields = [
-                'opportunite_id', 'lead_id', 'tiers_id', 'patient_id', 'reception_id',
+                'opportunite_id', 'lead_id', 'tiers_id',
                 'date_proposition', 'date_facture', 'date_echeance', 'duree_validite',
                 'mode_reglement_id', 'condition_reglement_id', 'moyen_paiement_id',
                 'date_expedition', 'date_livraison', 'taux_assurance',

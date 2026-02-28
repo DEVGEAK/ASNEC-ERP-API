@@ -37,8 +37,6 @@ class FacturationConversionService implements IFacturationConversionService
                 'opportunite_id' => $devis->opportunite_id,
                 'lead_id' => $devis->lead_id,
                 'tiers_id' => $devis->tiers_id,
-                'patient_id' => $devis->patient_id,
-                'reception_id' => $devis->reception_id,
                 'date_facture' => $options['date_facture'] ?? now()->format('Y-m-d'),
                 'date_echeance' => $options['date_echeance'] ?? null,
                 'duree_validite' => $devis->duree_validite,

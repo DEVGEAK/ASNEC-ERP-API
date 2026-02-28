@@ -19,22 +19,12 @@ use Illuminate\Support\Facades\DB;
 class FacturationDocumentService implements IFacturationDocumentService
 {
     private array $relations = [
-        'patient' => [
-            'personne',
-            'current_type' => [
-                'assurances' => [
-                    'department',
-                    'assurance_prestations.prestation',
-                ],
-            ],
-        ],
         'facture_prestations.prestation.current_tarification',
         'facture_prestations.prestation.categoriePrestation.compteAchatPlanComptable',
         'facture_prestations.compteComptable',
         'facture_prestations.taxes.taxe',
         'facture_prestations.taxes.enfantsTaxes.taxe',
         'prestations.current_tarification',
-        'reception',
         'reductions.reduction_prestations',
         'paiments.paiementPrestations.prestation',
         'tiers.ville.pays',
@@ -147,7 +137,7 @@ class FacturationDocumentService implements IFacturationDocumentService
                 }
             }
 
-            foreach (['tiers_id', 'lead_id', 'opportunite_id', 'reception_id', 'patient_id', 'mode_reglement_id', 'created_by', 'updated_by'] as $field) {
+            foreach (['tiers_id', 'lead_id', 'opportunite_id', 'mode_reglement_id', 'created_by', 'updated_by'] as $field) {
                 if (!empty($filters[$field])) {
                     $query->where($field, $filters[$field]);
                 }

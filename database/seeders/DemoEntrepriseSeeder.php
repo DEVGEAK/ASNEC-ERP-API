@@ -1568,8 +1568,6 @@ class DemoEntrepriseSeeder extends Seeder
                 'opportunite_id' => $opportuniteId,
                 'lead_id' => $leadId,
                 'tiers_id' => $opportunite && !empty($opportunite->tiers_id) ? $opportunite->tiers_id : null,
-                'patient_id' => null,
-                'reception_id' => null,
                 'type' => 'proforma',
                 'etat_validation_interne' => 'brouillon',
                 'taux_applicable' => 'standard',
