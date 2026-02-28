@@ -98,7 +98,7 @@ class SendEmailJob implements ShouldQueue
 
         // Timeout personnalisé si gros fichiers ou génération PDF
         if ((isset($this->options['attachments']) && count($this->options['attachments']) > 0) || $this->factureId) {
-            $this->timeout = 600; // 10 minutes pour les emails avec PJ / génération PDF
+            $this->timeout = 600;
         }
     }
 
@@ -107,19 +107,10 @@ class SendEmailJob implements ShouldQueue
      */
     public function handle(CommunicationManager $communicationManager): void
     {
-        // Log immédiat pour vérifier que handle() est appelé
-        Log::info('SendEmailJob::handle - Début exécution', [
-            'email' => $this->maskEmail($this->email),
-            'subject' => $this->subject ? substr($this->subject, 0, 50) : null,
-            'log_id' => $this->logId,
-            'has_message' => !empty($this->message),
-            'has_template' => !empty($this->templateCode)
-        ]);
-
         try {
             $this->logJobStart();
 
-            // Génération du PDF si demandée (avant la validation des pièces jointes)
+            // Génération et attachement du PDF si demandé
             if ($this->factureId) {
                 $this->generateAndAttachPdf();
             }
@@ -183,12 +174,12 @@ class SendEmailJob implements ShouldQueue
     */
 
     /**
-     * Générer le PDF et l'ajouter aux pièces jointes du job
+     * Générer le PDF et l'ajouter aux pièces jointes
      */
     private function generateAndAttachPdf(): void
     {
-        Log::info('SendEmailJob — Début génération PDF', [
-            'facture_id' => $this->factureId,
+        Log::info('[PDF] generateAndAttachPdf appelé', [
+            'facture_id'    => $this->factureId,
             'document_type' => $this->documentType,
         ]);
 
@@ -206,44 +197,33 @@ class SendEmailJob implements ShouldQueue
         if ($this->documentType === 'devis') {
             $relations[] = 'lead';
             $facture = Facture::with($relations)->where('type', 'proforma')->findOrFail($this->factureId);
+            Log::info('[PDF] Facture chargée', ['code' => $facture->code, 'type' => $facture->type]);
             $pdf = Pdf::loadView('documents.devis', ['devis' => $facture])->setPaper('a4', 'portrait');
-            $fileName = 'Devis_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
+            $fileName    = 'Devis_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
             $storagePath = 'temp/devis/' . $fileName;
         } else {
             $facture = Facture::with($relations)->where('type', 'facture')->findOrFail($this->factureId);
+            Log::info('[PDF] Facture chargée', ['code' => $facture->code, 'type' => $facture->type]);
             $pdf = Pdf::loadView('documents.facture', ['facture' => $facture])->setPaper('a4', 'portrait');
-            $fileName = 'Facture_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
+            $fileName    = 'Facture_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
             $storagePath = 'temp/factures/' . $fileName;
         }
 
         $pdfContent = $pdf->output();
-
-        if (empty($pdfContent)) {
-            throw new Exception("Échec génération PDF : contenu vide pour {$this->documentType} #{$this->factureId}");
-        }
+        Log::info('[PDF] Contenu généré', ['taille_octets' => strlen($pdfContent)]);
 
         Storage::put($storagePath, $pdfContent);
         $pdfPath = Storage::path($storagePath);
+        Log::info('[PDF] Fichier écrit', ['path' => $pdfPath, 'exists' => file_exists($pdfPath)]);
 
-        if (!file_exists($pdfPath)) {
-            throw new Exception("Fichier PDF introuvable après écriture : {$pdfPath}");
-        }
-
-        // Enregistrer immédiatement pour nettoyage garanti en cas d'échec
-        $this->options['temp_files'][] = $pdfPath;
+        $this->options['temp_files'][]  = $pdfPath;
         $this->options['attachments'][] = [
             'path' => $pdfPath,
             'name' => $fileName,
             'mime' => 'application/pdf',
         ];
 
-        Log::info('SendEmailJob — PDF généré et prêt', [
-            'facture_id' => $this->factureId,
-            'document_type' => $this->documentType,
-            'file' => $fileName,
-            'path' => $pdfPath,
-            'size_bytes' => filesize($pdfPath),
-        ]);
+        Log::info('[PDF] PJ ajoutée aux options', ['fichier' => $fileName]);
     }
 
     /**

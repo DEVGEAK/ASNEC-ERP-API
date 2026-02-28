@@ -46,13 +46,13 @@ class FacturationEnvoiService implements IFacturationEnvoiService
             }
 
             SendEmailJob::dispatch([
-                'email' => $options['to'],
-                'subject' => $options['subject'],
-                'message' => $options['body'],
-                'options' => $jobOptions,
-                'log_id' => $log->id,
-                'user_id' => $userId,
-                'facture_id' => $id,
+                'email'         => $options['to'],
+                'subject'       => $options['subject'],
+                'message'       => $options['body'],
+                'options'       => $jobOptions,
+                'log_id'        => $log->id,
+                'user_id'       => $userId,
+                'facture_id'    => $id,
                 'document_type' => 'devis',
             ]);
 
@@ -108,13 +108,13 @@ class FacturationEnvoiService implements IFacturationEnvoiService
             }
 
             SendEmailJob::dispatch([
-                'email' => $options['to'],
-                'subject' => $options['subject'],
-                'message' => $options['body'],
-                'options' => $jobOptions,
-                'log_id' => $log->id,
-                'user_id' => $userId,
-                'facture_id' => $id,
+                'email'         => $options['to'],
+                'subject'       => $options['subject'],
+                'message'       => $options['body'],
+                'options'       => $jobOptions,
+                'log_id'        => $log->id,
+                'user_id'       => $userId,
+                'facture_id'    => $id,
                 'document_type' => 'facture',
             ]);
 
