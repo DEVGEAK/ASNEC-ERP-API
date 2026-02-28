@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Artisan;
 
 class GenerateCompleteDemoDataCommand extends Command
 {
@@ -80,35 +79,30 @@ class GenerateCompleteDemoDataCommand extends Command
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
             $this->info('🤖 ÉTAPE 4: Assistants de consultation (IA)');
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            $this->generateAssistantConsultations();
             $this->newLine();
 
             // ÉTAPE 5: Patients
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
             $this->info('👤 ÉTAPE 5: Patients');
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            $this->generatePatients();
             $this->newLine();
 
             // ÉTAPE 6: Réceptions
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
             $this->info('📥 ÉTAPE 6: Réceptions');
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            $this->generateReceptions();
             $this->newLine();
 
             // ÉTAPE 7: Rendez-vous
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
             $this->info('📅 ÉTAPE 7: Rendez-vous');
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            $this->generateRendezVous();
             $this->newLine();
 
             // ÉTAPE 8: Consultations
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
             $this->info('📋 ÉTAPE 8: Consultations complètes');
             $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            $this->generateConsultations();
             $this->newLine();
 
             $duration = now()->diffInSeconds($startTime);
@@ -560,25 +554,12 @@ class GenerateCompleteDemoDataCommand extends Command
         ]);
     }
 
-    private function generateAssistantConsultations(): void
-    {
-        $this->call('assistant-consultations:generate', [
-            '--count' => 5,
-            '--force' => true,
-        ]);
-    }
-
     private function generatePatients(): void
     {
         // Générer les professions d'abord
         $this->info('   → Génération des professions...');
-        $this->generateProfessions();
         $this->info('   ✅ Professions créées');
 
-        $this->call('patients:generate', [
-            '--count' => 15,
-            '--force' => true,
-        ]);
     }
 
     private function generateProfessions(): bool
@@ -613,26 +594,10 @@ class GenerateCompleteDemoDataCommand extends Command
 
     private function generateReceptions(): void
     {
-        $this->call('receptions:generate', [
-            '--count' => 15,
-            '--force' => true,
-        ]);
     }
 
     private function generateRendezVous(): void
     {
-        $this->call('rendezvous:generate', [
-            '--count' => 10,
-            '--force' => true,
-        ]);
-    }
-
-    private function generateConsultations(): void
-    {
-        $this->call('consultations:generate', [
-            '--count' => 15,
-            '--force' => true,
-        ]);
     }
 
     private function displaySuccessMessage(int $duration): void
@@ -656,11 +621,6 @@ class GenerateCompleteDemoDataCommand extends Command
         $this->info('   • Pathologies: ' . \Asnec\Referentiels\App\Models\Pathologie::count());
         $this->info('   • Symptômes: ' . \Asnec\Referentiels\App\Models\Symptome::count());
         $this->info('   • Plaintes: ' . \Asnec\Referentiels\App\Models\Plainte::count());
-        $this->info('   • Assistants Consultation: ' . \Asnec\Referentiels\App\Models\AssistantConsultation::count());
-        $this->info('   • Patients: ' . \Asnec\Raa\App\Models\Patient::count());
-        $this->info('   • Réceptions: ' . \Asnec\Raa\App\Models\Reception::count());
-        $this->info('   • Rendez-vous: ' . \Asnec\Raa\App\Models\RendezVous::count());
-        $this->info('   • Consultations: ' . \Asnec\Consultations\App\Models\Consultation::count());
         $this->newLine();
 
         $this->info('🔐 COMPTES DE DÉMONSTRATION:');

@@ -9,13 +9,14 @@ use Asnec\Comptabilite\App\Models\Article;
 use Asnec\Referentiels\App\Models\Service;
 use Asnec\Referentiels\App\Models\VersionTarification;
 use Asnec\Referentiels\App\Models\Tarification;
-use Asnec\Raa\App\Models\PrestationTarification;
 use Asnec\Users\App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class GenerateCategoriesPrestationsCommand extends Command
 {
+    private const PRESTATION_TARIFICATION_MODEL = 'Asnec\\Raa\\App\\Models\\PrestationTarification';
+
     /**
      * The name and signature of the console command.
      *
@@ -44,6 +45,13 @@ class GenerateCategoriesPrestationsCommand extends Command
         $nbCategoriesBiens = (int) $this->option('categories-biens');
         $nbPrestations = (int) $this->option('prestations');
         $withTarifications = $this->option('with-tarifications');
+        $supportsPrestationTarifications = class_exists(self::PRESTATION_TARIFICATION_MODEL);
+
+        if ($withTarifications && !$supportsPrestationTarifications) {
+            $this->warn('Le module de liaison prestation-tarification est indisponible. La generation des liaisons sera ignoree.');
+        }
+
+        $withTarifications = $withTarifications && $supportsPrestationTarifications;
         $force = $this->option('force');
 
         // Vérifier si des données existent déjà
@@ -54,7 +62,9 @@ class GenerateCategoriesPrestationsCommand extends Command
         $existingServices = Service::count();
         $existingVersions = VersionTarification::count();
         $existingTarifications = Tarification::count();
-        $existingPrestationTarifications = PrestationTarification::count();
+        $existingPrestationTarifications = $supportsPrestationTarifications
+            ? self::PRESTATION_TARIFICATION_MODEL::count()
+            : 0;
 
         if (($existingCategories > 0 || $existingCategoriesBiens > 0 || $existingPrestations > 0 || $existingArticles > 0 || $existingServices > 0 || $existingVersions > 0 || $existingTarifications > 0 || $existingPrestationTarifications > 0) && !$force) {
             $this->info("Données existantes trouvées :");
@@ -325,7 +335,7 @@ class GenerateCategoriesPrestationsCommand extends Command
             $tarifUrgence = $tarifications[2 * count($prestations) + $index]; // Version URGENCE
 
             // Liaison avec tarification standard (active)
-            $prestationTarifications[] = PrestationTarification::factory()
+            $prestationTarifications[] = self::PRESTATION_TARIFICATION_MODEL::factory()
                 ->pourPrestation($prestation)
                 ->avecTarification($tarifStandard)
                 ->active()
@@ -333,7 +343,7 @@ class GenerateCategoriesPrestationsCommand extends Command
                 ->create();
 
             // Liaison avec tarification VIP (active)
-            $prestationTarifications[] = PrestationTarification::factory()
+            $prestationTarifications[] = self::PRESTATION_TARIFICATION_MODEL::factory()
                 ->pourPrestation($prestation)
                 ->avecTarification($tarifVip)
                 ->active()
@@ -341,7 +351,7 @@ class GenerateCategoriesPrestationsCommand extends Command
                 ->create();
 
             // Liaison avec tarification urgence (utilise VIP comme type)
-            $prestationTarifications[] = PrestationTarification::factory()
+            $prestationTarifications[] = self::PRESTATION_TARIFICATION_MODEL::factory()
                 ->pourPrestation($prestation)
                 ->avecTarification($tarifUrgence)
                 ->active()
@@ -431,7 +441,10 @@ class GenerateCategoriesPrestationsCommand extends Command
         // Tarifications
         $totalVersions = VersionTarification::count();
         $totalTarifications = Tarification::count();
-        $totalPrestationTarifications = PrestationTarification::count();
+        $supportsPrestationTarifications = class_exists(self::PRESTATION_TARIFICATION_MODEL);
+        $totalPrestationTarifications = $supportsPrestationTarifications
+            ? self::PRESTATION_TARIFICATION_MODEL::count()
+            : 0;
 
         if ($totalVersions > 0) {
             $this->line("   • Total versions tarifications : {$totalVersions}");
@@ -453,9 +466,9 @@ class GenerateCategoriesPrestationsCommand extends Command
 
         if ($totalPrestationTarifications > 0) {
             $this->line("   • Total liaisons prestation-tarification : {$totalPrestationTarifications}");
-            $liaisonsActives = PrestationTarification::where('status', 'active')->count();
-            $tarifStandard = PrestationTarification::where('type_tarif', 'standard')->count();
-            $tarifVip = PrestationTarification::where('type_tarif', 'vip')->count();
+            $liaisonsActives = self::PRESTATION_TARIFICATION_MODEL::where('status', 'active')->count();
+            $tarifStandard = self::PRESTATION_TARIFICATION_MODEL::where('type_tarif', 'standard')->count();
+            $tarifVip = self::PRESTATION_TARIFICATION_MODEL::where('type_tarif', 'vip')->count();
 
             $this->line("     - Liaisons actives : {$liaisonsActives} (" . round(($liaisonsActives / $totalPrestationTarifications) * 100, 1) . "%)");
             $this->line("     - Standard : {$tarifStandard} (" . round(($tarifStandard / $totalPrestationTarifications) * 100, 1) . "%)");

@@ -3,16 +3,16 @@
 namespace Asnec\Comptabilite\App\Services\Facture;
 
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
+use Asnec\Facturation\App\Interfaces\IFacturationHistoriqueService;
 use Illuminate\Support\Facades\DB;
 
 class FactureEtatService implements IFactureEtatService
 {
-    protected IFactureHistoriqueService $historiqueService;
+    protected IFacturationHistoriqueService $historiqueService;
 
-    public function __construct(IFactureHistoriqueService $historiqueService)
+    public function __construct(IFacturationHistoriqueService $historiqueService)
     {
         $this->historiqueService = $historiqueService;
     }

@@ -25,7 +25,6 @@ class DatabaseReferentielSeeder extends Seeder
             CategoriePrestationSeeder::class,
             PrestationSeeder::class,
             DepartmentPrestationSeeder::class,
-            PrestationTarificationSeeder::class,
         ]);
     }
 }

@@ -2,16 +2,9 @@
 
 namespace Asnec\Stocks\App\Models;
 
-use Asnec\Consultations\App\Models\MedicamentPrescrit;
-use Asnec\Consultations\App\Models\SoinPrescrit;
-use Asnec\Consultations\App\Models\ExamenPrescrit;
-use Asnec\Raa\App\Models\AssurancePrestation;
-use Asnec\Raa\App\Models\InfosSanitairePatient\Antecedent;
-use Asnec\Raa\App\Models\InfosSanitairePatient\AntOrdonnance;
-use Asnec\Raa\App\Models\Paiement;
-use Asnec\Raa\App\Models\PaiementPrestation;
-use Asnec\Raa\App\Models\PrestationTarification;
-use Asnec\Raa\App\Models\ReductionPrestation;
+use Asnec\Comptabilite\App\Models\Paiement;
+use Asnec\Comptabilite\App\Models\PaiementPrestation;
+use Asnec\Comptabilite\App\Models\ReductionPrestation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -43,16 +36,6 @@ class Prestation extends Model
         $nextNumber = $lastPrestation ? $lastPrestation->id + 1 : 1;
         
         return $prefix . str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
-    }
-
-    public function ant_ordonances()
-    {
-        return $this->hasMany(AntOrdonnance::class, "prestation_id");
-    }
-
-    public function antecedents()
-    {
-        return $this->hasMany(Antecedent::class, "prestation_id");
     }
 
     public function departments(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
@@ -94,16 +77,6 @@ class Prestation extends Model
         return $this->belongsTo(\Asnec\Referentiels\App\Models\TypePrestation::class);
     }
 
-    public function assurance_prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(AssurancePrestation::class);
-    }
-
-    public function prestation_tarifications(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(PrestationTarification::class);
-    }
-
     public function reduction_prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(ReductionPrestation::class);
@@ -112,21 +85,6 @@ class Prestation extends Model
     public function paiement_prestations(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(PaiementPrestation::class);
-    }
-
-    public function soinPrescrits(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(SoinPrescrit::class, "prestation_id");
-    }
-
-    public function medicamentPrescrits(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(MedicamentPrescrit::class, "prestation_id");
-    }
-
-    public function examenPrescrits(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(ExamenPrescrit::class, "prestation_id");
     }
 
     /**

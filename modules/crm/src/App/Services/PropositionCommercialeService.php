@@ -3,14 +3,14 @@
 namespace Asnec\Crm\App\Services;
 
 use Asnec\Crm\App\Interfaces\IPropositionCommercialeService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
+use Asnec\Facturation\App\Interfaces\IFacturationDocumentService;
 use Illuminate\Support\Facades\Auth;
 
 class PropositionCommercialeService implements IPropositionCommercialeService
 {
-    protected IFactureService $factureService;
+    protected IFacturationDocumentService $factureService;
 
-    public function __construct(IFactureService $factureService)
+    public function __construct(IFacturationDocumentService $factureService)
     {
         $this->factureService = $factureService;
     }
@@ -115,4 +115,3 @@ class PropositionCommercialeService implements IPropositionCommercialeService
         return $this->factureService->convertToFacture($id);
     }
 }
-

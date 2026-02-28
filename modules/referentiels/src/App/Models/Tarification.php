@@ -2,7 +2,6 @@
 
 namespace Asnec\Referentiels\App\Models;
 
-use Asnec\Raa\App\Models\PrestationTarification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -29,8 +28,4 @@ class Tarification extends Model
             'tarification_id', 'prestation_id')->withPivot('status', 'type_tarif');
     }
 
-    public function prestation_tarifications(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(PrestationTarification::class);
-    }
 }

@@ -1,86 +1,64 @@
 <?php
 
-namespace Asnec\Comptabilite\App\Services\Facture;
+namespace Asnec\Facturation\App\Services;
 
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCreationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
-use Asnec\Crm\App\Models\Opportunite;
-use Asnec\Crm\App\Models\Lead;
-use Asnec\Crm\App\Models\HistoriqueOpportunite;
 use Asnec\Crm\App\Models\HistoriqueLead;
-use Illuminate\Support\Facades\DB;
+use Asnec\Crm\App\Models\HistoriqueOpportunite;
+use Asnec\Crm\App\Models\Lead;
+use Asnec\Crm\App\Models\Opportunite;
+use Asnec\Facturation\App\Interfaces\IFacturationCalculService;
+use Asnec\Facturation\App\Interfaces\IFacturationCreationService;
+use Asnec\Facturation\App\Interfaces\IFacturationHistoriqueService;
+use Asnec\Facturation\App\Interfaces\IFacturationPrestationService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
-class FactureCreationService implements IFactureCreationService
+class FacturationCreationService implements IFacturationCreationService
 {
-    protected IFacturePrestationService $prestationService;
-    protected IFactureCalculService $calculService;
-    protected IFactureHistoriqueService $historiqueService;
-
     public function __construct(
-        IFacturePrestationService $prestationService,
-        IFactureCalculService $calculService,
-        IFactureHistoriqueService $historiqueService
+        protected IFacturationPrestationService $prestationService,
+        protected IFacturationCalculService $calculService,
+        protected IFacturationHistoriqueService $historiqueService
     ) {
-        $this->prestationService = $prestationService;
-        $this->calculService = $calculService;
-        $this->historiqueService = $historiqueService;
     }
 
-    /**
-     * Créer un nouveau document (devis ou facture)
-     * 
-     * @param array $data Données du document
-     * @param string $type Type de document ('proforma' ou 'facture'). Par défaut: 'proforma'
-     */
     public function create(array $data, string $type = 'proforma')
     {
         DB::beginTransaction();
+
         try {
-            // Validation du type
-            if (!in_array($type, ['proforma', 'facture'])) {
-                throw new \InvalidArgumentException("Type invalide: {$type}. Doit être 'proforma' ou 'facture'");
+            if (!in_array($type, ['proforma', 'facture'], true)) {
+                throw new \InvalidArgumentException("Type invalide: {$type}. Doit etre 'proforma' ou 'facture'");
             }
 
-            // Générer un code unique si non fourni
             if (!isset($data['code'])) {
                 $data['code'] = $this->generateCode($type);
             }
 
-            // Générer le numéro de facture ou devis automatiquement selon le type
-            // Passer false pour utiliser la transaction existante au lieu d'en créer une nouvelle
             if ($type === 'facture') {
-                // Pour les factures : générer numero_facture et s'assurer que numero_devis est null
                 if (!isset($data['numero_facture'])) {
                     $data['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
                 }
-                $data['numero_devis'] = null; // Toujours null pour les factures
-            } elseif ($type === 'proforma') {
-                // Pour les devis : générer numero_devis et s'assurer que numero_facture est null
+                $data['numero_devis'] = null;
+            } else {
                 if (!isset($data['numero_devis'])) {
                     $data['numero_devis'] = NumeroFacture::generateNumeroDevis(false);
                 }
-                $data['numero_facture'] = null; // Toujours null pour les devis
+                $data['numero_facture'] = null;
             }
 
-            // Initialiser les statuts selon le type
             $statuts = $this->initializeStatuts($type, $data);
 
-            // Déterminer automatiquement le tag en fonction du type de tiers
-            // Utiliser le tag fourni dans les données s'il existe, sinon le déterminer automatiquement
             $tag = $data['tag'] ?? null;
             if (empty($tag) && !empty($data['tiers_id'])) {
                 $tiers = \Asnec\Crm\App\Models\Tiers::find($data['tiers_id']);
                 if ($tiers) {
-                    $tag = in_array($tiers->type, ['CLIENT', 'PROSPECT']) ? 'client' : 'fournisseur';
+                    $tag = in_array($tiers->type, ['CLIENT', 'PROSPECT'], true) ? 'client' : 'fournisseur';
                 }
             }
 
-            // Créer le document
             $facture = Facture::create(array_merge([
                 'opportunite_id' => $data['opportunite_id'] ?? null,
                 'lead_id' => $data['lead_id'] ?? null,
@@ -91,7 +69,6 @@ class FactureCreationService implements IFactureCreationService
                 'type' => $type,
                 'taux_applicable' => $data['taux_applicable'] ?? 'standard',
                 'date_proposition' => $data['date_proposition'] ?? ($type === 'proforma' ? now()->format('Y-m-d') : null),
-                // date_facture sera renseignée automatiquement lors de la validation pour les factures
                 'date_facture' => $data['date_facture'] ?? null,
                 'date_echeance' => $data['date_echeance'] ?? null,
                 'duree_validite' => $data['duree_validite'] ?? ($type === 'proforma' ? 30 : null),
@@ -117,29 +94,25 @@ class FactureCreationService implements IFactureCreationService
                 'montant_restant' => 0,
                 'part_assureur' => 0,
                 'part_client' => 0,
-                'created_by' => Auth::id()
+                'created_by' => Auth::id(),
             ], $statuts));
 
-            // Ajouter les prestations si fournies
             if (isset($data['prestations']) && is_array($data['prestations'])) {
                 foreach ($data['prestations'] as $prestation) {
                     $this->prestationService->addPrestation($facture->id, $prestation);
                 }
             }
 
-            // Recalculer les montants
             $this->calculService->recalculateMontants($facture->id);
-
-            // Mettre à jour les entités liées (opportunités, leads)
             $this->updateRelatedEntities($facture);
 
-            // Logger dans l'historique
             $this->historiqueService->log($facture->id, 'created', [
-                'description' => ucfirst($type) . ' créé',
-                'type' => $type
+                'description' => ucfirst($type) . ' cree',
+                'type' => $type,
             ]);
 
             DB::commit();
+
             return $facture->fresh($this->getRelations());
         } catch (\Exception $e) {
             DB::rollBack();
@@ -147,16 +120,13 @@ class FactureCreationService implements IFactureCreationService
         }
     }
 
-    /**
-     * Dupliquer un document existant
-     */
     public function duplicate(int $factureId, array $overrides = [])
     {
         DB::beginTransaction();
+
         try {
             $originalFacture = Facture::with('facture_prestations')->findOrFail($factureId);
 
-            // Préparer les données pour la duplication
             $newData = [
                 'opportunite_id' => $overrides['opportunite_id'] ?? $originalFacture->opportunite_id,
                 'lead_id' => $overrides['lead_id'] ?? $originalFacture->lead_id,
@@ -167,10 +137,8 @@ class FactureCreationService implements IFactureCreationService
                 'titre' => $overrides['titre'] ?? ($originalFacture->titre ? $originalFacture->titre . ' (Copie)' : null),
             ];
 
-            // Créer le nouveau document
             $newFacture = $this->create($newData, $originalFacture->type);
 
-            // Dupliquer les prestations
             foreach ($originalFacture->facture_prestations as $prestation) {
                 $this->prestationService->addPrestation($newFacture->id, [
                     'prestation_id' => $prestation->prestation_id,
@@ -182,6 +150,7 @@ class FactureCreationService implements IFactureCreationService
             }
 
             DB::commit();
+
             return $newFacture->fresh($this->getRelations());
         } catch (\Exception $e) {
             DB::rollBack();
@@ -189,9 +158,6 @@ class FactureCreationService implements IFactureCreationService
         }
     }
 
-    /**
-     * Initialiser les statuts selon le type
-     */
     private function initializeStatuts(string $type, array $data): array
     {
         $statuts = [
@@ -213,9 +179,6 @@ class FactureCreationService implements IFactureCreationService
         return $statuts;
     }
 
-    /**
-     * Générer un code unique
-     */
     private function generateCode(string $type): string
     {
         $prefix = $type === 'proforma' ? 'DEV-' : 'FAC-';
@@ -225,34 +188,25 @@ class FactureCreationService implements IFactureCreationService
             ->first();
 
         if ($lastFacture && preg_match('/' . $prefix . $year . '-(\d+)/', $lastFacture->code, $matches)) {
-            $nextNumber = intval($matches[1]) + 1;
+            $nextNumber = (int) $matches[1] + 1;
         } else {
             $nextNumber = 1;
         }
 
-        return $prefix . $year . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix . $year . '-' . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
-
-    /**
-     * Mettre à jour les entités liées
-     */
     private function updateRelatedEntities(Facture $facture): void
     {
-        // Mettre à jour l'opportunité si elle existe
         if ($facture->opportunite_id) {
             $this->updateOpportunite($facture);
         }
 
-        // Mettre à jour le lead si il existe
         if ($facture->lead_id) {
             $this->updateLead($facture);
         }
     }
 
-    /**
-     * Mettre à jour l'opportunité
-     */
     private function updateOpportunite(Facture $facture): void
     {
         $opportunite = Opportunite::find($facture->opportunite_id);
@@ -260,9 +214,9 @@ class FactureCreationService implements IFactureCreationService
             return;
         }
 
-        $description = ucfirst($facture->type) . " créé";
+        $description = ucfirst($facture->type) . ' cree';
         if ($facture->montant_total) {
-            $description .= " - Montant: " . number_format($facture->montant_total, 2, ',', ' ') . " €";
+            $description .= ' - Montant: ' . number_format($facture->montant_total, 2, ',', ' ');
         }
 
         HistoriqueOpportunite::log(
@@ -279,11 +233,10 @@ class FactureCreationService implements IFactureCreationService
             ]
         );
 
-        // Changer l'étape si nécessaire (pour les devis)
         if ($facture->type === 'proforma' && $opportunite->etape_pipeline !== 'PROPOSITION') {
             $ancienneEtape = $opportunite->etape_pipeline;
             $opportunite->update([
-                'etape_pipeline' => 'PROPOSITION'
+                'etape_pipeline' => 'PROPOSITION',
             ]);
 
             HistoriqueOpportunite::log(
@@ -293,16 +246,13 @@ class FactureCreationService implements IFactureCreationService
                 $ancienneEtape,
                 'PROPOSITION',
                 [
-                    'raison' => ucfirst($facture->type) . ' créé',
+                    'raison' => ucfirst($facture->type) . ' cree',
                     'facture_id' => $facture->id,
                 ]
             );
         }
     }
 
-    /**
-     * Mettre à jour le lead
-     */
     private function updateLead(Facture $facture): void
     {
         $lead = Lead::find($facture->lead_id);
@@ -310,7 +260,6 @@ class FactureCreationService implements IFactureCreationService
             return;
         }
 
-        // Incrémenter le compteur de propositions (pour les devis)
         if ($facture->type === 'proforma') {
             $lead->increment('nombre_proposition_effectuee');
         }
@@ -320,11 +269,11 @@ class FactureCreationService implements IFactureCreationService
             $lead->update([
                 'etat_lead' => 'PROPOSITION',
                 'updated_by' => Auth::id(),
-                'date_derniere_interaction' => now()
+                'date_derniere_interaction' => now(),
             ]);
 
-            $raison = ucfirst($facture->type) . " créé (Facture #{$facture->id})";
-            $description = "État changé de {$ancienEtat} à PROPOSITION - {$raison}";
+            $raison = ucfirst($facture->type) . " cree (Facture #{$facture->id})";
+            $description = "Etat change de {$ancienEtat} a PROPOSITION - {$raison}";
 
             HistoriqueLead::log(
                 $lead->id,
@@ -341,9 +290,6 @@ class FactureCreationService implements IFactureCreationService
         }
     }
 
-    /**
-     * Relations par défaut
-     */
     private function getRelations(): array
     {
         return [
@@ -359,4 +305,3 @@ class FactureCreationService implements IFactureCreationService
         ];
     }
 }
-

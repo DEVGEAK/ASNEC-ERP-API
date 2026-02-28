@@ -2,9 +2,6 @@
 
 namespace App\Models;
 
-
-use Asnec\Consultations\App\Models\Consultation;
-use Asnec\Raa\App\Models\RendezVous;
 use Asnec\Referentiels\App\Models\Department;
 use Asnec\Referentiels\App\Models\Fonction;
 use Asnec\Referentiels\App\Models\Qualification;
@@ -80,16 +77,6 @@ class Agent extends Model
             ->first();
 
         return $department ? $department->id : null;
-    }
-
-    public function rendez_vous(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(RendezVous::class);
-    }
-
-    public function consultations(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Consultation::class, "agent_id");
     }
 
     public function getCurrentDepartmentStepsAttribute()

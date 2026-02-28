@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Asnec\Raa\App\Models\Patient;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -21,11 +20,6 @@ class Personne extends Model
     public function agent(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Agent::class);
-    }
-
-    public function patient()
-    {
-        return $this->hasOne(Patient::class);
     }
 
     /**

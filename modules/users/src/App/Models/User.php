@@ -3,7 +3,6 @@
 namespace Asnec\Users\App\Models;
 
 use App\Models\Agent;
-use Asnec\Consultations\App\Models\Consultation;
 use Asnec\Referentiels\App\Models\Group;
 use Asnec\Referentiels\App\Models\Role;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -76,16 +75,6 @@ class User extends Authenticatable
     public function agent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Agent::class);
-    }
-
-    public function consultations_created(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Consultation::class, "created_by");
-    }
-
-    public function consultations_updated(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Consultation::class, "reception_id");
     }
 
     /**

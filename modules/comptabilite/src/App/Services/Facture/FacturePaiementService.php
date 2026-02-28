@@ -3,21 +3,21 @@
 namespace Asnec\Comptabilite\App\Services\Facture;
 
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\Models\Paiement;
 use Asnec\Comptabilite\App\Services\Facture\PaiementEcritureComptableService;
+use Asnec\Facturation\App\Interfaces\IFacturationCalculService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 class FacturePaiementService implements IFacturePaiementService
 {
-    protected IFactureCalculService $calculService;
+    protected IFacturationCalculService $calculService;
     protected PaiementEcritureComptableService $ecritureService;
 
     public function __construct(
-        IFactureCalculService $calculService,
+        IFacturationCalculService $calculService,
         PaiementEcritureComptableService $ecritureService
     ) {
         $this->calculService = $calculService;

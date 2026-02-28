@@ -17,8 +17,4 @@ class File extends Model
         return $this->hasMany(DocumentEngagement::class);
     }
 
-    public function consultations()
-    {
-        return $this->belongsToMany(\Asnec\Consultations\App\Models\Consultation::class, 'consultation_file', 'file_id', 'consultation_id')->withTimestamps();
-    }
 }

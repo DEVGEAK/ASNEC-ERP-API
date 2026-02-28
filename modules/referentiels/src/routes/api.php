@@ -13,7 +13,6 @@ use Asnec\Referentiels\App\Http\Controllers\NationnaliteController;
 use Asnec\Referentiels\App\Http\Controllers\ParametreStructureController;
 use Asnec\Referentiels\App\Http\Controllers\PermissionController;
 use Asnec\Referentiels\App\Http\Controllers\PrestationController;
-use Asnec\Referentiels\App\Http\Controllers\PrestationTarificationController;
 use Asnec\Referentiels\App\Http\Controllers\ProfessionController;
 use Asnec\Referentiels\App\Http\Controllers\QualificationController;
 use Asnec\Referentiels\App\Http\Controllers\RoleController;
@@ -127,18 +126,6 @@ Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
                 Route::post("/", "createVersionTarification");
                 Route::put("/{id}", "updateVersionTarification");
                 Route::delete("/{id}", "deleteVersionTarification");
-            });
-        });
-        Route::prefix("prestation-tarifications")->group(function(){
-            Route::controller(PrestationTarificationController::class)->group(function(){
-                Route::get("/", "getAllPrestationTarifications");
-                Route::get("/active", "getActivePrestationTarifications");
-                Route::get("/prestation/{prestationId}", "getPrestationTarificationsByPrestation");
-                Route::get("/tarification/{tarificationId}", "getPrestationTarificationsByTarification");
-                Route::get("/{id}", "getPrestationTarificationById");
-                Route::post("/", "createPrestationTarification");
-                Route::put("/{id}", "updatePrestationTarification");
-                Route::delete("/{id}", "deletePrestationTarification");
             });
         });
         Route::prefix("prestations")->group(function(){

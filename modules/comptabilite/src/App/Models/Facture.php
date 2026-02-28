@@ -104,19 +104,9 @@ class Facture extends Model
         'date_paiement_complet' => 'datetime',
     ];
 
-    public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(\Asnec\Raa\App\Models\Patient::class, 'patient_id');
-    }
-
     public function reductions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Reduction::class, 'facture_id');
-    }
-
-    public function reception(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(\Asnec\Raa\App\Models\Reception::class, 'reception_id');
     }
 
     public function prestations()

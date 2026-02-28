@@ -3,241 +3,155 @@
 namespace Asnec\Crm\App\Http\Controllers;
 
 use App\Http\Controllers\ApiResponse;
-use App\Traits\AuthUserTrait;
+use Asnec\Crm\App\Http\Request\ChangeLeadStatusRequest;
+use Asnec\Crm\App\Http\Request\GetLeadsFilteredRequest;
+use Asnec\Crm\App\Http\Request\ManageLeadAgentsRequest;
 use Asnec\Crm\App\Http\Request\StoreLeadRequest;
 use Asnec\Crm\App\Http\Request\UpdateLeadRequest;
-use Asnec\Crm\App\Services\LeadService;
+use Asnec\Crm\App\Interfaces\ILeadRuleService;
+use Asnec\Crm\App\Interfaces\ILeadStatusService;
+use Asnec\Crm\App\Interfaces\LeadInterface;
 use Asnec\Crm\App\Services\HistoriqueLeadService;
-use Asnec\Crm\App\Models\Lead;
-use Asnec\Crm\App\Models\Tiers;
 use Exception;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class LeadController extends ApiResponse
 {
-    use AuthUserTrait;
-
     protected $leadService;
+    protected $leadRuleService;
     protected $historiqueService;
+    protected $leadStatusService;
 
     public function __construct(
-        LeadService $leadService,
-        HistoriqueLeadService $historiqueService
+        LeadInterface $leadService,
+        ILeadRuleService $leadRuleService,
+        HistoriqueLeadService $historiqueService,
+        ILeadStatusService $leadStatusService
     ) {
-        $this->leadService       = $leadService;
+        $this->leadService = $leadService;
+        $this->leadRuleService = $leadRuleService;
         $this->historiqueService = $historiqueService;
+        $this->leadStatusService = $leadStatusService;
     }
 
-    /**
-     * Récupérer tous les leads
-     */
     public function getAllLeads(): \Illuminate\Http\JsonResponse
     {
         try {
             $leads = $this->leadService->getAllLeads();
-            return $this->sendSuccessResponse("Liste des leads", $leads);
+            return $this->sendSuccessResponse('Liste des leads', $leads);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Récupérer les leads avec pagination et filtres avancés
-     */
-    public function getLeadsFiltered(Request $request): \Illuminate\Http\JsonResponse
+    public function getLeadsFiltered(GetLeadsFilteredRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $filters = $request->only([
-                'search',
-                'source_leads_id',
-                'secteur_activite_id',
-                'type',
-                'taille',
-                'interet',
-                'etat_lead',
-                'score_min',
-                'score_max',
-                'budget_estimatif_min',
-                'budget_estimatif_max',
-                'budget_valide_min',
-                'budget_valide_max',
-                'date_start',
-                'date_end',
-                'sort_by',
-                'sort_order'
-            ]);
-
-            $perPage = $request->input('per_page', 20);
+            $validated = $request->validated();
+            $perPage = $validated['per_page'] ?? 20;
+            unset($validated['per_page']);
+            $filters = $validated;
             $leads = $this->leadService->getLeadsWithFilters($filters, $perPage);
 
-            return $this->sendSuccessResponse("Liste des leads filtrés", $leads);
+            return $this->sendSuccessResponse('Liste des leads filtres', $leads);
         } catch (Exception $e) {
-            Log::error("LeadController::getLeadsFiltered - Erreur", [
+            Log::error('LeadController::getLeadsFiltered - Erreur', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Récupérer un lead spécifique
-     */
     public function getLead($id): \Illuminate\Http\JsonResponse
     {
         try {
             $lead = $this->leadService->getLead($id);
-            
-            // Convertir le lead en array avec toutes les relations
-            // Laravel inclut automatiquement les relations chargées avec toArray()
             $leadArray = $lead->toArray();
-            
-            // S'assurer explicitement que les relations sont présentes
-            // (même si elles devraient déjà être dans toArray())
             $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
             $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
             $leadArray['equipe'] = $lead->equipe ? $lead->equipe->toArray() : null;
             $leadArray['ville'] = $lead->ville ? $lead->ville->toArray() : null;
 
-            return $this->sendSuccessResponse("Lead trouvé", $leadArray);
+            return $this->sendSuccessResponse('Lead trouve', $leadArray);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Créer un nouveau lead
-     */
     public function createLead(StoreLeadRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
             $lead = $this->leadService->createLead($request->validated());
-            return $this->sendSuccessResponse("Lead créé avec succès", $lead, 201);
+            return $this->sendSuccessResponse('Lead cree avec succes', $lead, 201);
         } catch (Exception $e) {
-            Log::error("LeadController::createLead - Erreur", [
+            Log::error('LeadController::createLead - Erreur', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
             return $this->sendExceptionResponse($e);
         }
     }
 
-    /**
-     * Mettre à jour un lead
-     */
     public function updateLead($id, UpdateLeadRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            // Vérifier si le lead est perdu
-            $lead = $this->leadService->getLead($id);
-            if ($lead->etat_lead === 'PERDU') {
-                return $this->sendErrorResponse(
-                    new Exception("Impossible de modifier un lead perdu")
-                );
-            }
+            $this->leadRuleService->getLeadOrFailIfLost($id, 'Impossible de modifier un lead perdu');
 
             $lead = $this->leadService->updateLead($request->validated(), $id);
-            
-            // Convertir le lead en array avec toutes les relations
             $leadArray = $lead->toArray();
-            
-            // S'assurer explicitement que les relations sont présentes
             $leadArray['sourceLead'] = $lead->sourceLead ? $lead->sourceLead->toArray() : null;
             $leadArray['secteurActivite'] = $lead->secteurActivite ? $lead->secteurActivite->toArray() : null;
             $leadArray['equipe'] = $lead->equipe ? $lead->equipe->toArray() : null;
             $leadArray['ville'] = $lead->ville ? $lead->ville->toArray() : null;
 
-            return $this->sendSuccessResponse("Lead mis à jour avec succès", $leadArray, 200);
+            return $this->sendSuccessResponse('Lead mis a jour avec succes', $leadArray, 200);
         } catch (Exception $e) {
-            Log::error("LeadController::updateLead - Erreur", [
+            Log::error('LeadController::updateLead - Erreur', [
                 'error' => $e->getMessage(),
                 'id' => $id,
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Supprimer un lead
-     */
     public function deleteLead($id): \Illuminate\Http\JsonResponse
     {
         try {
             $this->leadService->deleteLead($id);
-            return $this->sendSuccessResponse("Lead supprimé avec succès", null);
+            return $this->sendSuccessResponse('Lead supprime avec succes', null);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Assigner des agents à un lead
-     */
-    public function assignAgents($id, Request $request): \Illuminate\Http\JsonResponse
+    public function assignAgents($id, ManageLeadAgentsRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            // Vérifier si le lead est perdu
-            $lead = $this->leadService->getLead($id);
-            if ($lead->etat_lead === 'PERDU') {
-                return $this->sendErrorResponse(
-                    new Exception("Impossible d'assigner des agents à un lead perdu")
-                );
-            }
-
-            $request->validate([
-                'agent_ids' => 'required|array',
-                'agent_ids.*' => 'exists:agents,id',
-            ]);
-
-            $lead = $this->leadService->assignAgents($id, $request->agent_ids);
-            return $this->sendSuccessResponse("Agents assignés avec succès", $lead, 200);
+            $this->leadRuleService->getLeadOrFailIfLost($id, "Impossible d'assigner des agents a un lead perdu");
+            $lead = $this->leadService->assignAgents($id, $request->validated()['agent_ids']);
+            return $this->sendSuccessResponse('Agents assignes avec succes', $lead, 200);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Synchroniser les agents d'un lead (remplace tous les agents existants)
-     */
-    public function syncAgents($id, Request $request): \Illuminate\Http\JsonResponse
+    public function syncAgents($id, ManageLeadAgentsRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            // Vérifier si le lead est perdu
-            $lead = $this->leadService->getLead($id);
-            if ($lead->etat_lead === 'PERDU') {
-                return $this->sendErrorResponse(
-                    new Exception("Impossible de modifier les agents d'un lead perdu")
-                );
-            }
-
-            $request->validate([
-                'agent_ids' => 'required|array',
-                'agent_ids.*' => 'exists:agents,id',
-            ]);
-
-            $lead = $this->leadService->syncAgents($id, $request->agent_ids);
-            return $this->sendSuccessResponse("Agents synchronisés avec succès", $lead, 200);
+            $this->leadRuleService->getLeadOrFailIfLost($id, "Impossible de modifier les agents d'un lead perdu");
+            $lead = $this->leadService->syncAgents($id, $request->validated()['agent_ids']);
+            return $this->sendSuccessResponse('Agents synchronises avec succes', $lead, 200);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Retirer un agent d'un lead
-     */
     public function removeAgent($leadId, $agentId): \Illuminate\Http\JsonResponse
     {
         try {
-            // Vérifier si le lead est perdu
-            $lead = $this->leadService->getLead($leadId);
-            if ($lead->etat_lead === 'PERDU') {
-                return $this->sendErrorResponse(
-                    new Exception("Impossible de retirer un agent d'un lead perdu")
-                );
-            }
-
+            $this->leadRuleService->getLeadOrFailIfLost($leadId, "Impossible de retirer un agent d'un lead perdu");
             $result = $this->leadService->removeAgent($leadId, $agentId);
             return $this->sendSuccessResponse($result['message'], null);
         } catch (Exception $e) {
@@ -245,190 +159,38 @@ class LeadController extends ApiResponse
         }
     }
 
-    /**
-     * Récupérer les agents d'un lead
-     */
     public function getLeadAgents($id): \Illuminate\Http\JsonResponse
     {
         try {
             $agents = $this->leadService->getLeadAgents($id);
-            return $this->sendSuccessResponse("Agents du lead", $agents);
+            return $this->sendSuccessResponse('Agents du lead', $agents);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Récupérer l'historique d'un lead
-     */
     public function getHistorique($id): \Illuminate\Http\JsonResponse
     {
         try {
             $historique = $this->historiqueService->getHistoriqueByLead($id);
-            return $this->sendSuccessResponse("Historique du lead", $historique);
+            return $this->sendSuccessResponse('Historique du lead', $historique);
         } catch (Exception $e) {
             return $this->sendErrorResponse($e);
         }
     }
 
-    /**
-     * Changer l'état d'un lead avec raison
-     */
-    public function changeEtat($id, Request $request): \Illuminate\Http\JsonResponse
+    public function changeEtat($id, ChangeLeadStatusRequest $request): \Illuminate\Http\JsonResponse
     {
         try {
-            $request->validate([
-                'etat_lead' => 'required|in:NOUVEAU,QUALIFIE,PROPOSITION,GAGNE,PERDU,STANDBY',
-                'raison' => 'nullable|string',
-                'raison_perte_id' => 'nullable|exists:raison_perte,id',
-                'raison_gagne_id' => 'nullable|exists:raison_gagne,id',
-            ]);
-
-            $lead = $this->leadService->getLead($id);
-            $ancienEtat = $lead->etat_lead;
-
-            // Préparer les données de mise à jour
-            $updateData = [
-                'etat_lead' => $request->etat_lead
-            ];
-
-            // Si l'état est PERDU et raison_perte_id est fourni, l'ajouter
-            if ($request->etat_lead === 'PERDU' && $request->has('raison_perte_id')) {
-                $updateData['raison_perte_id'] = $request->raison_perte_id;
-                // Réinitialiser raison_gagne_id si présent
-                $updateData['raison_gagne_id'] = null;
-            }
-
-            // Si l'état est GAGNE, créer/mettre à jour le tiers (indépendamment de raison_gagne_id)
-            if ($request->etat_lead === 'GAGNE') {
-                if ($request->filled('raison_gagne_id')) {
-                    $updateData['raison_gagne_id'] = $request->raison_gagne_id;
-                }
-                $updateData['raison_perte_id'] = null;
-
-                // Vérifier d'abord si un tiers est déjà lié au lead
-                $tiers = null;
-                if ($lead->tiers_id) {
-                    $tiers = Tiers::find($lead->tiers_id);
-                }
-                // Sinon, rechercher par email / téléphone / raison sociale
-                if (!$tiers && $lead->email) {
-                    $tiers = Tiers::where('email', $lead->email)->first();
-                }
-                if (!$tiers && $lead->telephone) {
-                    $tiers = Tiers::where('telephone', $lead->telephone)->first();
-                }
-                if (!$tiers && $lead->entreprise) {
-                    $tiers = Tiers::where('raison_sociale', $lead->entreprise)->first();
-                }
-                if (!$tiers && $lead->nom_complet) {
-                    $tiers = Tiers::where('raison_sociale', $lead->nom_complet)->first();
-                }
-
-                $raisonSociale = $lead->entreprise ?: $lead->nom_complet ?: ('Client ' . $lead->id);
-                // Le type du lead correspond directement au type_personne du tiers
-                $typePersonne = $lead->type;
-                $telephone = $lead->telephone ?: 'Non renseigné';
-                $adresse = $lead->adresse ?? 'Adresse non renseignée';
-                $codePostal = $lead->code_postal ?? '00000';
-                $notes = "Créé automatiquement depuis le lead #{$lead->id}";
-                if ($lead->note_interne) {
-                    $notes .= PHP_EOL . $lead->note_interne;
-                }
-
-                if ($tiers) {
-                    if (!$tiers->email && $lead->email) {
-                        $tiers->email = $lead->email;
-                    }
-                    if (!$tiers->telephone && $lead->telephone) {
-                        $tiers->telephone = $lead->telephone;
-                    }
-                    if (!$tiers->source_leads_id && $lead->source_leads_id) {
-                        $tiers->source_leads_id = $lead->source_leads_id;
-                    }
-                    if (!$tiers->secteur_activite_id && $lead->secteur_activite_id) {
-                        $tiers->secteur_activite_id = $lead->secteur_activite_id;
-                    }
-                    if (!$tiers->taille && $lead->taille) {
-                        $tiers->taille = $lead->taille;
-                    }
-                    if (!$tiers->ville_id && $lead->ville_id) {
-                        $tiers->ville_id = $lead->ville_id;
-                    }
-                    // Le type doit être 'CLIENT' ou 'FOURNISSEUR', pas 'Particulier' ou 'Entreprise'
-                    if ($tiers->type !== 'CLIENT') {
-                        $tiers->type = 'CLIENT';
-                    }
-                    if ($tiers->type_tiers !== 'CLIENT') {
-                        $tiers->type_tiers = 'CLIENT';
-                    }
-                    // Mettre à jour type_personne
-                    if ($tiers->type_personne !== $typePersonne) {
-                        $tiers->type_personne = $typePersonne;
-                    }
-                    if (!$tiers->adresse) {
-                        $tiers->adresse = $adresse;
-                    }
-                    if (!$tiers->code_postal) {
-                        $tiers->code_postal = $codePostal;
-                    }
-                    $tiers->raison_sociale = $tiers->raison_sociale ?: $raisonSociale;
-                    $tiers->notes = $tiers->notes ? trim($tiers->notes . PHP_EOL . $notes) : $notes;
-                    $tiers->date_derniere_action = now();
-                    $tiers->save();
-                } else {
-                    Tiers::create([
-                        'raison_sociale' => $raisonSociale,
-                        'type' => 'CLIENT', // Toujours CLIENT pour un lead gagné
-                        'type_tiers' => 'CLIENT',
-                        'type_personne' => $typePersonne, // Entreprise, Organisation ou Particulier
-                        'email' => $lead->email,
-                        'telephone' => $telephone,
-                        'adresse' => $adresse,
-                        'code_postal' => $codePostal,
-                        'ville_id' => $lead->ville_id,
-                        'source_leads_id' => $lead->source_leads_id,
-                        'secteur_activite_id' => $lead->secteur_activite_id,
-                        'taille' => $lead->taille,
-                        'notes' => $notes,
-                        'actif' => true,
-                        'date_premier_contact' => $lead->date_derniere_interaction ?? now(),
-                        'date_derniere_action' => now(),
-                    ]);
-                }
-            }
-
-            // Mettre à jour l'état
-            $lead = $this->leadService->updateLead($updateData, $id);
-
-            // Créer l'historique avec la nouvelle structure
-            $description = "État changé de {$ancienEtat} à {$request->etat_lead}";
-            if ($request->raison) {
-                $description .= " - Raison: {$request->raison}";
-            }
-
-            \Asnec\Crm\App\Models\HistoriqueLead::log(
-                $id,
-                'status_changed',
-                $description,
-                [
-                    'old_status' => $ancienEtat,
-                    'new_status' => $request->etat_lead,
-                    'reason' => $request->raison
-                ]
-            );
-
-            return $this->sendSuccessResponse("État du lead modifié avec succès", $lead);
+            $lead = $this->leadStatusService->changeStatus($id, $request->validated());
+            return $this->sendSuccessResponse('Etat du lead modifie avec succes', $lead);
         } catch (Exception $e) {
-            Log::error("LeadController::changeEtat - Erreur", [
+            Log::error('LeadController::changeEtat - Erreur', [
                 'error' => $e->getMessage(),
                 'id' => $id,
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
             return $this->sendErrorResponse($e);
         }
     }
-
 }
-
-

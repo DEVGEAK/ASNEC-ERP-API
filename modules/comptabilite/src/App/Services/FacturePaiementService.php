@@ -5,7 +5,7 @@ namespace Asnec\Comptabilite\App\Services\Facture;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
 use Asnec\Comptabilite\App\Models\Facture;
-use Asnec\Raa\App\Models\Paiement;
+use Asnec\Comptabilite\App\Models\Paiement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 

@@ -3,38 +3,38 @@
 namespace Asnec\Comptabilite\App\Services\Facture;
 
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCreationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureModificationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEnvoiService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureConversionService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Facturation\App\Interfaces\IFacturationCalculService;
+use Asnec\Facturation\App\Interfaces\IFacturationConversionService;
+use Asnec\Facturation\App\Interfaces\IFacturationCreationService;
+use Asnec\Facturation\App\Interfaces\IFacturationEnvoiService;
+use Asnec\Facturation\App\Interfaces\IFacturationModificationService;
+use Asnec\Facturation\App\Interfaces\IFacturationPrestationService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class FactureService implements IFactureService
 {
-    protected IFactureCreationService $creationService;
-    protected IFactureModificationService $modificationService;
+    protected IFacturationCreationService $creationService;
+    protected IFacturationModificationService $modificationService;
     protected IFactureEtatService $etatService;
-    protected IFactureEnvoiService $envoiService;
-    protected IFacturePrestationService $prestationService;
-    protected IFactureCalculService $calculService;
-    protected IFactureConversionService $conversionService;
+    protected IFacturationEnvoiService $envoiService;
+    protected IFacturationPrestationService $prestationService;
+    protected IFacturationCalculService $calculService;
+    protected IFacturationConversionService $conversionService;
     protected IFacturePaiementService $paiementService;
 
     public function __construct(
-        IFactureCreationService $creationService,
-        IFactureModificationService $modificationService,
+        IFacturationCreationService $creationService,
+        IFacturationModificationService $modificationService,
         IFactureEtatService $etatService,
-        IFactureEnvoiService $envoiService,
-        IFacturePrestationService $prestationService,
-        IFactureCalculService $calculService,
-        IFactureConversionService $conversionService,
+        IFacturationEnvoiService $envoiService,
+        IFacturationPrestationService $prestationService,
+        IFacturationCalculService $calculService,
+        IFacturationConversionService $conversionService,
         IFacturePaiementService $paiementService
     ) {
         $this->creationService = $creationService;

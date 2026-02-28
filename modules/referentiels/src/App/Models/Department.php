@@ -3,9 +3,7 @@
 namespace Asnec\Referentiels\App\Models;
 
 use App\Models\Agent;
-use Asnec\Consultations\App\Models\Consultation;
 use Asnec\Crm\App\Models\Tiers;
-use Asnec\Raa\App\Models\Assurance;
 use Asnec\Stocks\App\Models\LotArticle;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -53,16 +51,6 @@ class Department extends Model
     public function updated_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, "updated_by");
-    }
-
-    public function assurances(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Assurance::class);
-    }
-
-    public function consultations(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Consultation::class, "department_id");
     }
 
     public function enfants(): \Illuminate\Database\Eloquent\Relations\HasMany

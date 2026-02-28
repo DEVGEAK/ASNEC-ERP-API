@@ -2,8 +2,8 @@
 
 namespace App\Providers;
 
-use Asnec\Budgetaire\App\Interfaces\DocumentStrategiqueInterface;
-use Asnec\Budgetaire\App\Services\DocumentStrategiqueService;
+use App\Interfaces\AgentInterface;
+use App\Services\AgentService;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -13,10 +13,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(
-            DocumentStrategiqueInterface::class,
-            DocumentStrategiqueService::class
-        );
+        $this->app->bind(AgentInterface::class, AgentService::class);
     }
 
     /**
@@ -30,7 +27,6 @@ class AppServiceProvider extends ServiceProvider
                 \App\Console\Commands\GenerateMedicalDataCommand::class,
                 \App\Console\Commands\GeneratePropositionHypotheseCommand::class,
                 \App\Console\Commands\GenerateArticleServiceCommand::class,
-                \App\Console\Commands\GenerateAssistantConsultationCommand::class,
             ]);
         }
     }

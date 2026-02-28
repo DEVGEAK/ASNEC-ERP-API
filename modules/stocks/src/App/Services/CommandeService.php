@@ -3,7 +3,6 @@
 namespace Asnec\Stocks\App\Services;
 
 use App\Traits\AuthUserTrait;
-use Asnec\Raa\App\Models\Facture as VenteFacture;
 use Asnec\Comptabilite\App\Models\Facture as ComptabiliteFacture;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;

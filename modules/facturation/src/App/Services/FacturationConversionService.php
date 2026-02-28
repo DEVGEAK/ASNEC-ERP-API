@@ -1,50 +1,38 @@
 <?php
 
-namespace Asnec\Comptabilite\App\Services\Facture;
+namespace Asnec\Facturation\App\Services;
 
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureConversionService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCreationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
-use Illuminate\Support\Facades\DB;
+use Asnec\Facturation\App\Interfaces\IFacturationConversionService;
+use Asnec\Facturation\App\Interfaces\IFacturationCreationService;
+use Asnec\Facturation\App\Interfaces\IFacturationHistoriqueService;
+use Asnec\Facturation\App\Interfaces\IFacturationPrestationService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
-class FactureConversionService implements IFactureConversionService
+class FacturationConversionService implements IFacturationConversionService
 {
-    protected IFactureCreationService $creationService;
-    protected IFacturePrestationService $prestationService;
-    protected IFactureHistoriqueService $historiqueService;
-
     public function __construct(
-        IFactureCreationService $creationService,
-        IFacturePrestationService $prestationService,
-        IFactureHistoriqueService $historiqueService
+        protected IFacturationCreationService $creationService,
+        protected IFacturationPrestationService $prestationService,
+        protected IFacturationHistoriqueService $historiqueService
     ) {
-        $this->creationService = $creationService;
-        $this->prestationService = $prestationService;
-        $this->historiqueService = $historiqueService;
     }
 
-    /**
-     * Convertir un devis en facture définitive
-     */
     public function convertToFacture(int $devisId, array $options = [])
     {
         DB::beginTransaction();
+
         try {
             $devis = Facture::where('type', 'proforma')
                 ->with('facture_prestations')
                 ->findOrFail($devisId);
 
-            // Générer un numéro de facture si non fourni
-            // Passer false pour utiliser la transaction existante
             if (!isset($options['numero_facture']) && !$devis->numero_facture) {
                 $options['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
             }
 
-            // Préparer les données pour la nouvelle facture
             $factureData = [
                 'opportunite_id' => $devis->opportunite_id,
                 'lead_id' => $devis->lead_id,
@@ -61,16 +49,14 @@ class FactureConversionService implements IFactureConversionService
                 'note_privee' => $devis->note_privee,
                 'titre' => $devis->titre,
                 'numero_facture' => $options['numero_facture'] ?? $devis->numero_facture,
-                'numero_devis' => null, // Toujours null pour une facture (type = 'facture')
+                'numero_devis' => null,
                 'etat_validation_interne' => $options['etat_validation_interne'] ?? 'brouillon',
                 'statut_envoie_facture' => 'en_attente',
                 'etat_paiement' => 'non_paye',
             ];
 
-            // Créer la nouvelle facture
             $facture = $this->creationService->create($factureData, 'facture');
 
-            // Copier les prestations
             foreach ($devis->facture_prestations as $prestation) {
                 $this->prestationService->addPrestation($facture->id, [
                     'prestation_id' => $prestation->prestation_id,
@@ -81,30 +67,27 @@ class FactureConversionService implements IFactureConversionService
                 ]);
             }
 
-            // Mettre à jour le devis pour indiquer qu'il a été converti
             $devis->update([
-                'etat_validation_externe' => 'valide_par_client', // Le devis est considéré comme accepté
-                'updated_by' => Auth::id()
+                'etat_validation_externe' => 'valide_par_client',
+                'updated_by' => Auth::id(),
             ]);
 
-            // Logger dans l'historique
             $this->historiqueService->log($devisId, 'converted_to_facture', [
                 'description' => 'Devis converti en facture',
                 'facture_id' => $facture->id,
             ]);
 
             $this->historiqueService->log($facture->id, 'created_from_devis', [
-                'description' => 'Facture créée à partir du devis',
+                'description' => 'Facture creee a partir du devis',
                 'devis_id' => $devisId,
             ]);
 
             DB::commit();
+
             return $facture->fresh();
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }
     }
-
 }
-

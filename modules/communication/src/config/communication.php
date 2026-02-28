@@ -374,7 +374,6 @@ return [
     /*'integrations' => [
         'user_model' => \Modules\Users\App\Models\User::class,
         'patient_model' => \App\Models\Patient::class, // À adapter selon votre modèle
-        'appointment_model' => \Modules\Consultations\App\Models\Consultation::class,
         'permissions' => [
             'send_sms' => 'communication.sms.send',
             'send_email' => 'communication.email.send',

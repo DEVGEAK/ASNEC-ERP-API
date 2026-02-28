@@ -3,7 +3,7 @@
 namespace Asnec\Stocks\App\Models;
 
 use Asnec\Crm\App\Models\Tiers;
-use Asnec\Raa\App\Models\Facture as VenteFacture;
+use Asnec\Comptabilite\App\Models\Facture as ComptabiliteFacture;
 use Asnec\Users\App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -76,7 +76,7 @@ class Commande extends Model
 
     public function facture(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(VenteFacture::class, 'facture_id');
+        return $this->belongsTo(ComptabiliteFacture::class, 'facture_id');
     }
 
     public function created_by(): \Illuminate\Database\Eloquent\Relations\BelongsTo
