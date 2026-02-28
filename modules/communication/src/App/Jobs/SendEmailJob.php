@@ -187,6 +187,11 @@ class SendEmailJob implements ShouldQueue
      */
     private function generateAndAttachPdf(): void
     {
+        Log::info('SendEmailJob — Début génération PDF', [
+            'facture_id' => $this->factureId,
+            'document_type' => $this->documentType,
+        ]);
+
         $relations = [
             'tiers',
             'modeReglement',
@@ -211,8 +216,18 @@ class SendEmailJob implements ShouldQueue
             $storagePath = 'temp/factures/' . $fileName;
         }
 
-        Storage::put($storagePath, $pdf->output());
+        $pdfContent = $pdf->output();
+
+        if (empty($pdfContent)) {
+            throw new Exception("Échec génération PDF : contenu vide pour {$this->documentType} #{$this->factureId}");
+        }
+
+        Storage::put($storagePath, $pdfContent);
         $pdfPath = Storage::path($storagePath);
+
+        if (!file_exists($pdfPath)) {
+            throw new Exception("Fichier PDF introuvable après écriture : {$pdfPath}");
+        }
 
         // Enregistrer immédiatement pour nettoyage garanti en cas d'échec
         $this->options['temp_files'][] = $pdfPath;
@@ -222,10 +237,12 @@ class SendEmailJob implements ShouldQueue
             'mime' => 'application/pdf',
         ];
 
-        Log::info('SendEmailJob — PDF généré', [
+        Log::info('SendEmailJob — PDF généré et prêt', [
             'facture_id' => $this->factureId,
             'document_type' => $this->documentType,
             'file' => $fileName,
+            'path' => $pdfPath,
+            'size_bytes' => filesize($pdfPath),
         ]);
     }
 
