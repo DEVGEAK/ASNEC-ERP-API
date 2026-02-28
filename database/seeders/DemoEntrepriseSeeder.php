@@ -141,7 +141,8 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('✅ Nettoyage terminé');
 
         // Créer un utilisateur de démonstration si nécessaire (requis pour PlanComptableCompletSeeder et autres)
-        $user = DB::table('users')->first();
+        $demoAccessUsers = $this->ensureDemoAccessUsers();
+        $user = (object) ['id' => ($demoAccessUsers['System']['user_id'] ?? DB::table('users')->value('id'))];
         if (!$user) {
             $agent = DB::table('agents')->first();
             if (!$agent && Schema::hasTable('personnes')) {
@@ -1828,6 +1829,208 @@ class DemoEntrepriseSeeder extends Seeder
         $this->command->info('   • ' . $relancesCrees . ' relances pour les leads');
         $this->command->info('   • 1 configuration email');
         $this->command->info('   • 2 modèles de facture (Classique et Moderne)');
+        $this->command->info('   â€¢ 3 comptes de dÃ©monstration garantis (mot de passe : password)');
+        $this->command->info('      - System / password');
+        $this->command->info('      - Commercial / password');
+        $this->command->info('      - Admin-Entreprise / password');
         $this->command->info('');
+    }
+
+    private function ensureDemoAccessUsers(): array
+    {
+        $this->ensureDemoModulesAndPermissions();
+
+        $definitions = [
+            'System' => [
+                'role' => ['name' => 'System', 'description' => 'Administrateur Systeme', 'code_role_sys' => 'SYS-ADM'],
+                'user' => ['username' => 'System', 'email' => 'system@demo.local'],
+                'personne' => ['nom' => 'Martin', 'prenom' => 'Pierre', 'sexe' => 'M'],
+            ],
+            'Commercial' => [
+                'role' => ['name' => 'Commercial', 'description' => 'Responsable Commercial', 'code_role_sys' => 'COM-RES'],
+                'user' => ['username' => 'Commercial', 'email' => 'commercial@demo.local'],
+                'personne' => ['nom' => 'Dupont', 'prenom' => 'Jean', 'sexe' => 'M'],
+            ],
+            'Admin-Entreprise' => [
+                'role' => ['name' => 'Admin-Entreprise', 'description' => 'Administrateur Entreprise', 'code_role_sys' => 'ADM-ENT'],
+                'user' => ['username' => 'Admin-Entreprise', 'email' => 'admin-entreprise@demo.local'],
+                'personne' => ['nom' => 'Bernard', 'prenom' => 'Marie', 'sexe' => 'F'],
+            ],
+        ];
+
+        $createdUsers = [];
+
+        foreach ($definitions as $label => $definition) {
+            $roleId = $this->ensureDemoRole($definition['role']);
+            $agentId = $this->ensureDemoAgent($definition['personne'], $definition['user']['email']);
+            $userId = $this->ensureDemoUser($definition['user'], $agentId);
+            $this->assignDemoPermissionsToRole($definition['role']['code_role_sys'], $roleId);
+            $this->ensureUserRole($userId, $roleId);
+
+            $createdUsers[$label] = [
+                'user_id' => $userId,
+                'role_id' => $roleId,
+                'username' => $definition['user']['username'],
+                'email' => $definition['user']['email'],
+            ];
+        }
+
+        $this->command->info('âœ… Comptes de dÃ©monstration garantis : System, Commercial, Admin-Entreprise');
+
+        return $createdUsers;
+    }
+
+    private function ensureDemoModulesAndPermissions(): void
+    {
+        if (!DB::table('modules')->exists()) {
+            (new \Asnec\Referentiels\database\seeders\ModuleSeeder())->run();
+            $this->command->info('âœ… Modules de base crÃ©Ã©s');
+        }
+
+        if (!DB::table('permissions')->exists()) {
+            (new \Asnec\Referentiels\database\seeders\PermissionSeeder())->run();
+            $this->command->info('âœ… Permissions de base crÃ©Ã©es');
+        }
+    }
+
+    private function ensureDemoRole(array $roleData): int
+    {
+        $existingRole = DB::table('roles')
+            ->where('code_role_sys', $roleData['code_role_sys'])
+            ->first();
+
+        if ($existingRole) {
+            return $existingRole->id;
+        }
+
+        return DB::table('roles')->insertGetId([
+            'name' => $roleData['name'],
+            'description' => $roleData['description'],
+            'code_role_sys' => $roleData['code_role_sys'],
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function ensureDemoAgent(array $personneData, string $email): int
+    {
+        $existingPersonne = DB::table('personnes')
+            ->where('nom', $personneData['nom'])
+            ->where('prenom', $personneData['prenom'])
+            ->first();
+
+        if ($existingPersonne) {
+            $existingAgent = DB::table('agents')->where('personne_id', $existingPersonne->id)->first();
+            if ($existingAgent) {
+                return $existingAgent->id;
+            }
+
+            return DB::table('agents')->insertGetId([
+                'personne_id' => $existingPersonne->id,
+                'email' => $email,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $personneId = DB::table('personnes')->insertGetId([
+            'nom' => $personneData['nom'],
+            'prenom' => $personneData['prenom'],
+            'sexe' => $personneData['sexe'],
+            'date_naissance' => '1990-01-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return DB::table('agents')->insertGetId([
+            'personne_id' => $personneId,
+            'email' => $email,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function ensureDemoUser(array $userData, int $agentId): int
+    {
+        $existingUser = DB::table('users')
+            ->where('email', $userData['email'])
+            ->first();
+
+        if ($existingUser) {
+            if ((int) ($existingUser->agent_id ?? 0) !== $agentId) {
+                DB::table('users')->where('id', $existingUser->id)->update([
+                    'agent_id' => $agentId,
+                    'updated_at' => now(),
+                ]);
+            }
+
+            return $existingUser->id;
+        }
+
+        return DB::table('users')->insertGetId([
+            'username' => $userData['username'],
+            'email' => $userData['email'],
+            'email_verified_at' => now(),
+            'password' => Hash::make('password'),
+            'agent_id' => $agentId,
+            'remember_token' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function ensureUserRole(int $userId, int $roleId): void
+    {
+        $exists = DB::table('user_role')
+            ->where('user_id', $userId)
+            ->where('role_id', $roleId)
+            ->exists();
+
+        if ($exists) {
+            return;
+        }
+
+        DB::table('user_role')->insert([
+            'user_id' => $userId,
+            'role_id' => $roleId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function assignDemoPermissionsToRole(string $roleCode, int $roleId): void
+    {
+        $permissionIds = match ($roleCode) {
+            'SYS-ADM' => DB::table('permissions')->pluck('id')->all(),
+            'ADM-ENT' => DB::table('permissions')
+                ->whereIn('slug', [
+                    'menu-group', 'list-group', 'create-group', 'update-group', 'delete-group', 'show-group',
+                    'menu-user', 'list-user', 'create-user', 'update-user', 'delete-user', 'show-user',
+                    'menu-role', 'list-role', 'create-role', 'update-role', 'delete-role', 'show-role',
+                    'menu-permission', 'list-permission', 'menu-admin', 'dash-sic', 'admin-system', 'admin-referentiel',
+                ])->pluck('id')->all(),
+            'COM-RES' => DB::table('permissions')
+                ->whereIn('slug', ['menu-user', 'list-user', 'show-user', 'menu-admin', 'dash-sic'])
+                ->pluck('id')->all(),
+            default => [],
+        };
+
+        if (empty($permissionIds)) {
+            return;
+        }
+
+        DB::table('role_permission')->where('role_id', $roleId)->delete();
+
+        $rows = [];
+        foreach ($permissionIds as $permissionId) {
+            $rows[] = [
+                'role_id' => $roleId,
+                'permission_id' => $permissionId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+
+        DB::table('role_permission')->insert($rows);
     }
 }
