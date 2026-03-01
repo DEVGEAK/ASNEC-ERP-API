@@ -17,4 +17,5 @@ return [
     \Asnec\Paiements\PaiementsServiceProvider::class,
     \Asnec\SettingsErp\SettingsErpServiceProvider::class,
     \Asnec\Messagerie\MessagerieServiceProvider::class,
+    \Asnec\Notifications\NotificationsServiceProvider::class,
 ];
