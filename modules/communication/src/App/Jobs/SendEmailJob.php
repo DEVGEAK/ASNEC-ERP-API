@@ -107,6 +107,13 @@ class SendEmailJob implements ShouldQueue
      */
     public function handle(CommunicationManager $communicationManager): void
     {
+        Log::info('[JOB] handle() démarré', [
+            'factureId'    => $this->factureId,
+            'documentType' => $this->documentType,
+            'email'        => $this->maskEmail($this->email),
+            'log_id'       => $this->logId,
+        ]);
+
         try {
             $this->logJobStart();
 
