@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Mail\NotificationMailable;
-use App\Models\AppNotification;
+use Asnec\Notifications\App\Models\Notification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -61,7 +61,7 @@ class EnvoyerNotificationJob implements ShouldQueue
         foreach ($users as $user) {
             // 1. Notification in-app ─────────────────────────────
             try {
-                AppNotification::create([
+                Notification::create([
                     'user_id'         => $user->id,
                     'module'          => $this->module,
                     'type'            => $this->type,

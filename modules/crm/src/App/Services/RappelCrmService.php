@@ -75,7 +75,7 @@ class RappelCrmService
                     message: $message,
                     options: [
                         'action_url'      => $this->buildActiviteUrl($activite),
-                        'icon'            => 'i-heroicons-calendar-days',
+                        'icon'            => 'heroicons:calendar-days',
                         'icon_color'      => $isAvant ? 'orange' : 'red',
                         'reference_id'    => $activite->id,
                         'reference_type'  => ActiviteCrm::class,
@@ -141,7 +141,7 @@ class RappelCrmService
                     message: $message,
                     options: [
                         'action_url'      => $this->buildRelanceUrl($relance),
-                        'icon'            => 'i-heroicons-phone-arrow-up-right',
+                        'icon'            => 'heroicons:phone-arrow-up-right',
                         'icon_color'      => $isAvant ? 'orange' : 'red',
                         'reference_id'    => $relance->id,
                         'reference_type'  => SuiviRelanceTiers::class,
