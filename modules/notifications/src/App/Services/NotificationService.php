@@ -30,7 +30,7 @@ class NotificationService
 
         $activites = ActiviteCrm::where('statut', 'PLANIFIE')
             ->whereDate('date_debut', $now->toDateString())
-            ->whereBetween('date_debut', [$now, $soon])
+            // ->whereBetween('date_debut', [$now, $soon]) // temporairement désactivé pour test
             ->get();
 
         Log::info('[NOTIF] Activités trouvées', [
