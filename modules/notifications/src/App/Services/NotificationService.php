@@ -9,6 +9,7 @@ use Asnec\Notifications\App\Models\Notification;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class NotificationService
 {
@@ -20,18 +21,41 @@ class NotificationService
     public function generateActiviteNotifications(): void
     {
         $now  = Carbon::now();
-        $soon = $now->copy()->addMinutes(30);
+        $soon = $now->copy()->addMinutes(5);
+
+        Log::info('[NOTIF] generateActiviteNotifications démarré', [
+            'now'  => $now->toDateTimeString(),
+            'soon' => $soon->toDateTimeString(),
+        ]);
 
         $activites = ActiviteCrm::where('statut', 'PLANIFIE')
             ->whereDate('date_debut', $now->toDateString())
             ->whereBetween('date_debut', [$now, $soon])
             ->get();
 
+        Log::info('[NOTIF] Activités trouvées', [
+            'count'     => $activites->count(),
+            'activites' => $activites->map(fn($a) => [
+                'id'         => $a->id,
+                'titre'      => $a->titre,
+                'statut'     => $a->statut,
+                'date_debut' => $a->date_debut?->toDateTimeString(),
+                'lead_id'    => $a->lead_id,
+                'created_by' => $a->created_by,
+            ])->toArray(),
+        ]);
+
         foreach ($activites as $activite) {
             $userIds = $this->collectUserIds($activite);
 
+            Log::info('[NOTIF] User IDs collectés pour activité', [
+                'activite_id' => $activite->id,
+                'titre'       => $activite->titre,
+                'user_ids'    => $userIds,
+            ]);
+
             foreach ($userIds as $userId) {
-                DB::table('notifications')->insertOrIgnore([
+                $inserted = DB::table('notifications')->insertOrIgnore([
                     'user_id'         => $userId,
                     'module'          => 'crm',
                     'type'            => 'activite_rappel',
@@ -48,8 +72,16 @@ class NotificationService
                     'created_at'      => $now,
                     'updated_at'      => $now,
                 ]);
+
+                Log::info('[NOTIF] insertOrIgnore résultat', [
+                    'activite_id' => $activite->id,
+                    'user_id'     => $userId,
+                    'inserted'    => $inserted, // 1 = nouvelle, 0 = doublon ignoré
+                ]);
             }
         }
+
+        Log::info('[NOTIF] generateActiviteNotifications terminé');
     }
 
     /**
