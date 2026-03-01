@@ -21,7 +21,7 @@ class NotificationController extends Controller
     {
         $userId = $request->user()->id;
 
-        $this->service->generateActiviteNotifications();
+        $this->service->generateDailyNotifications();
 
         $lu      = $request->has('lu') ? filter_var($request->get('lu'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null;
         $perPage = max(1, (int) $request->get('per_page', 20));
@@ -39,7 +39,7 @@ class NotificationController extends Controller
     {
         $userId = $request->user()->id;
 
-        $this->service->generateActiviteNotifications();
+        $this->service->generateDailyNotifications();
 
         return response()->json([
             'data' => ['unread_count' => $this->service->getUnreadCount($userId)],

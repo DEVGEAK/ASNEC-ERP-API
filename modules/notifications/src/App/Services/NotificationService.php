@@ -5,6 +5,7 @@ namespace Asnec\Notifications\App\Services;
 use Asnec\Crm\App\Models\ActiviteCrm;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\LeadAgent;
+use Asnec\Crm\App\Models\SuiviRelanceTiers;
 use Asnec\Notifications\App\Models\Notification;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -14,41 +15,34 @@ use Illuminate\Support\Facades\Log;
 class NotificationService
 {
     /**
-     * Génère (ou ignore si déjà existants) les rappels d'activités CRM
-     * dont la date_debut est dans les 30 prochaines minutes.
-     * Appelée à chaque requête count/list pour maintenir les notifs à jour.
+     * Génère toutes les notifications du jour (activités + relances planifiées).
+     * Appelée à chaque requête count/list — les doublons sont ignorés par la contrainte unique.
      */
-    public function generateActiviteNotifications(): void
+    public function generateDailyNotifications(): void
     {
-        $now  = Carbon::now();
-        $soon = $now->copy()->addMinutes(5);
+        $now   = Carbon::now();
+        $today = $now->toDateString();
 
-        Log::info('[NOTIF] generateActiviteNotifications démarré', [
-            'now'  => $now->toDateTimeString(),
-            'soon' => $soon->toDateTimeString(),
-        ]);
+        Log::info('[NOTIF] generateDailyNotifications démarré', ['date' => $today]);
 
+        $this->generateActiviteNotifications($now, $today);
+        $this->generateRelanceNotifications($now, $today);
+
+        Log::info('[NOTIF] generateDailyNotifications terminé');
+    }
+
+    private function generateActiviteNotifications(Carbon $now, string $today): void
+    {
         $activites = ActiviteCrm::where('statut', 'PLANIFIE')
-            ->whereDate('date_debut', $now->toDateString())
-            // ->whereBetween('date_debut', [$now, $soon]) // temporairement désactivé pour test
+            ->whereDate('date_debut', $today)
             ->get();
 
-        Log::info('[NOTIF] Activités trouvées', [
-            'count'     => $activites->count(),
-            'activites' => $activites->map(fn($a) => [
-                'id'         => $a->id,
-                'titre'      => $a->titre,
-                'statut'     => $a->statut,
-                'date_debut' => $a->date_debut?->toDateTimeString(),
-                'lead_id'    => $a->lead_id,
-                'created_by' => $a->created_by,
-            ])->toArray(),
-        ]);
+        Log::info('[NOTIF] Activités du jour trouvées', ['count' => $activites->count()]);
 
         foreach ($activites as $activite) {
-            $userIds = $this->collectUserIds($activite);
+            $userIds = $this->collectActiviteUserIds($activite);
 
-            Log::info('[NOTIF] User IDs collectés pour activité', [
+            Log::info('[NOTIF] Activité user IDs', [
                 'activite_id' => $activite->id,
                 'titre'       => $activite->titre,
                 'user_ids'    => $userIds,
@@ -58,11 +52,11 @@ class NotificationService
                 $inserted = DB::table('notifications')->insertOrIgnore([
                     'user_id'         => $userId,
                     'module'          => 'crm',
-                    'type'            => 'activite_rappel',
-                    'titre'           => 'Rappel : ' . $activite->titre,
-                    'message'         => 'Activité planifiée à ' . $activite->date_debut->format('H:i'),
+                    'type'            => 'activite_du_jour',
+                    'titre'           => 'Activité : ' . $activite->titre,
+                    'message'         => 'Planifiée à ' . $activite->date_debut->format('H:i'),
                     'action_url'      => '/crm/activites/' . $activite->id,
-                    'icon'            => 'heroicons:clock',
+                    'icon'            => 'heroicons:calendar-days',
                     'icon_color'      => 'orange',
                     'reference_id'    => $activite->id,
                     'reference_type'  => 'activite_crm',
@@ -73,25 +67,67 @@ class NotificationService
                     'updated_at'      => $now,
                 ]);
 
-                Log::info('[NOTIF] insertOrIgnore résultat', [
+                Log::info('[NOTIF] Activité insert', [
                     'activite_id' => $activite->id,
                     'user_id'     => $userId,
-                    'inserted'    => $inserted, // 1 = nouvelle, 0 = doublon ignoré
+                    'inserted'    => $inserted,
                 ]);
             }
         }
+    }
 
-        Log::info('[NOTIF] generateActiviteNotifications terminé');
+    private function generateRelanceNotifications(Carbon $now, string $today): void
+    {
+        $relances = SuiviRelanceTiers::where('statut', 'PLANIFIE')
+            ->whereDate('date_prevue', $today)
+            ->with(['objetRelance', 'lead'])
+            ->get();
+
+        Log::info('[NOTIF] Relances du jour trouvées', ['count' => $relances->count()]);
+
+        foreach ($relances as $relance) {
+            $userIds = $this->collectRelanceUserIds($relance);
+
+            Log::info('[NOTIF] Relance user IDs', [
+                'relance_id' => $relance->id,
+                'user_ids'   => $userIds,
+            ]);
+
+            $label = $relance->objetRelance?->name ?? 'Relance';
+
+            foreach ($userIds as $userId) {
+                $inserted = DB::table('notifications')->insertOrIgnore([
+                    'user_id'         => $userId,
+                    'module'          => 'crm',
+                    'type'            => 'relance_du_jour',
+                    'titre'           => 'Relance : ' . $label,
+                    'message'         => 'Prévue le ' . $relance->date_prevue->format('d/m/Y'),
+                    'action_url'      => $relance->lead_id ? '/crm/leads/' . $relance->lead_id . '/show' : '/crm',
+                    'icon'            => 'heroicons:phone-arrow-up-right',
+                    'icon_color'      => 'blue',
+                    'reference_id'    => $relance->id,
+                    'reference_type'  => 'suivi_relance_tiers',
+                    'reference_label' => $label,
+                    'lu'              => false,
+                    'lu_at'           => null,
+                    'created_at'      => $now,
+                    'updated_at'      => $now,
+                ]);
+
+                Log::info('[NOTIF] Relance insert', [
+                    'relance_id' => $relance->id,
+                    'user_id'    => $userId,
+                    'inserted'   => $inserted,
+                ]);
+            }
+        }
     }
 
     /**
      * Collecte tous les user_ids à notifier pour une activité :
-     *  1. créateur de l'activité
-     *  2. participants (array de user_ids)
-     *  3. agents assignés au lead via leads_agents (actif = true)
-     *  4. agents de l'équipe du lead via equipe_agent
+     *  1. créateur, 2. participants, 3. leads_agents, 4. équipe du lead
      */
-    private function collectUserIds(ActiviteCrm $activite): array
+    private function collectActiviteUserIds(ActiviteCrm $activite): array
     {
         $userIds = [];
 
@@ -133,6 +169,34 @@ class NotificationService
                     if ($agent->user) {
                         $userIds[] = (int) $agent->user->id;
                     }
+                }
+            }
+        }
+
+        return array_values(array_unique(array_filter($userIds)));
+    }
+
+    /**
+     * Collecte les user_ids à notifier pour une relance :
+     *  1. créateur, 2. agents assignés au lead via leads_agents
+     */
+    private function collectRelanceUserIds(SuiviRelanceTiers $relance): array
+    {
+        $userIds = [];
+
+        if ($relance->created_by) {
+            $userIds[] = (int) $relance->created_by;
+        }
+
+        if ($relance->lead_id) {
+            $leadAgents = LeadAgent::where('lead_id', $relance->lead_id)
+                ->where('actif', true)
+                ->with('agent.user')
+                ->get();
+
+            foreach ($leadAgents as $la) {
+                if ($la->agent && $la->agent->user) {
+                    $userIds[] = (int) $la->agent->user->id;
                 }
             }
         }
