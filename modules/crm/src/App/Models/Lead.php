@@ -3,6 +3,7 @@
 namespace Asnec\Crm\App\Models;
 
 use App\Models\Agent;
+use Asnec\Crm\Facades\CrmCode;
 use Asnec\Users\app\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +32,15 @@ class Lead extends Model
     ];
 
     protected $with = ['sourceLead', 'secteurActivite'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Lead $lead) {
+            if (empty($lead->code_lead_sys)) {
+                $lead->code_lead_sys = CrmCode::lead();
+            }
+        });
+    }
 
     /**
      * Relation avec SourceLead

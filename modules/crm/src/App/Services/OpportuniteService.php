@@ -4,9 +4,11 @@ namespace Asnec\Crm\App\Services;
 
 use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\IOpportuniteService;
+use Asnec\Crm\Facades\CrmCode;
 use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\HistoriqueOpportunite;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
@@ -340,22 +342,41 @@ class OpportuniteService implements IOpportuniteService
     {
         return DB::transaction(function () use ($data) {
             // Générer le code unique si non fourni
-            if (!isset($data['code_opportunite'])) {
-                $data['code_opportunite'] = $this->generateUniqueCode();
-            }
+            $hasCustomCode = !empty($data['code_opportunite']);
 
             // Ajouter l'utilisateur qui crée
             $data['created_by'] = $this->getAuthenticatedUserId();
+            $maxAttempts = $hasCustomCode ? 1 : 5;
+            $lastException = null;
 
             // Créer l'opportunité
             // L'observer gérera automatiquement :
             // - La création de l'historique
             // - La synchronisation avec le lead
-            $opportunite = Opportunite::create($data);
+            for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+                $payload = $data;
+
+                if (!$hasCustomCode) {
+                    $payload['code_opportunite'] = CrmCode::opportunite();
+                }
+
+                try {
+                    // Retry on duplicate code to avoid races on the unique index.
+                    $opportunite = Opportunite::create($payload);
+                    return $opportunite->load(['lead', 'tiers', 'competitors']);
+                } catch (QueryException $e) {
+                    if (!$hasCustomCode && $this->isDuplicateOpportuniteCodeException($e)) {
+                        $lastException = $e;
+                        continue;
+                    }
+
+                    throw $e;
+                }
+            }
 
             // Charger les relations sans createdBy/updatedBy pour éviter l'erreur SQL
             // (les colonnes nom, prenom n'existent pas dans users, elles sont dans agents->personne)
-            return $opportunite->load(['lead', 'tiers', 'competitors']);
+            throw $lastException ?? new \RuntimeException("Impossible de gÃ©nÃ©rer un code d'opportunitÃ© unique.");
         });
     }
 
@@ -1328,21 +1349,19 @@ class OpportuniteService implements IOpportuniteService
      */
     private function generateUniqueCode(): string
     {
-        $year = now()->year;
-        $lastOpportunite = Opportunite::whereYear('created_at', $year)
-            ->orderByDesc('id')
-            ->first();
+        return CrmCode::opportunite();
         
-        $lastNumber = 0;
-        if ($lastOpportunite && $lastOpportunite->code_opportunite) {
             // Extraire le numéro du code (format: OPP-2025-00123)
-            preg_match('/OPP-\d{4}-(\d+)/', $lastOpportunite->code_opportunite, $matches);
-            if (isset($matches[1])) {
-                $lastNumber = (int) $matches[1];
-            }
-        }
         
-        $newNumber = str_pad($lastNumber + 1, 5, '0', STR_PAD_LEFT);
-        return "OPP-{$year}-{$newNumber}";
+    }
+
+    private function isDuplicateOpportuniteCodeException(QueryException $e): bool
+    {
+        $errorCode = $e->errorInfo[1] ?? null;
+        $message = $e->getMessage();
+
+        return $errorCode === 1062
+            && is_string($message)
+            && str_contains($message, 'opportunites_code_opportunite_unique');
     }
 }

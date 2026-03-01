@@ -8,7 +8,7 @@ use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\SourceLead;
 use Asnec\Crm\App\Models\SecteurActiviteTiers;
 use Asnec\Crm\App\Models\RaisonPerte;
-use Asnec\Facades\ASNEC;
+use Asnec\Crm\Facades\CrmCode;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Faker\Factory as Faker;
@@ -106,12 +106,7 @@ class GenerateLeadsAndOpportunites extends Command
                 $email = 'test_' . $faker->unique()->numberBetween(10000, 99999) . '@example.com';
 
                 $leadData = [
-                    'code_lead_sys' => ASNEC::generateUniqueCode(
-                        model: new Lead(),
-                        column: 'code_lead_sys',
-                        prefix: 'LED',
-                        length: 10
-                    ),
+                    'code_lead_sys' => CrmCode::lead($createdAt),
                     'nom_complet' => $type === 'Particulier' ? $faker->name() : null,
                     'entreprise' => $type !== 'Particulier' ? $faker->company() : null,
                     'email' => $email,
@@ -152,22 +147,6 @@ class GenerateLeadsAndOpportunites extends Command
                     $typeOpp = $faker->randomElement($typesOpportunites);
                     
                     // Générer le code opportunité
-                    $year = now()->year;
-                    $lastOpportunite = Opportunite::whereYear('created_at', $year)
-                        ->orderByDesc('id')
-                        ->first();
-                    
-                    $lastNumber = 0;
-                    if ($lastOpportunite && $lastOpportunite->code_opportunite) {
-                        preg_match('/OPP-\d{4}-(\d+)/', $lastOpportunite->code_opportunite, $matches);
-                        if (isset($matches[1])) {
-                            $lastNumber = (int) $matches[1];
-                        }
-                    }
-                    
-                    $newNumber = str_pad($lastNumber + 1, 5, '0', STR_PAD_LEFT);
-                    $codeOpportunite = "OPP-{$year}-{$newNumber}";
-
                     $probabilite = match($etapePipeline) {
                         'QUALIFIE' => 25,
                         'PROPOSITION' => 50,
@@ -180,6 +159,7 @@ class GenerateLeadsAndOpportunites extends Command
                     // Calculer les dates de manière cohérente
                     $dateCreation = $lead->created_at ?? Carbon::now()->subDays($faker->numberBetween(1, 90));
                     $dateCreationCarbon = Carbon::parse($dateCreation);
+                    $codeOpportunite = CrmCode::opportunite($dateCreationCarbon);
                     
                     // Date de clôture prévue (toujours après la création)
                     $joursAvantCloturePrevue = $faker->numberBetween(30, 180);

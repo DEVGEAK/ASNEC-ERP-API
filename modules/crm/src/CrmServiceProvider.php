@@ -48,6 +48,7 @@ use Asnec\Crm\App\Services\LeadStatusService;
 use Asnec\Crm\App\Services\PropositionCommercialeService;
 use Asnec\Crm\App\Services\LeadStatistiqueService;
 use Asnec\Crm\App\Services\EquipeService;
+use Asnec\Crm\App\Services\CrmCodeGenerator;
 
 // Observers
 use Asnec\Crm\App\Observers\LeadObserver;
@@ -103,6 +104,7 @@ class CrmServiceProvider extends ServiceProvider
         $this->app->bind(IPropositionCommercialeService::class, PropositionCommercialeService::class);
         $this->app->bind(LeadStatistiqueInterface::class, LeadStatistiqueService::class);
         $this->app->bind(EquipeInterface::class, EquipeService::class);
+        $this->app->singleton('crm.code', fn () => new CrmCodeGenerator());
 
         // Enregistrer les commandes
         if ($this->app->runningInConsole()) {

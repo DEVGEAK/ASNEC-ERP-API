@@ -2,6 +2,7 @@
 
 namespace Asnec\Crm\App\Models;
 
+use Asnec\Crm\Facades\CrmCode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -322,7 +323,7 @@ class Opportunite extends Model
 
         static::creating(function ($opportunite) {
             if (empty($opportunite->code_opportunite)) {
-                $opportunite->code_opportunite = self::generateCodeOpportunite();
+                $opportunite->code_opportunite = CrmCode::opportunite();
             }
             if (empty($opportunite->date_creation)) {
                 $opportunite->date_creation = now();
@@ -335,19 +336,6 @@ class Opportunite extends Model
      */
     private static function generateCodeOpportunite(): string
     {
-        $year = date('Y');
-        $lastOpportunite = self::withTrashed()
-            ->where('code_opportunite', 'like', "OPP-{$year}-%")
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if ($lastOpportunite) {
-            $lastNumber = (int) substr($lastOpportunite->code_opportunite, -5);
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
-        }
-
-        return sprintf('OPP-%s-%05d', $year, $newNumber);
+        return CrmCode::opportunite();
     }
 }

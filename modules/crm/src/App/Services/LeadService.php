@@ -9,8 +9,9 @@ use Asnec\Crm\App\Models\LeadAgent;
 use Asnec\Crm\App\Models\HistoriqueLead;
 use Asnec\Crm\App\Models\Equipe;
 use Asnec\Crm\App\Models\Ville;
-use Asnec\Facades\ASNEC;
+use Asnec\Crm\Facades\CrmCode;
 use App\Models\Agent;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 
 class LeadService implements LeadInterface
@@ -272,16 +273,36 @@ class LeadService implements LeadInterface
         unset($data['agent_ids']);
 
         $leadData = array_merge($data, [
-            'code_lead_sys' => ASNEC::generateUniqueCode(
-                model: new Lead(),
-                column: 'code_lead_sys',
-                prefix: 'LED',
-                length: 10
-            ),
             'created_by' => $this->getAuthenticatedUserId(),
         ]);
 
-        $lead = Lead::create($leadData);
+        $hasCustomCode = !empty($leadData['code_lead_sys']);
+        $maxAttempts = $hasCustomCode ? 1 : 5;
+        $lastException = null;
+
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            $payload = $leadData;
+
+            if (!$hasCustomCode) {
+                $payload['code_lead_sys'] = CrmCode::lead();
+            }
+
+            try {
+                $lead = Lead::create($payload);
+                break;
+            } catch (QueryException $e) {
+                if (!$hasCustomCode && $this->isDuplicateLeadCodeException($e)) {
+                    $lastException = $e;
+                    continue;
+                }
+
+                throw $e;
+            }
+        }
+
+        if (!isset($lead)) {
+            throw $lastException ?? new \RuntimeException('Unable to generate a unique lead code.');
+        }
 
         // Créer l'historique de création avec la nouvelle structure
         HistoriqueLead::log(
@@ -600,6 +621,16 @@ class LeadService implements LeadInterface
         return LeadAgent::where('lead_id', $leadId)
                        ->with('agent')
                        ->get();
+    }
+
+    private function isDuplicateLeadCodeException(QueryException $e): bool
+    {
+        $errorCode = $e->errorInfo[1] ?? null;
+        $message = $e->getMessage();
+
+        return $errorCode === 1062
+            && is_string($message)
+            && str_contains($message, 'leads_code_lead_sys_unique');
     }
 }
 
