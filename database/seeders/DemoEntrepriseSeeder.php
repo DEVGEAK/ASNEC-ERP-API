@@ -32,7 +32,6 @@ class DemoEntrepriseSeeder extends Seeder
         $maxLeads = $this->maxLeads ?? 5000;
         $maxOpportunites = $this->maxOpportunites ?? 12000;
         $maxFactures = $this->maxFactures ?? 5600;
-        $nbLeadsGagne = max(0, $maxLeads - 2); // au moins 2 leads non GAGNE pour variété
         $this->command->info('🚀 Démarrage du seeding des données de démonstration...');
 
         // Nettoyage des données existantes (pour éviter les doublons)
@@ -1347,11 +1346,22 @@ class DemoEntrepriseSeeder extends Seeder
         $interets = ['FAIBLE', 'MOYEN', 'ELEVE'];
         $tailles = ['1-5', '6-10', '11-20', '20-50', '51-100', '101 +'];
 
+        // Distribution pondérée réaliste des états de leads
+        $etatsLeadPonderes = array_merge(
+            array_fill(0, 15, 'NOUVEAU'),      // 15% — entrants récents
+            array_fill(0, 20, 'QUALIFIE'),     // 20% — en cours de qualification
+            array_fill(0, 20, 'PROPOSITION'),  // 20% — proposition envoyée
+            array_fill(0, 25, 'GAGNE'),        // 25% — deals signés
+            array_fill(0, 15, 'PERDU'),        // 15% — perdus face à la concurrence
+            array_fill(0, 5,  'STANDBY')       // 5%  — en attente
+        );
+
         for ($i = 0; $i < $maxLeads; $i++) {
             $type = $faker->randomElement($types);
-            $etatLead = $i < $nbLeadsGagne ? 'GAGNE' : $faker->randomElement(['NOUVEAU', 'QUALIFIE', 'PROPOSITION', 'PERDU', 'STANDBY']);
+            $etatLead = $faker->randomElement($etatsLeadPonderes);
             $interet = $faker->randomElement($interets);
-            $createdAt = Carbon::now()->subDays($faker->numberBetween(1, 90));
+            // Étalement sur 18 mois pour une lecture graphique claire
+            $createdAt = Carbon::now()->subDays($faker->numberBetween(1, 548));
             
             $dateQualifie = null;
             $dateProposition = null;
@@ -1392,9 +1402,12 @@ class DemoEntrepriseSeeder extends Seeder
                 'interet' => $interet,
                 'etat_lead' => $etatLead,
                 'score' => $faker->numberBetween(0, 100),
+                'assujeti_tva' => $type !== 'Particulier' ? $faker->boolean(60) : false,
+                'tva_affiche_facture' => $type !== 'Particulier' ? $faker->boolean(60) : false,
                 'budget_estimatif' => $faker->numberBetween(10000, 500000),
                 'budget_valide' => $etatLead === 'GAGNE' ? $faker->numberBetween(10000, 500000) : null,
                 'raison_perte_id' => $etatLead === 'PERDU' && !empty($raisonsPertes) ? $faker->randomElement($raisonsPertes) : null,
+                'raison_gagne_id' => $etatLead === 'GAGNE' && !empty($raisonsGains) ? $faker->randomElement($raisonsGains) : null,
                 'date_qualifie' => $dateQualifie,
                 'date_proposition' => $dateProposition,
                 'date_gagne' => $dateGagne,
@@ -1406,11 +1419,11 @@ class DemoEntrepriseSeeder extends Seeder
                 'nombre_activite_planifie' => $faker->numberBetween(0, 15),
                 'nombre_activite_realise' => $faker->numberBetween(0, 12),
                 'nombre_proposition_effectuee' => $faker->numberBetween(0, 5),
-                'note_interne' => $faker->optional()->sentence(),
+                'note_interne' => $faker->sentence(),
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ]);
-            
+
             $leadsCrees[] = $leadId;
         }
         $this->command->info('✅ ' . count($leadsCrees) . ' leads créés');
@@ -1482,11 +1495,19 @@ class DemoEntrepriseSeeder extends Seeder
         $priorites = ['Critique', 'Haute', 'Moyenne', 'Basse'];
         $year = now()->year;
 
+        // Garantir au moins une opportunité par lead, puis distribuer le reste aléatoirement
+        $leadsPool = $leadsCrees; // un exemplaire de chaque lead
+        $extras = max(0, $maxOpportunites - count($leadsCrees));
+        for ($r = 0; $r < $extras; $r++) {
+            $leadsPool[] = $faker->randomElement($leadsCrees);
+        }
+        shuffle($leadsPool);
+
         for ($i = 0; $i < $maxOpportunites; $i++) {
-            $leadId = $faker->boolean(70) && !empty($leadsCrees) ? $faker->randomElement($leadsCrees) : null;
+            $leadId = $leadsPool[$i] ?? ($faker->randomElement($leadsCrees));
             $etapePipeline = $faker->randomElement($etapesPipeline);
             $categorieOppId = !empty($categoriesOpportunite) ? $faker->randomElement($categoriesOpportunite) : null;
-            
+
             $probabilite = match($etapePipeline) {
                 'QUALIFIE' => 25,
                 'PROPOSITION' => 50,
@@ -1496,7 +1517,8 @@ class DemoEntrepriseSeeder extends Seeder
                 default => 25
             };
 
-            $dateCreation = Carbon::now()->subDays($faker->numberBetween(1, 90));
+            // Étalement sur 18 mois pour une lecture graphique claire
+            $dateCreation = Carbon::now()->subDays($faker->numberBetween(1, 548));
             $joursAvantCloturePrevue = $faker->numberBetween(30, 180);
             $dateCloturePrevue = $dateCreation->copy()->addDays($joursAvantCloturePrevue);
             

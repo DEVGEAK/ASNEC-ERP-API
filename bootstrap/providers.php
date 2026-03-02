@@ -18,4 +18,6 @@ return [
     \Asnec\SettingsErp\SettingsErpServiceProvider::class,
     \Asnec\Messagerie\MessagerieServiceProvider::class,
     \Asnec\Notifications\NotificationsServiceProvider::class,
+    \Asnec\Achats\AchatsServiceProvider::class,
+    \Asnec\Ventes\VentesServiceProvider::class,
 ];
