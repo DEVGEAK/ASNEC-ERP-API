@@ -1,27 +1,22 @@
 <?php
 
+use Asnec\Messagerie\App\Http\Controllers\MessageController;
 use Illuminate\Support\Facades\Route;
 
-/*
-|--------------------------------------------------------------------------
-| API Routes pour le module Messagerie
-|--------------------------------------------------------------------------
-|
-| Ici vous pouvez enregistrer les routes API pour votre module.
-| Ces routes sont chargées par le ServiceProvider et sont automatiquement
-| assignées au middleware "api" group.
-|
-*/
+Route::prefix('api/v1/messages')->middleware(['cors'])->group(function () {
+    Route::middleware(['auth:api', 'check.token.expiration'])->group(function () {
+        // Routes statiques AVANT les routes dynamiques
+        Route::get('/envoi',          [MessageController::class, 'envoi']);
+        Route::get('/count',          [MessageController::class, 'count']);
+        Route::put('/lu-tout',        [MessageController::class, 'markAllAsRead']);
 
-Route::prefix("api/v1/messageries")->middleware(['cors'])->group(function(){
-
-    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
-        // Définir vos routes ici
-        // Exemple:
-        // Route::get("/", [Controller::class, "index"]);
-        // Route::get("/{id}", [Controller::class, "show"]);
-        // Route::post("/", [Controller::class, "store"]);
-        // Route::put("/{id}", [Controller::class, "update"]);
-        // Route::delete("/{id}", [Controller::class, "destroy"]);
+        // CRUD principal
+        Route::get('/',               [MessageController::class, 'index']);
+        Route::post('/',              [MessageController::class, 'store']);
+        Route::get('/{id}',           [MessageController::class, 'show']);
+        Route::put('/{id}/lu',        [MessageController::class, 'markAsRead']);
+        Route::put('/{id}/favori',    [MessageController::class, 'toggleFavori']);
+        Route::post('/{id}/reponses', [MessageController::class, 'reply']);
+        Route::delete('/{id}',        [MessageController::class, 'destroy']);
     });
 });

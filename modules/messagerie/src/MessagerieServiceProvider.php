@@ -2,25 +2,17 @@
 
 namespace Asnec\Messagerie;
 
+use Asnec\Messagerie\App\Services\MessageService;
 use Illuminate\Support\ServiceProvider;
 
 class MessagerieServiceProvider extends ServiceProvider
 {
-    /**
-     * Register services.
-     */
     public function register(): void
     {
-        // Charger les routes du module
-        $this->loadRoutesFrom(__DIR__."/routes/api.php");
+        $this->loadRoutesFrom(__DIR__ . '/routes/api.php');
+        $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
 
-        // Charger les migrations du module
-        $this->loadMigrationsFrom(__DIR__."/database/migrations");
-
-        // Vous pouvez également enregistrer des services ici
-        // $this->app->singleton(SomeService::class, function ($app) {
-        //     return new SomeService();
-        // });
+        $this->app->singleton(MessageService::class, fn () => new MessageService());
     }
 
     /**
