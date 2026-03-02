@@ -1,0 +1,5 @@
+5. Écritures de fin d'exercice (inventaire)
+
+Régularisation des charges/produits : comptes 486/487 (charges/produits constatés d'avance), 408/418 (factures non parvenues / à établir)
+Provisions : Débit 68xx / Crédit 15xx ou 29xx ou 39xx
+Variation de stocks : Débit/Crédit 6037 ou 7137

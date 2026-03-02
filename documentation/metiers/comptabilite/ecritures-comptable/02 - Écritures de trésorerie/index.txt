@@ -1,0 +1,5 @@
+2. Écritures de trésorerie
+
+Encaissement client : Débit banque (512) / Crédit client (411)
+Paiement fournisseur : Débit fournisseur (401) / Crédit banque (512)
+Opérations de caisse : via compte 530

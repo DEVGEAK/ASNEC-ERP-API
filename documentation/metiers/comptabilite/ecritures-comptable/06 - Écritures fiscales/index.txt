@@ -1,0 +1,5 @@
+6. Écritures fiscales
+
+IS (impôt sur les sociétés) : Débit 695 / Crédit 444
+Paiement IS : Débit 444 / Crédit 512
+Déclaration TVA (CA3) : Solde des comptes 44571 - 44566 → Crédit 44551

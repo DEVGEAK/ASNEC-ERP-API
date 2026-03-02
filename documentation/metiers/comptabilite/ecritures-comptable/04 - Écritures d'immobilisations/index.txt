@@ -1,0 +1,4 @@
+4. Écritures d'immobilisations
+
+Acquisition d'un bien : Débit 2xxx (immobilisation) / Crédit 404 (fournisseur d'immo)
+Amortissement : Débit 681 / Crédit 28xx (amortissement cumulé)

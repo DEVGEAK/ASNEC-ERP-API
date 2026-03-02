@@ -1,0 +1,5 @@
+3. Écritures de paie
+
+Salaires bruts : Débit 641 / Crédit 421 (rémunérations dues)
+Charges patronales : Débit 645 / Crédit 431 (URSSAF)
+Paiement des salaires : Débit 421 / Crédit 512

@@ -1,0 +1,6 @@
+7. Écritures de capital et financement
+
+Apport en capital : Débit 456 / Crédit 101
+Emprunt bancaire : Débit 512 / Crédit 164
+Remboursement d'emprunt : Débit 164 (capital) + 661 (intérêts) / Crédit 512
+Distribution de dividendes : Débit 120 (résultat) / Crédit 457

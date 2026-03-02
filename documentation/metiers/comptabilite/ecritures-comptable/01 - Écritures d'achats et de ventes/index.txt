@@ -1,0 +1,5 @@
+1. Écritures d'achats et de ventes
+
+Achat de marchandises / matières premières : Débit compte 607/601 / Crédit fournisseur (401)
+Vente de marchandises / prestations : Débit client (411) / Crédit compte 707/706
+TVA collectée et déductible : comptes 44571 (collectée) et 44566 (déductible)
