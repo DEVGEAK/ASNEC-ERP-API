@@ -19,7 +19,7 @@ class MessageReponse extends Model
 
     public function expediteur()
     {
-        return $this->belongsTo(\App\Models\User::class, 'expediteur_id')
+        return $this->belongsTo(\Asnec\Users\App\Models\User::class, 'expediteur_id')
                     ->with('agent.personne');
     }
 
