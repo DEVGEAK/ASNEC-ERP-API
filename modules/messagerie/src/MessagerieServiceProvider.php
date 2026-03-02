@@ -3,6 +3,7 @@
 namespace Asnec\Messagerie;
 
 use Asnec\Messagerie\App\Services\MessageService;
+use Asnec\Messagerie\App\Services\PushNotificationService;
 use Illuminate\Support\ServiceProvider;
 
 class MessagerieServiceProvider extends ServiceProvider
@@ -13,6 +14,7 @@ class MessagerieServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
 
         $this->app->singleton(MessageService::class, fn () => new MessageService());
+        $this->app->singleton(PushNotificationService::class, fn () => new PushNotificationService());
     }
 
     /**

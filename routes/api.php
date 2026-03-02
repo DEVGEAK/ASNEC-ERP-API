@@ -5,7 +5,13 @@ use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
 use App\Http\Controllers\Api\TypePrestationComptableController;
 use App\Http\Controllers\Authentification\AuthController;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
+
+// Broadcasting auth — canaux privés et de présence (Reverb)
+Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
+    return Broadcast::auth($request);
+})->middleware(['cors', 'auth:api', 'check.token.expiration']);
 
 Route::prefix('v1')->middleware(['cors'])->group(function () {
     Route::post('authentification/web', [AuthController::class, 'login']);

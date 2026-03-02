@@ -1,6 +1,7 @@
 <?php
 
 use Asnec\Messagerie\App\Http\Controllers\MessageController;
+use Asnec\Messagerie\App\Http\Controllers\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/v1/messages')->middleware(['cors'])->group(function () {
@@ -17,6 +18,13 @@ Route::prefix('api/v1/messages')->middleware(['cors'])->group(function () {
         Route::put('/{id}/lu',        [MessageController::class, 'markAsRead']);
         Route::put('/{id}/favori',    [MessageController::class, 'toggleFavori']);
         Route::post('/{id}/reponses', [MessageController::class, 'reply']);
+        Route::post('/{id}/frappe',   [MessageController::class, 'frappe']);
         Route::delete('/{id}',        [MessageController::class, 'destroy']);
     });
+});
+
+// Push notifications — abonnement navigateur
+Route::prefix('api/v1/push')->middleware(['cors', 'auth:api', 'check.token.expiration'])->group(function () {
+    Route::post('/subscribe',    [PushSubscriptionController::class, 'store']);
+    Route::delete('/subscribe',  [PushSubscriptionController::class, 'destroy']);
 });

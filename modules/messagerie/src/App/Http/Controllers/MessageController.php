@@ -3,6 +3,7 @@
 namespace Asnec\Messagerie\App\Http\Controllers;
 
 use Asnec\Messagerie\App\Services\MessageService;
+use Asnec\Messagerie\Events\UtilisateurFrappe;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -114,5 +115,19 @@ class MessageController extends Controller
         $this->service->archiver($id, $request->user()->id);
 
         return response()->json(['message' => 'Message archivé']);
+    }
+
+    /** POST /api/v1/messages/{id}/frappe — Indicateur de frappe (éphémère) */
+    public function frappe(Request $request, int $id): JsonResponse
+    {
+        $user     = $request->user();
+        $personne = $user->agent?->personne;
+        $nom      = $personne
+            ? trim(($personne->prenom ?? '') . ' ' . ($personne->nom ?? ''))
+            : $user->username;
+
+        broadcast(new UtilisateurFrappe($id, $user->id, $nom));
+
+        return response()->json(['ok' => true]);
     }
 }

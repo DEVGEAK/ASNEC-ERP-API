@@ -5,6 +5,9 @@ namespace Asnec\Messagerie\App\Services;
 use Asnec\Messagerie\App\Models\Message;
 use Asnec\Messagerie\App\Models\MessageDestinataire;
 use Asnec\Messagerie\App\Models\MessageReponse;
+use Asnec\Messagerie\Events\MessageLu;
+use Asnec\Messagerie\Events\MessageRecu;
+use Asnec\Messagerie\Events\MessageReponseRecue;
 use Illuminate\Support\Facades\DB;
 
 class MessageService
@@ -67,7 +70,7 @@ class MessageService
 
     public function sendMessage(int $expediteurId, array $data): Message
     {
-        return DB::transaction(function () use ($expediteurId, $data) {
+        $message = DB::transaction(function () use ($expediteurId, $data) {
             $message = Message::create([
                 'sujet'         => $data['sujet'],
                 'corps'         => $data['corps'],
@@ -83,8 +86,21 @@ class MessageService
                 ]);
             }
 
-            return $message->load(['destinataires.user.agent.personne']);
+            return $message->load([
+                'expediteur.agent.personne',
+                'destinataires.user.agent.personne',
+            ]);
         });
+
+        // Notifier chaque destinataire en temps réel
+        foreach ($message->destinataires as $destinataire) {
+            broadcast(new MessageRecu($message, $destinataire->user_id));
+        }
+
+        // Notifications push pour les destinataires hors ligne
+        app(PushNotificationService::class)->notifierNouveauMessage($message);
+
+        return $message;
     }
 
     // ─── Lecture ─────────────────────────────────────────────────────────────
@@ -94,6 +110,12 @@ class MessageService
         MessageDestinataire::where('message_id', $messageId)
             ->where('user_id', $userId)
             ->update(['lu' => true, 'lu_at' => now()]);
+
+        // Notifier l'expéditeur que son message a été lu
+        $message = Message::find($messageId);
+        if ($message && $message->expediteur_id !== $userId) {
+            broadcast(new MessageLu($messageId, $message->expediteur_id, $userId));
+        }
     }
 
     public function markAllAsRead(int $userId): void
@@ -120,11 +142,24 @@ class MessageService
 
     public function reply(int $messageId, int $userId, string $corps): MessageReponse
     {
-        return MessageReponse::create([
+        $reponse = MessageReponse::create([
             'message_id'    => $messageId,
             'expediteur_id' => $userId,
             'corps'         => $corps,
         ]);
+
+        $reponse->load('expediteur.agent.personne');
+
+        // Récupérer tous les participants du fil (expéditeur + destinataires)
+        $message = Message::with('destinataires')->find($messageId);
+        if ($message) {
+            $participantIds = $message->destinataires->pluck('user_id')->toArray();
+            $participantIds[] = $message->expediteur_id;
+
+            broadcast(new MessageReponseRecue($reponse, $participantIds));
+        }
+
+        return $reponse;
     }
 
     // ─── Archiver ────────────────────────────────────────────────────────────
