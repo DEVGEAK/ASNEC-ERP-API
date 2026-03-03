@@ -23,9 +23,12 @@ class FacturationCalculService implements IFacturationCalculService
             $montantTVA += $this->calculateTaxesForPrestation($prestation->id);
         }
 
-        $montantTotal = $montantHT + $montantTVA;
+        // La réduction impacte la base HT avant le calcul des taxes
         $montantReduction = $facture->montant_reduction ?? 0;
-        $montantAPayer = $montantTotal - $montantReduction;
+        $montantHTNet = max(0, $montantHT - $montantReduction);
+        $ratio = $montantHT > 0 ? $montantHTNet / $montantHT : 1;
+        $montantTVANet = $montantTVA * $ratio;
+        $montantAPayer = $montantHTNet + $montantTVANet;
 
         $tauxAssurance = $facture->taux_assurance ?? 0;
         $partAssureur = 0;
@@ -38,9 +41,9 @@ class FacturationCalculService implements IFacturationCalculService
 
         $facture->update([
             'montant_ht' => round($montantHT, 2),
-            'montant_tva' => round($montantTVA, 2),
-            'montant_ttc' => round($montantTotal, 2),
-            'montant_total' => round($montantTotal, 2),
+            'montant_tva' => round($montantTVANet, 2),
+            'montant_ttc' => round($montantAPayer, 2),
+            'montant_total' => round($montantAPayer, 2),
             'montant_a_payer' => round($montantAPayer, 2),
             'montant_restant' => round($montantAPayer - ($facture->montant_paye ?? 0), 2),
             'part_assureur' => round($partAssureur, 2),

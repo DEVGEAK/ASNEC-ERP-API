@@ -18,7 +18,7 @@ class EquipeService implements EquipeInterface
             'createdBy',
             'updatedBy'
         ])
-        ->orderBy('nom', 'asc')
+        ->orderBy('created_at', 'desc')
         ->get();
     }
 

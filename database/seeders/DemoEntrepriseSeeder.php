@@ -1356,12 +1356,25 @@ class DemoEntrepriseSeeder extends Seeder
             array_fill(0, 5,  'STANDBY')       // 5%  — en attente
         );
 
+        // Helper : 60% des dates en 2025 (janv–déc), 40% en 2026 (janv–mars)
+        $genererDate = function() use ($faker): Carbon {
+            if ($faker->boolean(60)) {
+                // 2025 — répartition sur les 12 mois
+                return Carbon::create(2025, 1, 1)
+                    ->addDays($faker->numberBetween(0, 364));
+            } else {
+                // 2026 — janv à fin mars
+                return Carbon::create(2026, 1, 1)
+                    ->addDays($faker->numberBetween(0, 89));
+            }
+        };
+
         for ($i = 0; $i < $maxLeads; $i++) {
             $type = $faker->randomElement($types);
             $etatLead = $faker->randomElement($etatsLeadPonderes);
             $interet = $faker->randomElement($interets);
-            // Étalement sur 18 mois pour une lecture graphique claire
-            $createdAt = Carbon::now()->subDays($faker->numberBetween(1, 548));
+            // 60% en 2025 (12 mois) — 40% en 2026 (janv–mars)
+            $createdAt = $genererDate();
             
             $dateQualifie = null;
             $dateProposition = null;
@@ -1413,7 +1426,7 @@ class DemoEntrepriseSeeder extends Seeder
                 'date_gagne' => $dateGagne,
                 'date_perdu' => $datePerdu,
                 'date_standby' => $dateStandby,
-                'date_derniere_interaction' => Carbon::now()->subDays($faker->numberBetween(0, 30)),
+                'date_derniere_interaction' => $createdAt->copy()->addDays($faker->numberBetween(0, 30)),
                 'nombre_relance_planifie' => $faker->numberBetween(0, 10),
                 'nombre_relance_realise' => $faker->numberBetween(0, 8),
                 'nombre_activite_planifie' => $faker->numberBetween(0, 15),
@@ -1517,8 +1530,8 @@ class DemoEntrepriseSeeder extends Seeder
                 default => 25
             };
 
-            // Étalement sur 18 mois pour une lecture graphique claire
-            $dateCreation = Carbon::now()->subDays($faker->numberBetween(1, 548));
+            // 60% en 2025 (12 mois) — 40% en 2026 (janv–mars)
+            $dateCreation = $genererDate();
             $joursAvantCloturePrevue = $faker->numberBetween(30, 180);
             $dateCloturePrevue = $dateCreation->copy()->addDays($joursAvantCloturePrevue);
             
