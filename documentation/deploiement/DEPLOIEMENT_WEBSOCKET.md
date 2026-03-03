@@ -3,10 +3,79 @@
 ## Prérequis
 
 - Reverb installé : `composer require laravel/reverb` ✓
-- `minishlink/web-push` installé ✓
-- `laravel-echo` + `pusher-js` installés côté frontend ✓
-- Migration `push_subscriptions` exécutée ✓
-- Clés VAPID générées et ajoutées dans les `.env` ✓
+- `minishlink/web-push` installé : `composer require minishlink/web-push` ✓
+- `laravel-echo` + `pusher-js` installés côté frontend : `pnpm add laravel-echo pusher-js` ✓
+- Migration `push_subscriptions` exécutée : `php artisan migrate` ✓
+- Clés VAPID générées et ajoutées dans les `.env` → voir section 0 ci-dessous
+
+---
+
+## 0. Générer les clés VAPID (une seule fois par serveur)
+
+Les clés VAPID permettent au backend d'envoyer des notifications push navigateur.
+Elles sont **propres à chaque serveur** — à ne générer qu'une fois, puis à conserver précieusement.
+
+### Pourquoi Node.js et pas PHP ?
+
+La commande `php artisan webpush:vapid` **n'existe pas** avec `minishlink/web-push`
+(elle appartient au package `laravel-notification-channels/webpush`, non utilisé ici).
+OpenSSL côté PHP peut aussi échouer sur certains environnements Windows/Linux restreints.
+**Node.js** est disponible sur tous les serveurs et fiable.
+
+### Générer les clés avec Node.js
+
+```bash
+node -e "
+const c = require('crypto');
+const { publicKey: pub, privateKey: priv } = c.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const p = pub.export({ type: 'spki', format: 'der' }).slice(27).toString('base64url');
+const s = priv.export({ type: 'pkcs8', format: 'der' }).slice(36, 68).toString('base64url');
+console.log('VAPID_PUBLIC_KEY=' + p);
+console.log('VAPID_PRIVATE_KEY=' + s);
+console.log('VITE_VAPID_PUBLIC_KEY=' + p);
+"
+```
+
+Exemple de sortie :
+```
+VAPID_PUBLIC_KEY=BFxK3...longueChaine...xYz
+VAPID_PRIVATE_KEY=aB1c2...longueChaine...Mn
+VITE_VAPID_PUBLIC_KEY=BFxK3...longueChaine...xYz
+```
+
+> `VAPID_PUBLIC_KEY` et `VITE_VAPID_PUBLIC_KEY` ont **la même valeur** —
+> la clé publique est partagée entre backend et frontend.
+
+### Où placer les clés
+
+**Backend — `ASNEC-ERP-API/.env`**
+```env
+VAPID_PUBLIC_KEY=BFxK3...          # clé publique (65 octets encodés base64url)
+VAPID_PRIVATE_KEY=aB1c2...         # clé privée (32 octets encodés base64url)
+```
+
+**Frontend — `ASNEC-ERP-BACKOFFICE/.env`**
+```env
+VITE_VAPID_PUBLIC_KEY=BFxK3...     # même valeur que VAPID_PUBLIC_KEY
+```
+
+> ⚠️  Ne jamais exposer `VAPID_PRIVATE_KEY` côté frontend.
+> La clé privée reste **uniquement** dans le `.env` du backend.
+
+### Vérifier que la config est bien chargée (backend)
+
+```bash
+cd ASNEC-ERP-API
+php artisan tinker
+>>> config('webpush.vapid.public_key')   # doit retourner ta clé publique
+>>> config('webpush.vapid.private_key')  # doit retourner ta clé privée
+```
+
+Si les valeurs sont vides, vider le cache de config :
+```bash
+php artisan config:clear
+php artisan config:cache
+```
 
 ---
 
@@ -19,9 +88,9 @@ REVERB_HOST=0.0.0.0
 REVERB_PORT=8080
 REVERB_SCHEME=http        # passer à https si certificat SSL
 
-# VAPID (déjà configuré)
-VAPID_PUBLIC_KEY=<ta_clé>
-VAPID_PRIVATE_KEY=<ta_clé>
+# VAPID — générer avec Node.js (voir section 0)
+VAPID_PUBLIC_KEY=<généré via section 0>
+VAPID_PRIVATE_KEY=<généré via section 0>
 ```
 
 ### Frontend — `ASNEC-ERP-BACKOFFICE/.env`
@@ -194,13 +263,18 @@ server {
 ## 7. Checklist de déploiement
 
 ```
+[ ] Clés VAPID générées via Node.js (section 0) — une seule fois par serveur
+[ ] VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY ajoutées dans le .env backend
+[ ] VITE_VAPID_PUBLIC_KEY ajoutée dans le .env frontend (= même valeur que VAPID_PUBLIC_KEY)
+[ ] pnpm install exécuté sur le serveur (installe laravel-echo + pusher-js)
 [ ] Variables .env backend mises à jour (REVERB_HOST=0.0.0.0, REVERB_SCHEME)
 [ ] Variables .env frontend mises à jour (VITE_REVERB_HOST=domaine/IP réel)
+[ ] php artisan migrate (table push_subscriptions)
 [ ] Port 8080 ouvert dans le firewall (ou reverse proxy Nginx configuré)
 [ ] Reverb lancé : screen -S reverb
 [ ] @reboot ajouté dans crontab
 [ ] Watchdog (toutes les minutes) ajouté dans crontab
-[ ] Frontend buildé avec pnpm build
+[ ] pnpm generate (ou pnpm build) exécuté après pnpm install
 [ ] php artisan config:cache && php artisan route:cache (optimisation Laravel)
 ```
 
