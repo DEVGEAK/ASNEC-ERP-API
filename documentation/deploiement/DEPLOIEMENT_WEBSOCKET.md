@@ -28,7 +28,7 @@ OpenSSL côté PHP peut aussi échouer sur certains environnements Windows/Linux
 node -e "
 const c = require('crypto');
 const { publicKey: pub, privateKey: priv } = c.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-const p = pub.export({ type: 'spki', format: 'der' }).slice(27).toString('base64url');
+const p = pub.export({ type: 'spki', format: 'der' }).slice(26).toString('base64url');
 const s = priv.export({ type: 'pkcs8', format: 'der' }).slice(36, 68).toString('base64url');
 console.log('VAPID_PUBLIC_KEY=' + p);
 console.log('VAPID_PRIVATE_KEY=' + s);
