@@ -10,10 +10,16 @@
 
 ---
 
-## 0. Générer les clés VAPID (une seule fois par serveur)
+## 0. Générer les clés VAPID (une seule fois par serveur, jamais lors d'une mise à jour)
 
 Les clés VAPID permettent au backend d'envoyer des notifications push navigateur.
 Elles sont **propres à chaque serveur** — à ne générer qu'une fois, puis à conserver précieusement.
+
+> ⚠️ **MISE À JOUR : ne jamais régénérer ces clés.**
+> Si les clés VAPID changent, toutes les subscriptions push des utilisateurs deviennent invalides.
+> Ils devront réautoriser les notifications manuellement dans leur navigateur.
+> Lors d'un déploiement de mise à jour, récupérer les valeurs existantes dans le `.env` du serveur
+> et les laisser inchangées.
 
 ### Pourquoi Node.js et pas PHP ?
 
@@ -66,15 +72,21 @@ VITE_VAPID_PUBLIC_KEY=BFxK3...     # même valeur que VAPID_PUBLIC_KEY
 
 ```bash
 cd ASNEC-ERP-API
-php artisan tinker
->>> config('webpush.vapid.public_key')   # doit retourner ta clé publique
->>> config('webpush.vapid.private_key')  # doit retourner ta clé privée
+php artisan tinker --execute="echo config('webpush.vapid.public_key');"
+# doit retourner ta clé publique (65 octets base64url, commence par 'B')
 ```
 
-Si les valeurs sont vides, vider le cache de config :
+> ⚠️ **Piège fréquent :** Laravel met la config en cache (`php artisan config:cache`).
+> Si tu modifies le `.env` sans vider le cache, l'ancienne valeur reste active.
+> Le symptôme : tinker retourne l'ancienne clé malgré le `.env` modifié.
+> **Toujours exécuter `php artisan config:clear` après toute modification du `.env`.**
+
 ```bash
+# Si la valeur retournée ne correspond pas au .env :
 php artisan config:clear
 php artisan config:cache
+# Puis re-vérifier :
+php artisan tinker --execute="echo config('webpush.vapid.public_key');"
 ```
 
 ---
@@ -262,20 +274,38 @@ server {
 
 ## 7. Checklist de déploiement
 
+### Premier déploiement (une seule fois)
+
 ```
-[ ] Clés VAPID générées via Node.js (section 0) — une seule fois par serveur
+[ ] Clés VAPID générées via Node.js (section 0)
 [ ] VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY ajoutées dans le .env backend
 [ ] VITE_VAPID_PUBLIC_KEY ajoutée dans le .env frontend (= même valeur que VAPID_PUBLIC_KEY)
+[ ] Extension GMP activée dans php.ini (extension=gmp)
 [ ] pnpm install exécuté sur le serveur (installe laravel-echo + pusher-js)
-[ ] Variables .env backend mises à jour (REVERB_HOST=0.0.0.0, REVERB_SCHEME)
-[ ] Variables .env frontend mises à jour (VITE_REVERB_HOST=domaine/IP réel)
+[ ] Variables .env backend : REVERB_HOST=0.0.0.0, REVERB_PORT=8080
+[ ] Variables .env frontend : VITE_REVERB_HOST=domaine/IP réel, VITE_REVERB_APP_KEY=<même que backend>
 [ ] php artisan migrate (table push_subscriptions)
+[ ] php artisan config:cache && php artisan route:cache
 [ ] Port 8080 ouvert dans le firewall (ou reverse proxy Nginx configuré)
-[ ] Reverb lancé : screen -S reverb
-[ ] @reboot ajouté dans crontab
-[ ] Watchdog (toutes les minutes) ajouté dans crontab
-[ ] pnpm generate (ou pnpm build) exécuté après pnpm install
-[ ] php artisan config:cache && php artisan route:cache (optimisation Laravel)
+[ ] Reverb lancé dans screen : screen -S reverb
+[ ] @reboot crontab ajouté
+[ ] Watchdog crontab (toutes les minutes) ajouté
+[ ] pnpm build exécuté
+```
+
+### Mise à jour (chaque déploiement)
+
+> ⚠️ **Ne pas toucher aux clés VAPID ni aux clés Reverb** — les laisser telles quelles dans le `.env`.
+
+```
+[ ] php artisan migrate
+[ ] php artisan config:clear  ← obligatoire si .env modifié
+[ ] php artisan config:cache && php artisan route:cache
+[ ] Vérifier que les clés VAPID sont toujours les bonnes :
+    php artisan tinker --execute="echo config('webpush.vapid.public_key');"
+[ ] Redémarrer Reverb : screen -r reverb → Ctrl+C → php artisan reverb:start --host=0.0.0.0 --port=8080
+[ ] Redémarrer le queue worker : php artisan queue:restart (puis relancer dans screen)
+[ ] pnpm build (frontend)
 ```
 
 ---

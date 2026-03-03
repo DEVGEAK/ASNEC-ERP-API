@@ -97,8 +97,12 @@ class MessageService
             broadcast(new MessageRecu($message, $destinataire->user_id));
         }
 
-        // Notifications push pour les destinataires hors ligne
-        app(PushNotificationService::class)->notifierNouveauMessage($message);
+        // Notifications push pour les destinataires hors ligne (non critique)
+        try {
+            app(PushNotificationService::class)->notifierNouveauMessage($message);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Push notification failed: ' . $e->getMessage());
+        }
 
         return $message;
     }

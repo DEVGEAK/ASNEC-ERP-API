@@ -29,6 +29,12 @@ Broadcast::channel('thread.{messageId}', function ($user, $messageId) {
         ->exists();
 });
 
+// Canal privé par entreprise — synchronisation du cache multi-utilisateurs
+Broadcast::channel('entreprise.{entrepriseId}', function ($user, $entrepriseId) {
+    $activeId = \Asnec\Comptabilite\App\Models\Entreprise::where('actif', true)->value('id');
+    return $activeId && (int) $activeId === (int) $entrepriseId;
+});
+
 // Canal de présence — qui est en ligne sur la page messagerie
 Broadcast::channel('presence-messagerie', function ($user) {
     $personne = $user->agent?->personne;

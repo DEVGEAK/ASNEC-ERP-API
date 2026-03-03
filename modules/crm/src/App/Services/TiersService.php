@@ -608,7 +608,7 @@ class TiersService implements TiersInterface
         // Recharger le modèle pour avoir les valeurs mises à jour
         $tiers->refresh();
         $tiers->loadMissing(['ville.pays', 'sourceLead', 'secteurActivite', 'created_by', 'updated_by']);
-        
+
         return $tiers;
     }
 

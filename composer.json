@@ -71,7 +71,10 @@
             "Asnec\\Achats\\Database\\Factories\\": "modules/achats/src/database/factories/",
             "Asnec\\Ventes\\": "modules/ventes/src/",
             "Asnec\\Ventes\\Database\\Seeders\\": "modules/ventes/src/database/seeders/",
-            "Asnec\\Ventes\\Database\\Factories\\": "modules/ventes/src/database/factories/"
+            "Asnec\\Ventes\\Database\\Factories\\": "modules/ventes/src/database/factories/",
+            "Asnec\\Realtime\\": "modules/realtime/src/",
+            "Asnec\\Realtime\\Database\\Seeders\\": "modules/realtime/src/database/seeders/",
+            "Asnec\\Realtime\\Database\\Factories\\": "modules/realtime/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -98,7 +101,8 @@
             "Asnec\\Messagerie\\": "modules/messagerie/src/",
             "Asnec\\Notifications\\": "modules/notifications/src/",
             "Asnec\\Achats\\": "modules/achats/src/",
-            "Asnec\\Ventes\\": "modules/ventes/src/"
+            "Asnec\\Ventes\\": "modules/ventes/src/",
+            "Asnec\\Realtime\\": "modules/realtime/src/"
         }
     },
     "scripts": {

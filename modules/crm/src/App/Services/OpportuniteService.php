@@ -466,7 +466,7 @@ class OpportuniteService implements IOpportuniteService
     public function deleteOpportunite(int $id)
     {
         $opportunite = Opportunite::findOrFail($id);
-        
+
         HistoriqueOpportunite::log(
             $opportunite->id,
             'suppression',

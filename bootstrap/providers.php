@@ -20,4 +20,5 @@ return [
     \Asnec\Notifications\NotificationsServiceProvider::class,
     \Asnec\Achats\AchatsServiceProvider::class,
     \Asnec\Ventes\VentesServiceProvider::class,
+    \Asnec\Realtime\RealtimeServiceProvider::class,
 ];
