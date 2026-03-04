@@ -4,107 +4,135 @@
 
 ---
 
-## 1. Importance de la classe
+## 1. Importance en comptabilité
 
-L’interface **IVenteCreditService** définit le contrat du flux comptable **« Vente à crédit »** (flux 1). Elle garantit que toute implémentation :
+L’interface **IVenteCreditService** couvre le cas comptable de la **vente à crédit** (prestation de service ou vente de marchandises à crédit) : le client ne règle pas au comptant ; la **créance client** est constatée à l’émission de la facture et sera **soldée** lors de l’encaissement ultérieur (règlement à 30 j, 45 j, etc.).
 
-- produit les écritures comptables liées à la **facture client** (créance) ;
-- produit les écritures comptables liées à l’**encaissement** du client (règlement de la créance).
+En pratique :
 
-En centralisant ce contrat, on assure une séparation claire entre la logique métier (vente à crédit) et les détails d’implémentation, et on permet des tests et des remplacements d’implémentation sans casser le reste du module.
+- **À la facture** : on enregistre la naissance de la créance (débit du compte **Clients**) et la constatation du produit (crédit des comptes **Ventes** et **TVA collectée**).
+- **À l’encaissement** : on enregistre la disparition de la créance (crédit **Clients**) et l’augmentation de la trésorerie (débit **Banque** ou **Caisse**).
+
+Ce flux est distinct de la vente au comptant (facture + encaissement simultanés), des acomptes, des avoirs et des ventes intracommunautaires.
 
 ---
 
 ## 2. Moment d’intervention
 
-L’interface (et le service qui l’implémente) intervient :
-
-| Événement | Méthode concernée | Rôle |
-|-----------|-------------------|------|
-| **Émission / validation d’une facture client** à régler plus tard (30j, 45j, etc.) | `genererEcritureFacture(Facture $facture)` | Générer l’écriture de facture : Client (D), Ventes (C), TVA collectée (C). |
-| **Encaissement d’un paiement client** (règlement d’une facture à crédit) | `genererEcritureEncaissement(Paiement $paiement)` | Générer l’écriture d’encaissement : Banque/Caisse (D), Client (C). |
-
-Elle ne s’applique **pas** aux ventes au comptant (facture + encaissement simultanés), ni aux acomptes, avoirs, ventes intracommunautaires, etc.
+| Événement | Méthode | Rôle comptable |
+|-----------|--------|-----------------|
+| **Émission / validation d’une facture client** à régler ultérieurement | `genererEcritureFacture(Facture $facture)` | Constater la créance et le produit : Client (D), Ventes (C), TVA collectée (C). |
+| **Encaissement d’un paiement client** (règlement de la facture) | `genererEcritureEncaissement(Paiement $paiement)` | Constater le recouvrement : Banque/Caisse (D), Client (C). |
 
 ---
 
-## 3. Logique de programmation (contrat)
+## 3. Logique de programmation et écritures
 
-L’interface impose deux méthodes publiques, sans préciser l’implémentation :
+L’interface impose uniquement le contrat (deux méthodes). La logique réelle est dans **VenteCreditService** et les services délégués. Résumé du flux implémenté :
 
-```php
-interface IVenteCreditService
-{
-    /**
-     * Génère l'écriture comptable de la facture (Client D, Ventes C, TVA C).
-     * @param Facture $facture Facture client à comptabiliser
-     * @return EcritureComptable
-     */
-    public function genererEcritureFacture(Facture $facture): EcritureComptable;
+### 3.1 Écriture de facture (déléguée à FactureEcritureComptableService)
 
-    /**
-     * Génère l'écriture comptable de l'encaissement (Client C, Banque D).
-     * @param Paiement $paiement Paiement client à comptabiliser
-     * @return EcritureComptable
-     */
-    public function genererEcritureEncaissement(Paiement $paiement): EcritureComptable;
-}
-```
+1. **Vérifications**  
+   Facture de type `facture`, associée à un **tiers** de type **CLIENT**, avec date et numéro, et au moins une prestation.
 
-- **Entrées :** une `Facture` ou un `Paiement` déjà persistés.
-- **Sorties :** une `EcritureComptable` créée (ou existante) et renvoyée.
-- L’implémentation actuelle (`VenteCreditService`) vérifie que le tiers est un **CLIENT** puis délègue à `FactureEcritureComptableService` et `PaiementEcritureComptableService`.
+2. **Résolution des comptes**
+   - **Compte client (411)**  
+     Via le **tiers** lié à la facture : `tiers.compte_client_id` → `tiers.compte_defaut_client_id` → `entreprise.compte_client_par_defaut_id` (CompteTiersService).
+   - **Comptes de vente (707, etc.)**  
+     Pour chaque ligne de facture : **prestation** → **catégorie de prestation**. Le compte vente vient de la **catégorie** : `categorie_prestation.compte_plan_comptable_vente_id` → `compte_defaut_vente_id` → `entreprise.compte_vente_par_defaut_id` (CompteCategoriePrestationService). Les montants HT sont groupés par compte.
+   - **Comptes de taxes (44571, etc.)**  
+     Pour chaque **taxe** portée par les lignes (facture_prestation_taxes) : utilisation de `taxe.compte_collecte_id` (ou compte du parent pour une taxe enfant). Si TVA sans compte : `entreprise.compte_tva_collectee_par_defaut_id`. Seules les taxes avec `est_comptabilisable = true` sont écrites. Lignes en **crédit** (TVA collectée).
+
+3. **Construction de l’écriture**  
+   Journal **VE (Ventes)**. Une ligne **débit** client (montant TTC), des lignes **crédit** ventes (HT par compte), des lignes **crédit** taxes. Vérification de l’équilibre (Débit = Crédit).
+
+### 3.2 Écriture d’encaissement (déléguée à PaiementEcritureComptableService)
+
+1. **Vérifications**  
+   Paiement avec **tiers** de type **CLIENT**, montant, date, journal (via moyen de paiement).
+
+2. **Résolution des comptes**
+   - **Compte client** : même hiérarchie que ci‑dessus (tiers → entreprise).
+   - **Compte de trésorerie (512, 530, etc.)** : à partir du **journal** du moyen de paiement (CompteJournalService.resoudreCompteTresorerie).
+
+3. **Construction de l’écriture**  
+   Une ligne **crédit** client (diminution de la créance), une ligne **débit** trésorerie.
 
 ---
 
 ## 4. Tables impliquées
 
-L’interface ne touche pas directement aux tables ; elle définit uniquement le contrat. Les tables impactées par une **implémentation typique** (ex. `VenteCreditService` + services facture/paiement) sont :
-
 | Table | Rôle |
 |-------|------|
-| **factures** | Lecture : facture client à l’origine de l’écriture. |
-| **paiements** | Lecture : paiement client à l’origine de l’écriture d’encaissement. |
+| **factures** | Lecture : facture client (montants, date, tiers_id). |
+| **facture_prestations** | Lecture : lignes de la facture (prestation_id, quantité, montant unitaire). |
+| **prestations** | Lecture : lien vers la catégorie (categorie_prestation_id). |
+| **categorie_prestation** | Lecture : comptes de vente (compte_plan_comptable_vente_id, compte_defaut_vente_id). |
+| **facture_prestation_taxes** | Lecture : taxes par ligne (taxe_id, montant_taxe, is_parent, parent_taxe_id). |
+| **taxes** | Lecture : compte de collecte (compte_collecte_id), est_comptabilisable. |
+| **tiers** | Lecture : type CLIENT, comptes client (compte_client_id, compte_defaut_client_id). |
+| **entreprises** | Lecture : comptes par défaut (compte_client_par_defaut_id, compte_vente_par_defaut_id, compte_tva_collectee_par_defaut_id). |
+| **paiements** | Lecture : encaissement (montant, date, tiers_id, moyen_paiement_id, journal_id). |
+| **moyen_paiement** | Lecture : journal_id pour la trésorerie. |
+| **journaux_comptables** | Lecture : journal VE (facture), journal du moyen de paiement (encaissement). |
+| **plan_comptable** (instances) | Lecture : comptes 411, 707, 44571, 512, etc. |
 | **ecritures_comptables** | Écriture : en-têtes des écritures (facture et encaissement). |
-| **lignes_ecritures_comptables** | Écriture : lignes de chaque écriture (comptes, débit, crédit). |
-| **tiers** (via relation) | Lecture : vérification du type CLIENT et résolution du compte 411. |
-| **plan_comptable** / **journaux_comptables** | Lecture : comptes et journal (ex. VE) utilisés pour les écritures. |
+| **lignes_ecritures_comptables** | Écriture : lignes débit/crédit par compte. |
 
 ---
 
-## 5. Exemple concret
+## 5. Exemple concret reflétant l’implémentation
 
 ### Contexte
 
-- Client « SARL Dupont », facture **FAC-2026-001** : 2 000 € HT, TVA 20 % → 2 400 € TTC, règlement à 30 jours.
-- Le 31/03, le client règle 2 400 € par virement (paiement enregistré).
+- **Client** : SARL Dupont (tiers_id = 10, type = CLIENT, compte_client_id = 411001).
+- **Facture** FAC-2026-001 : 1 ligne « Formation » (prestation_id = 5, catégorie « Prestations de services », compte vente 707200), 2 000 € HT, quantité 1 ; TVA 20 % (taxe_id = 1, compte_collecte_id = 445710) → 400 € TVA, 2 400 € TTC. Règlement à 30 jours.
+- **Paiement** : 2 400 € le 31/03 par virement (moyen de paiement → journal BQ, compte trésorerie 512000).
 
-### Appel 1 — Écriture de facture (à l’émission de la facture)
+### Résolution des comptes (écriture facture)
+
+- **Client** : tiers 10 → compte_client_id = 411001 → **411001**.
+- **Vente** : prestation 5 → catégorie « Prestations de services » → compte_plan_comptable_vente_id = 707200 → **707200**.
+- **TVA** : taxe 1 → compte_collecte_id = 445710 → **445710**.
+
+### Appel 1 — Écriture de facture
 
 ```php
-$facture = Facture::with('tiers')->find(123); // FAC-2026-001, tiers_id = client Dupont
+$facture = Facture::with([
+    'tiers.entreprise',
+    'facture_prestations.prestation.categoriePrestation',
+    'facture_prestations.taxes.taxe',
+])->find(123); // FAC-2026-001
+
 $service = app(IVenteCreditService::class);
 $ecritureFacture = $service->genererEcritureFacture($facture);
-// → Une écriture dans le journal VE :
-//   D 411000 (Client Dupont) 2 400,00
-//   C 707xxx (Ventes)        2 000,00
-//   C 44571  (TVA collectée)   400,00
 ```
 
-### Appel 2 — Écriture d’encaissement (lors du paiement)
+**Résultat en base (écriture facture)** :  
+Journal VE, 3 lignes :
+
+| Compte | Libellé           | Débit   | Crédit  |
+|--------|-------------------|---------|---------|
+| 411001 | Clients – Dupont  | 2 400,00 |         |
+| 707200 | Ventes            |         | 2 000,00 |
+| 445710 | TVA collectée     |         | 400,00   |
+
+### Appel 2 — Écriture d’encaissement
 
 ```php
-$paiement = Paiement::with('tiers')->find(456); // Paiement 2 400 €, client Dupont
+$paiement = Paiement::with('tiers')->find(55); // 2 400 €, client Dupont, moyen = virement
 $ecritureEncaissement = $service->genererEcritureEncaissement($paiement);
-// → Une écriture (ex. journal banque) :
-//   D 512000 (Banque)    2 400,00
-//   C 411000 (Client)    2 400,00
 ```
 
-### Résultat
+**Résultat en base (écriture encaissement)** :  
+Journal BQ (ou équivalent), 2 lignes :
 
-- Créance née à la facture, soldée à l’encaissement.
-- Les écritures sont enregistrées dans `ecritures_comptables` et `lignes_ecritures_comptables`, avec lien vers `factures` et `paiements`.
+| Compte | Libellé  | Débit   | Crédit  |
+|--------|----------|---------|---------|
+| 512000 | Banque   | 2 400,00 |         |
+| 411001 | Clients  |         | 2 400,00 |
+
+La créance née à la facture est ainsi soldée à l’encaissement ; les écritures sont enregistrées dans `ecritures_comptables` et `lignes_ecritures_comptables`.
 
 ---
 
