@@ -29,39 +29,131 @@ Son rôle est donc de **filtrer par flux (vente client)** et d’**orchestrer** 
 
 ### 3.1 Dépendances
 
-- **FactureEcritureComptableService** : construction de l’écriture de facture.
+- **FactureEcritureComptableService** : construction de l’écriture de facture (vérifications, résolution des comptes, création des lignes).
 - **PaiementEcritureComptableService** : construction de l’écriture d’encaissement.
 
-### 3.2 genererEcritureFacture(Facture $facture)
+---
 
-1. Charger la relation `tiers` si besoin (`loadMissing('tiers')`).
-2. **Vérifier** : `$facture->tiers` existe et `tiers->type === 'CLIENT'`. Sinon lever `InvalidArgumentException`.
-3. Appeler `FactureEcritureComptableService::genererEcritureComptable($facture)` et retourner l’`EcritureComptable`.
+### 3.2 genererEcritureFacture — Vérifications (FactureEcritureComptableService)
 
-La logique détaillée des écritures est dans **FactureEcritureComptableService** :
+Toutes les vérifications sont effectuées avant toute résolution de compte ou création d’écriture.
 
-- **Vérifications** : facture de type `facture`, tiers FOURNISSEUR ou CLIENT (ici toujours CLIENT), date, numéro, au moins une prestation.
-- **Chargement** : `tiers.entreprise`, `facture_prestations.prestation.categoriePrestation`, `facture_prestations.taxes.taxe` (et enfants).
-- **Compte client** : **tiers** → `compte_client_id` → `compte_defaut_client_id` ; **entreprise** → `compte_client_par_defaut_id` (CompteTiersService.resoudreCompteClient).
-- **Comptes de vente** : pour chaque **facture_prestation** → **prestation** → **categoriePrestation** ; puis **catégorie** → `compte_plan_comptable_vente_id` → `compte_defaut_vente_id` ; **entreprise** → `compte_vente_par_defaut_id` (CompteCategoriePrestationService.resoudreCompteVente). Montants HT groupés par compte.
-- **Comptes de taxes** : pour chaque **facture_prestation_taxe** (taxe parente et enfants comptabilisables) : **taxe** → `compte_collecte_id` ; si taxe enfant sans compte, compte du parent ; si TVA sans compte → `entreprise.compte_tva_collectee_par_defaut_id`. Lignes en **crédit**.
-- **Écriture** : journal VE, une ligne **débit** client (TTC), lignes **crédit** ventes (HT) et **crédit** taxes. Vérification équilibre, mise à jour `montant_non_lettre`.
+| Champ / Condition | Si oui | Si non |
+|-------------------|--------|--------|
+| **facture.type** | Si égal à `'facture'` → on poursuit (devis et proforma ne sont pas comptabilisés en écriture définitive). | Sinon → exception : *« Seules les factures peuvent être comptabilisées (pas les devis) »*. |
+| **facture.tiers** | Si le tiers est chargé et existe → on poursuit. | Sinon → exception : *« La facture doit être associée à un tiers »*. |
+| **facture.tiers.type** | Si égal à `'CLIENT'` (ou `'FOURNISSEUR'` pour l’achat ; ici vente = CLIENT) → on poursuit. | Sinon → exception : *« Le tiers doit être de type FOURNISSEUR ou CLIENT pour être comptabilisé »*. |
+| **facture.date_facture** | Si renseignée → on poursuit (utilisée pour l’exercice et les lignes). | Sinon → exception : *« La date de facture est obligatoire pour la comptabilisation »*. |
+| **facture.numero_facture** | Si renseigné → on poursuit (utilisé comme pièce justificative). | Sinon → exception : *« Le numéro de facture est obligatoire pour la comptabilisation »*. |
+| **facture.facture_prestations** | Si la collection n’est pas vide (au moins une ligne) → on poursuit. | Sinon → exception : *« La facture doit contenir au moins une prestation »*. |
 
-### 3.3 genererEcritureEncaissement(Paiement $paiement)
+*(VenteCreditService ajoute avant délégation : si `tiers->type !== 'CLIENT'` → `InvalidArgumentException` « La facture doit être associée à un tiers de type CLIENT pour une vente à crédit ».)*
+
+---
+
+### 3.3 genererEcritureFacture — Résolution des comptes
+
+Après vérifications, on charge `tiers.entreprise`, `facture_prestations.prestation.categoriePrestation`, `facture_prestations.taxes.taxe` (et enfants). Puis on résout chaque type de compte.
+
+#### Compte client (411)
+
+| Étape | Champ / Source | Si renseigné | Si non renseigné |
+|-------|----------------|--------------|------------------|
+| 1 | **tiers.compte_client_id** | On utilise ce compte pour la ligne débit client (montant TTC). | On passe à l’étape 2. |
+| 2 | **tiers.compte_defaut_client_id** | On utilise ce compte. | On passe à l’étape 3. |
+| 3 | **entreprise.compte_client_par_defaut_id** | On utilise ce compte. | Exception : *« Le compte client n'est pas défini. Veuillez configurer le compte client sur le tiers … ou définir un compte client par défaut sur l'entreprise … »*. |
+
+*Service utilisé : CompteTiersService.resoudreCompteClient(tiers, entreprise).*
+
+#### Comptes de vente (707, etc.)
+
+Pour **chaque ligne** de la facture (`facture_prestations`) :
+
+| Étape | Champ / Source | Si renseigné | Si non renseigné |
+|-------|----------------|--------------|------------------|
+| 1 | **prestation** (ligne) | On prend la prestation pour obtenir la catégorie. | Exception : *« La prestation associée à la ligne de facture est introuvable »*. |
+| 2 | **prestation.categoriePrestation** | On utilise cette catégorie pour résoudre le compte vente. | Exception : *« La prestation … n'a pas de catégorie associée »*. |
+| 3 | **categorie_prestation.compte_plan_comptable_vente_id** | On utilise ce compte pour le montant HT de la ligne (montant_prestation × quantity). | On passe à l’étape 4. |
+| 4 | **categorie_prestation.compte_defaut_vente_id** | On utilise ce compte. | On passe à l’étape 5. |
+| 5 | **entreprise.compte_vente_par_defaut_id** | On utilise ce compte. | Exception : *« Le compte de vente n'est pas défini pour la catégorie … »*. |
+
+Les montants HT sont **groupés par compte_id** : si deux lignes utilisent le même compte (ex. 707200), on additionne les montants HT sur une seule ligne crédit.
+
+*Service utilisé : CompteCategoriePrestationService.resoudreCompteVente(categorie, entreprise).*
+
+#### Comptes de taxes (44571, etc.)
+
+Pour **chaque taxe** liée aux lignes (`facture_prestation_taxes`, avec taxe parente et enfants) :
+
+| Étape | Champ / Condition | Si oui | Si non |
+|-------|-------------------|--------|--------|
+| 1 | **taxe** existe | On poursuit. | La taxe est ignorée (pas de ligne). |
+| 2 | **taxe.est_comptabilisable** (ou équivalent) | On prend en compte la taxe pour une ligne crédit. | La taxe est ignorée. |
+| 3 | Taxe **enfant** (parent_taxe_id renseigné) et parent **non comptabilisable** | — | La taxe enfant est ignorée. |
+| 4 | **taxe.compte_collecte_id** | On utilise ce compte pour le montant de la taxe (ligne crédit). | On passe à l’étape 5 (ou 6 si taxe enfant). |
+| 5 | Taxe **enfant** et **taxe_parente.compte_collecte_id** | On utilise le compte du parent. | On passe à l’étape 6. |
+| 6 | Taxe de type **TVA** (code contient "TVA") et **entreprise.compte_tva_collectee_par_defaut_id** | On utilise ce compte par défaut. | Exception ou taxe ignorée selon configuration (TVA sans compte = erreur explicite). |
+
+Toutes les lignes de taxes sont en **crédit** (TVA collectée = dette envers l’État).
+
+---
+
+### 3.4 genererEcritureFacture — Construction de l’écriture
+
+| Étape | Action | Si réussi | Si échec |
+|-------|--------|-----------|----------|
+| 1 | Récupérer le **journal VE (Ventes)** pour l’entreprise (actif). | On l’utilise pour l’écriture. | Exception : journal VE manquant ou inactif. |
+| 2 | Récupérer l’**exercice comptable** (date_facture dans la plage date_debut / date_fin, statut ouvert). | On associe l’écriture à cet exercice. | exercice_id peut rester null (écriture tout de même créée). |
+| 3 | Créer l’**en-tête** dans `ecritures_comptables` (journal_id, exercice_id, facture_id, tiers_id, type_ecriture = 'facture', date_comptable, libellé, statut, etc.). | On obtient l’écriture. | — |
+| 4 | Créer la **ligne débit client** : compte résolu (étape 3.3), débit = montant TTC de la facture, crédit = 0. | Ligne 1 enregistrée. | — |
+| 5 | Créer les **lignes crédit ventes** : pour chaque compte résolu (étape 3.3), crédit = montant HT groupé, débit = 0. | Lignes ventes enregistrées. | — |
+| 6 | Créer les **lignes crédit taxes** : pour chaque taxe comptabilisable, crédit = montant_taxe, débit = 0. | Lignes taxes enregistrées. | — |
+| 7 | **Vérifier l’équilibre** : total débit = total crédit. | On met à jour total_debit, total_credit, est_equilibree sur l’écriture ; montant_non_lettre = total_debit (créance client). | Exception : écriture non équilibrée. |
+| 8 | Sauvegarder l’écriture. | Écriture de facture disponible pour lettrage et rapports. | — |
+
+---
+
+### 3.5 Tableau récapitulatif — Importance des champs
+
+Champs utilisés dans la logique (écriture de facture vente à crédit) et rôle de chacun.
+
+| Champ | Table / Source | Rôle | Obligatoire |
+|-------|----------------|------|-------------|
+| **type** | factures | Filtrer les documents comptabilisables : seul `'facture'` est accepté (pas devis ni proforma). | Oui |
+| **tiers_id** | factures | Lier la facture au client ; sans tiers, pas de compte client ni de type CLIENT. | Oui |
+| **type** | tiers | Déterminer le flux : CLIENT → vente (journal VE, compte client en débit) ; FOURNISSEUR → achat. | Oui |
+| **compte_client_id** | tiers | Compte client spécifique au tiers ; priorité 1 pour la ligne débit client. | Non (défaut possible) |
+| **compte_defaut_client_id** | tiers | Compte client par défaut du tiers ; priorité 2. | Non |
+| **compte_client_par_defaut_id** | entreprises | Compte client par défaut de l’entreprise ; priorité 3. | Oui si rien sur le tiers |
+| **date_facture** | factures | Date d’écriture, choix de l’exercice comptable. | Oui |
+| **numero_facture** | factures | Pièce justificative de l’écriture. | Oui |
+| **facture_prestations** | factures (relation) | Source des montants HT et des comptes de vente (via prestation → catégorie). | Au moins 1 ligne |
+| **prestation_id** | facture_prestations | Lien vers la prestation pour obtenir la catégorie. | Oui |
+| **categorie_prestation_id** | prestations | Lien vers la catégorie qui porte les comptes de vente. | Oui |
+| **compte_plan_comptable_vente_id** | categorie_prestation | Compte de vente spécifique à la catégorie ; priorité 1. | Non |
+| **compte_defaut_vente_id** | categorie_prestation | Compte de vente par défaut de la catégorie ; priorité 2. | Non |
+| **compte_vente_par_defaut_id** | entreprises | Compte de vente par défaut ; priorité 3. | Oui si rien sur la catégorie |
+| **montant_prestation**, **quantity** | facture_prestations | Calcul du montant HT par ligne (HT = montant_prestation × quantity). | Oui |
+| **facture_prestation_taxes** | facture_prestations (relation) | Source des montants de taxes (TVA, etc.) et des comptes de collecte. | Non (facture sans TVA possible) |
+| **taxe_id**, **montant_taxe** | facture_prestation_taxes | Taxe appliquée et montant pour la ligne crédit. | Oui si taxe présente |
+| **est_comptabilisable** | taxes | Si false, la taxe ne génère pas de ligne d’écriture. | — |
+| **compte_collecte_id** | taxes | Compte de TVA collectée (ou autre taxe) ; priorité 1. | Non (défaut entreprise pour TVA) |
+| **compte_tva_collectee_par_defaut_id** | entreprises | Compte TVA collectée par défaut si la taxe est une TVA sans compte. | Oui pour TVA sans compte |
+| **entreprise_id** | tiers ou entreprises | Contexte pour tous les comptes par défaut et le journal VE. | Oui (direct ou via tiers) |
+
+---
+
+### 3.6 genererEcritureEncaissement(Paiement $paiement)
 
 1. Charger la relation `tiers` si besoin.
-2. **Vérifier** : le paiement concerne un tiers de type **CLIENT**. Sinon lever `InvalidArgumentException`.
-3. Appeler `PaiementEcritureComptableService::genererEcritureComptable($paiement)` et retourner l’écriture.
+2. **Vérifier** : `$paiement->tiers` existe et `tiers->type === 'CLIENT'`. Sinon → `InvalidArgumentException` « Le paiement doit concerner un client ».
+3. Déléguer à **PaiementEcritureComptableService::genererEcritureComptable($paiement)**.
 
-Côté **PaiementEcritureComptableService** (pour un paiement client) :
+Côté PaiementEcritureComptableService (paiement client) : résolution **compte client** (même hiérarchie tiers → entreprise) ; **compte trésorerie** via le journal du moyen de paiement (CompteJournalService.resoudreCompteTresorerie). Création d’une écriture : **crédit** client (montant du paiement), **débit** trésorerie.
 
-- **Compte client** : même résolution que ci‑dessus (tiers → entreprise).
-- **Compte trésorerie** : journal du **moyen de paiement** → CompteJournalService.resoudreCompteTresorerie (ex. 512, 530).
-- **Écriture** : une ligne **crédit** client, une ligne **débit** trésorerie.
+### 3.7 Méthodes privées
 
-### 3.4 Méthodes privées
-
-- **verifierFactureClient(Facture $facture)** : s’assure que le tiers existe et est de type CLIENT.
+- **verifierFactureClient(Facture $facture)** : charge `tiers` si besoin ; si absent ou `type !== 'CLIENT'` → `InvalidArgumentException`.
 - **verifierPaiementClient(Paiement $paiement)** : idem pour le paiement.
 
 ---

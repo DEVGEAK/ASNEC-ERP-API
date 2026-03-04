@@ -28,35 +28,21 @@ Ce flux est distinct de la vente au comptant (facture + encaissement simultanés
 
 ## 3. Logique de programmation et écritures
 
-L’interface impose uniquement le contrat (deux méthodes). La logique réelle est dans **VenteCreditService** et les services délégués. Résumé du flux implémenté :
+L’interface impose uniquement le contrat (deux méthodes). La logique détaillée (vérifications, résolution des comptes, construction de l’écriture) et le **tableau récapitulatif des champs** sont décrits dans [VenteCreditService.md — § 3 et § 3.5](./VenteCreditService.md#3-logique-de-programmation-et-écritures). Résumé :
 
 ### 3.1 Écriture de facture (déléguée à FactureEcritureComptableService)
 
-1. **Vérifications**  
-   Facture de type `facture`, associée à un **tiers** de type **CLIENT**, avec date et numéro, et au moins une prestation.
-
-2. **Résolution des comptes**
-   - **Compte client (411)**  
-     Via le **tiers** lié à la facture : `tiers.compte_client_id` → `tiers.compte_defaut_client_id` → `entreprise.compte_client_par_defaut_id` (CompteTiersService).
-   - **Comptes de vente (707, etc.)**  
-     Pour chaque ligne de facture : **prestation** → **catégorie de prestation**. Le compte vente vient de la **catégorie** : `categorie_prestation.compte_plan_comptable_vente_id` → `compte_defaut_vente_id` → `entreprise.compte_vente_par_defaut_id` (CompteCategoriePrestationService). Les montants HT sont groupés par compte.
-   - **Comptes de taxes (44571, etc.)**  
-     Pour chaque **taxe** portée par les lignes (facture_prestation_taxes) : utilisation de `taxe.compte_collecte_id` (ou compte du parent pour une taxe enfant). Si TVA sans compte : `entreprise.compte_tva_collectee_par_defaut_id`. Seules les taxes avec `est_comptabilisable = true` sont écrites. Lignes en **crédit** (TVA collectée).
-
-3. **Construction de l’écriture**  
-   Journal **VE (Ventes)**. Une ligne **débit** client (montant TTC), des lignes **crédit** ventes (HT par compte), des lignes **crédit** taxes. Vérification de l’équilibre (Débit = Crédit).
+- **Vérifications** : Si le type de la facture est `facture`, alors on poursuit ; sinon exception. Si un tiers est lié et de type CLIENT, alors on poursuit ; sinon exception. Si date et numéro de facture sont renseignés et qu’il existe au moins une prestation, alors on poursuit ; sinon exception.
+- **Compte client (411)** : Si `tiers.compte_client_id` est renseigné → on l’utilise. Sinon si `tiers.compte_defaut_client_id` est renseigné → on l’utilise. Sinon si `entreprise.compte_client_par_defaut_id` est renseigné → on l’utilise. Sinon → exception (compte client obligatoire).
+- **Comptes de vente (707, etc.)** : Pour chaque ligne, prestation → catégorie. Si `categorie_prestation.compte_plan_comptable_vente_id` est renseigné → on l’utilise. Sinon si `compte_defaut_vente_id` est renseigné → on l’utilise. Sinon si `entreprise.compte_vente_par_defaut_id` est renseigné → on l’utilise. Sinon → exception. Les montants HT sont groupés par compte.
+- **Comptes de taxes (44571, etc.)** : Pour chaque taxe des lignes, si `est_comptabilisable = false` → on ignore. Si `taxe.compte_collecte_id` est renseigné → on l’utilise. Sinon si taxe enfant et parent a un `compte_collecte_id` → on utilise celui du parent. Sinon si TVA et `entreprise.compte_tva_collectee_par_defaut_id` est renseigné → on l’utilise. Sinon → exception ou taxe ignorée. Lignes en **crédit**.
+- **Construction** : Journal VE. Une ligne **débit** client (TTC), des lignes **crédit** ventes (HT par compte), des lignes **crédit** taxes. Si total débit = total crédit alors écriture équilibrée et enregistrée ; sinon → exception.
 
 ### 3.2 Écriture d’encaissement (déléguée à PaiementEcritureComptableService)
 
-1. **Vérifications**  
-   Paiement avec **tiers** de type **CLIENT**, montant, date, journal (via moyen de paiement).
-
-2. **Résolution des comptes**
-   - **Compte client** : même hiérarchie que ci‑dessus (tiers → entreprise).
-   - **Compte de trésorerie (512, 530, etc.)** : à partir du **journal** du moyen de paiement (CompteJournalService.resoudreCompteTresorerie).
-
-3. **Construction de l’écriture**  
-   Une ligne **crédit** client (diminution de la créance), une ligne **débit** trésorerie.
+- **Vérifications** : Paiement avec tiers de type CLIENT, montant, date, journal (via moyen de paiement) ; sinon exception.
+- **Compte client** : même hiérarchie que ci‑dessus. **Compte trésorerie** : à partir du journal du moyen de paiement (CompteJournalService).
+- **Construction** : Une ligne **crédit** client, une ligne **débit** trésorerie.
 
 ---
 
