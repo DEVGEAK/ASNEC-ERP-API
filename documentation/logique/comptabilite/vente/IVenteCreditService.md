@@ -28,7 +28,7 @@ Ce flux est distinct de la vente au comptant (facture + encaissement simultanés
 
 ## 3. Logique de programmation et écritures
 
-L’interface impose uniquement le contrat (deux méthodes). La logique détaillée (vérifications, résolution des comptes, construction de l’écriture) et le **tableau récapitulatif des champs** sont décrits dans [VenteCreditService.md — § 3 et § 3.5](./VenteCreditService.md#3-logique-de-programmation-et-écritures). Résumé :
+L’interface impose uniquement le contrat (deux méthodes). La logique détaillée (vérifications, résolution des comptes, construction de l’écriture) et les **tableaux récapitulatifs des champs** sont décrits dans [VenteCreditService.md](./VenteCreditService.md) : **écriture facture** → § 3.2 à § 3.5 ; **écriture paiement (encaissement)** → § 3.7 à § 3.10. Résumé :
 
 ### 3.1 Écriture de facture (déléguée à FactureEcritureComptableService)
 

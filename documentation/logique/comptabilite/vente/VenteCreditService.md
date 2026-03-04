@@ -143,18 +143,127 @@ Champs utilisés dans la logique (écriture de facture vente à crédit) et rôl
 
 ---
 
-### 3.6 genererEcritureEncaissement(Paiement $paiement)
+### 3.6 genererEcritureEncaissement — Entrée (VenteCreditService)
 
-1. Charger la relation `tiers` si besoin.
+1. Charger la relation `tiers` si besoin (`loadMissing('tiers')`).
 2. **Vérifier** : `$paiement->tiers` existe et `tiers->type === 'CLIENT'`. Sinon → `InvalidArgumentException` « Le paiement doit concerner un client ».
 3. Déléguer à **PaiementEcritureComptableService::genererEcritureComptable($paiement)**.
 
-Côté PaiementEcritureComptableService (paiement client) : résolution **compte client** (même hiérarchie tiers → entreprise) ; **compte trésorerie** via le journal du moyen de paiement (CompteJournalService.resoudreCompteTresorerie). Création d’une écriture : **crédit** client (montant du paiement), **débit** trésorerie.
+La suite décrit la logique **dans PaiementEcritureComptableService** (écriture paiement client = encaissement).
 
-### 3.7 Méthodes privées
+---
+
+### 3.7 Écriture paiement (encaissement) — Vérifications (PaiementEcritureComptableService)
+
+Toutes les vérifications sont effectuées avant toute résolution de compte ou création d’écriture.
+
+| Champ / Condition | Si oui | Si non |
+|-------------------|--------|--------|
+| **paiement.tiers_id** | Si renseigné → on poursuit (le paiement est lié à un tiers). | Sinon → exception : *« Le paiement doit être associé à un tiers (client ou fournisseur) »*. |
+| **paiement.moyen_paiement_id** | Si renseigné → on poursuit (nécessaire pour obtenir le journal et le compte trésorerie). | Sinon → exception : *« Le paiement doit être associé à un moyen de paiement »*. |
+| **paiement.type** | Si égal à `'entrant'` (client) ou `'sortant'` (fournisseur) → on poursuit. | Sinon → exception : *« Le type de paiement doit être "entrant" ou "sortant" »*. |
+| **paiement.montant** | Si strictement supérieur à 0 → on poursuit (montant utilisé pour les deux lignes d’écriture). | Sinon → exception : *« Le montant du paiement doit être supérieur à 0 »*. |
+| **paiement.date_paiement** | Si renseignée → on poursuit (date d’écriture, date de pièce, exercice). | Sinon → exception : *« Le paiement doit avoir une date de paiement »*. |
+
+*(Pour la vente à crédit, VenteCreditService impose en plus : `tiers->type === 'CLIENT'`, donc type paiement = `'entrant'`.)*
+
+---
+
+### 3.8 Écriture paiement — Résolution des comptes
+
+Après vérifications, on charge les relations `tiers`, `moyenPaiement.journal`, `entreprise`. Puis on résout l’entreprise, le journal, le compte trésorerie et le compte tiers.
+
+#### Entreprise (contexte)
+
+| Étape | Champ / Source | Si renseigné | Si non renseigné |
+|-------|----------------|--------------|------------------|
+| 1 | **paiement.entreprise_id** et **paiement.entreprise** | On utilise cette entreprise. | On passe à l’étape 2. |
+| 2 | **paiement.tiers.entreprise_id** et entreprise trouvée | On utilise cette entreprise. | On passe à l’étape 3. |
+| 3 | **Entreprise** avec `actif = true` | On utilise cette entreprise. | On prend la première entreprise. |
+| 4 | Aucune entreprise | — | Exception : *« Aucune entreprise trouvée »*. |
+
+#### Journal comptable (déterminé par le moyen de paiement)
+
+| Étape | Champ / Source | Si renseigné | Si non renseigné |
+|-------|----------------|--------------|------------------|
+| 1 | **paiement.moyenPaiement** | On poursuit pour obtenir le journal. | Exception : *« Le moyen de paiement associé au paiement est introuvable »*. |
+| 2 | **moyen_paiement.journal** (relation journal) | On utilise ce journal (ex. BQ, CA). | Exception : *« Le moyen de paiement … n'a pas de journal comptable associé »*. |
+| 3 | **journal.actif** | Si actif → on utilise ce journal. | Exception : *« Le journal … n'est pas actif »*. |
+| 4 | **journal.entreprise_id** = entreprise.id | Si égal → on utilise ce journal. | Exception : *« Le journal n'appartient pas à l'entreprise »*. |
+
+#### Compte de trésorerie (512 Banque, 530 Caisse, etc.)
+
+Le compte trésorerie est résolu **à partir du journal** (et non du paiement directement). Service utilisé : **CompteJournalService.resoudreCompteTresorerie(journal)**.
+
+| Étape | Champ / Source | Si renseigné | Si non renseigné |
+|-------|----------------|--------------|------------------|
+| 1 | **journal.compte_tresorerie_id** | On utilise ce compte pour la ligne trésorerie (D pour client, C pour fournisseur). | On passe à l’étape 2. |
+| 2 | **journal.compte_defaut_tresorerie_id** | On utilise ce compte. | On passe à l’étape 3. |
+| 3 | **journal.type_journal** | Si `'caisse'` → compte type 571 ; si `'banque'` ou autre → compte type 521 (recherche dans plan_comptable). Si trouvé → on l’utilise. | On passe à l’étape 4. |
+| 4 | Aucun compte trouvé | — | Exception : *« Le journal … n'a pas de compte de trésorerie associé »*. |
+
+#### Compte tiers — Client (411) pour paiement entrant
+
+Pour un **paiement client** (type = `'entrant'`), même hiérarchie que pour l’écriture facture :
+
+| Étape | Champ / Source | Si renseigné | Si non renseigné |
+|-------|----------------|--------------|------------------|
+| 1 | **tiers.compte_client_id** | On utilise ce compte pour la ligne client (C pour encaissement). | On passe à l’étape 2. |
+| 2 | **tiers.compte_defaut_client_id** | On utilise ce compte. | On passe à l’étape 3. |
+| 3 | **entreprise.compte_client_par_defaut_id** | On utilise ce compte. | Exception : compte client non défini (message explicite tiers / entreprise). |
+
+*Service utilisé : CompteTiersService.resoudreCompteClient(tiers, entreprise).*
+
+---
+
+### 3.9 Écriture paiement — Construction de l’écriture
+
+Pour un **paiement client (entrant)** : une écriture à 2 lignes — Client en **crédit** (diminution de la créance), Trésorerie en **débit** (augmentation de la trésorerie).
+
+| Étape | Action | Si réussi | Si échec |
+|-------|--------|-----------|----------|
+| 1 | Déterminer l’**exercice comptable** : exercice contenant `date_paiement`, sinon exercice courant, sinon plus récent. | On associe l’écriture à cet exercice (ou null). | exercice_id peut rester null. |
+| 2 | Créer l’**en-tête** dans `ecritures_comptables` : identifiant (EC-année-numéro), numero = ref paiement, journal_id (du moyen de paiement), exercice_id, paiement_id, tiers_id, type_ecriture = `'paiement'`, date_comptable = date_paiement, libellé, type_piece = `'paiement_client'`, statut = `'validee'`, etc. | On obtient l’écriture. | — |
+| 3 | **Ligne 1** : compte **client** (résolu ci‑dessus), **crédit** = montant du paiement, débit = 0. Libellé inclut raison sociale du tiers et ref paiement. | Ligne 1 enregistrée. | — |
+| 4 | **Ligne 2** : compte **trésorerie** (résolu ci‑dessus), **débit** = montant du paiement, crédit = 0. Libellé inclut nom du moyen de paiement et ref. | Ligne 2 enregistrée. | — |
+| 5 | **Vérifier l’équilibre** : total débit = total crédit (tolérance 0,01 €). Mettre à jour total_debit, total_credit, ecart, est_equilibree sur l’écriture. | Si écart ≤ 0,01 → écriture équilibrée. | Si écart > 0,01 → exception : écriture non équilibrée. |
+| 6 | **Montant non lettré** : pour paiement entrant (client), montant_non_lettre = total_credit (ligne client). Sauvegarder. | Écriture prête pour lettrage ultérieur avec la facture. | — |
+
+*(Pour un paiement fournisseur (sortant), les lignes sont inversées : débit fournisseur, crédit trésorerie.)*
+
+---
+
+### 3.10 Tableau récapitulatif — Importance des champs (écriture paiement)
+
+Champs utilisés dans la logique d’**écriture d’encaissement** (paiement client) et rôle de chacun.
+
+| Champ | Table / Source | Rôle | Obligatoire |
+|-------|----------------|------|-------------|
+| **tiers_id** | paiements | Lier le paiement au client ; sans tiers, pas de compte client ni de libellé. | Oui |
+| **type** | paiements | Déterminer le sens des lignes : `'entrant'` = client (C client, D trésorerie) ; `'sortant'` = fournisseur (D fournisseur, C trésorerie). | Oui |
+| **moyen_paiement_id** | paiements | Obtenir le journal comptable (moyen_paiement.journal_id) puis le compte de trésorerie. | Oui |
+| **montant** | paiements | Montant des deux lignes (crédit client et débit trésorerie pour encaissement). | Oui (> 0) |
+| **date_paiement** | paiements | Date d’écriture, date de pièce, détermination de l’exercice. | Oui |
+| **ref** | paiements | Numéro de pièce, libellés, référence des lignes (ou défaut PAY-{id}). | Non (défaut utilisé) |
+| **entreprise_id** | paiements | Contexte entreprise (comptes par défaut, cohérence journal). | Non (résolution via tiers ou entreprise active) |
+| **tiers** (relation) | paiements | Accès raison_sociale (libellé), type (CLIENT/FOURNISSEUR), comptes client/fournisseur. | Oui |
+| **compte_client_id** | tiers | Compte client spécifique au tiers ; priorité 1. | Non |
+| **compte_defaut_client_id** | tiers | Compte client par défaut du tiers ; priorité 2. | Non |
+| **compte_client_par_defaut_id** | entreprises | Compte client par défaut ; priorité 3. | Oui si rien sur le tiers |
+| **moyenPaiement** (relation) | paiements | Accès au journal (moyen_paiement.journal_id) et au nom (libellé). | Oui |
+| **journal** (relation) | moyen_paiement | Journal utilisé pour l’écriture (BQ, CA, etc.) et résolution du compte trésorerie. | Oui |
+| **journal.actif** | journaux_comptables | Le journal doit être actif pour être utilisé. | Oui |
+| **journal.entreprise_id** | journaux_comptables | Le journal doit appartenir à l’entreprise du contexte. | Oui |
+| **compte_tresorerie_id** | journaux_comptables | Compte de trésorerie spécifique au journal ; priorité 1. | Non |
+| **compte_defaut_tresorerie_id** | journaux_comptables | Compte trésorerie par défaut du journal ; priorité 2. | Non |
+| **type_journal** | journaux_comptables | Si aucun compte sur le journal : caisse → 571, banque ou autre → 521 (recherche dans plan_comptable). | Oui si pas de compte sur le journal |
+
+---
+
+### 3.11 Méthodes privées (VenteCreditService)
 
 - **verifierFactureClient(Facture $facture)** : charge `tiers` si besoin ; si absent ou `type !== 'CLIENT'` → `InvalidArgumentException`.
-- **verifierPaiementClient(Paiement $paiement)** : idem pour le paiement.
+- **verifierPaiementClient(Paiement $paiement)** : idem pour le paiement (tiers type CLIENT).
 
 ---
 
