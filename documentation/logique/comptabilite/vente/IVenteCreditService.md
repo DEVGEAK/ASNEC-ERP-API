@@ -40,9 +40,11 @@ L’interface impose uniquement le contrat (deux méthodes). La logique détaill
 
 ### 3.2 Écriture d’encaissement (déléguée à PaiementEcritureComptableService)
 
-- **Vérifications** : Paiement avec tiers de type CLIENT, montant, date, journal (via moyen de paiement) ; sinon exception.
-- **Compte client** : même hiérarchie que ci‑dessus. **Compte trésorerie** : à partir du journal du moyen de paiement (CompteJournalService).
-- **Construction** : Une ligne **crédit** client, une ligne **débit** trésorerie.
+- **Vérifications** : Si le paiement a un `tiers_id` renseigné, alors on poursuit ; sinon exception. Si le paiement a un `moyen_paiement_id` renseigné, alors on poursuit (nécessaire pour obtenir le journal) ; sinon exception. Si le type du paiement est `entrant` (client) ou `sortant` (fournisseur), alors on poursuit ; sinon exception. Si le montant du paiement est strictement supérieur à 0, alors on poursuit ; sinon exception. Si la date de paiement est renseignée, alors on poursuit ; sinon exception. *(VenteCreditService impose en plus : tiers de type CLIENT.)*
+- **Journal** : Le journal n’est pas fixe (contrairement à la facture en VE). Si `paiement.moyen_paiement_id` est renseigné, on charge le **moyen de paiement** ; si le moyen de paiement existe et a un **journal** associé (`moyen_paiement.journal_id`), alors on utilise ce journal (ex. BQ pour virement, CA pour caisse) ; sinon exception. Si ce journal est actif et appartient à la même entreprise que le contexte, alors on l’utilise pour l’écriture ; sinon exception.
+- **Compte client (411)** : Même hiérarchie que pour l’écriture facture. Si `tiers.compte_client_id` est renseigné → on l’utilise. Sinon si `tiers.compte_defaut_client_id` est renseigné → on l’utilise. Sinon si `entreprise.compte_client_par_defaut_id` est renseigné → on l’utilise. Sinon → exception (compte client obligatoire).
+- **Compte de trésorerie (512, 530, etc.)** : Il est résolu **à partir du journal** (celui du moyen de paiement), et non du paiement directement. Si `journal.compte_tresorerie_id` est renseigné → on l’utilise. Sinon si `journal.compte_defaut_tresorerie_id` est renseigné → on l’utilise. Sinon selon `journal.type_journal` : si type caisse → compte de type 571 (Caisse), si type banque ou autre → compte de type 521 (Banques), recherché dans le plan comptable ; si trouvé → on l’utilise. Sinon → exception (compte de trésorerie obligatoire sur le journal).
+- **Construction** : Journal = celui du **moyen de paiement** (ex. BQ, CA). Une ligne **crédit** client (montant du paiement), une ligne **débit** trésorerie (même montant). Si total débit = total crédit alors écriture équilibrée et enregistrée ; sinon → exception.
 
 ---
 
