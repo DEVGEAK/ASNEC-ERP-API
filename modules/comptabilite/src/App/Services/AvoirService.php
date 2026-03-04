@@ -805,6 +805,23 @@ class AvoirService
     }
 
     /**
+     * Génère l'écriture comptable pour un avoir existant (exposé pour VenteAvoirClientService).
+     *
+     * @param Facture $avoir Facture de type avoir
+     * @return EcritureComptable
+     */
+    public function genererEcritureAvoirPourFacture(Facture $avoir): EcritureComptable
+    {
+        $existant = EcritureComptable::where('facture_id', $avoir->id)->where('type_ecriture', 'avoir')->first();
+        if ($existant) {
+            return $existant;
+        }
+        $tag = $avoir->tag ?? 'client';
+        $ecritureId = $this->creerEcritureAvoir($avoir->id, $tag);
+        return EcritureComptable::findOrFail($ecritureId);
+    }
+
+    /**
      * Créer écriture comptable pour remboursement
      */
     private function creerEcritureRemboursement(int $avoir_id, int $paiement_id, int $journal_id): int

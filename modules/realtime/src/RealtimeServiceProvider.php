@@ -3,9 +3,11 @@
 namespace Asnec\Realtime;
 
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Crm\App\Models\Equipe;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\Opportunite;
 use Asnec\Crm\App\Models\Tiers;
+use Asnec\Realtime\Observers\EquipeObserver;
 use Asnec\Realtime\Observers\FactureObserver;
 use Asnec\Realtime\Observers\LeadObserver;
 use Asnec\Realtime\Observers\OpportuniteObserver;
@@ -25,5 +27,6 @@ class RealtimeServiceProvider extends ServiceProvider
         Opportunite::observe(OpportuniteObserver::class);
         Tiers::observe(TiersObserver::class);
         Facture::observe(FactureObserver::class);
+        Equipe::observe(EquipeObserver::class);
     }
 }

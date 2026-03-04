@@ -46,6 +46,8 @@ use Asnec\Comptabilite\App\Http\Controllers\LettrageRapportController;
 use Asnec\Comptabilite\App\Http\Controllers\ReconciliationController;
 use Asnec\Comptabilite\App\Http\Controllers\AcompteController;
 use Asnec\Comptabilite\App\Http\Controllers\EcritureComptableController;
+use Asnec\Comptabilite\App\Http\Controllers\Vente\VenteEcritureController;
+use Asnec\Comptabilite\App\Http\Controllers\Achat\AchatEcritureController;
 use Asnec\Comptabilite\App\Http\Controllers\BalanceGeneraleController;
 use Asnec\Comptabilite\App\Http\Controllers\GrandLivreController;
 use Asnec\Comptabilite\App\Http\Controllers\GrandLivreAuxiliaireController;
@@ -633,6 +635,30 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
 
         Route::prefix('referentiels/categories-services')->group(function () {
             Route::get('/', [CategoriePrestationController::class, 'getCategoriesByTypeService']); // Retourne les catégories de type SERVICE
+        });
+
+        // Routes pour les écritures comptables d'achat
+        Route::prefix('achats-ecritures')->controller(AchatEcritureController::class)->group(function () {
+            Route::post('/credit/facture/{factureId}', 'genererEcritureFactureCredit');
+            Route::post('/credit/decaissement/{paiementId}', 'genererEcritureDecaissementCredit');
+            Route::post('/comptant', 'genererEcritureComptant');
+            Route::post('/acompte/decaissement', 'genererEcritureDecaissementAcompte');
+            Route::post('/avoir/imputation', 'genererEcritureImputationAvoir');
+            Route::post('/avoir/{avoirId}/remboursement', 'genererEcritureRemboursementAvoir');
+            Route::post('/avoir/{avoirId}', 'genererEcritureAvoir');
+            Route::post('/intracommunautaire/facture/{factureId}', 'genererEcritureFactureIntracommunautaire');
+        });
+
+        // Routes pour les écritures comptables de vente
+        Route::prefix('ventes-ecritures')->controller(VenteEcritureController::class)->group(function () {
+            Route::post('/credit/facture/{factureId}', 'genererEcritureFactureCredit');
+            Route::post('/credit/encaissement/{paiementId}', 'genererEcritureEncaissementCredit');
+            Route::post('/comptant', 'genererEcritureComptant');
+            Route::post('/acompte/encaissement', 'genererEcritureEncaissementAcompte');
+            Route::post('/avoir/imputation', 'genererEcritureImputationAvoir');
+            Route::post('/avoir/{avoirId}/remboursement', 'genererEcritureRemboursementAvoir');
+            Route::post('/avoir/{avoirId}', 'genererEcritureAvoir');
+            Route::post('/intracommunautaire/facture/{factureId}', 'genererEcritureFactureIntracommunautaire');
         });
 
         // Routes pour les pièces comptables (écritures comptables)
