@@ -141,6 +141,11 @@ class FactureService implements IFactureService
             // Charger les relations essentielles
             $query->with($essentialRelations);
 
+            // Nombre d'avoirs totaux déjà émis sur cette facture (pour masquer "Créer un avoir" si > 0)
+            $query->withCount(['avoirs as avoir_total_count' => function ($q) {
+                $q->where('type_avoir', 'avoir_total');
+            }]);
+
             // Recherche globale
             if (!empty($filters['search'])) {
                 $search = trim($filters['search']);

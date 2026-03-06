@@ -154,11 +154,15 @@ class FactureController extends ApiResponse
 
             // Forcer le tag à 'client'
             $filters['tag'] = 'client';
-            // Exclure les avoirs de la liste factures : n'afficher que proforma et facture (jamais type=avoir)
+            // Si type=avoir est demandé explicitement → n'afficher que les avoirs. Sinon → exclure les avoirs (liste factures)
             $requestedType = $filters['type'] ?? null;
             if ($requestedType !== null) {
                 $types = is_array($requestedType) ? $requestedType : [$requestedType];
-                $filters['type'] = array_values(array_filter($types, fn($t) => $t !== 'avoir'));
+                if (in_array('avoir', $types, true)) {
+                    $filters['type'] = ['avoir'];
+                } else {
+                    $filters['type'] = array_values(array_filter($types, fn($t) => $t !== 'avoir'));
+                }
             }
             if (empty($filters['type'])) {
                 $filters['type'] = ['proforma', 'facture'];
@@ -206,11 +210,15 @@ class FactureController extends ApiResponse
 
             // Forcer le tag à 'fournisseur'
             $filters['tag'] = 'fournisseur';
-            // Exclure les avoirs de la liste factures : n'afficher que proforma et facture (jamais type=avoir)
+            // Si type=avoir est demandé explicitement → n'afficher que les avoirs. Sinon → exclure les avoirs (liste factures)
             $requestedType = $filters['type'] ?? null;
             if ($requestedType !== null) {
                 $types = is_array($requestedType) ? $requestedType : [$requestedType];
-                $filters['type'] = array_values(array_filter($types, fn($t) => $t !== 'avoir'));
+                if (in_array('avoir', $types, true)) {
+                    $filters['type'] = ['avoir'];
+                } else {
+                    $filters['type'] = array_values(array_filter($types, fn($t) => $t !== 'avoir'));
+                }
             }
             if (empty($filters['type'])) {
                 $filters['type'] = ['proforma', 'facture'];

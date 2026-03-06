@@ -177,6 +177,7 @@ Un client verse **1 200 € TTC** d'acompte (1 000 € HT + 200 € TVA 20 %) av
 | Date | N° Compte | Libellé | Débit (€) | Crédit (€) |
 |---|---|---|---|---|
 | 15/03/2026 | 4191 | Clients — acomptes reçus | 1 000,00 | |
+| 15/03/2026 | 44571 | TVA collectée (annulation doublon acompte) | 200,00 | |
 | 15/03/2026 | 512 | Banque (solde) | 4 800,00 | |
 | 15/03/2026 | 411 | Clients | | 6 000,00 |
 
@@ -425,9 +426,9 @@ Le client est déclaré en **liquidation judiciaire**. La créance de **3 600 �
 |---|---|---|---|---|
 | 30/06/2027 | 654 | Pertes sur créances irrécouvrables | 3 000,00 | |
 | 30/06/2027 | 44571 | TVA collectée (récupérée) | 600,00 | |
-| 30/06/2027 | 4916 | Reprise dépréciation | | 2 100,00 |
-| 30/06/2027 | 7817 | Reprises sur dépréciations | | 2 100,00 |
+| 30/06/2027 | 4916 | Reprise dépréciation | 2 100,00 | |
 | 30/06/2027 | 416 | Clients douteux | | 3 600,00 |
+| 30/06/2027 | 7817 | Reprises sur dépréciations | | 2 100,00 |
 
 > La TVA collectée initialement déclarée peut être **récupérée** si la créance est officiellement irrécouvrable (certificat d'irrécouvrabilité ou procédure collective). Il faut envoyer une facture rectificative avec la mention "Créance irrécouvrable" au client.
 

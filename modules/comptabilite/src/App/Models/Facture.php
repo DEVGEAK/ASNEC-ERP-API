@@ -74,10 +74,10 @@ class Facture extends Model
         'envoye_devis_par',
         'validation_externe_par',
         'envoye_facture_par',
-        // Champs avoirs
+        // Champs avoirs (table factures : motif enregistré à la création de l'avoir)
         'type_avoir',
         'facture_origine_id',
-        'motif_avoir',
+        'motif_avoir',      // Motif de l'avoir (retour_marchandise, erreur_facturation, geste_commercial, annulation, rabais_posterieur, autre)
         'description_motif',
         'statut_avoir',
         'montant_rembourse',

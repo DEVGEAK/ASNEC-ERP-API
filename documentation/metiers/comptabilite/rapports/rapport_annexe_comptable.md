@@ -239,4 +239,4 @@ Aucun déficit fiscal reportable au 31/12/N.
 | + Réintégrations (TVTS non déductible, amort. excédentaire véhicule) | 1 200 |
 | − Déductions | — |
 | **Résultat fiscal** | **81 950** |
-| IS calculé | 15 750 |
+| IS calculé (42 500 × 15 % + 39 450 × 25 %) | 16 237,50 |

@@ -502,13 +502,14 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::get('/active', [ModeleFactureController::class, 'getActive']);
         });
 
-        // Routes pour les avoirs
-        Route::prefix('avoir')->controller(AvoirController::class)->group(function () {
-            Route::post('/total', 'creerAvoirTotal');
-            Route::post('/partiel', 'creerAvoirPartiel');
-            Route::post('/note-credit', 'creerNoteCredit');
-            Route::post('/{id}/rembourser', 'rembourserAvoir');
-            Route::post('/{id}/imputer', 'imputerAvoir');
+        // Routes pour les avoirs (routes avec segment fixe avant celles avec {id})
+        Route::prefix('avoir')->group(function () {
+            Route::post('/total', [AvoirController::class, 'creerAvoirTotal']);
+            Route::post('/partiel', [AvoirController::class, 'creerAvoirPartiel']);
+            Route::post('/note-credit', [AvoirController::class, 'creerNoteCredit']);
+            Route::post('/{id}/valider', [AvoirController::class, 'validerAvoir']);
+            Route::post('/{id}/rembourser', [AvoirController::class, 'rembourserAvoir']);
+            Route::post('/{id}/imputer', [AvoirController::class, 'imputerAvoir']);
         });
 
         // Routes pour les modes de règlement

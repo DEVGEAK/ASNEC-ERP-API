@@ -499,7 +499,7 @@ Entreprise avec un **CA > 500 000 €**. CVAE estimée : **15 000 €**. 2 acomp
 
 > Aucune écriture complémentaire si les acomptes correspondent exactement à la CVAE définitive.
 
-> **Note 2024 :** La CVAE est en cours de suppression progressive (taux réduit à 0,09 % en 2024, suppression totale envisagée). Vérifier la législation en vigueur.
+> **Note 2024 :** La CVAE a été **définitivement supprimée au 1er janvier 2024** (loi de finances 2024). Aucune CVAE n'est due au titre des exercices ouverts à compter du 01/01/2024. Le compte 63512 et les écritures ci-dessus sont conservés à titre historique et documentaire uniquement.
 
 ---
 

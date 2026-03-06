@@ -203,9 +203,9 @@ L'entreprise développe en interne un logiciel de gestion. Coût de développeme
 | Date | N° Compte | Libellé | Débit (€) | Crédit (€) |
 |---|---|---|---|---|
 | 31/03/2026 | 2051 | Logiciels (production interne) | 3 600,00 | |
-| 31/03/2026 | 722 | Production immobilisée — corporelle | | 3 600,00 |
+| 31/03/2026 | 721 | Production immobilisée — incorporelle | | 3 600,00 |
 
-> Le compte **722** (ou 721 pour les incorporelles) est un **produit** qui neutralise les charges enregistrées par ailleurs (salaires, matières…). L'immobilisation est ainsi inscrite à l'actif à son **coût de revient**.
+> Le compte **721** est utilisé pour les **immobilisations incorporelles produites en interne** (logiciels, brevets, frais de développement). Le compte **722** est réservé aux immobilisations **corporelles** produites en interne (bâtiments construits par l'entreprise, machines fabriquées en atelier…). Un logiciel (2051) étant incorporel, c'est bien le 721 qui s'applique ici.
 
 ---
 

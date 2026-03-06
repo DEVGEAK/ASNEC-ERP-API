@@ -76,6 +76,23 @@ class AvoirController extends ApiResponse
     }
 
     /**
+     * Valider un avoir (brouillon → validé).
+     * Génère l'écriture comptable et impute sur la facture d'origine si présente.
+     *
+     * POST /api/v1/comptabilite/avoir/{id}/valider
+     */
+    public function validerAvoir(Request $request, int $id): JsonResponse
+    {
+        try {
+            $userId = $request->user()?->id;
+            $result = $this->avoirService->validerAvoir($id, $userId);
+            return $this->sendSuccessResponse('Avoir validé avec succès', $result);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
      * Créer une note de crédit
      * 
      * POST /api/v1/comptabilite/avoir/note-credit

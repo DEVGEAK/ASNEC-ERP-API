@@ -112,10 +112,11 @@ Une entreprise reçoit une commande de **5 000 € HT** (TVA 20 %). Le client ve
 | Date | N° Compte | Libellé | Débit (€) | Crédit (€) |
 |---|---|---|---|---|
 | 15/03/2026 | 4191 | Clients — acomptes reçus | 2 000,00 | |
+| 15/03/2026 | 44571 | TVA collectée (annulation doublon acompte) | 400,00 | |
 | 15/03/2026 | 512 | Banque (solde TTC) | 3 600,00 | |
 | 15/03/2026 | 411 | Clients | | 6 000,00 |
 
-> L'acompte TTC déjà encaissé (2 400 €) se décompose : 2 000 € soldent le 4191 (HT), les 400 € de TVA ayant déjà été déclarés via le 44571.
+> L'acompte TTC déjà encaissé (2 400 €) se décompose : 2 000 € soldent le 4191 (HT) et 400 € de TVA annulent le doublon (la facture finale d'étape 2 a déjà collecté 1 000 € de TVA sur la totalité). Sans cette ligne, la TVA serait comptabilisée deux fois sur la part acompte.
 
 ---
 
@@ -373,9 +374,9 @@ Un client ne règle pas sa facture de **2 400 € TTC** (2 000 € HT + 400 € 
 |---|---|---|---|---|
 | 15/06/2027 | 654 | Pertes sur créances irrécouvrables | 2 000,00 | |
 | 15/06/2027 | 44571 | TVA collectée (récupération) | 400,00 | |
-| 15/06/2027 | 4916 | Reprise dépréciation | | 1 600,00 |
+| 15/06/2027 | 4916 | Reprise dépréciation | 1 600,00 | |
 | 15/06/2027 | 416 | Clients douteux | | 2 400,00 |
-| 15/06/2027 | 7817 | Reprise sur dépréciation | 400,00 | |
+| 15/06/2027 | 7817 | Reprise sur dépréciation | | 1 600,00 |
 
 > La TVA est récupérable uniquement si la créance est officiellement irrécouvrable (procédure collective, attestation…).
 

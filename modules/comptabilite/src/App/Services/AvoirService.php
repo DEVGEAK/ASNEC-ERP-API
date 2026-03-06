@@ -92,7 +92,7 @@ class AvoirService
                 'montant_restant' => -abs((float)($factureOrigine->montant_ttc ?? 0)),
                 'montant_paye' => 0,
                 
-                'etat_validation_interne' => 'valide_par_hierarchie',
+                'etat_validation_interne' => 'brouillon',
                 'statut_avoir' => 'non_traite',
                 'created_by' => Auth::id()
             ];
@@ -127,20 +127,11 @@ class AvoirService
                 }
             }
             
-            // 7. Créer écriture comptable
-            $this->creerEcritureAvoir($avoir->id, $factureOrigine->tag);
-            
-            // IMPORTANT : La facture d'origine n'est jamais modifiée (montants restent positifs).
-            // Vérification de cohérence : recharger la facture et s'assurer qu'elle n'a pas été altérée.
-            $factureOrigine->refresh();
-            if ((float)($factureOrigine->montant_ttc ?? 0) < 0) {
-                DB::rollBack();
-                throw new Exception("Incohérence : la facture d'origine ne doit pas avoir de montant TTC négatif après création de l'avoir.");
-            }
+            // Pas d'écriture comptable ni d'imputation à la création : uniquement à la validation de l'avoir.
             
             DB::commit();
             
-            Log::info("Avoir total créé", [
+            Log::info("Avoir total créé (brouillon)", [
                 'avoir_id' => $avoir->id,
                 'facture_origine_id' => $facture_origine_id,
                 'numero_avoir' => $numeroAvoir,
@@ -209,7 +200,7 @@ class AvoirService
                 'date_echeance' => $factureOrigine->date_echeance,
                 'motif_avoir' => $motif,
                 'description_motif' => $description,
-                'etat_validation_interne' => 'valide_par_hierarchie',
+                'etat_validation_interne' => 'brouillon',
                 'statut_avoir' => 'non_traite',
                 'created_by' => Auth::id()
             ]);
@@ -268,12 +259,11 @@ class AvoirService
                 'montant_paye' => 0
             ]);
             
-            // 8. Créer écriture comptable
-            $this->creerEcritureAvoir($avoir->id, $factureOrigine->tag);
+            // Pas d'écriture comptable ni d'imputation à la création : uniquement à la validation de l'avoir.
             
             DB::commit();
             
-            Log::info("Avoir partiel créé", [
+            Log::info("Avoir partiel créé (brouillon)", [
                 'avoir_id' => $avoir->id,
                 'numero_avoir' => $numeroAvoir,
                 'facture_origine_id' => $facture_origine_id,
@@ -366,7 +356,7 @@ class AvoirService
                 'montant_restant' => -$montant,
                 'montant_paye' => 0,
                 
-                'etat_validation_interne' => 'valide_par_hierarchie',
+                'etat_validation_interne' => 'brouillon',
                 'statut_avoir' => 'non_traite',
                 'created_by' => Auth::id()
             ]);
@@ -381,12 +371,11 @@ class AvoirService
                 'created_by' => Auth::id()
             ]);
             
-            // 6. Créer écriture comptable
-            $this->creerEcritureAvoir($avoir->id, $tag);
+            // Pas d'écriture comptable à la création : uniquement à la validation de l'avoir.
             
             DB::commit();
             
-            Log::info("Note de crédit créée", [
+            Log::info("Note de crédit créée (brouillon)", [
                 'avoir_id' => $avoir->id,
                 'numero_avoir' => $numeroNoteCredit,
                 'tiers_id' => $tiers_id,
@@ -405,6 +394,85 @@ class AvoirService
             
         } catch (Exception $e) {
             DB::rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * ========================================
+     * VALIDATION AVOIR
+     * ========================================
+     */
+
+    /**
+     * Valider un avoir (brouillon → validé).
+     * À la validation : création de l'écriture comptable puis imputation sur la facture d'origine si présente.
+     *
+     * @param int $avoir_id ID de l'avoir
+     * @param int|null $userId ID de l'utilisateur validant (null = Auth::id())
+     * @return array ['success' => true, 'avoir_id' => int, 'numero_avoir' => string]
+     */
+    public function validerAvoir(int $avoir_id, ?int $userId = null): array
+    {
+        $userId = $userId ?? Auth::id();
+        if (!$userId) {
+            throw new Exception("Utilisateur non authentifié pour valider l'avoir.");
+        }
+
+        DB::beginTransaction();
+        try {
+            $avoir = Facture::findOrFail($avoir_id);
+
+            if ($avoir->type !== 'avoir') {
+                throw new Exception("Le document n'est pas un avoir.");
+            }
+
+            if ($avoir->etat_validation_interne !== 'brouillon') {
+                throw new Exception("L'avoir est déjà validé ou n'est pas en brouillon.");
+            }
+
+            $tag = $avoir->tag ?? 'client';
+
+            // 1. Mettre à jour l'état de validation
+            $avoir->update([
+                'etat_validation_interne' => 'valide_par_hierarchie',
+                'date_validation_interne' => now(),
+                'validated_by' => $userId,
+            ]);
+
+            // 2. Créer l'écriture comptable de l'avoir (toujours exécuté en premier)
+            $this->creerEcritureAvoir($avoir->id, $tag);
+
+            // 3. Si avoir lié à une facture d'origine, imputer automatiquement (ne pas faire échouer la validation si l'imputation échoue)
+            if ($avoir->facture_origine_id) {
+                try {
+                    $this->imputerAvoir($avoir->id, (int) $avoir->facture_origine_id, null);
+                } catch (\Throwable $e) {
+                    Log::warning("Imputation automatique avoir échouée (avoir déjà créé)", [
+                        'avoir_id' => $avoir->id,
+                        'facture_id' => $avoir->facture_origine_id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            Log::info("Avoir validé", [
+                'avoir_id' => $avoir->id,
+                'numero_avoir' => $avoir->numero_facture,
+                'validated_by' => $userId,
+            ]);
+
+            return [
+                'success' => true,
+                'avoir_id' => $avoir->id,
+                'numero_avoir' => $avoir->numero_facture,
+                'montant_ttc' => $avoir->montant_ttc,
+            ];
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Erreur validation avoir", ['avoir_id' => $avoir_id, 'error' => $e->getMessage()]);
             throw $e;
         }
     }
@@ -434,6 +502,10 @@ class AvoirService
             // 2. Validations
             if ($avoir->type !== 'avoir') {
                 throw new Exception("Le document n'est pas un avoir");
+            }
+            
+            if ($avoir->etat_validation_interne !== 'valide_par_hierarchie') {
+                throw new Exception("L'avoir doit être validé avant d'être remboursé.");
             }
             
             if ($avoir->statut_avoir === 'rembourse') {
@@ -534,6 +606,10 @@ class AvoirService
                 throw new Exception("Le document n'est pas un avoir");
             }
             
+            if ($avoir->etat_validation_interne !== 'valide_par_hierarchie') {
+                throw new Exception("L'avoir doit être validé avant d'être imputé.");
+            }
+            
             if ($facture->type !== 'facture') {
                 throw new Exception("Le document cible n'est pas une facture");
             }
@@ -570,6 +646,16 @@ class AvoirService
             
             if ($montantImputer > $soldeFacture) {
                 throw new Exception("Montant supérieur au solde facture");
+            }
+            
+            // Ne pas créer d'écriture ni d'imputation si montant à 0 (ex. facture déjà payée)
+            if ($montantImputer <= 0) {
+                return [
+                    'success' => true,
+                    'message' => 'Rien à imputer (solde facture nul ou montant 0).',
+                    'ecriture_id' => null,
+                    'montant_impute' => 0,
+                ];
             }
             
             // 4. Créer écriture comptable imputation
@@ -684,7 +770,7 @@ class AvoirService
             'date_piece' => $avoir->date_facture,
             'libelle' => "Avoir {$avoir->numero_facture}",
             'journal_id' => $journal->id,
-            'exercice_comptable_id' => null, // Pas d'exercice
+            'exercice_id' => null,
             'entreprise_id' => $entreprise->id,
             'facture_id' => $avoir->id,
             'tiers_id' => $avoir->tiers_id,
@@ -692,62 +778,104 @@ class AvoirService
             'type_piece' => $tag === 'client' ? 'avoir_client' : 'avoir_fournisseur',
             'piece_justificative' => $avoir->numero_facture,
             'statut' => 'validee',
-            'created_by' => Auth::id()
+            'cree_par' => Auth::id(),
         ]);
         
         $lignes = [];
         
         if ($tag === 'client') {
-            // AVOIR CLIENT : Annulation vente
-            // D 701 Ventes (-) → CRÉDIT
-            // D 443 TVA collectée (-) → CRÉDIT
-            //    C 411 Clients → DÉBIT
-            
-            $compteVente = $this->getCompte('701000', $entreprise->id);
-            $compteTVA = $this->getCompte('443000', $entreprise->id);
-            $compteClientId = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
-            $compteClient = PlanComptableInstance::findOrFail($compteClientId);
-            
-            $montantHT = abs((float)$avoir->montant_ht);
-            $montantTVA = abs((float)$avoir->montant_tva);
-            $montantTTC = abs((float)$avoir->montant_ttc);
-            
-            // Ligne 1 : CRÉDIT 701 (annulation vente)
-            $lignes[] = [
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $compteVente->id,
-                'debit' => 0,
-                'credit' => $montantHT,
-                'libelle' => "Avoir {$avoir->numero_facture}",
-                'numero_compte' => $compteVente->code ?? '701000',
-                'date_ecriture' => $avoir->date_facture,
-                'ordre' => 1
-            ];
-            
-            // Ligne 2 : CRÉDIT 443 (annulation TVA)
-            $lignes[] = [
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $compteTVA->id,
-                'debit' => 0,
-                'credit' => $montantTVA,
-                'libelle' => "TVA avoir",
-                'numero_compte' => $compteTVA->code ?? '443000',
-                'date_ecriture' => $avoir->date_facture,
-                'ordre' => 2
-            ];
-            
-            // Ligne 3 : DÉBIT 411
-            $lignes[] = [
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $compteClient->id,
-                'debit' => $montantTTC,
-                'credit' => 0,
-                'libelle' => "Avoir client",
-                'numero_compte' => $compteClient->code ?? '411000',
-                'date_ecriture' => $avoir->date_facture,
-                'ordre' => 3
-            ];
-            
+            // AVOIR CLIENT : reprendre les mêmes comptes que la facture d'origine (701, 665, 574, 411...)
+            // et inverser débit/crédit : Facture = D 411, C 701, C 665, C 574 → Avoir = C 411, D 701, D 665, D 574
+            $ecritureFacture = null;
+            if ($avoir->facture_origine_id) {
+                $factureOrigine = Facture::with(['ecrituresComptables' => function ($q) {
+                    $q->with('lignes');
+                }])->find($avoir->facture_origine_id);
+                if ($factureOrigine && $factureOrigine->ecrituresComptables->isNotEmpty()) {
+                    // Prendre l'écriture de type "facture" (vente), sinon la première qui a des lignes
+                    foreach ($factureOrigine->ecrituresComptables as $ec) {
+                        if (($ec->type_ecriture === 'facture' || $ec->type_piece === 'facture_client') && $ec->lignes->isNotEmpty()) {
+                            $ecritureFacture = $ec;
+                            break;
+                        }
+                    }
+                    if (!$ecritureFacture) {
+                        $ecritureFacture = $factureOrigine->ecrituresComptables->first(fn ($ec) => $ec->lignes->isNotEmpty()) ?? $factureOrigine->ecrituresComptables->first();
+                    }
+                }
+            }
+
+            if ($ecritureFacture && $ecritureFacture->lignes->isNotEmpty()) {
+                $ordre = 1;
+                foreach ($ecritureFacture->lignes as $ligne) {
+                    if (empty($ligne->compte_id)) {
+                        continue;
+                    }
+                    $lignes[] = [
+                        'ecriture_comptable_id' => $ecriture->id,
+                        'compte_id' => $ligne->compte_id,
+                        'debit' => (float) $ligne->credit,
+                        'credit' => (float) $ligne->debit,
+                        'libelle' => "Avoir {$avoir->numero_facture}" . ($ligne->libelle ? ' - ' . $ligne->libelle : ''),
+                        'numero_compte' => $ligne->numero_compte ?? '',
+                        'date_ecriture' => $avoir->date_facture ?? now(),
+                        'ordre' => $ordre++,
+                        'created_by' => Auth::id(),
+                    ];
+                }
+            }
+
+            if (empty($lignes)) {
+                // Fallback : 701/701000, 443/443000, 411 (avec plusieurs essais de code)
+                $compteVente = $this->getCompteOrFallback(['701000', '701'], $entreprise->id);
+                $compteTVA = $this->getCompteOrFallback(['443000', '443', '445500', '4455'], $entreprise->id);
+                $compteClientId = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
+                $compteClient = PlanComptableInstance::findOrFail($compteClientId);
+                if (!$compteVente || !$compteTVA) {
+                    throw new Exception(
+                        "Impossible de générer l'écriture d'avoir : comptes de vente (701) ou TVA (443/4455) introuvables dans le plan comptable. " .
+                        "Veuillez créer au moins un compte 701 et un compte 443 ou 4455."
+                    );
+                }
+                $montantHT = abs((float)$avoir->montant_ht);
+                $montantTVA = abs((float)$avoir->montant_tva);
+                $montantTTC = abs((float)$avoir->montant_ttc);
+                $dateEcriture = $avoir->date_facture ?? now();
+                $userId = Auth::id();
+                $lignes[] = [
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $compteVente->id,
+                    'debit' => $montantHT,
+                    'credit' => 0,
+                    'libelle' => "Annulation vente - Avoir {$avoir->numero_facture}",
+                    'numero_compte' => $compteVente->code ?? '701000',
+                    'date_ecriture' => $dateEcriture,
+                    'ordre' => 1,
+                    'created_by' => $userId,
+                ];
+                $lignes[] = [
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $compteTVA->id,
+                    'debit' => $montantTVA,
+                    'credit' => 0,
+                    'libelle' => "TVA collectée - avoir",
+                    'numero_compte' => $compteTVA->code ?? '443000',
+                    'date_ecriture' => $dateEcriture,
+                    'ordre' => 2,
+                    'created_by' => $userId,
+                ];
+                $lignes[] = [
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id' => $compteClient->id,
+                    'debit' => 0,
+                    'credit' => $montantTTC,
+                    'libelle' => "Avoir client {$avoir->numero_facture}",
+                    'numero_compte' => $compteClient->code ?? '411000',
+                    'date_ecriture' => $dateEcriture,
+                    'ordre' => 3,
+                    'created_by' => $userId,
+                ];
+            }
         } else {
             // AVOIR FOURNISSEUR : Retour achat
             // D 401 Fournisseurs → DÉBIT
@@ -805,10 +933,11 @@ class AvoirService
             LigneEcritureComptable::create($ligne);
         }
         
-        // Mettre à jour équilibre
+        // Mettre à jour équilibre et persister total_debit / total_credit (pour affichage)
         $ecriture->refresh();
         $ecriture->verifierEquilibre();
-        
+        $ecriture->save();
+
         return $ecriture->id;
     }
 
@@ -883,7 +1012,7 @@ class AvoirService
             // CLIENT : On rembourse au client
             // D 411 Clients / C 521 Banque
             
-            $compteClientId = $this->resoudreCompteClient($avoir->tiers, $entreprise);
+            $compteClientId = $this->compteTiersService->resoudreCompteClient($avoir->tiers, $entreprise);
             $compteClient = PlanComptableInstance::findOrFail($compteClientId);
             $journal = JournalComptable::findOrFail($journal_id);
             $compteTresorerieId = $this->compteJournalService->resoudreCompteTresorerie($journal);
@@ -918,7 +1047,7 @@ class AvoirService
             $journal = JournalComptable::findOrFail($journal_id);
             $compteTresorerieId = $this->compteJournalService->resoudreCompteTresorerie($journal);
             $compteTresorerie = PlanComptableInstance::findOrFail($compteTresorerieId);
-            $compteFournisseurId = $this->resoudreCompteFournisseur($avoir->tiers, $entreprise);
+            $compteFournisseurId = $this->compteTiersService->resoudreCompteFournisseur($avoir->tiers, $entreprise);
             $compteFournisseur = PlanComptableInstance::findOrFail($compteFournisseurId);
             
             $lignes[] = [
@@ -992,7 +1121,7 @@ class AvoirService
             'date_piece' => now()->format('Y-m-d'),
             'libelle' => "Imputation avoir {$avoir->numero_facture} sur facture {$facture->numero_facture}",
             'journal_id' => $journal->id,
-            'exercice_comptable_id' => null, // Pas d'exercice
+            'exercice_id' => null,
             'entreprise_id' => $entreprise->id,
             'facture_id' => $facture->id,
             'tiers_id' => $avoir->tiers_id,
@@ -1000,7 +1129,7 @@ class AvoirService
             'type_piece' => $avoir->tag === 'client' ? 'imputation_avoir_client' : 'imputation_avoir_fournisseur',
             'piece_justificative' => $numeroPiece,
             'statut' => 'validee',
-            'created_by' => Auth::id()
+            'cree_par' => Auth::id(),
         ]);
         
         $lignes = [];
@@ -1008,7 +1137,7 @@ class AvoirService
         if ($avoir->tag === 'client') {
             // CLIENT : D 411 (facture origine) / C 411 (facture cible)
             
-            $compteClientId = $this->resoudreCompteClient($avoir->tiers, $entreprise);
+            $compteClientId = $this->compteTiersService->resoudreCompteClient($avoir->tiers, $entreprise);
             $compteClient = PlanComptableInstance::findOrFail($compteClientId);
             
             $lignes[] = [
@@ -1038,7 +1167,7 @@ class AvoirService
         } else {
             // FOURNISSEUR : D 401 (facture cible) / C 401 (facture origine)
             
-            $compteFournisseurId = $this->resoudreCompteFournisseur($avoir->tiers, $entreprise);
+            $compteFournisseurId = $this->compteTiersService->resoudreCompteFournisseur($avoir->tiers, $entreprise);
             $compteFournisseur = PlanComptableInstance::findOrFail($compteFournisseurId);
             
             $lignes[] = [
@@ -1183,14 +1312,14 @@ class AvoirService
      */
 
     /**
-     * Générer numéro avoir (AV-YYYY-XXXX)
+     * Générer numéro avoir (AVR-YYYY-XXXX)
      */
     private function genererNumeroAvoir(): string
     {
         $annee = date('Y');
         $dernierAvoir = Facture::where('type', 'avoir')
             ->where('type_avoir', '!=', 'note_credit')
-            ->where('numero_facture', 'like', "AV-{$annee}-%")
+            ->where('numero_facture', 'like', "AVR-{$annee}-%")
             ->orderBy('id', 'desc')
             ->first();
         
@@ -1201,7 +1330,7 @@ class AvoirService
             $nouveauNumero = 1;
         }
         
-        return "AV-{$annee}-" . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
+        return "AVR-{$annee}-" . str_pad($nouveauNumero, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -1253,18 +1382,25 @@ class AvoirService
 
     private function getCompte(string $numeroCompte, int $entrepriseId): PlanComptableInstance
     {
-        // Chercher par code (numero_compte correspond au code dans plan_comptable)
-        $compte = PlanComptableInstance::where('code', $numeroCompte)->first();
-        
-        // Si pas trouvé, utiliser l'ID 1 par défaut
+        $compte = $this->getCompteOrFallback([$numeroCompte], $entrepriseId);
         if (!$compte) {
-            $compte = PlanComptableInstance::find(1);
-            if (!$compte) {
-                throw new Exception("Compte comptable {$numeroCompte} introuvable et aucun compte par défaut (ID 1) trouvé");
+            throw new Exception("Compte comptable {$numeroCompte} introuvable et aucun compte par défaut trouvé");
+        }
+        return $compte;
+    }
+
+    /**
+     * Cherche un compte par une liste de codes possibles (ex: ['701000', '701']), puis fallback ID 1.
+     */
+    private function getCompteOrFallback(array $codes, int $entrepriseId): ?PlanComptableInstance
+    {
+        foreach ($codes as $code) {
+            $compte = PlanComptableInstance::where('code', $code)->first();
+            if ($compte) {
+                return $compte;
             }
         }
-        
-        return $compte;
+        return PlanComptableInstance::find(1);
     }
 
     private function genererIdentifiantEcriture(string $codeJournal): string
