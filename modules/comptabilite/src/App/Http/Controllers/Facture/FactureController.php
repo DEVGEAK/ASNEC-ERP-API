@@ -154,8 +154,15 @@ class FactureController extends ApiResponse
 
             // Forcer le tag à 'client'
             $filters['tag'] = 'client';
-            // Ne pas forcer le type par défaut si fourni (permet de filtrer par proforma)
-            // $filters['type'] = $filters['type'] ?? 'facture';
+            // Exclure les avoirs de la liste factures : n'afficher que proforma et facture (jamais type=avoir)
+            $requestedType = $filters['type'] ?? null;
+            if ($requestedType !== null) {
+                $types = is_array($requestedType) ? $requestedType : [$requestedType];
+                $filters['type'] = array_values(array_filter($types, fn($t) => $t !== 'avoir'));
+            }
+            if (empty($filters['type'])) {
+                $filters['type'] = ['proforma', 'facture'];
+            }
 
             $perPage = (int) $request->input('per_page', 20);
             
@@ -197,9 +204,17 @@ class FactureController extends ApiResponse
                 'sort_order',
             ]);
 
-            // Forcer le tag à 'fournisseur' ; afficher tous les documents (proforma + facture) avec ce tag
+            // Forcer le tag à 'fournisseur'
             $filters['tag'] = 'fournisseur';
-            // Ne pas forcer le type : si non fourni, on affiche tous (devis + factures)
+            // Exclure les avoirs de la liste factures : n'afficher que proforma et facture (jamais type=avoir)
+            $requestedType = $filters['type'] ?? null;
+            if ($requestedType !== null) {
+                $types = is_array($requestedType) ? $requestedType : [$requestedType];
+                $filters['type'] = array_values(array_filter($types, fn($t) => $t !== 'avoir'));
+            }
+            if (empty($filters['type'])) {
+                $filters['type'] = ['proforma', 'facture'];
+            }
 
             $perPage = (int) $request->input('per_page', 20);
             
@@ -232,7 +247,7 @@ class FactureController extends ApiResponse
         try {
             $facture = $this->factureService->get($id);
             
-            // S'assurer que les écritures comptables (facture + paiements) sont bien chargées
+            // S'assurer que les écritures comptables (facture + paiements + avoirs) sont bien chargées
             $facture->loadMissing([
                 'ecrituresComptables.lignes.compte',
                 'ecrituresComptables.journal',
@@ -240,6 +255,8 @@ class FactureController extends ApiResponse
                 'ecritureComptable.journal',
                 'paiments.ecrituresComptables.lignes.compte',
                 'paiments.ecrituresComptables.journal',
+                'avoirs.ecrituresComptables.lignes.compte',
+                'avoirs.ecrituresComptables.journal',
             ]);
             
             // Debug: vérifier que les relations sont bien chargées

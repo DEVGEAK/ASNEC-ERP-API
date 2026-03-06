@@ -130,6 +130,14 @@ class AvoirService
             // 7. Créer écriture comptable
             $this->creerEcritureAvoir($avoir->id, $factureOrigine->tag);
             
+            // IMPORTANT : La facture d'origine n'est jamais modifiée (montants restent positifs).
+            // Vérification de cohérence : recharger la facture et s'assurer qu'elle n'a pas été altérée.
+            $factureOrigine->refresh();
+            if ((float)($factureOrigine->montant_ttc ?? 0) < 0) {
+                DB::rollBack();
+                throw new Exception("Incohérence : la facture d'origine ne doit pas avoir de montant TTC négatif après création de l'avoir.");
+            }
+            
             DB::commit();
             
             Log::info("Avoir total créé", [

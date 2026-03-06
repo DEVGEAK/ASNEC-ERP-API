@@ -262,6 +262,22 @@ class Facture extends Model
     }
 
     /**
+     * Relation avec la facture d'origine (pour un avoir)
+     */
+    public function factureOrigine(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Facture::class, 'facture_origine_id');
+    }
+
+    /**
+     * Relation avec les avoirs émis sur cette facture (facture_origine_id = cette facture)
+     */
+    public function avoirs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Facture::class, 'facture_origine_id')->where('type', 'avoir');
+    }
+
+    /**
      * Relation avec les écritures comptables générées
      */
     public function ecrituresComptables(): \Illuminate\Database\Eloquent\Relations\HasMany
