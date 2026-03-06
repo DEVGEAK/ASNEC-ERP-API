@@ -40,6 +40,7 @@ class FactureModificationService implements IFactureModificationService
             $allowedFields = [
                 'opportunite_id', 'lead_id', 'tiers_id', 'patient_id', 'reception_id',
                 'date_proposition', 'date_facture', 'duree_validite', 'mode_reglement_id',
+                'condition_reglement_id', 'moyen_paiement_id',
                 'date_expedition', 'date_livraison', 'taux_assurance',
                 'montant_reduction', 'note_public', 'note_privee', 'titre',
                 'etat_validation_interne', 'statut_envoie_devis', 'etat_validation_externe',

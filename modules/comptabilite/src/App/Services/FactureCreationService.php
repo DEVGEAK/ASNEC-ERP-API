@@ -55,6 +55,7 @@ class FactureCreationService implements IFactureCreationService
                 'opportunite_id' => $data['opportunite_id'] ?? null,
                 'lead_id' => $data['lead_id'] ?? null,
                 'tiers_id' => $data['tiers_id'] ?? null,
+                'tag' => $data['tag'] ?? null,
                 'patient_id' => $data['patient_id'] ?? null,
                 'reception_id' => $data['reception_id'] ?? null,
                 'type' => $type,

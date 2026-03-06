@@ -2,7 +2,7 @@
 
 namespace Asnec\Comptabilite;
 
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureValidationWorkflowService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureMarquageEnvoiService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
@@ -58,7 +58,7 @@ use Asnec\Comptabilite\App\Services\ConditionsReglementService;
 use Asnec\Comptabilite\App\Services\DeviseService;
 use Asnec\Comptabilite\App\Services\EntrepriseService;
 use Asnec\Comptabilite\App\Services\EtiquetteTiersService;
-use Asnec\Comptabilite\App\Services\Facture\FactureEtatService;
+use Asnec\Comptabilite\App\Services\Facture\FactureValidationWorkflowService;
 use Asnec\Comptabilite\App\Services\Facture\FactureMarquageEnvoiService;
 use Asnec\Comptabilite\App\Services\Facture\FacturePaiementService;
 use Asnec\Comptabilite\App\Services\LettrageService;
@@ -126,7 +126,7 @@ class ComptabiliteServiceProvider extends ServiceProvider
         $this->app->bind(IFactureService::class, FacturationDocumentService::class);
 
         // These remain under comptabilite because they still trigger accounting effects.
-        $this->app->bind(IFactureEtatService::class, FactureEtatService::class);
+        $this->app->bind(IFactureValidationWorkflowService::class, FactureValidationWorkflowService::class);
         $this->app->bind(IFactureMarquageEnvoiService::class, FactureMarquageEnvoiService::class);
         $this->app->bind(IFacturePaiementService::class, FacturePaiementService::class);
 

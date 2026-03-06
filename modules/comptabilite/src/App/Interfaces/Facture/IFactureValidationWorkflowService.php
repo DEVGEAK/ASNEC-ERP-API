@@ -2,11 +2,11 @@
 
 namespace Asnec\Comptabilite\App\Interfaces\Facture;
 
-interface IFactureEtatService
+interface IFactureValidationWorkflowService
 {
     /**
      * Valider un document par la hiérarchie (validation interne)
-     * 
+     *
      * @param int $id ID du document
      * @param int $userId ID de l'utilisateur qui valide
      * @return \Asnec\Comptabilite\App\Models\Facture
@@ -15,7 +15,7 @@ interface IFactureEtatService
 
     /**
      * Valider ou refuser un devis par le client (validation externe)
-     * 
+     *
      * @param int $id ID du devis
      * @param string $etat 'valide_par_client' ou 'refuse'
      * @param int $userId ID de l'utilisateur qui valide/refuse
@@ -25,7 +25,7 @@ interface IFactureEtatService
 
     /**
      * Annuler un document
-     * 
+     *
      * @param int $id ID du document
      * @param int $userId ID de l'utilisateur qui annule
      * @param string|null $raison Raison de l'annulation
@@ -35,11 +35,10 @@ interface IFactureEtatService
 
     /**
      * Archiver un document
-     * 
+     *
      * @param int $id ID du document
      * @param int $userId ID de l'utilisateur qui archive
      * @return \Asnec\Comptabilite\App\Models\Facture
      */
     public function archiver(int $id, int $userId);
 }
-

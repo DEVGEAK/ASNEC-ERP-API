@@ -22,9 +22,14 @@ class FactureCreationController extends ApiResponse
     {
         try {
             $data = $request->validated();
-            
-            // Log pour déboguer les taxes
+
+            // Le tag est défini par le frontend selon la page (client / fournisseur) : priorité à la requête
+            $data['tag'] = $request->input('tag') ?? $data['tag'] ?? null;
+
+            // Log pour déboguer les taxes et le tag
             \Log::info('FactureCreationController: Received data', [
+                'tag' => $data['tag'] ?? null,
+                'tiers_id' => $data['tiers_id'] ?? null,
                 'has_prestations' => isset($data['prestations']),
                 'prestations_count' => isset($data['prestations']) ? count($data['prestations']) : 0,
                 'prestations_with_taxes' => isset($data['prestations']) ? array_map(function($p) {

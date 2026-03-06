@@ -197,9 +197,9 @@ class FactureController extends ApiResponse
                 'sort_order',
             ]);
 
-            // Forcer le tag à 'fournisseur'
+            // Forcer le tag à 'fournisseur' ; afficher tous les documents (proforma + facture) avec ce tag
             $filters['tag'] = 'fournisseur';
-            $filters['type'] = $filters['type'] ?? 'facture';
+            // Ne pas forcer le type : si non fourni, on affiche tous (devis + factures)
 
             $perPage = (int) $request->input('per_page', 20);
             
@@ -232,12 +232,14 @@ class FactureController extends ApiResponse
         try {
             $facture = $this->factureService->get($id);
             
-            // S'assurer que les écritures comptables sont bien chargées (les deux relations)
+            // S'assurer que les écritures comptables (facture + paiements) sont bien chargées
             $facture->loadMissing([
-                'ecrituresComptables.lignes.compte', 
+                'ecrituresComptables.lignes.compte',
                 'ecrituresComptables.journal',
                 'ecritureComptable.lignes.compte',
-                'ecritureComptable.journal'
+                'ecritureComptable.journal',
+                'paiments.ecrituresComptables.lignes.compte',
+                'paiments.ecrituresComptables.journal',
             ]);
             
             // Debug: vérifier que les relations sont bien chargées

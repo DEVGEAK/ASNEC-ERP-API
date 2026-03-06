@@ -22,7 +22,8 @@ class FactureModificationController extends ApiResponse
     {
         try {
             $data = $request->validated();
-            
+            $data['tag'] = $request->input('tag') ?? $data['tag'] ?? null;
+
             \Log::info('FactureModificationController: update called', [
                 'facture_id' => $id,
                 'data_keys' => array_keys($data),

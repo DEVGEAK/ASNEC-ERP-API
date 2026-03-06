@@ -5,7 +5,7 @@ namespace Asnec\Comptabilite\App\Services\Facture;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCreationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureModificationService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureValidationWorkflowService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEnvoiService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePrestationService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureCalculService;
@@ -20,7 +20,7 @@ class FactureService implements IFactureService
 {
     protected IFactureCreationService $creationService;
     protected IFactureModificationService $modificationService;
-    protected IFactureEtatService $etatService;
+    protected IFactureValidationWorkflowService $etatService;
     protected IFactureEnvoiService $envoiService;
     protected IFacturePrestationService $prestationService;
     protected IFactureCalculService $calculService;
@@ -30,7 +30,7 @@ class FactureService implements IFactureService
     public function __construct(
         IFactureCreationService $creationService,
         IFactureModificationService $modificationService,
-        IFactureEtatService $etatService,
+        IFactureValidationWorkflowService $etatService,
         IFactureEnvoiService $envoiService,
         IFacturePrestationService $prestationService,
         IFactureCalculService $calculService,

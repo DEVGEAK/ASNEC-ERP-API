@@ -3,7 +3,7 @@
 namespace Asnec\Comptabilite\App\Services\Facture;
 
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureService;
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureValidationWorkflowService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Facturation\App\Interfaces\IFacturationCalculService;
@@ -20,7 +20,7 @@ class FactureService implements IFactureService
 {
     protected IFacturationCreationService $creationService;
     protected IFacturationModificationService $modificationService;
-    protected IFactureEtatService $etatService;
+    protected IFactureValidationWorkflowService $etatService;
     protected IFacturationEnvoiService $envoiService;
     protected IFacturationPrestationService $prestationService;
     protected IFacturationCalculService $calculService;
@@ -30,7 +30,7 @@ class FactureService implements IFactureService
     public function __construct(
         IFacturationCreationService $creationService,
         IFacturationModificationService $modificationService,
-        IFactureEtatService $etatService,
+        IFactureValidationWorkflowService $etatService,
         IFacturationEnvoiService $envoiService,
         IFacturationPrestationService $prestationService,
         IFacturationCalculService $calculService,
@@ -61,6 +61,7 @@ class FactureService implements IFactureService
         ],
         "facture_prestations.prestation.current_tarification",
         "facture_prestations.prestation.categoriePrestation.compteAchatPlanComptable",
+        "facture_prestations.prestation.categoriePrestation.compteVentePlanComptable",
         "facture_prestations.compteComptable",
         "facture_prestations.taxes.taxe",
         "facture_prestations.taxes.enfantsTaxes.taxe",
@@ -68,6 +69,8 @@ class FactureService implements IFactureService
         "reception",
         "reductions.reduction_prestations",
         "paiments.paiementPrestations.prestation",
+        "paiments.ecrituresComptables.lignes.compte",
+        "paiments.ecrituresComptables.journal",
         "tiers.ville.pays",
         "tiers.contactPrincipal",
         "tiers.contacts",

@@ -2,41 +2,44 @@
 
 namespace Asnec\Comptabilite\App\Services\Facture;
 
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureValidationWorkflowService;
+use Asnec\Comptabilite\App\Interfaces\Vente\IVenteCreditService;
+use Asnec\Comptabilite\App\Interfaces\Achat\IAchatCreditService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\NumeroFacture\Facades\NumeroFacture;
 use Asnec\Facturation\App\Interfaces\IFacturationHistoriqueService;
 use Illuminate\Support\Facades\DB;
 
-class FactureEtatService implements IFactureEtatService
+class FactureValidationWorkflowService implements IFactureValidationWorkflowService
 {
-    protected IFacturationHistoriqueService $historiqueService;
-
-    public function __construct(IFacturationHistoriqueService $historiqueService)
-    {
-        $this->historiqueService = $historiqueService;
+    public function __construct(
+        protected IFacturationHistoriqueService $historiqueService,
+        protected IVenteCreditService $venteCreditService,
+        protected IAchatCreditService $achatCreditService
+    ) {
     }
 
     /**
      * Valider un document par la hiérarchie (validation interne)
-     * 
+     *
      * Cette méthode valide une facture ou un devis par la hiérarchie interne.
      * Lors de la validation d'une facture (fournisseur ou client), une écriture comptable
      * est automatiquement générée.
-     * 
+     *
      * Workflow :
      * 1. Vérifie que le document est en brouillon
      * 2. Met à jour l'état de validation interne
      * 3. Si facture fournisseur → Génère l'écriture comptable automatiquement (journal "AC")
      * 4. Si facture client → Génère l'écriture comptable automatiquement (journal "VE")
      * 5. Enregistre l'historique avec référence à l'écriture
-     * 
+     *
      * @param int $id ID de la facture/devis
      * @param int $userId ID de l'utilisateur validant
      * @return Facture La facture mise à jour
      * @throws \Exception Si le document ne peut pas être validé ou si l'écriture échoue
-     * 
-     * @see FactureEcritureComptableService Pour la génération de l'écriture comptable
+     *
+     * @see IVenteCreditService Facture client (vente à crédit)
+     * @see IAchatCreditService Facture fournisseur (achat à crédit)
      * @see DOCUMENTATION_GENERATION_ECRITURE_COMPTABLE.md Pour la documentation complète
      */
     public function validateInterne(int $id, int $userId)
@@ -65,16 +68,26 @@ class FactureEtatService implements IFactureEtatService
                 'updated_by' => $userId
             ];
 
+            // Corriger le tag si incohérent : facture avec tiers fournisseur mais tag=client (ex. création depuis fournisseurs)
+            if ($facture->tiers_id && $facture->tiers) {
+                $tiers = $facture->tiers;
+                $isTiersFournisseur = ($tiers->type ?? $tiers->type_tiers ?? null) === 'FOURNISSEUR'
+                    || (method_exists($tiers, 'hasStatutActif') && $tiers->hasStatutActif('FOURNISSEUR'));
+                if ($isTiersFournisseur && ($facture->tag !== 'fournisseur')) {
+                    $updateData['tag'] = 'fournisseur';
+                }
+            }
+
             // Si c'est un proforma, le convertir en facture lors de la validation
             if ($wasProforma) {
                 $updateData['type'] = 'facture';
-                
+
                 // Générer le numéro de facture si non défini
                 // Passer false pour utiliser la transaction existante
                 if (!$facture->numero_facture) {
                     $updateData['numero_facture'] = NumeroFacture::generateNumeroFacture(false);
                 }
-                
+
                 // Mettre à jour les statuts pour une facture
                 $updateData['statut_envoie_facture'] = 'en_attente';
                 $updateData['etat_paiement'] = 'non_paye';
@@ -95,18 +108,72 @@ class FactureEtatService implements IFactureEtatService
             }
 
             $facture->update($updateData);
-            
+
             // Recharger la facture avec les relations nécessaires pour avoir le type mis à jour
             $facture = Facture::with([
                 'tiers',
+                'lead',
                 'facture_prestations.prestation.categoriePrestation',
                 'facture_prestations.taxes.taxe',
             ])->findOrFail($id);
 
+            // Facture client issue du CRM sans tiers : créer/lier un tiers à partir du lead, puis marquer lead et opportunité comme gagnés
+            if ($facture->type === 'facture' && $facture->tag === 'client' && !$facture->tiers && $facture->lead_id) {
+                $lead = $facture->lead;
+                if ($lead && class_exists(\Asnec\Crm\App\Services\TiersService::class)) {
+                    $tiersService = app(\Asnec\Crm\App\Services\TiersService::class);
+                    $tiers = $tiersService->ensureClientFromLead($lead);
+                    $facture->update(['tiers_id' => $tiers->id]);
+                    $facture = Facture::with([
+                        'tiers',
+                        'facture_prestations.prestation.categoriePrestation',
+                        'facture_prestations.taxes.taxe',
+                    ])->findOrFail($id);
+
+                    // Raison de gain : celle dont l'id est 1
+                    $raisonGagne = class_exists(\Asnec\Crm\App\Models\RaisonGagne::class)
+                        ? \Asnec\Crm\App\Models\RaisonGagne::find(1)
+                        : null;
+
+                    // Marquer le lead comme gagné
+                    $leadUpdate = [
+                        'etat_lead' => 'GAGNE',
+                        'date_derniere_interaction' => now(),
+                    ];
+                    if ($raisonGagne) {
+                        $leadUpdate['raison_gagne_id'] = $raisonGagne->id;
+                        $leadUpdate['raison_perte_id'] = null;
+                    }
+                    $lead->update($leadUpdate);
+
+                    // Marquer l'opportunité (proposition commerciale liée) comme gagnée si présente
+                    if ($facture->opportunite_id && class_exists(\Asnec\Crm\App\Services\OpportuniteService::class)) {
+                        if ($raisonGagne) {
+                            $opportuniteService = app(\Asnec\Crm\App\Services\OpportuniteService::class);
+                            $opportuniteService->gagnerOpportunite($facture->opportunite_id, [
+                                'raison_gagne_id' => $raisonGagne->id,
+                                'budget_valide' => $facture->montant_ttc ?? $facture->montant_total ?? $facture->montant_ht,
+                            ]);
+                        } else {
+                            // Pas de raison de gain active : on met juste l'étape à GAGNE et budget_valide
+                            $opportunite = \Asnec\Crm\App\Models\Opportunite::find($facture->opportunite_id);
+                            if ($opportunite) {
+                                $opportunite->update([
+                                    'etape_pipeline' => 'GAGNE',
+                                    'probabilite' => 100,
+                                    'date_cloture_reelle' => now(),
+                                    'budget_valide' => $facture->montant_ttc ?? $facture->montant_total ?? $opportunite->budget_valide ?? $opportunite->budget_estimatif,
+                                ]);
+                            }
+                        }
+                    }
+                }
+            }
+
             // Générer l'écriture comptable si c'est une facture (fournisseur ou client)
             $ecritureId = null;
             $ecritureIdentifiant = null;
-            
+
             // Debug: Vérifier les conditions pour la génération d'écriture
             \Log::info('Validation facture - Vérification conditions écriture comptable', [
                 'facture_id' => $facture->id,
@@ -118,34 +185,40 @@ class FactureEtatService implements IFactureEtatService
                 'tiers_type' => $facture->tiers?->type, // Colonne 'type' (pas type_tiers)
                 'tiers_type_tiers' => $facture->tiers?->type_tiers, // Colonne 'type_tiers'
             ]);
-            
-            // Générer l'écriture comptable si c'est une facture (fournisseur ou client)
-            if ($facture->type === 'facture' 
-                && $facture->tiers 
-                && in_array($facture->tiers->type, ['FOURNISSEUR', 'CLIENT'])) {
+
+            // Décider si facture client (vente) ou fournisseur (achat) : priorité au tag, sinon au type du tiers
+            $tiersType = $facture->tiers ? ($facture->tiers->type ?? $facture->tiers->type_tiers ?? null) : null;
+            $isClient = ($facture->tag === 'client') || ($tiersType && in_array($tiersType, ['CLIENT', 'PROSPECT'], true));
+            $isFournisseur = ($facture->tag === 'fournisseur') || ($tiersType === 'FOURNISSEUR');
+
+            // Générer l'écriture comptable via les flux Vente/Achat (même chemin que les routes manuelles)
+            if ($facture->type === 'facture' && $facture->tiers && ($isClient || $isFournisseur)) {
                 \Log::info('Validation facture - Conditions remplies, génération de l\'écriture comptable', [
                     'facture_id' => $facture->id,
+                    'tag' => $facture->tag,
                     'tiers_type' => $facture->tiers->type,
                 ]);
-                
+
                 try {
-                    $ecritureService = app(\Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService::class);
-                    $ecriture = $ecritureService->genererEcritureComptable($facture->fresh());
-                    
+                    $factureFresh = $facture->fresh();
+                    $ecriture = $isClient
+                        ? $this->venteCreditService->genererEcritureFacture($factureFresh)
+                        : $this->achatCreditService->genererEcritureFacture($factureFresh);
+
                     $ecritureId = $ecriture->id;
                     $ecritureIdentifiant = $ecriture->identifiant;
-                    
+
                     \Log::info('Validation facture - Écriture comptable créée avec succès', [
                         'facture_id' => $facture->id,
                         'ecriture_id' => $ecritureId,
                         'ecriture_identifiant' => $ecritureIdentifiant,
                     ]);
-                    
+
                     // Logger dans l'historique avec référence à l'écriture
                     $description = $wasProforma
                         ? 'Devis validé par la hiérarchie, converti en facture - Écriture comptable créée'
                         : 'Document validé par la hiérarchie - Écriture comptable créée';
-                    
+
                     $this->historiqueService->log($id, 'validation_interne', [
                         'description' => $description,
                         'validated_by' => $userId,
@@ -160,7 +233,7 @@ class FactureEtatService implements IFactureEtatService
                         'erreur' => $e->getMessage(),
                         'trace' => $e->getTraceAsString(),
                     ]);
-                    
+
                     DB::rollBack();
                     throw new \Exception(
                         'Erreur lors de la création de l\'écriture comptable: ' . $e->getMessage(),
@@ -175,16 +248,16 @@ class FactureEtatService implements IFactureEtatService
                     'raison' => [
                         'type_est_facture' => $facture->type === 'facture',
                         'tiers_existe' => $facture->tiers ? true : false,
-                        'tiers_est_fournisseur' => $facture->tiers && $facture->tiers->type === 'FOURNISSEUR',
-                        'tiers_est_client' => $facture->tiers && $facture->tiers->type === 'CLIENT',
+                        'tag' => $facture->tag,
+                        'tiers_type' => $facture->tiers?->type,
                     ],
                 ]);
-                
+
             // Message de description selon si conversion ou non
             $description = $wasProforma
                 ? 'Devis validé par la hiérarchie et converti en facture'
                 : 'Document validé par la hiérarchie';
-                
+
             $this->historiqueService->log($id, 'validation_interne', [
                 'description' => $description,
                 'validated_by' => $userId,
@@ -193,7 +266,16 @@ class FactureEtatService implements IFactureEtatService
             }
 
             DB::commit();
-            return $facture->fresh();
+
+            // Recharger la facture avec les écritures comptables pour que le frontend les affiche immédiatement
+            $facture = $facture->fresh();
+            $facture->load([
+                'ecritureComptable.lignes.compte',
+                'ecritureComptable.journal',
+                'ecrituresComptables.lignes.compte',
+                'ecrituresComptables.journal',
+            ]);
+            return $facture;
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
@@ -221,10 +303,10 @@ class FactureEtatService implements IFactureEtatService
             ]);
 
             // Logger dans l'historique
-            $description = $etat === 'valide_par_client' 
-                ? 'Devis validé par le client' 
+            $description = $etat === 'valide_par_client'
+                ? 'Devis validé par le client'
                 : 'Devis refusé par le client';
-            
+
             $this->historiqueService->log($id, 'validation_externe', [
                 'description' => $description,
                 'etat' => $etat,
@@ -300,4 +382,3 @@ class FactureEtatService implements IFactureEtatService
         }
     }
 }
-

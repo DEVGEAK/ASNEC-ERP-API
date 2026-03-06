@@ -5,10 +5,12 @@ namespace Asnec\Facturation\App\Services;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\Models\FacturePrestation;
 use Asnec\Comptabilite\App\Models\FacturePrestationTaxe;
+use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 use Asnec\Facturation\App\Interfaces\IFacturationCalculService;
 use Asnec\Facturation\App\Interfaces\IFacturationPrestationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class FacturationPrestationService implements IFacturationPrestationService
 {
@@ -24,6 +26,13 @@ class FacturationPrestationService implements IFacturationPrestationService
         try {
             $facture = Facture::with('tiers.ville.pays')->findOrFail($factureId);
 
+            // Compte comptable toujours résolu depuis la catégorie prestation (rien pris depuis la requête)
+            $compteComptableId = $this->validateAndResolveCompte(
+                (int) $prestationData['prestation_id'],
+                $facture->tag,
+                $facture->type
+            );
+
             $prestation = FacturePrestation::create([
                 'facture_id' => $factureId,
                 'prestation_id' => $prestationData['prestation_id'],
@@ -31,7 +40,7 @@ class FacturationPrestationService implements IFacturationPrestationService
                 'montant_prestation' => $prestationData['montant_prestation'] ?? 0,
                 'taux_applicable' => $prestationData['taux_applicable'] ?? null,
                 'contenu' => $prestationData['contenu'] ?? null,
-                'compte_comptable_id' => $prestationData['compte_comptable_id'] ?? null,
+                'compte_comptable_id' => $compteComptableId,
                 'created_by' => Auth::id(),
             ]);
 
@@ -409,5 +418,88 @@ class FacturationPrestationService implements IFacturationPrestationService
             ]);
             throw $e;
         }
+    }
+
+    /**
+     * Valide que toutes les prestations ont une catégorie valide avec un compte comptable valide.
+     * Lance ValidationException avec la liste des erreurs par prestation si au moins une est invalide.
+     */
+    public function validatePrestationsForFacture(array $prestations, ?string $tag, string $type): void
+    {
+        $errors = [];
+        foreach ($prestations as $index => $item) {
+            $prestationId = (int) ($item['prestation_id'] ?? 0);
+            if ($prestationId <= 0) {
+                continue;
+            }
+            try {
+                $this->validateAndResolveCompte($prestationId, $tag, $type);
+            } catch (ValidationException $e) {
+                $first = $e->validator->errors()->first('prestation_id');
+                $errors["prestations.{$index}"] = $first ?: $e->getMessage();
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * Valide la prestation (catégorie + compte comptable) et retourne le compte_comptable_id.
+     * Lance ValidationException si la prestation n'a pas de catégorie, la catégorie n'a pas de compte vente/achat, ou le compte n'existe pas.
+     */
+    private function validateAndResolveCompte(int $prestationId, ?string $tag, ?string $type): int
+    {
+        $prestation = \Asnec\Referentiels\App\Models\Prestation::with('categoriePrestation')->find($prestationId);
+        if (!$prestation) {
+            throw ValidationException::withMessages([
+                'prestation_id' => ["La prestation #{$prestationId} n'existe pas."],
+            ]);
+        }
+        if (!$prestation->categoriePrestation) {
+            throw ValidationException::withMessages([
+                'prestation_id' => ["La prestation « " . ($prestation->name ?? "ID {$prestationId}") . " » n'a pas de catégorie de prestation. Veuillez en attribuer une."],
+            ]);
+        }
+        $categorie = $prestation->categoriePrestation;
+        $isClient = ($tag === 'client') || ($type === 'proforma');
+        $compteId = $isClient
+            ? ($categorie->compte_plan_comptable_vente_id ? (int) $categorie->compte_plan_comptable_vente_id : null)
+            : ($categorie->compte_plan_comptable_achat_id ? (int) $categorie->compte_plan_comptable_achat_id : null);
+
+        if ($compteId === null) {
+            $libelleCompte = $isClient ? 'compte plan comptable vente' : 'compte plan comptable achat';
+            throw ValidationException::withMessages([
+                'prestation_id' => ["La catégorie « {$categorie->name} » de la prestation « " . ($prestation->name ?? "ID {$prestationId}") . " » n'a pas de {$libelleCompte} renseigné. Veuillez le configurer."],
+            ]);
+        }
+
+        $compte = PlanComptableInstance::find($compteId);
+        if (!$compte) {
+            throw ValidationException::withMessages([
+                'prestation_id' => ["Le compte comptable (ID {$compteId}) de la catégorie « {$categorie->name} » n'existe pas ou a été supprimé."],
+            ]);
+        }
+
+        return $compteId;
+    }
+
+    /**
+     * Résout le compte comptable à partir de la catégorie de la prestation.
+     * Pour client / proforma : compte_plan_comptable_vente_id.
+     * Pour fournisseur : compte_plan_comptable_achat_id.
+     */
+    private function resolveCompteFromCategorie(int $prestationId, ?string $tag, ?string $type): ?int
+    {
+        $prestation = \Asnec\Referentiels\App\Models\Prestation::with('categoriePrestation')->find($prestationId);
+        if (!$prestation?->categoriePrestation) {
+            return null;
+        }
+        $categorie = $prestation->categoriePrestation;
+        $isClient = ($tag === 'client') || ($type === 'proforma');
+        if ($isClient) {
+            return $categorie->compte_plan_comptable_vente_id ? (int) $categorie->compte_plan_comptable_vente_id : null;
+        }
+        return $categorie->compte_plan_comptable_achat_id ? (int) $categorie->compte_plan_comptable_achat_id : null;
     }
 }

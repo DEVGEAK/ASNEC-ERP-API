@@ -142,3 +142,4 @@ php artisan queue:retry all
 ## Liens utiles
 
 - Documentation technique utilisateurs : `Doc_Technique_Modules_Users.md`
+php artisan reverb:start

@@ -38,8 +38,12 @@ class VenteCreditService implements IVenteCreditService
     private function verifierFactureClient(Facture $facture): void
     {
         $facture->loadMissing('tiers');
-        if (!$facture->tiers || $facture->tiers->type !== 'CLIENT') {
-            throw new \InvalidArgumentException('La facture doit être associée à un tiers de type CLIENT pour une vente à crédit.');
+        if (!$facture->tiers) {
+            throw new \InvalidArgumentException('La facture doit être associée à un tiers pour une vente à crédit.');
+        }
+        $type = $facture->tiers->type ?? $facture->tiers->type_tiers ?? null;
+        if (!in_array($type, ['CLIENT', 'PROSPECT'], true)) {
+            throw new \InvalidArgumentException('La facture doit être associée à un tiers de type CLIENT ou PROSPECT pour une vente à crédit.');
         }
     }
 

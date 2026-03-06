@@ -30,6 +30,8 @@ class StorePropositionCommercialeRequest extends FormRequest
             'date_proposition' => ['nullable', 'date'],
             'duree_validite' => ['nullable', 'integer', 'min:1'],
             'mode_reglement_id' => ['nullable', 'integer', 'exists:modes_reglement,id'],
+            'condition_reglement_id' => ['nullable', 'integer', 'exists:conditions_reglement,id'],
+            'moyen_paiement_id' => ['nullable', 'integer', 'exists:moyen_paiement,id'],
             'date_expedition' => ['nullable', 'date'],
             'date_livraison' => ['nullable', 'date'],
             'taux_assurance' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -42,7 +44,8 @@ class StorePropositionCommercialeRequest extends FormRequest
             'prestations.*.quantity' => ['required', 'integer', 'min:1'],
             'prestations.*.montant_prestation' => ['required', 'numeric', 'min:0'],
             'prestations.*.taux_applicable' => ['nullable', 'numeric', 'min:0'],
-            'prestations.*.contenu' => ['nullable', 'string']
+            'prestations.*.contenu' => ['nullable', 'string'],
+            'prestations.*.compte_comptable_id' => ['nullable', 'integer', 'exists:plan_comptable,id']
         ];
     }
 

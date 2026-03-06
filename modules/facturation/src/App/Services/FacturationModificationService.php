@@ -45,7 +45,7 @@ class FacturationModificationService implements IFacturationModificationService
 
             $updateData = [];
             $allowedFields = [
-                'opportunite_id', 'lead_id', 'tiers_id',
+                'opportunite_id', 'lead_id', 'tiers_id', 'tag',
                 'date_proposition', 'date_facture', 'date_echeance', 'duree_validite',
                 'mode_reglement_id', 'condition_reglement_id', 'moyen_paiement_id',
                 'date_expedition', 'date_livraison', 'taux_assurance',
@@ -61,10 +61,19 @@ class FacturationModificationService implements IFacturationModificationService
                 }
             }
 
+            // Si le tiers change, (ré)calculer le tag à partir des statuts actifs sauf si le frontend a envoyé un tag explicite
             if (isset($updateData['tiers_id']) && $updateData['tiers_id'] !== $facture->tiers_id) {
                 $tiers = \Asnec\Crm\App\Models\Tiers::find($updateData['tiers_id']);
-                if ($tiers) {
-                    $updateData['tag'] = in_array($tiers->type, ['CLIENT', 'PROSPECT'], true) ? 'client' : 'fournisseur';
+                if ($tiers && !isset($updateData['tag'])) {
+                    $isFournisseur = $tiers->hasStatutActif('FOURNISSEUR');
+                    $isClient = $tiers->hasStatutActif('CLIENT') || $tiers->hasStatutActif('PROSPECT');
+                    if ($isFournisseur && !$isClient) {
+                        $updateData['tag'] = 'fournisseur';
+                    } elseif ($isClient && !$isFournisseur) {
+                        $updateData['tag'] = 'client';
+                    } elseif ($isFournisseur && $isClient) {
+                        $updateData['tag'] = $facture->tag ?? 'client';
+                    }
                 }
             }
 
@@ -84,6 +93,11 @@ class FacturationModificationService implements IFacturationModificationService
             $facture->update($updateData);
 
             if (isset($data['prestations']) && is_array($data['prestations'])) {
+                $this->prestationService->validatePrestationsForFacture(
+                    $data['prestations'],
+                    $facture->tag,
+                    $facture->type
+                );
                 $facture->facture_prestations()->delete();
 
                 foreach ($data['prestations'] as $prestation) {

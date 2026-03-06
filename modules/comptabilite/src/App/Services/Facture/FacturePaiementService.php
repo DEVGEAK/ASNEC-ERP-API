@@ -3,6 +3,7 @@
 namespace Asnec\Comptabilite\App\Services\Facture;
 
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
+use Asnec\Comptabilite\App\Interfaces\Vente\IVenteCreditService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Comptabilite\App\Models\Paiement;
 use Asnec\Comptabilite\App\Services\Facture\PaiementEcritureComptableService;
@@ -15,13 +16,16 @@ class FacturePaiementService implements IFacturePaiementService
 {
     protected IFacturationCalculService $calculService;
     protected PaiementEcritureComptableService $ecritureService;
+    protected IVenteCreditService $venteCreditService;
 
     public function __construct(
         IFacturationCalculService $calculService,
-        PaiementEcritureComptableService $ecritureService
+        PaiementEcritureComptableService $ecritureService,
+        IVenteCreditService $venteCreditService
     ) {
         $this->calculService = $calculService;
         $this->ecritureService = $ecritureService;
+        $this->venteCreditService = $venteCreditService;
     }
 
     /**
@@ -124,7 +128,13 @@ class FacturePaiementService implements IFacturePaiementService
             // Seulement si le moyen de paiement est configuré
             if ($moyenPaiementId) {
                 try {
-                    $ecriture = $this->ecritureService->genererEcritureComptable($paiement);
+                    // Pour les factures clients (vente à crédit), utiliser IVenteCreditService (Client C, Banque D)
+                    if ($typePaiement === 'entrant' && $facture->tiers && in_array($facture->tiers->type ?? null, ['CLIENT', 'PROSPECT'], true)) {
+                        $ecriture = $this->venteCreditService->genererEcritureEncaissement($paiement);
+                    } else {
+                        // Fournisseur ou autre : écriture générique
+                        $ecriture = $this->ecritureService->genererEcritureComptable($paiement);
+                    }
                     Log::info('Écriture comptable générée automatiquement pour le paiement', [
                         'paiement_id' => $paiement->id,
                         'facture_id' => $factureId,

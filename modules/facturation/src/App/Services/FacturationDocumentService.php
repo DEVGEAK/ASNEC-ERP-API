@@ -2,7 +2,7 @@
 
 namespace Asnec\Facturation\App\Services;
 
-use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEtatService;
+use Asnec\Comptabilite\App\Interfaces\Facture\IFactureValidationWorkflowService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFacturePaiementService;
 use Asnec\Comptabilite\App\Models\Facture;
 use Asnec\Facturation\App\Interfaces\IFacturationCalculService;
@@ -46,7 +46,7 @@ class FacturationDocumentService implements IFacturationDocumentService
     public function __construct(
         protected IFacturationCreationService $creationService,
         protected IFacturationModificationService $modificationService,
-        protected IFactureEtatService $etatService,
+        protected IFactureValidationWorkflowService $etatService,
         protected IFacturationEnvoiService $envoiService,
         protected IFacturationPrestationService $prestationService,
         protected IFacturationCalculService $calculService,

@@ -51,12 +51,45 @@ class FacturationCreationService implements IFacturationCreationService
 
             $statuts = $this->initializeStatuts($type, $data);
 
-            $tag = $data['tag'] ?? null;
-            if (empty($tag) && !empty($data['tiers_id'])) {
+            // Le tag est défini par le frontend selon la page : client (factures clients, propositions) ou fournisseur (factures fournisseurs)
+            // Priorité absolue au tag envoyé par la requête ; n'inférer qu'en son absence
+            $tag = (isset($data['tag']) && in_array($data['tag'], ['client', 'fournisseur'], true)) ? $data['tag'] : null;
+
+            if (!empty($data['tiers_id'])) {
                 $tiers = \Asnec\Crm\App\Models\Tiers::find($data['tiers_id']);
                 if ($tiers) {
-                    $tag = in_array($tiers->type, ['CLIENT', 'PROSPECT'], true) ? 'client' : 'fournisseur';
+                    $isFournisseur = $tiers->hasStatutActif('FOURNISSEUR');
+                    $isClient = $tiers->hasStatutActif('CLIENT') || $tiers->hasStatutActif('PROSPECT');
+
+                    if ($tag !== null) {
+                        // Tag fourni par le frontend : on le conserve, on vérifie seulement que le tiers a le statut correspondant
+                        if ($tag === 'fournisseur' && !$isFournisseur) {
+                            throw new \InvalidArgumentException('Le tiers sélectionné n\'a pas le statut Fournisseur actif. Vérifiez les statuts du tiers (statut_tiers).');
+                        }
+                        if ($tag === 'client' && !$isClient) {
+                            throw new \InvalidArgumentException('Le tiers sélectionné n\'a pas le statut Client ou Prospect actif. Vérifiez les statuts du tiers (statut_tiers).');
+                        }
+                    } else {
+                        // Pas de tag envoyé : déduire à partir des statuts actifs du tiers
+                        if ($isFournisseur && !$isClient) {
+                            $tag = 'fournisseur';
+                        } elseif ($isClient && !$isFournisseur) {
+                            $tag = 'client';
+                        } else {
+                            $tag = 'client'; // défaut si les deux ou aucun
+                        }
+                    }
                 }
+            }
+
+            // Tag pour validation des comptes (vente client / achat fournisseur)
+            $tagForValidation = $tag;
+            if ($tagForValidation === null && $type === 'proforma') {
+                $tagForValidation = 'client';
+            }
+
+            if (isset($data['prestations']) && is_array($data['prestations']) && count($data['prestations']) > 0) {
+                $this->prestationService->validatePrestationsForFacture($data['prestations'], $tagForValidation, $type);
             }
 
             $facture = Facture::create(array_merge([
@@ -126,6 +159,7 @@ class FacturationCreationService implements IFacturationCreationService
             $originalFacture = Facture::with('facture_prestations')->findOrFail($factureId);
 
             $newData = [
+                'tag' => $overrides['tag'] ?? $originalFacture->tag,
                 'opportunite_id' => $overrides['opportunite_id'] ?? $originalFacture->opportunite_id,
                 'lead_id' => $overrides['lead_id'] ?? $originalFacture->lead_id,
                 'tiers_id' => $overrides['tiers_id'] ?? $originalFacture->tiers_id,

@@ -34,6 +34,7 @@ class FactureCreationRequest extends FormRequest
     {
         return [
             'type' => 'nullable|in:proforma,facture',
+            'tag' => 'nullable|in:client,fournisseur',
             'tiers_id' => 'nullable|exists:tiers,id',
             'lead_id' => 'nullable|exists:leads,id',
             'opportunite_id' => 'nullable|exists:opportunites,id',
