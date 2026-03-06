@@ -88,7 +88,7 @@ class AvoirController extends ApiResponse
             $result = $this->avoirService->validerAvoir($id, $userId);
             return $this->sendSuccessResponse('Avoir validé avec succès', $result);
         } catch (\Exception $e) {
-            return $this->sendExceptionResponse($e);
+            return $this->sendErrorResponse($e->getMessage());
         }
     }
 

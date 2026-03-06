@@ -570,6 +570,7 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
             Route::post('/client', [AcompteController::class, 'enregistrerAcompteClient']);
             Route::post('/fournisseur', [AcompteController::class, 'enregistrerAcompteFournisseur']);
             Route::post('/imputer', [AcompteController::class, 'imputerAcompte']);
+            Route::post('/payer-facture', [AcompteController::class, 'payerFactureParAcompte']);
             Route::get('/disponibles/{tiersId}', [AcompteController::class, 'getAcomptesDisponibles']);
             Route::get('/{id}', [AcompteController::class, 'show']);
             Route::get('/{id}/historique', [AcompteController::class, 'getHistoriqueImputations']);

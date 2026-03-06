@@ -162,7 +162,7 @@ class FactureEcritureComptableService
             
             DB::commit();
             return $ecriture;
-            
+
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Erreur lors de la création de l'écriture comptable", [
@@ -172,7 +172,268 @@ class FactureEcritureComptableService
             throw $e;
         }
     }
-    
+
+    /**
+     * Générer l'écriture comptable pour un avoir (résolution dynamique des comptes)
+     *
+     * Résout les comptes via les catégories de prestations et la configuration des taxes,
+     * de manière identique à la facture d'origine, mais avec Débit/Crédit inversés.
+     *
+     * CLIENT      : C 411 (client TTC), D produit HT (701...), D taxe (44571...)
+     * FOURNISSEUR : D 401 (fournisseur TTC), C charge HT (601...), C taxe (44566...)
+     *
+     * @param Facture $avoir La facture de type "avoir" avec ses prestations
+     * @return EcritureComptable L'écriture comptable créée
+     * @throws \Exception Si les comptes ne peuvent pas être résolus ou si l'avoir n'a pas de prestations
+     */
+    public function genererEcritureAvoir(Facture $avoir): EcritureComptable
+    {
+        DB::beginTransaction();
+        try {
+            $avoir->load([
+                'tiers.entreprise',
+                'facture_prestations.prestation.categoriePrestation',
+                'facture_prestations.taxes.taxe',
+                'facture_prestations.taxes.enfantsTaxes.taxe',
+            ]);
+
+            $tiers = $avoir->tiers;
+            if (!$tiers) {
+                throw new \Exception("Le tiers associé à l'avoir est introuvable.");
+            }
+            if (!in_array($tiers->type, ['CLIENT', 'FOURNISSEUR'])) {
+                throw new \Exception("Le tiers doit être de type CLIENT ou FOURNISSEUR.");
+            }
+            if ($avoir->facture_prestations->isEmpty()) {
+                throw new \Exception("L'avoir doit contenir au moins une prestation pour générer une écriture dynamique.");
+            }
+
+            $isAchat       = $tiers->type === 'FOURNISSEUR';
+            $entreprise    = $this->getEntreprise($tiers);
+            $exercice      = $this->getExerciceComptable($entreprise->id, $avoir->date_facture);
+            $journal       = $isAchat ? $this->getJournalAchat($entreprise->id) : $this->getJournalVente($entreprise->id);
+            $compteTiersId = $isAchat
+                ? $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise)
+                : $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
+
+            // Résolution dynamique via catégories/taxes (même logique que la facture)
+            $lignesProduits = $isAchat
+                ? $this->resoudreLignesCharge($avoir, $entreprise)
+                : $this->resoudreLignesVente($avoir, $entreprise);
+            $lignesTaxes = $this->resoudreLignesTaxes($avoir, $entreprise, $isAchat ? 'achat' : 'vente');
+
+            // Normaliser les montants : les avoirs stockent des valeurs négatives.
+            // resoudreLignesVente/Charge → montant_ht = montant_unitaire × quantite, peut être négatif.
+            // resoudreLignesTaxes        → montant = montant_taxe stocké directement, négatif sur avoir.
+            foreach ($lignesProduits as &$lp) {
+                $lp['montant_ht'] = abs($lp['montant_ht']);
+            }
+            unset($lp);
+            foreach ($lignesTaxes as &$lt) {
+                $lt['montant'] = abs($lt['montant']);
+            }
+            unset($lt);
+
+            $typePiece     = $isAchat ? 'avoir_fournisseur' : 'avoir_client';
+            $raisonSociale = $tiers->raison_sociale ?? '';
+
+            $ecriture = EcritureComptable::create([
+                'identifiant'         => $this->genererIdentifiant(),
+                'numero'              => $avoir->numero_facture,
+                'entreprise_id'       => $entreprise->id,
+                'journal_id'          => $journal->id,
+                'exercice_id'         => $exercice?->id,
+                'facture_id'          => $avoir->id,
+                'tiers_id'            => $avoir->tiers_id,
+                'type_ecriture'       => 'avoir',
+                'type_piece'          => $typePiece,
+                'numero_piece'        => $avoir->numero_facture,
+                'date_comptable'      => $avoir->date_facture,
+                'date_piece'          => $avoir->date_facture,
+                'libelle'             => 'Avoir ' . $raisonSociale . ' - ' . $avoir->numero_facture,
+                'statut'              => 'validee',
+                'est_equilibree'      => false,
+                'piece_justificative' => $avoir->numero_facture,
+                'total_debit'         => 0,
+                'total_credit'        => 0,
+                'ecart'               => 0,
+                'montant_lettre'      => 0,
+                'montant_non_lettre'  => 0,
+                'statut_lettrage'     => 'non_lettre',
+                'date_lettrage'       => null,
+                'validee_par'         => auth()->id(),
+                'date_validation'     => now(),
+                'cree_par'            => auth()->id(),
+            ]);
+
+            $this->creerLignesAvoir($ecriture, $compteTiersId, $lignesProduits, $lignesTaxes, $avoir, $isAchat);
+
+            // Utiliser la méthode du modèle (somme des lignes réelles) et non la méthode privée du service
+            // (qui comparerait avec montant_ttc négatif de l'avoir et ferait échouer la vérification)
+            $ecriture->verifierEquilibre();
+
+            // Montant non lettré = côté tiers
+            $ecriture->montant_non_lettre = $isAchat
+                ? $ecriture->total_debit   // Fournisseur en débit sur l'avoir
+                : $ecriture->total_credit; // Client en crédit sur l'avoir
+
+            $ecriture->save();
+
+            Log::info("Écriture avoir générée dynamiquement", [
+                'avoir_id'    => $avoir->id,
+                'ecriture_id' => $ecriture->id,
+                'type'        => $isAchat ? 'fournisseur' : 'client',
+            ]);
+
+            DB::commit();
+            return $ecriture;
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Erreur génération écriture avoir", [
+                'avoir_id' => $avoir->id ?? null,
+                'erreur'   => $e->getMessage(),
+            ]);
+            throw $e;
+        }
+    }
+
+    /**
+     * Créer les lignes d'écriture pour un avoir (Débit/Crédit inversé par rapport à la facture)
+     *
+     * CLIENT      : C 411, D produits HT, D taxes
+     * FOURNISSEUR : D 401, C charges HT, C taxes
+     */
+    private function creerLignesAvoir(
+        EcritureComptable $ecriture,
+        int $compteTiersId,
+        array $lignesProduits,
+        array $lignesTaxes,
+        Facture $avoir,
+        bool $isAchat
+    ): void {
+        $ordre = 1;
+
+        $totalProduitsHT = array_sum(array_column($lignesProduits, 'montant_ht'));
+        $totalTaxes      = array_sum(array_column($lignesTaxes, 'montant'));
+        $montantTTC      = abs($totalProduitsHT + $totalTaxes);
+
+        // Charger les codes de comptes en une seule requête
+        $compteIds = array_unique(array_merge(
+            [$compteTiersId],
+            array_column($lignesProduits, 'compte_id'),
+            array_column($lignesTaxes, 'compte_id')
+        ));
+        $comptes = \Asnec\Comptabilite\App\Models\PlanComptableInstance::whereIn('id', $compteIds)
+            ->pluck('code', 'id')
+            ->toArray();
+
+        $raisonSociale = $avoir->tiers->raison_sociale ?? ($isAchat ? 'Fournisseur' : 'Client');
+        $libelleTiers  = $raisonSociale . ' - Avoir ' . $avoir->numero_facture;
+
+        // LIGNE 1 : Tiers (inversé par rapport à la facture)
+        if ($isAchat) {
+            // Facture achat = C Fournisseur → Avoir achat = D Fournisseur
+            LigneEcritureComptable::create([
+                'ecriture_comptable_id' => $ecriture->id,
+                'compte_id'             => $compteTiersId,
+                'numero_compte'         => $comptes[$compteTiersId] ?? null,
+                'debit'                 => $montantTTC,
+                'credit'                => 0,
+                'libelle'               => $libelleTiers,
+                'reference'             => $avoir->numero_facture,
+                'date_ecriture'         => $avoir->date_facture,
+                'ordre'                 => $ordre++,
+                'created_by'            => auth()->id(),
+            ]);
+        } else {
+            // Facture vente = D Client → Avoir vente = C Client
+            LigneEcritureComptable::create([
+                'ecriture_comptable_id' => $ecriture->id,
+                'compte_id'             => $compteTiersId,
+                'numero_compte'         => $comptes[$compteTiersId] ?? null,
+                'debit'                 => 0,
+                'credit'                => $montantTTC,
+                'libelle'               => $libelleTiers,
+                'reference'             => $avoir->numero_facture,
+                'date_ecriture'         => $avoir->date_facture,
+                'ordre'                 => $ordre++,
+                'created_by'            => auth()->id(),
+            ]);
+        }
+
+        // LIGNES PRODUITS : inversées
+        foreach ($lignesProduits as $ligne) {
+            $montantHT = abs($ligne['montant_ht']);
+            if ($isAchat) {
+                // Facture achat = D Charges → Avoir achat = C Charges
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id'             => $ligne['compte_id'],
+                    'numero_compte'         => $comptes[$ligne['compte_id']] ?? null,
+                    'debit'                 => 0,
+                    'credit'                => $montantHT,
+                    'libelle'               => $ligne['libelle'],
+                    'reference'             => $avoir->numero_facture,
+                    'date_ecriture'         => $avoir->date_facture,
+                    'ordre'                 => $ordre++,
+                    'created_by'            => auth()->id(),
+                ]);
+            } else {
+                // Facture vente = C Produits → Avoir vente = D Produits
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id'             => $ligne['compte_id'],
+                    'numero_compte'         => $comptes[$ligne['compte_id']] ?? null,
+                    'debit'                 => $montantHT,
+                    'credit'                => 0,
+                    'libelle'               => $ligne['libelle'],
+                    'reference'             => $avoir->numero_facture,
+                    'date_ecriture'         => $avoir->date_facture,
+                    'ordre'                 => $ordre++,
+                    'created_by'            => auth()->id(),
+                ]);
+            }
+        }
+
+        // LIGNES TAXES : inversées
+        foreach ($lignesTaxes as $ligne) {
+            $montantTaxe = abs($ligne['montant']);
+            $libelleTaxe = ($ligne['taxe_nom'] ?? '') . ' (' . ($ligne['taxe_code'] ?? '') . ')';
+            if ($isAchat) {
+                // Facture achat = D TVA déductible → Avoir achat = C TVA déductible
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id'             => $ligne['compte_id'],
+                    'numero_compte'         => $comptes[$ligne['compte_id']] ?? null,
+                    'debit'                 => 0,
+                    'credit'                => $montantTaxe,
+                    'libelle'               => $libelleTaxe,
+                    'reference'             => $avoir->numero_facture,
+                    'date_ecriture'         => $avoir->date_facture,
+                    'taxe_id'               => $ligne['taxe_id'],
+                    'ordre'                 => $ordre++,
+                    'created_by'            => auth()->id(),
+                ]);
+            } else {
+                // Facture vente = C TVA collectée → Avoir vente = D TVA collectée
+                LigneEcritureComptable::create([
+                    'ecriture_comptable_id' => $ecriture->id,
+                    'compte_id'             => $ligne['compte_id'],
+                    'numero_compte'         => $comptes[$ligne['compte_id']] ?? null,
+                    'debit'                 => $montantTaxe,
+                    'credit'                => 0,
+                    'libelle'               => $libelleTaxe,
+                    'reference'             => $avoir->numero_facture,
+                    'date_ecriture'         => $avoir->date_facture,
+                    'taxe_id'               => $ligne['taxe_id'],
+                    'ordre'                 => $ordre++,
+                    'created_by'            => auth()->id(),
+                ]);
+            }
+        }
+    }
+
     /**
      * Vérifier que la facture peut être comptabilisée
      * 
@@ -680,13 +941,19 @@ class FactureEcritureComptableService
                     }
                     
                     if (!$compteId) {
-                        Log::debug('Taxe ignorée - Pas de compte_collecte_id', [
-                            'taxe_id' => $taxe->id,
-                            'code_taxe' => $taxe->code_taxe,
-                            'montant_ignore' => $montantTaxe,
-                            'type' => $type,
-                        ]);
-                        continue; // Ignorer les taxes sans compte_collecte_id
+                        if ($isTVA) {
+                            throw new \Exception(
+                                'Le compte TVA collectée n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
+                                'Veuillez configurer le compte de collecte sur la taxe ' .
+                                'ou définir un compte TVA collectée par défaut sur l\'entreprise.'
+                            );
+                        } else {
+                            throw new \Exception(
+                                'Le compte de collecte n\'est pas défini pour la taxe "' . $taxe->nom_taxe . '" (code: ' . $taxe->code_taxe . '). ' .
+                                'Veuillez configurer le compte de collecte sur la taxe. ' .
+                                'En vente, toutes les taxes comptabilisables doivent avoir un compte_collecte_id.'
+                            );
+                        }
                     }
                 }
                 
@@ -749,61 +1016,69 @@ class FactureEcritureComptableService
      */
     private function verifierEquilibre(Facture $facture, array $lignesProduits, array $lignesTaxes, bool $isAchat = true): void
     {
-        // Calculer le montant TTC depuis les prestations et taxes (au lieu d'utiliser facture->montant_ttc)
-        // Car montant_ttc de la facture peut inclure d'autres taxes non comptabilisées
+        // Calculer le TTC depuis les lignes résolues (HT + taxes comptabilisées uniquement)
         $totalProduitsHT = 0;
         foreach ($lignesProduits as $ligne) {
             $totalProduitsHT += $ligne['montant_ht'];
         }
-        
+
         $totalTaxes = 0;
         foreach ($lignesTaxes as $ligne) {
             $totalTaxes += $ligne['montant'];
         }
-        
+
         $montantTTCCalcule = $totalProduitsHT + $totalTaxes;
-        
-        if ($isAchat) {
-            // LOGIQUE ACHAT : Débit = Charges HT + Taxes, Crédit = Fournisseur (TTC)
-            $totalDebit = $totalProduitsHT + $totalTaxes;
-            $totalCredit = $montantTTCCalcule;
-        } else {
-            // LOGIQUE VENTE : Débit = Client (TTC), Crédit = Produits HT + Taxes
-            $totalDebit = $montantTTCCalcule;
-            $totalCredit = $totalProduitsHT + $totalTaxes;
-        }
-        
-        $ecart = abs($totalDebit - $totalCredit);
-        
-        // Log détaillé pour debug
+
+        // Vérification 1 : cohérence interne des lignes (Débit = Crédit)
+        // ACHAT  : Débit = Charges HT + Taxes  |  Crédit = Fournisseur TTC
+        // VENTE  : Débit = Client TTC            |  Crédit = Produits HT + Taxes
+        // Par construction ces deux membres sont égaux, mais on les calcule séparément
+        // pour que la comparaison reste explicite en cas de future évolution.
+        $totalDebit  = $isAchat ? ($totalProduitsHT + $totalTaxes) : $montantTTCCalcule;
+        $totalCredit = $isAchat ? $montantTTCCalcule : ($totalProduitsHT + $totalTaxes);
+
+        $ecartInterne = abs($totalDebit - $totalCredit);
+
+        // Vérification 2 : cohérence avec le montant_ttc stocké sur la facture
+        // Détecte les écarts entre le TTC enregistré et la somme des lignes/taxes résolues.
+        $montantTTCFacture = (float) ($facture->montant_ttc ?? 0);
+        $ecartAvecFacture  = abs($montantTTCCalcule - $montantTTCFacture);
+
         Log::info('Vérification équilibre écriture comptable', [
-            'facture_id' => $facture->id,
-            'type' => $isAchat ? 'achat' : 'vente',
-            'facture_montant_ht' => $facture->montant_ht ?? 0,
-            'facture_montant_tva' => $facture->montant_tva ?? 0,
-            'facture_montant_ttc' => $facture->montant_ttc ?? 0,
-            'total_debit' => $totalDebit,
-            'total_credit' => $totalCredit,
-            'total_produits_ht' => $totalProduitsHT,
-            'total_taxes' => $totalTaxes,
-            'montant_ttc_calcule' => $montantTTCCalcule,
-            'ecart' => $ecart,
-            'nombre_lignes_produits' => count($lignesProduits),
-            'nombre_lignes_taxes' => count($lignesTaxes),
+            'facture_id'            => $facture->id,
+            'type'                  => $isAchat ? 'achat' : 'vente',
+            'facture_montant_ht'    => $facture->montant_ht ?? 0,
+            'facture_montant_tva'   => $facture->montant_tva ?? 0,
+            'facture_montant_ttc'   => $montantTTCFacture,
+            'total_produits_ht'     => $totalProduitsHT,
+            'total_taxes'           => $totalTaxes,
+            'montant_ttc_calcule'   => $montantTTCCalcule,
+            'ecart_interne'         => $ecartInterne,
+            'ecart_avec_facture'    => $ecartAvecFacture,
+            'nombre_lignes_produits'=> count($lignesProduits),
+            'nombre_lignes_taxes'   => count($lignesTaxes),
             'details_lignes_produits' => $lignesProduits,
-            'details_lignes_taxes' => $lignesTaxes,
+            'details_lignes_taxes'  => $lignesTaxes,
         ]);
-        
-        // Tolérance de 0.01€ pour les arrondis
-        if ($ecart > 0.01) {
+
+        // Tolérance de 0.01 € pour les arrondis
+        if ($ecartInterne > 0.01) {
             throw new \Exception(
-                "L'écriture n'est pas équilibrée. " .
-                "Débit: " . number_format($totalDebit, 2, ',', ' ') . "€, " .
-                "Crédit: " . number_format($totalCredit, 2, ',', ' ') . "€ " .
-                "(" . ($isAchat ? "Charges" : "Produits") . " HT: " . number_format($totalProduitsHT, 2, ',', ' ') . "€, " .
-                "Taxes: " . number_format($totalTaxes, 2, ',', ' ') . "€), " .
-                "Écart: " . number_format($ecart, 2, ',', ' ') . "€. " .
+                "L'écriture n'est pas équilibrée (déséquilibre interne). " .
+                "Débit : " . number_format($totalDebit, 2, ',', ' ') . " €, " .
+                "Crédit : " . number_format($totalCredit, 2, ',', ' ') . " €. " .
+                "Écart : " . number_format($ecartInterne, 2, ',', ' ') . " €. " .
                 "Veuillez vérifier les montants de la facture."
+            );
+        }
+
+        if ($ecartAvecFacture > 0.01) {
+            throw new \Exception(
+                "Le total des lignes comptabilisées (" . number_format($montantTTCCalcule, 2, ',', ' ') . " €) " .
+                "ne correspond pas au montant TTC de la facture (" . number_format($montantTTCFacture, 2, ',', ' ') . " €). " .
+                "Écart : " . number_format($ecartAvecFacture, 2, ',', ' ') . " €. " .
+                "Vérifiez que toutes les taxes comptabilisables sont correctement configurées " .
+                "et que les montants des lignes de la facture sont cohérents avec le total TTC."
             );
         }
     }

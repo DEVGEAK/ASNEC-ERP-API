@@ -49,9 +49,19 @@ interface IAcompteService
     
     /**
      * Historique des imputations d'un acompte
-     * 
+     *
      * @param int $acompteId ID de l'acompte
      * @return array Historique des imputations
      */
     public function getHistoriqueImputations(int $acompteId): array;
+
+    /**
+     * Enregistrer une avance ET l'imputer immédiatement sur une facture existante
+     * Génère 2 écritures : D521/C419 (réception) + D419/C411 (imputation)
+     *
+     * @param int $factureId ID de la facture à payer
+     * @param array $data [entreprise_id, montant?, date_paiement, moyen_paiement_id, notes?]
+     * @return array ['success' => bool, 'acompte_id' => int, 'reference' => string, 'ecriture_acompte_id' => int, 'ecriture_imputation_id' => int, 'message' => string]
+     */
+    public function payerFactureParAcompte(int $factureId, array $data): array;
 }

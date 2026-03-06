@@ -213,7 +213,14 @@ class AvoirService
                 $ligneOrigine = FacturePrestation::with('taxes')->findOrFail($ligneAvoir['facture_prestation_id']);
                 
                 // Calculer montant ligne (forcer conversion en float)
-                $prixUnitaire = abs((float)$ligneOrigine->montant_prestation) / abs((float)$ligneOrigine->quantity);
+                $quantiteOrigine = abs((float)$ligneOrigine->quantity);
+                if ($quantiteOrigine == 0) {
+                    throw new Exception(
+                        "La ligne de prestation ID {$ligneOrigine->id} a une quantité égale à zéro. " .
+                        "Impossible de calculer le prix unitaire pour l'avoir partiel."
+                    );
+                }
+                $prixUnitaire = abs((float)$ligneOrigine->montant_prestation) / $quantiteOrigine;
                 $montantLigne = $prixUnitaire * (float)$ligneAvoir['quantite_avoir'];
                 
                 // Créer ligne avoir
@@ -621,7 +628,11 @@ class AvoirService
             if ($avoir->tag !== $facture->tag) {
                 throw new Exception("Les types sont incompatibles (client vs fournisseur)");
             }
-            
+
+            if ($avoir->statut_avoir === 'rembourse') {
+                throw new Exception("L'avoir est déjà remboursé. Il ne peut pas être imputé.");
+            }
+
             // Vérifier si déjà imputé
             $imputationExistante = DB::table('avoir_imputations')
                 ->where('avoir_id', $avoir_id)
@@ -734,211 +745,228 @@ class AvoirService
 
     /**
      * Créer écriture comptable pour avoir
+     *
+     * Stratégie en 3 niveaux :
+     * 1. Reprendre les lignes de la facture d'origine avec D/C inversés (le plus fidèle)
+     * 2. Résolution dynamique via catégories de prestations (si l'avoir a des prestations)
+     * 3. Fallback montant global pour les notes de crédit sans prestations
      */
     private function creerEcritureAvoir(int $avoir_id, string $tag): int
     {
         $avoir = Facture::with(['tiers.entreprise', 'facture_prestations'])->findOrFail($avoir_id);
         $tiers = $avoir->tiers;
-        
+
         if (!$tiers) {
             throw new Exception("Tiers introuvable pour l'avoir");
         }
-        
-        // Récupérer entreprise (comme dans FactureEcritureComptableService)
-        $entreprise = null;
-        if ($tiers->entreprise_id && $tiers->entreprise) {
-            $entreprise = $tiers->entreprise;
-        } else {
-            $entreprise = Entreprise::where('actif', true)->first();
+
+        // ── Niveau 1 : lignes issues de la facture d'origine (D/C inversés) ──────────────
+        $lignesData = $this->extraireLignesFactureOrigine($avoir);
+
+        if (!empty($lignesData)) {
+            $entreprise = ($tiers->entreprise_id && $tiers->entreprise)
+                ? $tiers->entreprise
+                : (Entreprise::where('actif', true)->first() ?? Entreprise::first());
+
             if (!$entreprise) {
-                $entreprise = Entreprise::first();
+                throw new Exception("Entreprise introuvable");
+            }
+
+            $journal  = $this->getJournal($entreprise->id, $tag);
+            $ecriture = EcritureComptable::create([
+                'identifiant'         => $this->genererIdentifiantEcriture($journal->code),
+                'numero'              => $this->genererNumeroEcriture($journal->id),
+                'numero_piece'        => $avoir->numero_facture,
+                'date_comptable'      => $avoir->date_facture,
+                'date_piece'          => $avoir->date_facture,
+                'libelle'             => "Avoir {$avoir->numero_facture}",
+                'journal_id'          => $journal->id,
+                'exercice_id'         => null,
+                'entreprise_id'       => $entreprise->id,
+                'facture_id'          => $avoir->id,
+                'tiers_id'            => $avoir->tiers_id,
+                'type_ecriture'       => 'avoir',
+                'type_piece'          => $tag === 'client' ? 'avoir_client' : 'avoir_fournisseur',
+                'piece_justificative' => $avoir->numero_facture,
+                'statut'              => 'validee',
+                'cree_par'            => Auth::id(),
+            ]);
+
+            foreach ($lignesData as $ligneData) {
+                LigneEcritureComptable::create(array_merge($ligneData, [
+                    'ecriture_comptable_id' => $ecriture->id,
+                ]));
+            }
+
+            $ecriture->refresh();
+            $ecriture->verifierEquilibre();
+            $ecriture->save();
+
+            return $ecriture->id;
+        }
+
+        // ── Niveau 2 : résolution dynamique via catégories/taxes ─────────────────────────
+        if ($avoir->facture_prestations->isNotEmpty()) {
+            try {
+                return $this->ecritureService->genererEcritureAvoir($avoir)->id;
+            } catch (\Throwable $e) {
+                Log::warning("Écriture avoir niveau 2 (dynamique) échouée, passage au niveau 3 (montants globaux)", [
+                    'avoir_id' => $avoir->id,
+                    'error'    => $e->getMessage(),
+                ]);
+                // Fall through to Level 3 (global amounts)
             }
         }
-        
+
+        // ── Niveau 3 (fallback) : note de crédit sans prestations — montants globaux ─────
+        $entreprise = ($tiers->entreprise_id && $tiers->entreprise)
+            ? $tiers->entreprise
+            : (Entreprise::where('actif', true)->first() ?? Entreprise::first());
+
         if (!$entreprise) {
             throw new Exception("Entreprise introuvable");
         }
-        
-        $journal = $this->getJournal($entreprise->id, $tag);
-        
-        // Créer écriture
+
+        $journal  = $this->getJournal($entreprise->id, $tag);
         $ecriture = EcritureComptable::create([
-            'identifiant' => $this->genererIdentifiantEcriture($journal->code),
-            'numero' => $this->genererNumeroEcriture($journal->id),
-            'numero_piece' => $avoir->numero_facture,
-            'date_comptable' => $avoir->date_facture,
-            'date_piece' => $avoir->date_facture,
-            'libelle' => "Avoir {$avoir->numero_facture}",
-            'journal_id' => $journal->id,
-            'exercice_id' => null,
-            'entreprise_id' => $entreprise->id,
-            'facture_id' => $avoir->id,
-            'tiers_id' => $avoir->tiers_id,
-            'type_ecriture' => 'avoir',
-            'type_piece' => $tag === 'client' ? 'avoir_client' : 'avoir_fournisseur',
+            'identifiant'         => $this->genererIdentifiantEcriture($journal->code),
+            'numero'              => $this->genererNumeroEcriture($journal->id),
+            'numero_piece'        => $avoir->numero_facture,
+            'date_comptable'      => $avoir->date_facture,
+            'date_piece'          => $avoir->date_facture,
+            'libelle'             => "Avoir {$avoir->numero_facture}",
+            'journal_id'          => $journal->id,
+            'exercice_id'         => null,
+            'entreprise_id'       => $entreprise->id,
+            'facture_id'          => $avoir->id,
+            'tiers_id'            => $avoir->tiers_id,
+            'type_ecriture'       => 'avoir',
+            'type_piece'          => $tag === 'client' ? 'avoir_client' : 'avoir_fournisseur',
             'piece_justificative' => $avoir->numero_facture,
-            'statut' => 'validee',
-            'cree_par' => Auth::id(),
+            'statut'              => 'validee',
+            'cree_par'            => Auth::id(),
         ]);
-        
-        $lignes = [];
-        
+
+        $lignes       = [];
+        $montantHT    = abs((float) $avoir->montant_ht);
+        $montantTVA   = abs((float) $avoir->montant_tva);
+        $montantTTC   = abs((float) $avoir->montant_ttc);
+        $dateEcriture = $avoir->date_facture ?? now();
+        $userId       = Auth::id();
+
         if ($tag === 'client') {
-            // AVOIR CLIENT : reprendre les mêmes comptes que la facture d'origine (701, 665, 574, 411...)
-            // et inverser débit/crédit : Facture = D 411, C 701, C 665, C 574 → Avoir = C 411, D 701, D 665, D 574
-            $ecritureFacture = null;
-            if ($avoir->facture_origine_id) {
-                $factureOrigine = Facture::with(['ecrituresComptables' => function ($q) {
-                    $q->with('lignes');
-                }])->find($avoir->facture_origine_id);
-                if ($factureOrigine && $factureOrigine->ecrituresComptables->isNotEmpty()) {
-                    // Prendre l'écriture de type "facture" (vente), sinon la première qui a des lignes
-                    foreach ($factureOrigine->ecrituresComptables as $ec) {
-                        if (($ec->type_ecriture === 'facture' || $ec->type_piece === 'facture_client') && $ec->lignes->isNotEmpty()) {
-                            $ecritureFacture = $ec;
-                            break;
-                        }
-                    }
-                    if (!$ecritureFacture) {
-                        $ecritureFacture = $factureOrigine->ecrituresComptables->first(fn ($ec) => $ec->lignes->isNotEmpty()) ?? $factureOrigine->ecrituresComptables->first();
-                    }
-                }
+            $compteVente = $this->getCompteOrFallback(['701000', '701'], $entreprise->id);
+            $compteTVA   = $this->getCompteOrFallback(['443000', '443', '445500', '4455'], $entreprise->id);
+            if (!$compteVente || !$compteTVA) {
+                throw new Exception(
+                    "Impossible de générer l'écriture d'avoir : comptes de vente (701) ou TVA (443/4455) introuvables dans le plan comptable. " .
+                    "Veuillez créer au moins un compte 701 et un compte 443 ou 4455."
+                );
             }
+            $compteClientId = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
+            $compteClient   = PlanComptableInstance::findOrFail($compteClientId);
 
-            if ($ecritureFacture && $ecritureFacture->lignes->isNotEmpty()) {
-                $ordre = 1;
-                foreach ($ecritureFacture->lignes as $ligne) {
-                    if (empty($ligne->compte_id)) {
-                        continue;
-                    }
-                    $lignes[] = [
-                        'ecriture_comptable_id' => $ecriture->id,
-                        'compte_id' => $ligne->compte_id,
-                        'debit' => (float) $ligne->credit,
-                        'credit' => (float) $ligne->debit,
-                        'libelle' => "Avoir {$avoir->numero_facture}" . ($ligne->libelle ? ' - ' . $ligne->libelle : ''),
-                        'numero_compte' => $ligne->numero_compte ?? '',
-                        'date_ecriture' => $avoir->date_facture ?? now(),
-                        'ordre' => $ordre++,
-                        'created_by' => Auth::id(),
-                    ];
-                }
-            }
-
-            if (empty($lignes)) {
-                // Fallback : 701/701000, 443/443000, 411 (avec plusieurs essais de code)
-                $compteVente = $this->getCompteOrFallback(['701000', '701'], $entreprise->id);
-                $compteTVA = $this->getCompteOrFallback(['443000', '443', '445500', '4455'], $entreprise->id);
-                $compteClientId = $this->compteTiersService->resoudreCompteClient($tiers, $entreprise);
-                $compteClient = PlanComptableInstance::findOrFail($compteClientId);
-                if (!$compteVente || !$compteTVA) {
-                    throw new Exception(
-                        "Impossible de générer l'écriture d'avoir : comptes de vente (701) ou TVA (443/4455) introuvables dans le plan comptable. " .
-                        "Veuillez créer au moins un compte 701 et un compte 443 ou 4455."
-                    );
-                }
-                $montantHT = abs((float)$avoir->montant_ht);
-                $montantTVA = abs((float)$avoir->montant_tva);
-                $montantTTC = abs((float)$avoir->montant_ttc);
-                $dateEcriture = $avoir->date_facture ?? now();
-                $userId = Auth::id();
-                $lignes[] = [
-                    'ecriture_comptable_id' => $ecriture->id,
-                    'compte_id' => $compteVente->id,
-                    'debit' => $montantHT,
-                    'credit' => 0,
-                    'libelle' => "Annulation vente - Avoir {$avoir->numero_facture}",
-                    'numero_compte' => $compteVente->code ?? '701000',
-                    'date_ecriture' => $dateEcriture,
-                    'ordre' => 1,
-                    'created_by' => $userId,
-                ];
-                $lignes[] = [
-                    'ecriture_comptable_id' => $ecriture->id,
-                    'compte_id' => $compteTVA->id,
-                    'debit' => $montantTVA,
-                    'credit' => 0,
-                    'libelle' => "TVA collectée - avoir",
-                    'numero_compte' => $compteTVA->code ?? '443000',
-                    'date_ecriture' => $dateEcriture,
-                    'ordre' => 2,
-                    'created_by' => $userId,
-                ];
-                $lignes[] = [
-                    'ecriture_comptable_id' => $ecriture->id,
-                    'compte_id' => $compteClient->id,
-                    'debit' => 0,
-                    'credit' => $montantTTC,
-                    'libelle' => "Avoir client {$avoir->numero_facture}",
-                    'numero_compte' => $compteClient->code ?? '411000',
-                    'date_ecriture' => $dateEcriture,
-                    'ordre' => 3,
-                    'created_by' => $userId,
-                ];
-            }
+            $lignes = [
+                ['compte_id' => $compteVente->id,  'debit' => $montantHT,  'credit' => 0,
+                 'libelle' => "Annulation vente - Avoir {$avoir->numero_facture}",
+                 'numero_compte' => $compteVente->code ?? '701000', 'date_ecriture' => $dateEcriture, 'ordre' => 1, 'created_by' => $userId],
+                ['compte_id' => $compteTVA->id,    'debit' => $montantTVA, 'credit' => 0,
+                 'libelle' => "TVA collectée - avoir",
+                 'numero_compte' => $compteTVA->code ?? '443000',  'date_ecriture' => $dateEcriture, 'ordre' => 2, 'created_by' => $userId],
+                ['compte_id' => $compteClient->id, 'debit' => 0, 'credit' => $montantTTC,
+                 'libelle' => "Avoir client {$avoir->numero_facture}",
+                 'numero_compte' => $compteClient->code ?? '411000', 'date_ecriture' => $dateEcriture, 'ordre' => 3, 'created_by' => $userId],
+            ];
         } else {
-            // AVOIR FOURNISSEUR : Retour achat
-            // D 401 Fournisseurs → DÉBIT
-            //    C 601 Achats (-) → CRÉDIT
-            //    C 445 TVA récupérable (-) → CRÉDIT
-            
             $compteFournisseurId = $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise);
-            $compteFournisseur = PlanComptableInstance::findOrFail($compteFournisseurId);
-            $compteAchat = $this->getCompte('601000', $entreprise->id);
-            $compteTVA = $this->getCompte('445000', $entreprise->id);
-            
-            $montantHT = abs((float)$avoir->montant_ht);
-            $montantTVA = abs((float)$avoir->montant_tva);
-            $montantTTC = abs((float)$avoir->montant_ttc);
-            
-            // Ligne 1 : DÉBIT 401
-            $lignes[] = [
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $compteFournisseur->id,
-                'debit' => $montantTTC,
-                'credit' => 0,
-                'libelle' => "Avoir fournisseur",
-                'numero_compte' => $compteFournisseur->code ?? '401000',
-                'date_ecriture' => $avoir->date_facture,
-                'ordre' => 1
-            ];
-            
-            // Ligne 2 : CRÉDIT 601 (annulation achat)
-            $lignes[] = [
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $compteAchat->id,
-                'debit' => 0,
-                'credit' => $montantHT,
-                'libelle' => "Retour achat",
-                'numero_compte' => $compteAchat->code ?? '601000',
-                'date_ecriture' => $avoir->date_facture,
-                'ordre' => 2
-            ];
-            
-            // Ligne 3 : CRÉDIT 445 (annulation TVA)
-            $lignes[] = [
-                'ecriture_comptable_id' => $ecriture->id,
-                'compte_id' => $compteTVA->id,
-                'debit' => 0,
-                'credit' => $montantTVA,
-                'libelle' => "TVA retour",
-                'numero_compte' => $compteTVA->code ?? '445000',
-                'date_ecriture' => $avoir->date_facture,
-                'ordre' => 3
+            $compteFournisseur   = PlanComptableInstance::findOrFail($compteFournisseurId);
+            $compteAchat         = $this->getCompteOrFallback(['601000', '601', '607000', '607'], $entreprise->id);
+            $compteTVA           = $this->getCompteOrFallback(['445000', '44566', '44500'], $entreprise->id);
+            if (!$compteAchat || !$compteTVA) {
+                throw new Exception(
+                    "Impossible de générer l'écriture d'avoir fournisseur : comptes d'achat (601) ou TVA (445) introuvables dans le plan comptable."
+                );
+            }
+
+            $lignes = [
+                ['compte_id' => $compteFournisseur->id, 'debit' => $montantTTC, 'credit' => 0,
+                 'libelle' => "Avoir fournisseur {$avoir->numero_facture}",
+                 'numero_compte' => $compteFournisseur->code ?? '401000', 'date_ecriture' => $dateEcriture, 'ordre' => 1],
+                ['compte_id' => $compteAchat->id, 'debit' => 0, 'credit' => $montantHT,
+                 'libelle' => "Retour achat",
+                 'numero_compte' => $compteAchat->code ?? '601000', 'date_ecriture' => $dateEcriture, 'ordre' => 2],
+                ['compte_id' => $compteTVA->id, 'debit' => 0, 'credit' => $montantTVA,
+                 'libelle' => "TVA retour",
+                 'numero_compte' => $compteTVA->code ?? '445000', 'date_ecriture' => $dateEcriture, 'ordre' => 3],
             ];
         }
-        
-        // Créer toutes les lignes
+
         foreach ($lignes as $ligne) {
-            LigneEcritureComptable::create($ligne);
+            LigneEcritureComptable::create(array_merge($ligne, ['ecriture_comptable_id' => $ecriture->id]));
         }
-        
-        // Mettre à jour équilibre et persister total_debit / total_credit (pour affichage)
+
         $ecriture->refresh();
         $ecriture->verifierEquilibre();
         $ecriture->save();
 
         return $ecriture->id;
+    }
+
+    /**
+     * Extraire les lignes comptables de la facture d'origine et inverser D/C.
+     *
+     * Retourne un tableau prêt à insérer (sans ecriture_comptable_id).
+     * Retourne [] si aucune facture d'origine ou si elle n'a pas encore d'écritures.
+     */
+    private function extraireLignesFactureOrigine(Facture $avoir): array
+    {
+        if (!$avoir->facture_origine_id) {
+            return [];
+        }
+
+        $factureOrigine = Facture::with(['ecrituresComptables' => fn($q) => $q->with('lignes')])
+            ->find($avoir->facture_origine_id);
+
+        if (!$factureOrigine || $factureOrigine->ecrituresComptables->isEmpty()) {
+            return [];
+        }
+
+        // Chercher l'écriture principale (type facture_client ou facture_fournisseur)
+        $ecritureFacture = null;
+        foreach ($factureOrigine->ecrituresComptables as $ec) {
+            if (in_array($ec->type_piece, ['facture_client', 'facture_fournisseur']) && $ec->lignes->isNotEmpty()) {
+                $ecritureFacture = $ec;
+                break;
+            }
+        }
+        // Fallback : première écriture avec des lignes
+        if (!$ecritureFacture) {
+            $ecritureFacture = $factureOrigine->ecrituresComptables->first(fn($ec) => $ec->lignes->isNotEmpty());
+        }
+
+        if (!$ecritureFacture || $ecritureFacture->lignes->isEmpty()) {
+            return [];
+        }
+
+        $lignes = [];
+        $ordre  = 1;
+        foreach ($ecritureFacture->lignes as $ligne) {
+            if (empty($ligne->compte_id)) {
+                continue;
+            }
+            $lignes[] = [
+                'compte_id'     => $ligne->compte_id,
+                'debit'         => (float) $ligne->credit, // D/C inversé
+                'credit'        => (float) $ligne->debit,  // D/C inversé
+                'libelle'       => "Avoir {$avoir->numero_facture}" . ($ligne->libelle ? ' - ' . $ligne->libelle : ''),
+                'numero_compte' => $ligne->numero_compte ?? '',
+                'date_ecriture' => $avoir->date_facture ?? now(),
+                'ordre'         => $ordre++,
+                'created_by'    => Auth::id(),
+            ];
+        }
+
+        return $lignes;
     }
 
     /**
@@ -994,7 +1022,7 @@ class AvoirService
             'date_piece' => $paiement->date_paiement,
             'libelle' => "Remboursement avoir {$avoir->numero_facture}",
             'journal_id' => $journal->id,
-            'exercice_comptable_id' => null, // Pas d'exercice
+            'exercice_id' => null,
             'entreprise_id' => $entreprise->id,
             'facture_id' => $avoir->id,
             'paiement_id' => $paiement->id,
@@ -1390,17 +1418,28 @@ class AvoirService
     }
 
     /**
-     * Cherche un compte par une liste de codes possibles (ex: ['701000', '701']), puis fallback ID 1.
+     * Cherche un compte par une liste de codes possibles (ex: ['701000', '701']).
+     * Filtre par entreprise_id si la colonne existe, sinon recherche globale.
+     * Retourne null si aucun code ne correspond.
      */
     private function getCompteOrFallback(array $codes, int $entrepriseId): ?PlanComptableInstance
     {
+        foreach ($codes as $code) {
+            $compte = PlanComptableInstance::where('code', $code)
+                ->where('entreprise_id', $entrepriseId)
+                ->first();
+            if ($compte) {
+                return $compte;
+            }
+        }
+        // Deuxième passage sans filtre entreprise (plan comptable partagé)
         foreach ($codes as $code) {
             $compte = PlanComptableInstance::where('code', $code)->first();
             if ($compte) {
                 return $compte;
             }
         }
-        return PlanComptableInstance::find(1);
+        return null;
     }
 
     private function genererIdentifiantEcriture(string $codeJournal): string

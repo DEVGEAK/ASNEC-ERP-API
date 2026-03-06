@@ -132,9 +132,7 @@ class AcompteService implements IAcompteService
                 if ($typePaiement === 'acompte' && $facture->type !== 'proforma') {
                     throw new Exception("Un acompte doit être lié à une facture de type 'proforma'");
                 }
-                if ($typePaiement === 'avance' && $facture->type !== 'facture') {
-                    throw new Exception("Une avance doit être liée à une facture de type 'facture'");
-                }
+                // Une avance peut être liée à une proforma (paiement avant facturation) ou une facture
                 // Vérifier que le tiers est bien un client
                 if (!in_array($facture->tiers->type, ['CLIENT', 'PROSPECT'])) {
                     throw new Exception("La facture doit concerner un client");
@@ -369,9 +367,7 @@ class AcompteService implements IAcompteService
                 if ($typePaiement === 'acompte' && $facture->type !== 'proforma') {
                     throw new Exception("Un acompte doit être lié à une facture de type 'proforma'");
                 }
-                if ($typePaiement === 'avance' && $facture->type !== 'facture') {
-                    throw new Exception("Une avance doit être liée à une facture de type 'facture'");
-                }
+                // Une avance peut être liée à une proforma (paiement avant facturation) ou une facture
                 // Vérifier que le tiers est bien un fournisseur
                 if ($facture->tiers->type !== 'FOURNISSEUR') {
                     throw new Exception("La facture doit concerner un fournisseur");
@@ -840,6 +836,108 @@ class AcompteService implements IAcompteService
             ->toArray();
     }
     
+    /**
+     * Enregistrer une avance ET l'imputer immédiatement sur une facture existante.
+     *
+     * Génère 2 écritures :
+     *   1. D 521 Banque / C 419 Clients créditeurs  (réception avance)
+     *   2. D 419 Clients créditeurs / C 411 Client  (imputation sur facture)
+     *
+     * @param int   $factureId
+     * @param array $data [entreprise_id, montant?, date_paiement, moyen_paiement_id, notes?]
+     */
+    public function payerFactureParAcompte(int $factureId, array $data): array
+    {
+        DB::beginTransaction();
+
+        try {
+            // 1. Charger et valider la facture
+            $facture = Facture::with('tiers')->findOrFail($factureId);
+
+            if ($facture->type !== 'facture') {
+                throw new Exception("La facture doit être de type 'facture' (pas proforma)");
+            }
+
+            if ((float)($facture->montant_restant ?? 0) <= 0) {
+                throw new Exception("Cette facture est déjà complètement payée");
+            }
+
+            // 2. Montant à payer (montant_restant par défaut)
+            $montant = isset($data['montant']) && $data['montant'] > 0
+                ? (float)$data['montant']
+                : (float)($facture->montant_restant ?? $facture->montant_ttc ?? 0);
+
+            if ($montant <= 0) {
+                throw new Exception("Montant invalide");
+            }
+
+            $montantRestant = (float)($facture->montant_restant ?? $facture->montant_ttc ?? 0);
+            if ($montant > $montantRestant + 0.01) {
+                throw new Exception(
+                    "Le montant (" . number_format($montant, 2) .
+                    ") dépasse le solde restant de la facture (" . number_format($montantRestant, 2) . ")"
+                );
+            }
+
+            // 3. Créer l'avance SANS facture_id pour éviter le double-comptage de montant_paye.
+            //    L'imputation (étape 4) se chargera de mettre à jour montant_paye sur la facture.
+            $acompteData = array_merge($data, [
+                'tiers_id'       => $facture->tiers_id,
+                'type_paiement'  => 'avance',
+                'type_montant'   => 'fixe',
+                'montant'        => $montant,
+                'facture_id'     => null,
+            ]);
+
+            $isFournisseur = ($facture->tag ?? 'client') === 'fournisseur';
+            $resultAcompte = $isFournisseur
+                ? $this->enregistrerAcompteFournisseur($acompteData)
+                : $this->enregistrerAcompteClient($acompteData);
+
+            if (!$resultAcompte['success']) {
+                throw new Exception($resultAcompte['message'] ?? "Erreur lors de la création de l'avance");
+            }
+
+            // 4. Imputer immédiatement sur la facture (D 419 / C 411 + maj montant_paye)
+            $resultImputation = $this->imputerAcompte($resultAcompte['acompte_id'], $factureId, $montant);
+
+            if (!$resultImputation['success']) {
+                throw new Exception($resultImputation['message'] ?? "Erreur lors de l'imputation");
+            }
+
+            DB::commit();
+
+            Log::info("✅ Facture payée par avance+imputation", [
+                'facture_id'            => $factureId,
+                'acompte_id'            => $resultAcompte['acompte_id'],
+                'montant'               => $montant,
+                'ecriture_avance_id'    => $resultAcompte['ecriture_id'],
+                'ecriture_imputation_id'=> $resultImputation['ecriture_id'],
+            ]);
+
+            return [
+                'success'                => true,
+                'acompte_id'             => $resultAcompte['acompte_id'],
+                'reference'              => $resultAcompte['reference'],
+                'ecriture_acompte_id'    => $resultAcompte['ecriture_id'],
+                'ecriture_imputation_id' => $resultImputation['ecriture_id'],
+                'solde_facture'          => $resultImputation['solde_facture'],
+                'message'                => 'Paiement enregistré et imputé avec succès',
+            ];
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("❌ Erreur payerFactureParAcompte", [
+                'facture_id' => $factureId,
+                'error'      => $e->getMessage(),
+            ]);
+            return [
+                'success' => false,
+                'message' => 'Erreur : ' . $e->getMessage(),
+            ];
+        }
+    }
+
     /**
      * ========================================
      * MÉTHODES PRIVÉES - ÉCRITURES COMPTABLES

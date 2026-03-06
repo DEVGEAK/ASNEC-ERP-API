@@ -173,17 +173,22 @@ class AcompteController extends ApiResponse
     {
         try {
             $filters = [
-                'type' => $request->input('type'),
-                'tiers_id' => $request->input('tiers_id'),
-                'statut' => $request->input('statut'),
-                'origine' => $request->input('origine'),
-                'search' => $request->input('search'),
-                'per_page' => $request->input('per_page', 50),
-                'page' => $request->input('page', 1),
+                'type'          => $request->input('type'),
+                'tiers_id'      => $request->input('tiers_id'),
+                'statut'        => $request->input('statut'),
+                'origine'       => $request->input('origine'),
+                'type_paiement' => $request->input('type_paiement'),
+                'search'        => $request->input('search'),
+                'per_page'      => $request->input('per_page', 50),
+                'page'          => $request->input('page', 1),
             ];
 
+            $allowedTypePaiement = $filters['type_paiement']
+                ? [$filters['type_paiement']]
+                : ['acompte', 'avance'];
+
             $query = \Asnec\Comptabilite\App\Models\Paiement::with(['tiers', 'facture', 'acompteImputations.facture'])
-                ->whereIn('type_paiement', ['acompte', 'avance']);
+                ->whereIn('type_paiement', $allowedTypePaiement);
 
             // Filtrer par type (client/fournisseur)
             if ($filters['type']) {
@@ -295,6 +300,44 @@ class AcompteController extends ApiResponse
             $historique = $this->acompteService->getHistoriqueImputations($id);
 
             return $this->sendSuccessResponse("Historique des imputations", $historique);
+
+        } catch (Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    /**
+     * Enregistrer une avance et l'imputer immédiatement sur une facture.
+     * Génère : D521/C419 (réception) + D419/C411 (imputation)
+     *
+     * POST /api/v1/comptabilite/acomptes/payer-facture
+     */
+    public function payerFactureParAcompte(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'facture_id'       => 'required|integer|exists:factures,id',
+            'entreprise_id'    => 'required|integer|exists:entreprises,id',
+            'montant'          => 'nullable|numeric|min:0.01',
+            'date_paiement'    => 'required|date',
+            'moyen_paiement_id'=> 'required|integer|exists:moyen_paiement,id',
+            'notes'            => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendErrorResponse("Données de validation échouées", $validator->errors(), 422);
+        }
+
+        try {
+            $result = $this->acompteService->payerFactureParAcompte(
+                (int)$request->input('facture_id'),
+                $request->all()
+            );
+
+            if ($result['success']) {
+                return $this->sendSuccessResponse($result['message'], $result);
+            }
+
+            return $this->sendErrorResponse($result['message'], [], 400);
 
         } catch (Exception $e) {
             return $this->sendExceptionResponse($e);
