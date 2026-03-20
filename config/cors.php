@@ -4,12 +4,16 @@ return [
     'paths' => [
         'api/*',
         'oauth/*',           // ✅ Important pour Passport
-        'sanctum/csrf-cookie'
+        'sanctum/csrf-cookie',
+        'authentification/*',
     ],
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'], // Accepte toutes les origines temporairement
+    'allowed_origins' => [
+        'https://gestion.asnecit.com',
+        'https://erp.asnecit.com',
+    ],
 
     'allowed_origins_patterns' => [],
 
