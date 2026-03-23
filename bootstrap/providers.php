@@ -21,4 +21,5 @@ return [
     \Asnec\Achats\AchatsServiceProvider::class,
     \Asnec\Ventes\VentesServiceProvider::class,
     \Asnec\Realtime\RealtimeServiceProvider::class,
+    \Asnec\Projet\ProjetServiceProvider::class,
 ];
