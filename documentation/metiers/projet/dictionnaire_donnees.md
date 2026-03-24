@@ -1,5 +1,5 @@
 # Module Projets — Dictionnaire de données
-### Version 1.0 — À valider
+### Version 1.1 — À valider
 
 ---
 
@@ -15,14 +15,10 @@
 8. [projet_tache_commentaires](#8-projet_tache_commentaires)
 9. [projet_tache_fichiers](#9-projet_tache_fichiers)
 10. [projet_etiquettes](#10-projet_etiquettes)
-11. [projet_tache_etiquettes](#11-projet_tache_etiquettes)
-12. [projet_canaux](#12-projet_canaux)
-13. [projet_messages](#13-projet_messages)
-14. [projet_message_reactions](#14-projet_message_reactions)
-15. [projet_temps_travail](#15-projet_temps_travail)
-16. [projet_documents](#16-projet_documents)
-17. [projet_document_versions](#17-projet_document_versions)
-18. [projet_notifications](#18-projet_notifications)
+11. [projet_feuilles_de_route](#11-projet_feuilles_de_route)
+12. [projet_fdr_phases](#12-projet_fdr_phases)
+13. [projet_fdr_elements](#13-projet_fdr_elements)
+14. [projet_fdr_dependances](#14-projet_fdr_dependances)
 
 ---
 
@@ -83,7 +79,7 @@ Membres rattachés à un projet avec leur rôle.
 
 ## 3. projet_phases
 
-Découpage séquentiel d'un projet en phases.
+Découpage séquentiel d'un projet en phases opérationnelles. Les tâches sont rattachées à ces phases.
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
@@ -92,7 +88,7 @@ Découpage séquentiel d'un projet en phases.
 | `responsable_id` | BIGINT UNSIGNED | OUI | NULL | FK → users.id |
 | `nom` | VARCHAR(255) | NON | — | Nom de la phase (ex: Analyse, Développement) |
 | `description` | TEXT | OUI | NULL | Description de la phase |
-| `ordre` | SMALLINT UNSIGNED | NON | 1 | Position dans la feuille de route |
+| `ordre` | SMALLINT UNSIGNED | NON | 1 | Position dans le projet |
 | `statut` | ENUM | NON | `a_venir` | `a_venir` / `en_cours` / `terminee` / `bloquee` |
 | `date_debut_prevue` | DATE | OUI | NULL | — |
 | `date_fin_prevue` | DATE | OUI | NULL | — |
@@ -107,7 +103,7 @@ Découpage séquentiel d'un projet en phases.
 
 ## 4. projet_jalons
 
-Points de contrôle clés dans la feuille de route (sans durée).
+Points de contrôle clés dans un projet (sans durée).
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
@@ -178,7 +174,7 @@ Association entre tâches et membres assignés.
 
 ## 7. projet_tache_dependances
 
-Dépendances entre tâches (réseau de planification).
+Dépendances entre tâches (réseau de planification opérationnel).
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
@@ -190,6 +186,7 @@ Dépendances entre tâches (réseau de planification).
 | `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 
 **Contrainte :** `(tache_id, tache_predecesseur_id)` unique
+
 **Règle métier :** Pas de dépendance circulaire (à contrôler en service).
 
 ---
@@ -252,33 +249,21 @@ Fichiers attachés à une tâche.
 
 ---
 
-## 11. projet_tache_etiquettes
+## 11. projet_feuilles_de_route
 
-Table pivot entre tâches et étiquettes.
-
-| Champ | Type | Null | Défaut | Description |
-|-------|------|------|--------|-------------|
-| `tache_id` | BIGINT UNSIGNED | NON | — | FK → projet_taches.id |
-| `etiquette_id` | BIGINT UNSIGNED | NON | — | FK → projet_etiquettes.id |
-
-**Clé primaire composite :** `(tache_id, etiquette_id)`
-
----
-
-## 12. projet_canaux
-
-Canaux de communication internes à un projet.
+Vue de planification visuelle d'un projet. Un projet peut avoir plusieurs feuilles de route (ex: vue client, vue technique, par version…).
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
 | `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
 | `projet_id` | BIGINT UNSIGNED | NON | — | FK → projets.id |
 | `created_by` | BIGINT UNSIGNED | NON | — | FK → users.id |
-| `nom` | VARCHAR(100) | NON | — | Nom du canal (ex: général, technique) |
-| `description` | VARCHAR(255) | OUI | NULL | Objet du canal |
-| `type` | ENUM | NON | `public` | `public` / `prive` (accès restreint aux membres invités) |
-| `est_systeme` | BOOLEAN | NON | FALSE | TRUE = canal créé automatiquement (général), non supprimable |
-| `archived_at` | TIMESTAMP | OUI | NULL | — |
+| `nom` | VARCHAR(255) | NON | — | Nom de la feuille de route (ex: Planning v1.0) |
+| `description` | TEXT | OUI | NULL | Objectif ou périmètre de cette feuille de route |
+| `statut` | ENUM | NON | `brouillon` | `brouillon` / `active` / `archivee` |
+| `date_debut` | DATE | OUI | NULL | Borne de début de la timeline |
+| `date_fin` | DATE | OUI | NULL | Borne de fin de la timeline |
+| `est_publique` | BOOLEAN | NON | FALSE | Visible par les membres avec rôle `client` |
 | `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 | `updated_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 
@@ -286,159 +271,95 @@ Canaux de communication internes à un projet.
 
 ---
 
-## 13. projet_messages
+## 12. projet_fdr_phases
 
-Messages publiés dans un canal.
+Phases propres à une feuille de route. Servent à regrouper visuellement les éléments sur la timeline.
+
+> Distinctes des `projet_phases` (phases opérationnelles). Une phase FDR peut cependant faire référence à une phase opérationnelle via `phase_id`.
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
 | `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
-| `canal_id` | BIGINT UNSIGNED | NON | — | FK → projet_canaux.id |
-| `user_id` | BIGINT UNSIGNED | NON | — | FK → users.id (auteur) |
-| `parent_message_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_messages.id (thread de réponse) |
-| `contenu` | TEXT | NON | — | Corps du message |
-| `est_epingle` | BOOLEAN | NON | FALSE | Message épinglé dans le canal |
-| `edited_at` | TIMESTAMP | OUI | NULL | Date de modification |
-| `deleted_at` | TIMESTAMP | OUI | NULL | Soft delete |
+| `feuille_de_route_id` | BIGINT UNSIGNED | NON | — | FK → projet_feuilles_de_route.id |
+| `phase_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_phases.id (lien optionnel vers phase opérationnelle) |
+| `nom` | VARCHAR(255) | NON | — | Nom de la phase sur la feuille de route |
+| `couleur` | VARCHAR(7) | OUI | NULL | Couleur d'affichage de la bande |
+| `ordre` | SMALLINT UNSIGNED | NON | 1 | Position dans la feuille de route |
+| `date_debut` | DATE | NON | — | Début de la bande temporelle |
+| `date_fin` | DATE | NON | — | Fin de la bande temporelle |
 | `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 | `updated_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 
-**Index :** `canal_id`, `user_id`
+**Index :** `feuille_de_route_id`, `ordre`
 
 ---
 
-## 14. projet_message_reactions
+## 13. projet_fdr_elements
 
-Réactions emoji sur les messages.
+Éléments affichés sur la feuille de route dans une phase. Un élément peut être lié à une tâche ou un jalon existant (sans dupliquer leurs données), ou être un item autonome propre à la feuille de route.
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
 | `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
-| `message_id` | BIGINT UNSIGNED | NON | — | FK → projet_messages.id |
-| `user_id` | BIGINT UNSIGNED | NON | — | FK → users.id |
-| `emoji` | VARCHAR(10) | NON | — | Code ou caractère emoji (ex: 👍) |
-| `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
-
-**Contrainte :** `(message_id, user_id, emoji)` unique
-
----
-
-## 15. projet_temps_travail
-
-Saisies de temps de travail par tâche et par utilisateur.
-
-| Champ | Type | Null | Défaut | Description |
-|-------|------|------|--------|-------------|
-| `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
-| `projet_id` | BIGINT UNSIGNED | NON | — | FK → projets.id (dénormalisé pour requêtes rapides) |
-| `tache_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_taches.id (NULL = temps projet générique) |
-| `user_id` | BIGINT UNSIGNED | NON | — | FK → users.id |
-| `description` | VARCHAR(255) | OUI | NULL | Ce qui a été fait pendant cette période |
-| `date_travail` | DATE | NON | — | Date à laquelle le travail a été effectué |
-| `duree_minutes` | SMALLINT UNSIGNED | NON | — | Durée en minutes (min: 1) |
-| `heure_debut` | TIME | OUI | NULL | Heure de début (si chronomètre utilisé) |
-| `heure_fin` | TIME | OUI | NULL | Heure de fin (si chronomètre utilisé) |
-| `source` | ENUM | NON | `manuel` | `manuel` / `chronometre` |
-| `taux_horaire` | DECIMAL(10,2) | OUI | NULL | Taux appliqué pour facturation (copié depuis user au moment de la saisie) |
+| `fdr_phase_id` | BIGINT UNSIGNED | NON | — | FK → projet_fdr_phases.id |
+| `type` | ENUM | NON | `element` | `tache` / `jalon` / `element` |
+| `tache_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_taches.id (si type = `tache`) |
+| `jalon_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_jalons.id (si type = `jalon`) |
+| `titre` | VARCHAR(255) | OUI | NULL | Titre affiché (obligatoire si type = `element`, sinon hérité de la tâche/jalon) |
+| `description` | TEXT | OUI | NULL | Description (si type = `element`) |
+| `statut` | ENUM | OUI | NULL | `a_venir` / `en_cours` / `termine` / `bloque` (si type = `element`, sinon hérité) |
+| `date_debut` | DATE | OUI | NULL | Date de début sur la timeline (si type = `element`) |
+| `date_fin` | DATE | OUI | NULL | Date de fin sur la timeline (si type = `element`) |
+| `couleur` | VARCHAR(7) | OUI | NULL | Couleur de la barre sur la timeline |
+| `ordre` | SMALLINT UNSIGNED | NON | 0 | Position dans la phase |
 | `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 | `updated_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 
-**Index :** `projet_id`, `tache_id`, `user_id`, `date_travail`
+**Index :** `fdr_phase_id`, `tache_id`, `jalon_id`
+
+**Règles métier :**
+- Si `type = tache` → `tache_id` obligatoire, `titre`/`statut`/`date_debut`/`date_fin` hérités de la tâche liée
+- Si `type = jalon` → `jalon_id` obligatoire, `titre`/`statut`/`date_debut` hérités du jalon lié
+- Si `type = element` → `titre`, `date_debut`, `date_fin` obligatoires, `tache_id` et `jalon_id` NULL
 
 ---
 
-## 16. projet_documents
+## 14. projet_fdr_dependances
 
-Espace documentaire par projet (distinct des fichiers de tâches).
+Dépendances entre éléments d'une feuille de route (flèches sur la timeline).
 
 | Champ | Type | Null | Défaut | Description |
 |-------|------|------|--------|-------------|
 | `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
-| `projet_id` | BIGINT UNSIGNED | NON | — | FK → projets.id |
-| `dossier_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_documents.id (auto-référence, NULL = racine) |
-| `uploaded_by` | BIGINT UNSIGNED | NON | — | FK → users.id |
-| `type` | ENUM | NON | `fichier` | `fichier` / `dossier` |
-| `nom` | VARCHAR(255) | NON | — | Nom affiché (dossier ou fichier) |
-| `description` | VARCHAR(500) | OUI | NULL | Description / objet du document |
-| `visibilite` | ENUM | NON | `equipe` | `equipe` / `chef_projet` / `client` |
-| `version_courante_id` | BIGINT UNSIGNED | OUI | NULL | FK → projet_document_versions.id |
-| `deleted_at` | TIMESTAMP | OUI | NULL | Soft delete |
-| `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
-| `updated_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
-
-**Index :** `projet_id`, `dossier_id`
-
-> Les enregistrements de type `dossier` n'ont pas de `version_courante_id`.
-
----
-
-## 17. projet_document_versions
-
-Historique des versions d'un document.
-
-| Champ | Type | Null | Défaut | Description |
-|-------|------|------|--------|-------------|
-| `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
-| `document_id` | BIGINT UNSIGNED | NON | — | FK → projet_documents.id |
-| `uploaded_by` | BIGINT UNSIGNED | NON | — | FK → users.id |
-| `numero_version` | SMALLINT UNSIGNED | NON | 1 | Numéro incrémentiel de version |
-| `nom_original` | VARCHAR(255) | NON | — | Nom du fichier uploadé |
-| `nom_stockage` | VARCHAR(255) | NON | — | Nom physique sur le disque |
-| `chemin` | VARCHAR(500) | NON | — | Chemin relatif dans le storage |
-| `mime_type` | VARCHAR(100) | NON | — | Type MIME |
-| `taille` | INT UNSIGNED | NON | — | Taille en octets |
-| `commentaire_version` | VARCHAR(255) | OUI | NULL | Note de modification (ex: "Ajout section 3") |
+| `element_id` | BIGINT UNSIGNED | NON | — | FK → projet_fdr_elements.id (élément successeur) |
+| `element_predecesseur_id` | BIGINT UNSIGNED | NON | — | FK → projet_fdr_elements.id (élément prédécesseur) |
+| `type` | ENUM | NON | `finish_to_start` | `finish_to_start` / `start_to_start` / `finish_to_finish` / `start_to_finish` |
 | `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
 
-**Index :** `document_id`
+**Contrainte :** `(element_id, element_predecesseur_id)` unique
 
----
-
-## 18. projet_notifications
-
-Notifications générées par les événements du module.
-
-| Champ | Type | Null | Défaut | Description |
-|-------|------|------|--------|-------------|
-| `id` | BIGINT UNSIGNED | NON | auto_increment | Identifiant unique |
-| `projet_id` | BIGINT UNSIGNED | NON | — | FK → projets.id |
-| `user_id` | BIGINT UNSIGNED | NON | — | FK → users.id (destinataire) |
-| `declencheur_user_id` | BIGINT UNSIGNED | OUI | NULL | FK → users.id (qui a déclenché l'événement) |
-| `type` | VARCHAR(100) | NON | — | Type d'événement (ex: `tache.assignee`, `commentaire.mention`) |
-| `notifiable_type` | VARCHAR(100) | OUI | NULL | Classe du modèle concerné (polymorphique) |
-| `notifiable_id` | BIGINT UNSIGNED | OUI | NULL | ID du modèle concerné |
-| `titre` | VARCHAR(255) | NON | — | Titre court de la notification |
-| `contenu` | TEXT | OUI | NULL | Message détaillé |
-| `url` | VARCHAR(500) | OUI | NULL | Lien de redirection vers l'élément concerné |
-| `lu_at` | TIMESTAMP | OUI | NULL | Date de lecture (NULL = non lu) |
-| `created_at` | TIMESTAMP | NON | CURRENT_TIMESTAMP | — |
-
-**Index :** `user_id`, `projet_id`, `lu_at`
+**Règle métier :** Pas de dépendance circulaire (à contrôler en service). Les deux éléments doivent appartenir à la même feuille de route.
 
 ---
 
 ## Récapitulatif des tables
 
-| # | Table | Lignes estimées | Dépendances principales |
-|---|-------|----------------|------------------------|
-| 1 | `projets` | Faible | entreprises, tiers, users |
-| 2 | `projet_membres` | Faible | projets, users |
-| 3 | `projet_phases` | Faible | projets, users |
-| 4 | `projet_jalons` | Faible | projets, projet_phases |
-| 5 | `projet_taches` | Moyenne | projets, projet_phases, users |
-| 6 | `projet_tache_assignations` | Moyenne | projet_taches, users |
-| 7 | `projet_tache_dependances` | Faible | projet_taches |
-| 8 | `projet_tache_commentaires` | Haute | projet_taches, users |
-| 9 | `projet_tache_fichiers` | Moyenne | projet_taches, users |
-| 10 | `projet_etiquettes` | Faible | projets |
-| 11 | `projet_tache_etiquettes` | Moyenne | projet_taches, projet_etiquettes |
-| 12 | `projet_canaux` | Faible | projets, users |
-| 13 | `projet_messages` | Haute | projet_canaux, users |
-| 14 | `projet_message_reactions` | Moyenne | projet_messages, users |
-| 15 | `projet_temps_travail` | Haute | projets, projet_taches, users |
-| 16 | `projet_documents` | Moyenne | projets, users |
-| 17 | `projet_document_versions` | Moyenne | projet_documents, users |
-| 18 | `projet_notifications` | Haute | projets, users |
+| # | Table | Groupe | Dépendances principales |
+|---|-------|--------|------------------------|
+| 1 | `projets` | Noyau | entreprises, tiers, users |
+| 2 | `projet_membres` | Noyau | projets, users |
+| 3 | `projet_phases` | Tâches | projets, users |
+| 4 | `projet_jalons` | Tâches | projets, projet_phases |
+| 5 | `projet_taches` | Tâches | projets, projet_phases, users |
+| 6 | `projet_tache_assignations` | Tâches | projet_taches, users |
+| 7 | `projet_tache_dependances` | Tâches | projet_taches |
+| 8 | `projet_tache_commentaires` | Tâches | projet_taches, users |
+| 9 | `projet_tache_fichiers` | Tâches | projet_taches, users |
+| 10 | `projet_etiquettes` | Tâches | projets |
+| 11 | `projet_feuilles_de_route` | Feuille de route | projets, users |
+| 12 | `projet_fdr_phases` | Feuille de route | projet_feuilles_de_route, projet_phases |
+| 13 | `projet_fdr_elements` | Feuille de route | projet_fdr_phases, projet_taches, projet_jalons |
+| 14 | `projet_fdr_dependances` | Feuille de route | projet_fdr_elements |
 
 ---
 
