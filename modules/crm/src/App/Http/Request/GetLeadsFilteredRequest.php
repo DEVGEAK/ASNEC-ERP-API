@@ -2,6 +2,7 @@
 
 namespace Asnec\Crm\App\Http\Request;
 
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,51 @@ class GetLeadsFilteredRequest extends FormRequest
             if ($this->has($field) && !is_array($this->input($field))) {
                 $this->merge([
                     $field => [$this->input($field)],
+                ]);
+            }
+        }
+
+        // Convertir "periode" en date_start / date_end
+        if ($this->has('periode') && !$this->has('date_start')) {
+            $periode  = $this->input('periode');
+            $dateDebut = $this->input('date_debut');
+            $dateFin   = $this->input('date_fin');
+            $now = Carbon::now();
+
+            switch ($periode) {
+                case 'today':
+                    $start = $now->copy()->startOfDay();
+                    $end   = $now->copy()->endOfDay();
+                    break;
+                case 'week':
+                    $start = $now->copy()->startOfWeek();
+                    $end   = $now->copy()->endOfWeek();
+                    break;
+                case 'month':
+                    $start = $now->copy()->startOfMonth();
+                    $end   = $now->copy()->endOfMonth();
+                    break;
+                case 'year':
+                    $start = $now->copy()->startOfYear();
+                    $end   = $now->copy()->endOfYear();
+                    break;
+                case 'last_year':
+                    $start = $now->copy()->subYear()->startOfYear();
+                    $end   = $now->copy()->subYear()->endOfYear();
+                    break;
+                case 'custom':
+                    $start = $dateDebut ? Carbon::parse($dateDebut)->startOfDay() : $now->copy()->startOfMonth();
+                    $end   = $dateFin   ? Carbon::parse($dateFin)->endOfDay()     : $now->copy()->endOfMonth();
+                    break;
+                default:
+                    $start = null;
+                    $end   = null;
+            }
+
+            if ($start && $end) {
+                $this->merge([
+                    'date_start' => $start->toDateString(),
+                    'date_end'   => $end->toDateString(),
                 ]);
             }
         }
@@ -64,7 +110,10 @@ class GetLeadsFilteredRequest extends FormRequest
                 'budget_valide',
             ])],
             'sort_order' => ['nullable', Rule::in(['asc', 'desc'])],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'periode' => ['nullable', Rule::in(['today', 'week', 'month', 'year', 'last_year', 'custom'])],
+            'date_debut' => ['nullable', 'date'],
+            'date_fin' => ['nullable', 'date'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ];
     }
 }

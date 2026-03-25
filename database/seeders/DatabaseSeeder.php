@@ -8,6 +8,7 @@ use Asnec\Crm\Database\Seeders\DatabaseCrmSeeder;
 use Asnec\Comptabilite\Database\Seeders\DatabaseComptabiliteSeeder;
 use Asnec\Stocks\database\seeders\DatabaseStocksSeeder;
 use Asnec\SettingsErp\Database\Seeders\DatabaseSettingsErpSeeder;
+use Asnec\Projet\Database\Seeders\ProjetSeeder;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -37,6 +38,9 @@ class DatabaseSeeder extends Seeder
 
             // SETTINGS ERP
             DatabaseSettingsErpSeeder::class,
+
+            // PROJET
+            ProjetSeeder::class,
         ]);
     }
 }

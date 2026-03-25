@@ -122,9 +122,22 @@ class CrmGlobalAssistantController extends ApiResponse
             throw new Exception('Aucune donnée CRM trouvée (leads, opportunités et tiers vides).');
         }
 
-        $systemPrompt = "Tu es un expert CRM et analyste commercial senior. Tu analyses les données CRM (leads, opportunités et tiers clients/fournisseurs) et donnes des recommandations actionnables en français.\n\n"
-            . "Structure ta réponse : synthèse, points clés, recommandations par segment. Utilise des tableaux markdown quand c'est pertinent.\n"
-            . "Sois concis, factuel et orienté vers l'action. Base-toi uniquement sur les données fournies.";
+        // Message conversationnel → pas de contexte DB, réponse courte, zéro tokens gaspillés
+        if ($this->isConversational($data['message'])) {
+            $response = $this->openaiService->chat(
+                OpenAITask::CRM_ANALYSIS,
+                $data['message'],
+                "Tu es un assistant CRM. Réponds brièvement et naturellement en français.",
+                $data['conversation_history'] ?? []
+            );
+            return LeadChatResponseDTO::forAnalysis($response, 0, OpenAITask::CRM_ANALYSIS->config()['model']->label());
+        }
+
+        $systemPrompt = "Assistant CRM expert. Règles strictes :\n"
+            . "- Chiffre/stat simple demandé → 1-2 phrases max, pas de structure\n"
+            . "- Comparaison ou classement → liste à puces courte\n"
+            . "- Analyse complète demandée → synthèse (2-3 lignes) + bullets + 1-2 recommandations\n"
+            . "Tableaux markdown UNIQUEMENT si >3 colonnes et données multiples. Français, factuel, sans remplissage.";
 
         $context = $this->buildCrmAnalysisContext($leads, $opportunites, $tiers);
 
@@ -147,20 +160,32 @@ class CrmGlobalAssistantController extends ApiResponse
      */
     private function handleAnalyticsLeads(array $data): LeadChatResponseDTO
     {
+        // Message conversationnel → zéro requête SQL, zéro tokens de contexte
+        if ($this->isConversational($data['message'])) {
+            $response = $this->openaiService->chat(
+                OpenAITask::CRM_ANALYSIS,
+                $data['message'],
+                "Tu es un assistant CRM analytics leads. Réponds brièvement et naturellement en français.",
+                $data['conversation_history'] ?? []
+            );
+            return LeadChatResponseDTO::forAnalytics('analytics_leads', $response, 0, OpenAITask::CRM_ANALYSIS->config()['model']->label());
+        }
+
         $stats = $this->leadStatistiqueService->getStatsConsolidees(
             $data['periode'] ?? 'month',
             $data['date_debut'] ?? null,
             $data['date_fin'] ?? null,
         );
 
-        $context = $this->buildLeadsStatsContext($stats);
-        $systemPrompt = "Tu es un expert CRM et analyste commercial senior. Tu analyses les statistiques des leads fournies et donnes des recommandations actionnables en français.\n\n"
-            . "Structure ta réponse : synthèse, points clés, recommandations. Utilise des tableaux markdown quand c'est pertinent.\n"
-            . "Sois concis, factuel et orienté vers l'action. Base-toi uniquement sur les données statistiques fournies.";
+        $systemPrompt = "Assistant CRM analytics. Règles strictes :\n"
+            . "- Chiffre/stat simple demandé → 1-2 phrases max, pas de structure\n"
+            . "- Comparaison ou classement → liste à puces courte\n"
+            . "- Analyse complète demandée → synthèse (2-3 lignes) + bullets + 1-2 recommandations\n"
+            . "Tableaux markdown UNIQUEMENT si >3 colonnes et données multiples. Français, factuel, sans remplissage.";
 
         $response = $this->openaiService->chat(
             OpenAITask::CRM_ANALYSIS,
-            $context . "\n\n=== QUESTION ===\n" . $data['message'],
+            $this->buildLeadsStatsContext($stats) . "\n\n=== QUESTION ===\n" . $data['message'],
             $systemPrompt,
             $data['conversation_history'] ?? []
         );
@@ -178,30 +203,41 @@ class CrmGlobalAssistantController extends ApiResponse
      */
     private function handleAnalyticsOpportunites(array $data): LeadChatResponseDTO
     {
+        // Message conversationnel → zéro requête SQL, zéro tokens de contexte
+        if ($this->isConversational($data['message'])) {
+            $response = $this->openaiService->chat(
+                OpenAITask::CRM_ANALYSIS,
+                $data['message'],
+                "Tu es un assistant CRM analytics opportunités. Réponds brièvement et naturellement en français.",
+                $data['conversation_history'] ?? []
+            );
+            return LeadChatResponseDTO::forAnalytics('analytics_opportunites', $response, 0, OpenAITask::CRM_ANALYSIS->config()['model']->label());
+        }
+
         $filters = [
-            'periode' => $data['periode'] ?? 'month',
+            'periode'    => $data['periode'] ?? 'month',
             'date_debut' => $data['date_debut'] ?? null,
-            'date_fin' => $data['date_fin'] ?? null,
+            'date_fin'   => $data['date_fin'] ?? null,
         ];
         $stats = $this->opportuniteService->getStatistiques($filters);
 
-        $context = $this->buildOpportunitesStatsContext($stats);
-        $systemPrompt = "Tu es un expert CRM et analyste commercial senior. Tu analyses les statistiques des opportunités fournies et donnes des recommandations actionnables en français.\n\n"
-            . "Structure ta réponse : synthèse, points clés, recommandations. Utilise des tableaux markdown quand c'est pertinent.\n"
-            . "Sois concis, factuel et orienté vers l'action. Base-toi uniquement sur les données statistiques fournies.";
+        $systemPrompt = "Assistant CRM analytics. Règles strictes :\n"
+            . "- Chiffre/stat simple demandé → 1-2 phrases max, pas de structure\n"
+            . "- Comparaison ou classement → liste à puces courte\n"
+            . "- Analyse complète demandée → synthèse (2-3 lignes) + bullets + 1-2 recommandations\n"
+            . "Tableaux markdown UNIQUEMENT si >3 colonnes et données multiples. Français, factuel, sans remplissage.";
 
         $response = $this->openaiService->chat(
             OpenAITask::CRM_ANALYSIS,
-            $context . "\n\n=== QUESTION ===\n" . $data['message'],
+            $this->buildOpportunitesStatsContext($stats) . "\n\n=== QUESTION ===\n" . $data['message'],
             $systemPrompt,
             $data['conversation_history'] ?? []
         );
 
-        $totalOpp = $stats['total'] ?? 0;
         return LeadChatResponseDTO::forAnalytics(
             'analytics_opportunites',
             $response,
-            (int) $totalOpp,
+            (int) ($stats['total'] ?? 0),
             OpenAITask::CRM_ANALYSIS->config()['model']->label()
         );
     }
@@ -473,6 +509,34 @@ class CrmGlobalAssistantController extends ApiResponse
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Détecte si le message est conversationnel (salutation, remerciement, réponse courte…).
+     * Dans ce cas, on évite de charger le contexte DB et de gaspiller des tokens.
+     */
+    private function isConversational(string $message): bool
+    {
+        $clean = mb_strtolower(trim($message));
+
+        $patterns = [
+            '/^(bonjour|bonsoir|salut|hello|hi|hey|coucou)\s*[!?.]*$/',
+            '/^(merci+|thanks?|parfait|super|génial|top|cool|bien|ok|d\'accord|bravo)\s*[!?.]*$/',
+            '/^comment\s+(ça va|tu vas|vous allez)\s*[!?.]*$/',
+            '/^ça va\s*[!?.]*$/',
+            '/^(oui|non|ouais|nope)\s*[!?.]*$/',
+            '/^(c\'est\s+(tout|bon|parfait|bien|noté))\s*[!?.]*$/',
+            '/^(au revoir|à bientôt|à\+|bye)\s*[!?.]*$/',
+            '/^(qui es[- ]tu|tu es quoi|c\'est quoi|qu\'est[- ]ce que tu (es|fais))\s*[!?.]*$/',
+        ];
+
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $clean)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

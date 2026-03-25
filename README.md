@@ -143,3 +143,6 @@ php artisan queue:retry all
 
 - Documentation technique utilisateurs : `Doc_Technique_Modules_Users.md`
 php artisan reverb:start
+
+
+php artisan db:seed --class="Asnec\Projet\Database\Seeders\RoadmapDemoSeeder"

@@ -603,11 +603,13 @@ class TiersService implements TiersInterface
             'updated_by' => $this->getAuthenticatedUserId(),
             //'slug' => isset($data['raison_sociale']) ? Str::slug($data['raison_sociale']) : $tiers->slug,
         ]));
-        
+
         // Recharger le tiers avec toutes les relations pour avoir les données complètes
-        // Recharger le modèle pour avoir les valeurs mises à jour
         $tiers->refresh();
         $tiers->loadMissing(['ville.pays', 'sourceLead', 'secteurActivite', 'created_by', 'updated_by']);
+
+        // Synchroniser les champs communs vers le Lead lié (si existant)
+        app(LeadTiersSyncService::class)->syncLeadFromTiers($tiers, $filteredData);
 
         return $tiers;
     }

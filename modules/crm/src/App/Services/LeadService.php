@@ -427,7 +427,7 @@ class LeadService implements LeadInterface
             );
         }
 
-        return $lead->fresh([
+        $freshLead = $lead->fresh([
             'sourceLead',
             'secteurActivite',
             'equipe',
@@ -438,6 +438,11 @@ class LeadService implements LeadInterface
             'updated_by',
             'delete_by'
         ]);
+
+        // Synchroniser les champs communs vers le Tiers lié (si existant)
+        app(LeadTiersSyncService::class)->syncTiersFromLead($freshLead, $data);
+
+        return $freshLead;
     }
 
     public function deleteLead(int $id)

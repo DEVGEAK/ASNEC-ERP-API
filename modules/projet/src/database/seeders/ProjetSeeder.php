@@ -13,8 +13,8 @@ class ProjetSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            // Ajouter ici les seeders individuels du module
-            // MonEntiteSeeder::class,
+            ProjetDataSeeder::class,
+            RoadmapDemoSeeder::class,
         ]);
     }
 }

@@ -32,7 +32,7 @@ class ChatLeadRequest extends FormRequest
     {
         return [
             'mode'    => 'required|string|in:crm_analysis,email_generation,analytics_leads,analytics_opportunites',
-            'message' => 'required|string|min:3|max:2000',
+            'message' => 'required|string|min:1|max:2000',
 
             // Obligatoire uniquement en mode email_generation
             'lead_id' => 'required_if:mode,email_generation|nullable|integer|exists:leads,id',
@@ -59,7 +59,7 @@ class ChatLeadRequest extends FormRequest
             'mode.required'    => 'Le mode de chat est requis.',
             'mode.in'          => 'Le mode doit être "crm_analysis", "email_generation", "analytics_leads" ou "analytics_opportunites".',
             'message.required' => 'Le message est requis.',
-            'message.min'      => 'Le message doit contenir au moins :min caractères.',
+            'message.min'      => 'Le message ne peut pas être vide.',
             'message.max'      => 'Le message ne peut pas dépasser :max caractères.',
             'lead_id.required_if' => 'Un lead doit être sélectionné pour la génération d\'email.',
             'lead_id.exists'      => 'Le lead sélectionné est introuvable.',
