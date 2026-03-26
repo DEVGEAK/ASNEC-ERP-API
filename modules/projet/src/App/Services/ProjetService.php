@@ -11,9 +11,10 @@ use Illuminate\Support\Str;
 class ProjetService implements IProjetService
 {
     public function __construct(
-        protected PhaseService     $phaseService,
-        protected TacheService     $tacheService,
-        protected JalonService     $jalonService,
+        protected PhaseService        $phaseService,
+        protected TacheService        $tacheService,
+        protected JalonService        $jalonService,
+        protected ProjetEquipeService $projetEquipeService,
     ) {}
 
     // ── Liste & détail ────────────────────────────────────────────────────────
@@ -56,6 +57,8 @@ class ProjetService implements IProjetService
             'phases.taches.assignations',
             'phases.jalons',
             'etiquettes',
+            'projetEquipeAgents.equipe',
+            'projetEquipeAgents.agent.personne',
         ])->find($id);
     }
 
@@ -76,7 +79,8 @@ class ProjetService implements IProjetService
             // Extraction des sous-données optionnelles
             $membres    = $data['membres']    ?? [];
             $phases     = $data['phases']     ?? [];
-            unset($data['membres'], $data['phases']);
+            $equipes    = $data['equipes']    ?? [];
+            unset($data['membres'], $data['phases'], $data['equipes']);
 
             // Génération du code si absent
             if (empty($data['code'])) {
@@ -91,6 +95,11 @@ class ProjetService implements IProjetService
             }
 
             $projet = Projet::create($data);
+
+            // Équipes
+            if (!empty($equipes)) {
+                $this->projetEquipeService->syncEquipes($projet->id, $equipes);
+            }
 
             // Membres
             foreach ($membres as $membre) {
@@ -148,6 +157,13 @@ class ProjetService implements IProjetService
     {
         return DB::transaction(function () use ($id, $data) {
             $projet = Projet::findOrFail($id);
+
+            // Équipes (sync si fourni)
+            if (array_key_exists('equipes', $data)) {
+                $equipes = $data['equipes'] ?? [];
+                $this->projetEquipeService->syncEquipes($projet->id, $equipes);
+                unset($data['equipes']);
+            }
 
             // Empêcher le changement de type
             unset($data['type'], $data['code'], $data['entreprise_id']);

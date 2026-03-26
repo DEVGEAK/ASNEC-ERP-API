@@ -77,7 +77,16 @@
             "Asnec\\Realtime\\Database\\Factories\\": "modules/realtime/src/database/factories/",
             "Asnec\\Projet\\": "modules/projet/src/",
             "Asnec\\Projet\\Database\\Seeders\\": "modules/projet/src/database/seeders/",
-            "Asnec\\Projet\\Database\\Factories\\": "modules/projet/src/database/factories/"
+            "Asnec\\Projet\\Database\\Factories\\": "modules/projet/src/database/factories/",
+            "Asnec\\Base\\": "modules/base/src/",
+            "Asnec\\Base\\Database\\Seeders\\": "modules/base/src/database/seeders/",
+            "Asnec\\Base\\Database\\Factories\\": "modules/base/src/database/factories/",
+            "Asnec\\Reception\\": "modules/reception/src/",
+            "Asnec\\Reception\\Database\\Seeders\\": "modules/reception/src/database/seeders/",
+            "Asnec\\Reception\\Database\\Factories\\": "modules/reception/src/database/factories/",
+            "Asnec\\Prescription\\": "modules/prescription/src/",
+            "Asnec\\Prescription\\Database\\Seeders\\": "modules/prescription/src/database/seeders/",
+            "Asnec\\Prescription\\Database\\Factories\\": "modules/prescription/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -106,7 +115,10 @@
             "Asnec\\Achats\\": "modules/achats/src/",
             "Asnec\\Ventes\\": "modules/ventes/src/",
             "Asnec\\Realtime\\": "modules/realtime/src/",
-            "Asnec\\Projet\\": "modules/projet/src/"
+            "Asnec\\Projet\\": "modules/projet/src/",
+            "Asnec\\Base\\": "modules/base/src/",
+            "Asnec\\Reception\\": "modules/reception/src/",
+            "Asnec\\Prescription\\": "modules/prescription/src/"
         }
     },
     "scripts": {

@@ -116,6 +116,11 @@ class Projet extends Model
         return $this->hasMany(ProjetEtiquette::class, 'projet_id');
     }
 
+    public function projetEquipeAgents()
+    {
+        return $this->hasMany(ProjetEquipeAgent::class, 'projet_id');
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     public function estProjet(): bool

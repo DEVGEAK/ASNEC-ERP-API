@@ -34,6 +34,13 @@ class StoreProjetRequest extends FormRequest
             'couleur'          => 'nullable|string|regex:/^#[0-9A-Fa-f]{6}$/',
             'est_publique'     => 'nullable|boolean',
 
+            // Équipes (optionnelles à la création)
+            'equipes'                            => 'nullable|array',
+            'equipes.*.equipe_id'                => 'required|integer|exists:equipes,id',
+            'equipes.*.agents'                   => 'nullable|array',
+            'equipes.*.agents.*.agent_id'        => 'required|integer|exists:agents,id',
+            'equipes.*.agents.*.role_projet'     => 'nullable|string|max:255',
+
             // Membres (optionnels à la création)
             'membres'                => 'nullable|array',
             'membres.*.user_id'      => 'required|integer|exists:users,id',

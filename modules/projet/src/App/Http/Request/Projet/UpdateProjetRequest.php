@@ -15,6 +15,13 @@ class UpdateProjetRequest extends FormRequest
     {
         return [
             'nom'              => 'sometimes|required|string|max:255',
+
+            // Équipes (synchronisation complète si fourni)
+            'equipes'                            => 'nullable|array',
+            'equipes.*.equipe_id'                => 'required|integer|exists:equipes,id',
+            'equipes.*.agents'                   => 'nullable|array',
+            'equipes.*.agents.*.agent_id'        => 'required|integer|exists:agents,id',
+            'equipes.*.agents.*.role_projet'     => 'nullable|string|max:255',
             'chef_projet_id'   => 'nullable|integer|exists:users,id',
             'tiers_id'         => 'nullable|integer|exists:tiers,id',
             'facture_id'       => 'nullable|integer|exists:factures,id',

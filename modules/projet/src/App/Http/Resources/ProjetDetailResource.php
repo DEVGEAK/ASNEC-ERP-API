@@ -47,6 +47,38 @@ class ProjetDetailResource extends JsonResource
             'jalons'     => JalonResource::collection($this->whenLoaded('jalons')),
             'etiquettes' => EtiquetteResource::collection($this->whenLoaded('etiquettes')),
 
+            'equipes' => $this->whenLoaded('projetEquipeAgents', function () {
+                $grouped = [];
+                foreach ($this->projetEquipeAgents as $row) {
+                    $eid = $row->equipe_id;
+                    if (!isset($grouped[$eid])) {
+                        $grouped[$eid] = [
+                            'equipe_id' => $eid,
+                            'equipe'    => $row->equipe ? [
+                                'id'   => $row->equipe->id,
+                                'nom'  => $row->equipe->nom,
+                                'type' => $row->equipe->type,
+                            ] : null,
+                            'agents' => [],
+                        ];
+                    }
+                    if ($row->agent_id) {
+                        $grouped[$eid]['agents'][] = [
+                            'agent_id'    => $row->agent_id,
+                            'role_projet' => $row->role_projet,
+                            'agent'       => $row->agent ? [
+                                'id'      => $row->agent->id,
+                                'personne' => $row->agent->personne ? [
+                                    'prenom' => $row->agent->personne->prenom,
+                                    'nom'    => $row->agent->personne->nom,
+                                ] : null,
+                            ] : null,
+                        ];
+                    }
+                }
+                return array_values($grouped);
+            }),
+
             'feuilles_de_route' => $this->whenLoaded('feuillesDeRoute', fn() =>
                 ProjetResource::collection($this->feuillesDeRoute)
             ),

@@ -4,7 +4,6 @@ use Asnec\Crm\App\Http\Controllers\CategorieOpportuniteController;
 use Asnec\Crm\App\Http\Controllers\CrmAssistantController;
 use Asnec\Crm\App\Http\Controllers\CrmGlobalAssistantController;
 use Asnec\Crm\App\Http\Controllers\CrmParametreController;
-use Asnec\Crm\App\Http\Controllers\EquipeController;
 use Asnec\Crm\App\Http\Controllers\ModeleFactureController;
 use Asnec\Crm\App\Http\Controllers\SourceLeadController;
 use Asnec\Crm\App\Http\Controllers\SecteurActiviteTiersController;
@@ -55,18 +54,6 @@ Route::prefix('type-note-tiers')->group(function () {
 
 Route::post('assistant/chat', [CrmAssistantController::class, 'chat']);
 Route::post('chat', [CrmGlobalAssistantController::class, 'chat']);
-
-Route::prefix('equipes')->group(function () {
-    Route::get('/', [EquipeController::class, 'index']);
-    Route::get('/{id}', [EquipeController::class, 'show']);
-    Route::post('/', [EquipeController::class, 'store']);
-    Route::put('/{id}', [EquipeController::class, 'update']);
-    Route::delete('/{id}', [EquipeController::class, 'destroy']);
-    Route::post('/{id}/agents', [EquipeController::class, 'assignAgents']);
-    Route::delete('/{equipeId}/agents/{agentId}', [EquipeController::class, 'removeAgent']);
-    Route::get('/{id}/agents', [EquipeController::class, 'getAgents']);
-    Route::put('/{id}/toggle-status', [EquipeController::class, 'toggleStatus']);
-});
 
 Route::prefix('categorie-opportunite')->group(function () {
     Route::get('/', [CategorieOpportuniteController::class, 'index']);

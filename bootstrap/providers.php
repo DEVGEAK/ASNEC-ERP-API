@@ -22,4 +22,7 @@ return [
     \Asnec\Ventes\VentesServiceProvider::class,
     \Asnec\Realtime\RealtimeServiceProvider::class,
     \Asnec\Projet\ProjetServiceProvider::class,
+    \Asnec\Base\BaseServiceProvider::class,
+    \Asnec\Reception\ReceptionServiceProvider::class,
+    \Asnec\Prescription\PrescriptionServiceProvider::class,
 ];

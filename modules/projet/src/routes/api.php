@@ -7,6 +7,7 @@ use Asnec\Projet\App\Http\Controllers\TacheController;
 use Asnec\Projet\App\Http\Controllers\JalonController;
 use Asnec\Projet\App\Http\Controllers\EtiquetteController;
 use Asnec\Projet\App\Http\Controllers\TacheFichierController;
+use Asnec\Projet\App\Http\Controllers\ProjetEquipeController;
 use Asnec\Projet\App\Http\Controllers\ProjetFichierController;
 
 /*
@@ -76,6 +77,12 @@ Route::prefix('api/v1/projet')->middleware(['cors'])->group(function () {
         Route::get('/taches/{tacheId}/fichiers',                        [TacheFichierController::class, 'index']);
         Route::post('/taches/{tacheId}/fichiers',                       [TacheFichierController::class, 'store']);
         Route::delete('/taches/{tacheId}/fichiers/{fichierId}',         [TacheFichierController::class, 'destroy']);
+
+        // ── Équipes Projet ────────────────────────────────────────────────────
+        Route::get('/projets/{projetId}/equipes',                       [ProjetEquipeController::class, 'index']);
+        Route::post('/projets/{projetId}/equipes',                      [ProjetEquipeController::class, 'store']);
+        Route::delete('/projets/{projetId}/equipes/{equipeId}',         [ProjetEquipeController::class, 'destroy']);
+        Route::post('/projets/{projetId}/equipes/sync',                 [ProjetEquipeController::class, 'sync']);
 
         // ── Fichiers Projet ───────────────────────────────────────────────────
         Route::get('/projets/{projetId}/fichiers',                      [ProjetFichierController::class, 'index']);
