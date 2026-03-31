@@ -15,6 +15,7 @@ class RegisterTenantRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Entreprise
             'company_name'  => ['required', 'string', 'max:255'],
             'slug'          => [
                 'required',
@@ -23,10 +24,23 @@ class RegisterTenantRequest extends FormRequest
                 'regex:/^[a-z0-9-]+$/',
                 Rule::unique('master.tenants', 'slug'),
             ],
-            'first_name'    => ['required', 'string', 'max:100'],
-            'last_name'     => ['required', 'string', 'max:100'],
-            'email'         => ['required', 'email', 'max:255'],
-            'password'      => ['required', 'string', 'min:8', 'confirmed'],
+
+            // Coordonnées entreprise
+            'email'   => ['required', 'email:rfc,dns', 'max:255'],
+            'phone'   => [
+                'required',
+                'string',
+                'max:20',
+                'regex:/^\+[1-9]\d{6,13}$/',
+            ],
+            'website' => ['nullable', 'url', 'max:255'],
+            'country' => ['required', 'string', 'max:100'],
+
+            // Administrateur du compte
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name'  => ['required', 'string', 'max:100'],
+            'password'   => ['required', 'string', 'min:8', 'confirmed'],
+
             'custom_domain' => [
                 'nullable',
                 'string',
@@ -39,36 +53,39 @@ class RegisterTenantRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'company_name.required'  => 'Le nom de l\'entreprise est obligatoire.',
-            'company_name.string'    => 'Le nom de l\'entreprise doit être une chaîne de caractères.',
-            'company_name.max'       => 'Le nom de l\'entreprise ne peut pas dépasser 255 caractères.',
+            'company_name.required' => "Le nom de l'entreprise est obligatoire.",
+            'company_name.max'      => "Le nom de l'entreprise ne peut pas dépasser 255 caractères.",
 
-            'slug.required'          => 'L\'identifiant unique (slug) est obligatoire.',
-            'slug.string'            => 'Le slug doit être une chaîne de caractères.',
-            'slug.max'               => 'Le slug ne peut pas dépasser 150 caractères.',
-            'slug.regex'             => 'Le slug ne peut contenir que des lettres minuscules, des chiffres et des tirets.',
-            'slug.unique'            => 'Cet identifiant est déjà utilisé. Veuillez en choisir un autre.',
+            'slug.required' => "L'identifiant unique est obligatoire.",
+            'slug.regex'    => "Le slug ne peut contenir que des lettres minuscules, des chiffres et des tirets.",
+            'slug.unique'   => "Cet identifiant est déjà utilisé. Veuillez en choisir un autre.",
+            'slug.max'      => "Le slug ne peut pas dépasser 150 caractères.",
 
-            'first_name.required'    => 'Le prénom est obligatoire.',
-            'first_name.string'      => 'Le prénom doit être une chaîne de caractères.',
-            'first_name.max'         => 'Le prénom ne peut pas dépasser 100 caractères.',
+            'email.required' => "L'adresse e-mail est obligatoire.",
+            'email.email'    => "L'adresse e-mail n'est pas valide (ex: contact@entreprise.com).",
+            'email.max'      => "L'adresse e-mail ne peut pas dépasser 255 caractères.",
 
-            'last_name.required'     => 'Le nom est obligatoire.',
-            'last_name.string'       => 'Le nom doit être une chaîne de caractères.',
-            'last_name.max'          => 'Le nom ne peut pas dépasser 100 caractères.',
+            'phone.required' => "Le numéro de téléphone est obligatoire.",
+            'phone.regex'    => "Le numéro doit commencer par un indicatif pays (ex: +33 pour la France, +242 pour le Congo).",
+            'phone.max'      => "Le numéro de téléphone est trop long.",
 
-            'email.required'         => 'L\'adresse e-mail est obligatoire.',
-            'email.email'            => 'L\'adresse e-mail n\'est pas valide.',
-            'email.max'              => 'L\'adresse e-mail ne peut pas dépasser 255 caractères.',
+            'website.url' => "L'URL du site web n'est pas valide (ex: https://www.entreprise.com).",
+            'website.max' => "L'URL ne peut pas dépasser 255 caractères.",
 
-            'password.required'      => 'Le mot de passe est obligatoire.',
-            'password.string'        => 'Le mot de passe doit être une chaîne de caractères.',
-            'password.min'           => 'Le mot de passe doit contenir au moins 8 caractères.',
-            'password.confirmed'     => 'La confirmation du mot de passe ne correspond pas.',
+            'country.required' => "Le pays est obligatoire.",
+            'country.max'      => "Le nom du pays ne peut pas dépasser 100 caractères.",
 
-            'custom_domain.string'   => 'Le domaine personnalisé doit être une chaîne de caractères.',
-            'custom_domain.max'      => 'Le domaine personnalisé ne peut pas dépasser 255 caractères.',
-            'custom_domain.unique'   => 'Ce domaine personnalisé est déjà utilisé.',
+            'first_name.required' => "Le prénom est obligatoire.",
+            'first_name.max'      => "Le prénom ne peut pas dépasser 100 caractères.",
+
+            'last_name.required' => "Le nom est obligatoire.",
+            'last_name.max'      => "Le nom ne peut pas dépasser 100 caractères.",
+
+            'password.required'  => "Le mot de passe est obligatoire.",
+            'password.min'       => "Le mot de passe doit contenir au moins 8 caractères.",
+            'password.confirmed' => "La confirmation du mot de passe ne correspond pas.",
+
+            'custom_domain.unique' => "Ce domaine personnalisé est déjà utilisé.",
         ];
     }
 }
