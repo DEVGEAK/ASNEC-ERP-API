@@ -48,16 +48,23 @@ class ResolveTenant
 
     private function resolveSlug(Request $request): ?string
     {
+        // Priorité 1 : header X-Tenant (envoyé par le frontend via cookie tenant)
+        // Couvre tous les cas : domaine principal, API multi-niveaux (api.erp.asnecit.com), dev local
+        $headerTenant = $request->header('X-Tenant');
+        if ($headerTenant) {
+            return $headerTenant;
+        }
+
+        // Priorité 2 : sous-domaine direct (clientA.domaine.tld)
+        // Utilisé quand l'utilisateur accède directement via son sous-domaine dédié
+        // sans avoir le cookie (premier accès, lien email, etc.)
         $host  = $request->getHost();
         $parts = explode('.', $host);
 
-        // Sous-domaine : clientA.erp.com → ['clientA', 'erp', 'com'] → 'clientA'
-        // localhost ou 127.0.0.1 → pas de sous-domaine → fallback sur X-Tenant
         if (count($parts) >= 3 && !is_numeric($parts[0])) {
             return $parts[0];
         }
 
-        // Fallback pour développement local
-        return $request->header('X-Tenant');
+        return null;
     }
 }
