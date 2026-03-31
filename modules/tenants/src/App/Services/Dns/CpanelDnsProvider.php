@@ -60,13 +60,19 @@ class CpanelDnsProvider implements DnsProviderInterface
         }
 
         $subdomain = "{$slug}.{$this->zone}";
-        $url       = "https://{$this->host}:2083/execute/DNS/add_zone_record";
-        $payload   = [
-            'domain' => $this->zone,
-            'name'   => $subdomain . '.',
-            'type'   => 'CNAME',
-            'cname'  => $this->zone . '.',
-            'ttl'    => 3600,
+
+        // cPanel API2 (ZoneEdit::add_zone_record) — plus fiable que UAPI DNS::add_zone_record
+        // qui n'existe pas sur certaines versions cPanel (o2Switch, etc.)
+        $url     = "https://{$this->host}:2083/json-api/cpanel";
+        $payload = [
+            'cpanel_jsonapi_module'     => 'ZoneEdit',
+            'cpanel_jsonapi_func'       => 'add_zone_record',
+            'cpanel_jsonapi_apiversion' => '2',
+            'domain'                    => $this->zone,
+            'name'                      => $slug,
+            'type'                      => 'CNAME',
+            'cname'                     => $this->zone . '.',
+            'ttl'                       => 3600,
         ];
 
         Log::info('[DNS:cPanel] Envoi requête.', [
@@ -90,14 +96,21 @@ class CpanelDnsProvider implements DnsProviderInterface
                 'body'        => $data,
             ]);
 
-            if ($response->successful() && ($data['status'] ?? 0) === 1) {
+            // Réponse API2 : {"cpanelresult": {"data": [{"result": 1}]}}
+            $result = $data['cpanelresult']['data'][0]['result'] ?? 0;
+
+            if ($response->successful() && $result === 1) {
                 Log::info('[DNS:cPanel] CNAME créé avec succès.', ['subdomain' => $subdomain]);
                 return true;
             }
 
+            $errors = $data['cpanelresult']['data'][0]['reason']
+                ?? $data['cpanelresult']['error']
+                ?? 'Réponse inattendue';
+
             Log::warning('[DNS:cPanel] Échec création.', [
                 'subdomain'   => $subdomain,
-                'errors'      => $data['errors'] ?? $data['message'] ?? 'Réponse inattendue',
+                'errors'      => $errors,
                 'http_status' => $response->status(),
             ]);
             return false;

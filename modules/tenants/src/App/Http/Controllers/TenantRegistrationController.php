@@ -52,7 +52,7 @@ class TenantRegistrationController extends ApiResponse
                 'custom_domain'       => $request->custom_domain,
                 'db_host'             => config('database.connections.master.host'),
                 'db_port'             => config('database.connections.master.port'),
-                'db_name'             => 'erp_tenant_' . $slug,
+                'db_name'             => 'erp_tenant_' . str_replace('-', '_', $slug),
                 'db_username'         => config('database.connections.master.username'),
                 'db_password'         => config('database.connections.master.password'),
                 'status'              => 'suspended',

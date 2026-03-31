@@ -60,11 +60,41 @@ php -r "echo extension_loaded('gmp') ? 'GMP OK' : 'GMP MANQUANT';"
 
 Si absent : ouvrir `php.ini` (`php --ini`), décommenter `extension=gmp`, redémarrer PHP-FPM.
 
-### Créer la master DB
+### Créer la master DB et l'utilisateur MySQL
 
 ```sql
 CREATE DATABASE erp_api CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
+
+### Droits MySQL — Obligatoire pour le provisioning tenant
+
+L'utilisateur MySQL déclaré dans `.env` (`DB_USERNAME`) doit avoir le droit de **créer des bases de données** et d'**y opérer** librement. Sans ces droits, `ProvisionTenantJob` échoue avec `Access denied for CREATE DATABASE`.
+
+Se connecter en root MySQL puis exécuter :
+
+```sql
+-- Droit global de créer des bases de données (obligatoire pour CREATE DATABASE)
+GRANT CREATE ON *.* TO 'usererp'@'localhost';
+
+-- Tous les droits sur la master DB (queue, cache, sessions, tenants)
+GRANT ALL PRIVILEGES ON `erp_api`.* TO 'usererp'@'localhost';
+
+-- Tous les droits sur les bases tenant (migrations, lectures, écritures)
+GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'usererp'@'localhost';
+
+FLUSH PRIVILEGES;
+```
+
+Vérifier que les droits sont en place :
+
+```sql
+SHOW GRANTS FOR 'usererp'@'localhost';
+-- Doit afficher les 3 lignes : GRANT CREATE ON *.*, erp_api.*, erp_tenant_%.*
+```
+
+> **Remplacer `usererp`** par la valeur de `DB_USERNAME` dans ton `.env`.
+>
+> Sur cPanel (o2Switch) sans accès root : **cPanel → MySQL Databases → Modifier les privilèges** de l'utilisateur → cocher `CREATE` et `ALL PRIVILEGES`.
 
 ### DNS — Wildcard (obligatoire pour les sous-domaines tenant)
 
@@ -425,6 +455,7 @@ curl https://api.asnecit.com/api/v1/public/tenants/status/{slug}
 **Serveur**
 - [ ] PHP 8.2+ avec toutes les extensions (dont `gmp`)
 - [ ] MySQL 8.0+ — master DB créée : `CREATE DATABASE erp_api`
+- [ ] Droits MySQL accordés à `DB_USERNAME` : `GRANT CREATE ON *.*` + `GRANT ALL ON erp_api.*` + `GRANT ALL ON erp_tenant_%.*` (voir section 2)
 - [ ] Node.js disponible (`node --version`)
 - [ ] Wildcard DNS `*.asnecit.com → IP serveur` configuré
 
