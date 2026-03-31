@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::prefix("api/v1/plannifications")->middleware(['cors'])->group(function(){
+Route::prefix("api/v1/plannifications")->middleware(['cors', 'resolve.tenant'])->group(function(){
 
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
         // Définir vos routes ici

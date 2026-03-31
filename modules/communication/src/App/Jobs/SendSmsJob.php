@@ -2,6 +2,7 @@
 
 namespace Asnec\Communication\App\Jobs;
 
+use Asnec\Tenants\App\Traits\TenantAwareJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -13,7 +14,7 @@ use Exception;
 
 class SendSmsJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
 
     /**
      * Données du SMS à envoyer
@@ -55,6 +56,8 @@ class SendSmsJob implements ShouldQueue
         // Définir la queue selon la priorité
         $this->onQueue($this->determineQueue($options));
 
+        $this->captureTenant();
+
         Log::info('SendSmsJob créé', [
             'recipient' => $this->maskPhone($recipient),
             'message_length' => strlen($message),
@@ -69,6 +72,8 @@ class SendSmsJob implements ShouldQueue
      */
     public function handle(CommunicationManager $communicationManager): void
     {
+        $this->bootTenant();
+
         try {
             Log::info('SendSmsJob - Début traitement', [
                 'job_id' => $this->job?->getJobId(),

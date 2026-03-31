@@ -24,7 +24,7 @@ use Asnec\Referentiels\App\Http\Controllers\VersionTarificationController;
 use Illuminate\Support\Facades\Route;
 
 
-Route::prefix("api/v1/referentiels")->middleware(['cors'])->group(function(){
+Route::prefix("api/v1/referentiels")->middleware(['cors', 'resolve.tenant'])->group(function(){
 
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
 

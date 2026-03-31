@@ -25,4 +25,5 @@ return [
     \Asnec\Base\BaseServiceProvider::class,
     \Asnec\Reception\ReceptionServiceProvider::class,
     \Asnec\Prescription\PrescriptionServiceProvider::class,
+    \Asnec\Tenants\TenantsServiceProvider::class,
 ];

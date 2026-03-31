@@ -15,7 +15,7 @@ use Asnec\Agenda\App\Http\Controllers\RappelController;
 |
 */
 
-Route::prefix("api/v1/agenda")->middleware(['cors'])->group(function(){
+Route::prefix("api/v1/agenda")->middleware(['cors', 'resolve.tenant'])->group(function(){
 
     // Route de test (sans auth pour le test)
 

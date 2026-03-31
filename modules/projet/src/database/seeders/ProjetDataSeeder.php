@@ -15,6 +15,25 @@ class ProjetDataSeeder extends Seeder
     {
         $this->command->info('Seeding: module Projet...');
 
+        // Prérequis : une entreprise et des utilisateurs doivent exister
+        $entreprise = DB::table('entreprises')->first();
+        if (!$entreprise) {
+            $this->command->warn('ProjetDataSeeder ignoré : aucune entreprise trouvée dans la DB.');
+            return;
+        }
+        $this->entrepriseId = $entreprise->id;
+
+        $users = DB::table('users')->limit(3)->pluck('id')->toArray();
+        if (count($users) < 1) {
+            $this->command->warn('ProjetDataSeeder ignoré : aucun utilisateur trouvé dans la DB.');
+            return;
+        }
+        // Compléter avec le premier utilisateur si moins de 3
+        while (count($users) < 3) {
+            $users[] = $users[0];
+        }
+        $this->userIds = $users;
+
         $this->seedProjets();
 
         $this->command->info('Seeding module Projet terminé.');

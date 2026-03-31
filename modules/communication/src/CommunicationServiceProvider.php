@@ -2,6 +2,7 @@
 
 namespace Asnec\Communication;
 
+use Asnec\Communication\Console\Commands\ProcessScheduledCommunicationsCommand;
 use Illuminate\Support\ServiceProvider;
 
 class CommunicationServiceProvider extends ServiceProvider
@@ -28,6 +29,12 @@ class CommunicationServiceProvider extends ServiceProvider
 
         // Enregistrer les services de test
         $this->app->register(\Asnec\Communication\App\Providers\TestServiceProvider::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                ProcessScheduledCommunicationsCommand::class,
+            ]);
+        }
     }
 
     /**

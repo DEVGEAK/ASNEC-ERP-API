@@ -2,6 +2,7 @@
 
 namespace Asnec\Users\App\Http\Middleware;
 
+use Asnec\Tenants\App\Services\TenantManager;
 use Asnec\Users\App\Models\TokenConfigurationLastAction;
 use Asnec\Users\App\Models\UserToken;
 use Carbon\Carbon;
@@ -17,6 +18,14 @@ class AuthenticateWithToken
      */
     public function handle(Request $request, Closure $next)
     {
+        // Guard défensif : le middleware resolve.tenant doit s'exécuter avant celui-ci
+        if (!app(TenantManager::class)->hasTenant()) {
+            return response()->json([
+                'status' => false,
+                'msg'    => 'Contexte tenant manquant.',
+            ], 400);
+        }
+
         $bearerToken = $request->bearerToken();
 
         if (!$bearerToken) {

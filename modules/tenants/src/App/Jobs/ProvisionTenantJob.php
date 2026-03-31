@@ -1,0 +1,128 @@
+<?php
+
+namespace Asnec\Tenants\App\Jobs;
+
+use Asnec\Tenants\App\Mail\TenantProvisioningFailedMail;
+use Asnec\Tenants\App\Mail\TenantReadyMail;
+use Asnec\Tenants\App\Models\Tenant;
+use Asnec\Tenants\App\Services\TenantManager;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+
+class ProvisionTenantJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, SerializesModels;
+
+    /**
+     * Nombre de tentatives maximum avant que le job soit considéré comme échoué.
+     */
+    public int $tries = 1;
+
+    public function __construct(
+        public int    $tenantId,
+        public string $adminFirstName,
+        public string $adminLastName,
+        public string $adminEmail,
+        public string $adminPassword,
+    ) {}
+
+    public function handle(): void
+    {
+        /** @var Tenant $tenant */
+        $tenant = Tenant::findOrFail($this->tenantId);
+
+        try {
+            // 1. Marquer comme en cours
+            $tenant->update(['provisioning_status' => 'provisioning']);
+
+            // 2. Créer la base de données MySQL dédiée
+            DB::connection('master')->statement(
+                "CREATE DATABASE IF NOT EXISTS `{$tenant->db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            );
+
+            // 3. Basculer sur la DB du tenant
+            app(TenantManager::class)->setTenant($tenant);
+
+            // 4. Exécuter toutes les migrations tenant
+            Artisan::call('migrate', ['--database' => 'tenant', '--force' => true]);
+
+            // 5. Créer l'utilisateur administrateur (Personne → Agent → User)
+            $personne = \App\Models\Personne::create([
+                'nom'    => $this->adminLastName,
+                'prenom' => $this->adminFirstName,
+                'sexe'   => 'M',
+            ]);
+
+            $agent = \App\Models\Agent::create([
+                'personne_id' => $personne->id,
+            ]);
+
+            \Asnec\Users\App\Models\User::create([
+                'username' => Str::slug($this->adminEmail),
+                'email'    => $this->adminEmail,
+                'password' => $this->adminPassword,
+                'agent_id' => $agent->id,
+                'status'   => 'active',
+            ]);
+
+            // 6. Revenir à la master DB
+            app(TenantManager::class)->switchToMaster();
+
+            // 7. Marquer le tenant comme prêt et actif
+            $tenant->update([
+                'provisioning_status' => 'ready',
+                'status'              => 'active',
+            ]);
+
+            // 8. Notifier l'administrateur
+            Mail::to($this->adminEmail)->send(new TenantReadyMail($tenant, $this->adminEmail));
+
+        } catch (\Throwable $e) {
+            // Toujours revenir à la master DB avant de traiter l'erreur
+            app(TenantManager::class)->switchToMaster();
+
+            // Recharger le tenant depuis la master pour s'assurer qu'il existe
+            $tenant = Tenant::find($this->tenantId);
+
+            if ($tenant) {
+                $tenant->update([
+                    'provisioning_status' => 'failed',
+                    'provisioning_error'  => $e->getMessage(),
+                ]);
+
+                try {
+                    Mail::to($this->adminEmail)->send(
+                        new TenantProvisioningFailedMail($tenant, $this->adminEmail, $e->getMessage())
+                    );
+                } catch (\Throwable) {
+                    // Ignorer les erreurs d'envoi de mail en cas d'échec
+                }
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Gestion des jobs qui ont définitivement échoué (après épuisement des tentatives).
+     */
+    public function failed(\Throwable $exception): void
+    {
+        app(TenantManager::class)->switchToMaster();
+
+        $tenant = Tenant::find($this->tenantId);
+
+        if ($tenant && $tenant->provisioning_status !== 'failed') {
+            $tenant->update([
+                'provisioning_status' => 'failed',
+                'provisioning_error'  => $exception->getMessage(),
+            ]);
+        }
+    }
+}

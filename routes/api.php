@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\Route;
 // Broadcasting auth — canaux privés et de présence (Reverb)
 Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
     return Broadcast::auth($request);
-})->middleware(['cors', 'auth:api', 'check.token.expiration']);
+})->middleware(['cors', 'resolve.tenant', 'auth:api', 'check.token.expiration']);
 
-Route::prefix('v1')->middleware(['cors'])->group(function () {
+Route::prefix('v1')->middleware(['cors', 'resolve.tenant'])->group(function () {
     Route::post('authentification/web', [AuthController::class, 'login']);
 
     Route::middleware('auth:api')->group(function () {

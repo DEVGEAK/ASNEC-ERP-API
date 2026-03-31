@@ -2,10 +2,9 @@
 
 namespace Asnec\Base;
 
-use Illuminate\Support\ServiceProvider;
-
 use Asnec\Base\App\Interfaces\EquipeInterface;
 use Asnec\Base\App\Services\EquipeService;
+use Illuminate\Support\ServiceProvider;
 
 class BaseServiceProvider extends ServiceProvider
 {
@@ -14,7 +13,6 @@ class BaseServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__ . '/routes/api.php');
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
 
-        // Liaisons Interface → Implémentation
         $this->app->bind(EquipeInterface::class, EquipeService::class);
     }
 

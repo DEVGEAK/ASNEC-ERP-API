@@ -6,6 +6,7 @@ use Asnec\Communication\App\Services\CommunicationManager;
 use Asnec\Communication\App\Models\CommunicationSchedule;
 use Asnec\Communication\App\Jobs\SendSmsJob;
 use Asnec\Communication\App\Jobs\SendEmailJob;
+use Asnec\Tenants\App\Traits\TenantAwareJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -19,7 +20,7 @@ use Exception;
 
 class ProcessScheduledJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
 
     protected int $batchSize;
     protected int $maxProcessingTime;
@@ -50,6 +51,8 @@ class ProcessScheduledJob implements ShouldQueue
 
         // Utiliser une queue dédiée pour les jobs système
         $this->onQueue(config('communication.queues.scheduled', 'scheduled'));
+
+        $this->captureTenant();
     }
 
     /**
@@ -57,9 +60,11 @@ class ProcessScheduledJob implements ShouldQueue
      */
     public function handle(): void
     {
+        $this->bootTenant();
+
         $startTime = microtime(true);
         $jobId = $this->job?->getJobId() ?? uniqid();
-        
+
         try {
             $this->logJobStart($jobId);
 
@@ -116,7 +121,7 @@ class ProcessScheduledJob implements ShouldQueue
      */
     private function acquireLock(string $jobId): bool
     {
-        $lockKey = 'communication_scheduler_lock';
+        $lockKey = "communication_scheduler_lock.{$this->tenantSlug}";
         $lockTimeout = 900; // 15 minutes
 
         return Cache::add($lockKey, $jobId, $lockTimeout);
@@ -127,7 +132,7 @@ class ProcessScheduledJob implements ShouldQueue
      */
     private function releaseLock(string $jobId): void
     {
-        $lockKey = 'communication_scheduler_lock';
+        $lockKey = "communication_scheduler_lock.{$this->tenantSlug}";
         $currentLock = Cache::get($lockKey);
 
         if ($currentLock === $jobId) {
@@ -404,15 +409,15 @@ class ProcessScheduledJob implements ShouldQueue
             'job_id' => $jobId
         ];
 
-        // Stocker les métriques dans le cache
-        Cache::put('communication_scheduler_metrics', $metrics, 3600); // 1 heure
+        // Stocker les métriques dans le cache (préfixées par tenant)
+        Cache::put("communication_scheduler_metrics.{$this->tenantSlug}", $metrics, 3600);
 
-        // Mettre à jour les compteurs globaux
+        // Mettre à jour les compteurs globaux (préfixés par tenant)
         if ($processedCount > 0) {
-            Cache::increment('communication_scheduler_total_processed', $processedCount);
+            Cache::increment("communication_scheduler_total_processed.{$this->tenantSlug}", $processedCount);
         }
         if ($cleanedCount > 0) {
-            Cache::increment('communication_scheduler_total_cleaned', $cleanedCount);
+            Cache::increment("communication_scheduler_total_cleaned.{$this->tenantSlug}", $cleanedCount);
         }
 
         $this->logInfo("Métriques mises à jour", $metrics, $jobId);
@@ -683,28 +688,37 @@ class ProcessScheduledJob implements ShouldQueue
     */
 
     /**
-     * Dispatcher le job avec options par défaut
+     * Dispatcher le job avec options par défaut.
+     *
+     * @param string $tenantSlug  Slug du tenant à traiter (obligatoire)
+     * @param array  $options     Options supplémentaires
      */
-    public static function dispatchNow(array $options = []): void
+    public static function dispatchNow(string $tenantSlug, array $options = []): void
     {
-        self::dispatch($options);
+        $job = new self($options);
+        $job->tenantSlug = $tenantSlug;
+        dispatch($job);
     }
 
     /**
-     * Programmer l'exécution du job
+     * Programmer l'exécution du job avec délai.
+     *
+     * @param string $tenantSlug  Slug du tenant à traiter (obligatoire)
      */
-    public static function scheduleNextRun(): void
+    public static function scheduleNextRun(string $tenantSlug): void
     {
         $scheduleConfig = config('communication.scheduling', []);
         $interval = $scheduleConfig['check_interval'] ?? 60; // Toutes les minutes par défaut
 
-        self::dispatch()->delay(now()->addSeconds($interval));
+        $job = new self();
+        $job->tenantSlug = $tenantSlug;
+        dispatch($job->delay(now()->addSeconds($interval)));
     }
 
     /**
      * Obtenir les statistiques des communications planifiées
      */
-    public static function getSchedulingStatistics(): array
+    public static function getSchedulingStatistics(string $tenantSlug): array
     {
         try {
             $stats = [
@@ -729,11 +743,11 @@ class ProcessScheduledJob implements ShouldQueue
                 ? round(($stats['sent'] / ($stats['sent'] + $stats['failed'])) * 100, 2)
                 : 0;
 
-            // Ajouter les métriques du cache
-            $metrics = Cache::get('communication_scheduler_metrics', []);
+            // Ajouter les métriques du cache (préfixées par tenant)
+            $metrics = Cache::get("communication_scheduler_metrics.{$tenantSlug}", []);
             $stats['last_run'] = $metrics['last_run'] ?? null;
-            $stats['total_processed'] = Cache::get('communication_scheduler_total_processed', 0);
-            $stats['total_cleaned'] = Cache::get('communication_scheduler_total_cleaned', 0);
+            $stats['total_processed'] = Cache::get("communication_scheduler_total_processed.{$tenantSlug}", 0);
+            $stats['total_cleaned'] = Cache::get("communication_scheduler_total_cleaned.{$tenantSlug}", 0);
 
             return [
                 'success' => true,
@@ -789,10 +803,10 @@ class ProcessScheduledJob implements ShouldQueue
     /**
      * Obtenir l'état du système de planification
      */
-    public static function getSystemStatus(): array
+    public static function getSystemStatus(string $tenantSlug): array
     {
         try {
-            $lockKey = 'communication_scheduler_lock';
+            $lockKey = "communication_scheduler_lock.{$tenantSlug}";
             $isLocked = Cache::has($lockKey);
             $lockValue = Cache::get($lockKey);
 
@@ -821,7 +835,7 @@ class ProcessScheduledJob implements ShouldQueue
                     'working_hours_config' => $workingHours,
                     'check_interval' => $config['check_interval'] ?? 60,
                     'batch_size' => $config['batch_size'] ?? 100,
-                    'last_metrics' => Cache::get('communication_scheduler_metrics', []),
+                    'last_metrics' => Cache::get("communication_scheduler_metrics.{$tenantSlug}", []),
                     'current_time' => now()->toISOString()
                 ]
             ];
@@ -838,10 +852,10 @@ class ProcessScheduledJob implements ShouldQueue
     /**
      * Forcer le déverrouillage du système
      */
-    public static function forceUnlock(): array
+    public static function forceUnlock(string $tenantSlug): array
     {
         try {
-            $lockKey = 'communication_scheduler_lock';
+            $lockKey = "communication_scheduler_lock.{$tenantSlug}";
             $wasLocked = Cache::has($lockKey);
             $lockValue = Cache::get($lockKey);
 

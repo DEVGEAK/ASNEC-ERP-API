@@ -4,6 +4,10 @@ use Asnec\Messagerie\App\Models\Message;
 use Asnec\Messagerie\App\Models\MessageDestinataire;
 use Illuminate\Support\Facades\Broadcast;
 
+// Le endpoint /broadcasting/auth doit passer par resolve.tenant (DB tenant)
+// et check.token.expiration (notre auth custom) avant de valider les canaux.
+Broadcast::routes(['middleware' => ['api', 'resolve.tenant', 'check.token.expiration']]);
+
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });

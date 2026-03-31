@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\NotificationMailable;
 use Asnec\Notifications\App\Models\Notification;
+use Asnec\Tenants\App\Traits\TenantAwareJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Mail;
 
 class EnvoyerNotificationJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
 
     public int $tries   = 3;
     public int $backoff = 60;
@@ -50,10 +51,14 @@ class EnvoyerNotificationJob implements ShouldQueue
         public readonly bool    $envoyerEmail   = false,
         public readonly bool    $envoyerSms     = false,
         public readonly ?string $sujetEmail     = null,
-    ) {}
+    ) {
+        $this->captureTenant();
+    }
 
     public function handle(): void
     {
+        $this->bootTenant();
+
         $users = \Asnec\Users\App\Models\User::with('agent.personne')
             ->whereIn('id', $this->userIds)
             ->get();
@@ -81,7 +86,10 @@ class EnvoyerNotificationJob implements ShouldQueue
             // 2. Email ───────────────────────────────────────────
             if ($this->envoyerEmail && $user->email) {
                 try {
-                    Mail::to($user->email)->queue(
+                    // Mail::send() et non queue() — ce job tourne déjà en arrière-plan
+                    // avec le bon contexte tenant. Un queue() interne créerait un job
+                    // Laravel sans contexte tenant.
+                    Mail::to($user->email)->send(
                         new NotificationMailable(
                             notifTitre:     $this->sujetEmail ?? $this->titre,
                             notifMessage:   $this->message,

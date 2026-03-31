@@ -1,5 +1,6 @@
 <?php
 
+use Asnec\Tenants\App\Http\Middleware\ResolveTenant;
 use Asnec\Users\App\Http\Middleware\AuthenticateWithToken;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -22,7 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'check.token.expiration' => AuthenticateWithToken::class,
-            'cors' => \Illuminate\Http\Middleware\HandleCors::class,
+            'cors'                   => \Illuminate\Http\Middleware\HandleCors::class,
+            'resolve.tenant'         => ResolveTenant::class,
         ]);
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,

@@ -6,6 +6,7 @@ use Asnec\Communication\App\Models\CommunicationCampaign;
 use Asnec\Communication\App\Models\CommunicationLog;
 use Asnec\Communication\App\Jobs\SendSmsJob;
 use Asnec\Communication\App\Jobs\SendEmailJob;
+use Asnec\Tenants\App\Traits\TenantAwareJob;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -19,7 +20,7 @@ use Exception;
 
 class SendCampaignJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
 
     protected int $campaignId;
     protected array $recipients;
@@ -62,6 +63,8 @@ class SendCampaignJob implements ShouldQueue
 
         // Utiliser une queue dédiée pour les campagnes
         $this->onQueue(config('communication.queues.campaigns', 'campaigns'));
+
+        $this->captureTenant();
     }
 
     /**
@@ -69,6 +72,8 @@ class SendCampaignJob implements ShouldQueue
      */
     public function handle(): void
     {
+        $this->bootTenant();
+
         try {
             $this->logJobStart();
 

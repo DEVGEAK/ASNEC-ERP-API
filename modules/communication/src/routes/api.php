@@ -5,7 +5,7 @@ use Asnec\Communication\App\Http\Controllers\CampaignExampleController;
 use Asnec\Communication\App\Http\Controllers\WirepickTestController;
 
 
-Route::prefix("api/v1/communication")->middleware(['cors'])->group(function(){
+Route::prefix("api/v1/communication")->middleware(['cors', 'resolve.tenant'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
         // Routes Email
         Route::post('/email/send', [\Asnec\Communication\App\Http\Controllers\EmailController::class, 'sendEmail']);

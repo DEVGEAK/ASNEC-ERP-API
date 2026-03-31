@@ -5,6 +5,7 @@ namespace Asnec\Communication\App\Jobs;
 use Asnec\Communication\App\Services\CommunicationManager;
 use Asnec\Communication\App\Models\CommunicationLog;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Tenants\App\Traits\TenantAwareJob;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,7 +18,7 @@ use Exception;
 
 class SendEmailJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
 
     protected string $email;
     protected ?string $subject;
@@ -86,6 +87,8 @@ class SendEmailJob implements ShouldQueue
         // Configuration de la queue
         $this->onQueue($this->getQueueName());
 
+        $this->captureTenant();
+
         // Priorité selon les options
         if (isset($this->options['priority'])) {
             $this->setPriority($this->options['priority']);
@@ -107,6 +110,8 @@ class SendEmailJob implements ShouldQueue
      */
     public function handle(CommunicationManager $communicationManager): void
     {
+        $this->bootTenant();
+
         Log::info('[JOB] handle() démarré', [
             'factureId'    => $this->factureId,
             'documentType' => $this->documentType,

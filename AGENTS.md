@@ -578,6 +578,107 @@ Log::channel('asnec-health')->info('Patient créé', [
 
 ---
 
+## 12b. Architecture Multi-Tenant — SaaS Database-per-Tenant
+
+L'ERP est multi-tenant : chaque client a sa propre base de données MySQL isolée. Un seul projet est déployé, la connexion DB est basculée dynamiquement à chaque requête.
+
+> Documentation complète : `modules/tenants/AGENTS.md`
+
+### Principe de fonctionnement
+
+```
+DB MASTER (erp_api) — connexion 'master'
+  └── tenants, jobs, job_batches, failed_jobs, cache (tables système)
+
+DB Tenant A (erp_tenant_clienta) — connexion 'tenant' dynamique
+  └── toutes les tables ERP du client A
+
+DB Tenant B (erp_tenant_clientb) — connexion 'tenant' dynamique
+  └── toutes les tables ERP du client B
+```
+
+### Composants (module `tenants`)
+
+| Composant | Fichier | Rôle |
+|---|---|---|
+| `Tenant` model | `modules/tenants/src/App/Models/Tenant.php` | `$connection = 'master'` — lit toujours la master DB |
+| `TenantManager` | `modules/tenants/src/App/Services/TenantManager.php` | Singleton — bascule la connexion DB |
+| `ResolveTenant` | `modules/tenants/src/App/Http/Middleware/ResolveTenant.php` | Résout le tenant en 1er sur chaque requête |
+| `TenantAwareJob` | `modules/tenants/src/App/Traits/TenantAwareJob.php` | Trait pour les jobs en queue |
+
+### Ordre d'exécution des middlewares
+
+```
+cors → resolve.tenant → auth:api → check.token.expiration
+```
+
+`resolve.tenant` doit toujours être **avant** `auth:api`.
+
+### Identification du tenant
+
+- **Production** : sous-domaine → `clientA.erp.com` → slug `clientA`
+- **Développement local** : header HTTP → `X-Tenant: clientA`
+
+### Jobs en queue — règle obligatoire
+
+Tout job `ShouldQueue` qui interroge la DB tenant doit utiliser `TenantAwareJob` :
+
+```php
+use Asnec\Tenants\App\Traits\TenantAwareJob;
+
+class MonJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
+
+    public function __construct() { $this->captureTenant(); } // en dernier
+    public function handle()      { $this->bootTenant();     } // en premier
+}
+```
+
+- `captureTenant()` capture le slug pendant la requête HTTP et le stocke dans le payload
+- `bootTenant()` recharge la connexion côté worker avant tout accès DB
+- Utiliser `Mail::send()` — jamais `Mail::queue()` à l'intérieur d'un job
+
+### Queue — Configuration
+
+Les tables `jobs`, `job_batches`, `failed_jobs` sont dans la master DB.
+```
+# config/queue.php  →  'connection' => env('DB_QUEUE_CONNECTION', 'master')
+# .env              →  DB_QUEUE_CONNECTION=master
+```
+
+### Broadcasting auth
+
+`routes/channels.php` déclare `Broadcast::routes(['middleware' => ['api', 'resolve.tenant', 'check.token.expiration']])` pour que `/broadcasting/auth` ait accès à la DB tenant.
+
+### Règles obligatoires
+
+- **Ne jamais** ajouter `$connection` à un modèle métier
+- **Exception unique** : `Tenant::$connection = 'master'` — NE PAS MODIFIER
+- Ne jamais hardcoder `DB::connection('mysql')` dans le code métier
+- Toute route doit avoir `resolve.tenant` dans son middleware
+- Tout job touchant la DB tenant doit utiliser `TenantAwareJob`
+
+### Commandes Artisan
+
+```bash
+php artisan tenant:create "Client A" clienta --db=erp_tenant_clienta
+php artisan tenant:migrate clienta
+php artisan tenant:migrate-all
+php artisan tenant:setup clienta --name="Client A SARL" --seed
+php artisan migrate --database=master   # première installation
+```
+
+### Scheduler communication
+
+```bash
+# Dispatche un ProcessScheduledJob par tenant actif — déclenché toutes les minutes
+php artisan communication:process-scheduled
+php artisan communication:process-scheduled --tenant=clienta  # un seul tenant
+```
+
+---
+
 ## 13. Ce qu'il ne faut pas faire
 
 - ❌ Ne pas écrire de logique métier dans les controllers
@@ -591,3 +692,6 @@ Log::channel('asnec-health')->info('Patient créé', [
 - ❌ Ne pas stocker des données de personne (nom, prénom, sexe, date_naissance) directement sur Patient ou Agent
 - ❌ Ne pas utiliser `->get()` sans pagination sur des endpoints publics de liste
 - ❌ Ne pas accéder à une relation nullable dans une Resource sans vérifier avec `$this->relation ? [...] : null`
+- ❌ Ne pas ajouter `$connection` à un modèle métier — laisser les modèles utiliser la connexion par défaut (gérée par `TenantManager`)
+- ❌ Ne pas hardcoder `DB::connection('mysql')` ou `DB::connection('master')` dans le code métier — utiliser la connexion par défaut
+- ❌ Ne pas créer de route sans le middleware `resolve.tenant` — chaque requête doit avoir un contexte tenant

@@ -55,7 +55,7 @@ use Asnec\Comptabilite\App\Http\Controllers\CompteResultatController;
 use Asnec\Comptabilite\App\Http\Controllers\BilanController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix("api/v1/comptabilite")->middleware(['cors'])->group(function(){
+Route::prefix("api/v1/comptabilite")->middleware(['cors', 'resolve.tenant'])->group(function(){
     Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
         
         // Routes pour les statuts juridiques
