@@ -1,6 +1,32 @@
 # Guide de Déploiement — ASNEC ERP API
 
-**Dernière mise à jour :** 2026-03-03
+**Dernière mise à jour :** 2026-03-31
+
+---
+
+## Architecture SaaS — Vue d'ensemble
+
+L'ERP est **multi-tenant** (database-per-tenant). Chaque client a sa propre base de données MySQL isolée.
+
+```
+DB MASTER (erp_api)          ← connexion 'master' dans config/database.php
+  └── tenants                ← liste des clients
+  └── jobs / failed_jobs     ← queue anchored sur master
+  └── cache / sessions
+
+DB Tenant A (erp_tenant_clienta)   ← créée automatiquement à l'inscription
+  └── toutes les tables ERP du client A
+
+DB Tenant B (erp_tenant_clientb)
+  └── toutes les tables ERP du client B
+```
+
+**Identification du tenant :**
+- Production : sous-domaine `clienta.erp.com`
+- Développement local : header HTTP `X-Tenant: clienta`
+
+**Inscription publique :**
+`POST /api/v1/public/tenants/register` → déclenche `ProvisionTenantJob` en queue → crée DB + migre + crée admin + envoie email.
 
 ---
 
@@ -17,7 +43,36 @@ Ces deux processus sont **indépendants** et doivent tourner en parallèle.
 
 ---
 
-## 1. Variables d'environnement (.env)
+## 1. Script de déploiement automatisé (`deploy.sh`)
+
+Le fichier `deploy.sh` à la racine du projet gère le cycle de vie complet :
+
+```bash
+# Première installation (une seule fois)
+bash deploy.sh --install
+
+# Mise à jour de l'application
+bash deploy.sh --update
+
+# Provisionner un nouveau tenant manuellement
+bash deploy.sh --tenant=clienta --tenant-name="Client A SARL"
+```
+
+Le script `--install` effectue dans l'ordre :
+1. `composer install --no-dev`
+2. `php artisan key:generate` (si clé absente)
+3. `php artisan storage:link`
+4. `php artisan migrate --database=master` (master DB uniquement)
+5. `php artisan passport:install`
+6. Caches de production (`config:cache`, `route:cache`, `event:cache`)
+7. Configuration Supervisor (workers + Reverb)
+8. Crontab (`/etc/cron.d/erp-scheduler`)
+
+> Copier `.env.production` en `.env` et remplir toutes les valeurs **avant** de lancer `--install`.
+
+---
+
+## 2. Variables d'environnement (.env)
 
 Vérifier que les variables suivantes sont correctement définies en production.
 
@@ -45,10 +100,23 @@ WIREPICK_SENDER_ID=ASNEC-IT
 SMS_QUEUE_CONNECTION=database
 ```
 
+### Multi-Tenant — Master DB
+```env
+DB_CONNECTION=master
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=erp_api          # master DB — contient uniquement tenants + jobs
+DB_USERNAME=erp_master_user
+DB_PASSWORD=
+
+# Ancre la queue sur la master DB (OBLIGATOIRE — sinon crash après chaque job)
+DB_QUEUE_CONNECTION=master
+```
+
 ### Frontend (liens dans les emails)
 ```env
-FRONTEND_URL=https://ton-backoffice.com
-APP_URL=https://ton-api.com
+FRONTEND_URL=https://app.erp.com      # URL du backoffice Nuxt (lien dans TenantReadyMail)
+APP_URL=https://api.erp.com
 ```
 
 ### WebSocket temps réel (Reverb)
@@ -96,10 +164,36 @@ Si GMP est absent :
 
 ## 3. Migrations
 
-À chaque déploiement :
+### Première installation — Master DB uniquement
 
 ```bash
-php artisan migrate
+# Crée : tenants, jobs, failed_jobs, job_batches, cache, sessions, passport...
+php artisan migrate --database=master --force
+```
+
+> **Ne jamais** lancer `php artisan migrate` sans `--database=master` lors du premier déploiement.
+> Sans cet argument, Laravel tente de migrer toutes les tables dans la connexion par défaut (`master`)
+> mais des tables comme `users` ne doivent PAS exister dans la master DB.
+
+### Mise à jour
+
+```bash
+# 1. Migrer la master DB
+php artisan migrate --database=master --force
+
+# 2. Migrer tous les tenants actifs
+php artisan tenant:migrate-all --force
+```
+
+### Provisioning manuel d'un tenant (via Artisan)
+
+```bash
+# Crée le tenant + sa DB + migrations + admin
+php artisan tenant:setup clienta --name="Client A SARL" --email=admin@clienta.com
+
+# Ou en deux étapes séparées
+php artisan tenant:create "Client A SARL" clienta --email=admin@clienta.com
+php artisan tenant:migrate clienta
 ```
 
 ### Tables créées ou modifiées à ce jour
@@ -125,24 +219,48 @@ Insère la configuration du scheduler CRM (heure d'envoi, délai de rappel).
 
 ---
 
-## 4. Queue Worker (screen)
+## 4. Inscription publique des tenants (flux automatique)
 
-Le worker consomme tous les jobs SMS et email envoyés par l'application.
-Il doit **toujours tourner** — utiliser `screen` pour le maintenir en arrière-plan.
+Quand un nouveau client s'inscrit via le backoffice (`/register`) :
+
+```
+1. POST /api/v1/public/tenants/register
+   → Crée enregistrement Tenant (status=suspended, provisioning_status=pending)
+   → Dispatch ProvisionTenantJob en queue
+
+2. ProvisionTenantJob (exécuté par le worker)
+   → CREATE DATABASE erp_tenant_{slug}
+   → php artisan migrate --database=tenant
+   → Crée Personne + Agent + User admin dans la DB tenant
+   → Marque tenant status=active, provisioning_status=ready
+   → Envoie TenantReadyMail (lien de connexion + identifiants)
+
+3. Le client poll GET /api/v1/public/tenants/status/{slug}
+   → Page /provisioning du backoffice affiche la progression
+   → Quand ready=true : bouton "Accéder à mon espace" → /auth?tenant={slug}
+```
+
+> **Prérequis :** Le queue worker doit tourner pour que `ProvisionTenantJob` s'exécute.
+> Sans worker, l'espace reste en `pending` indéfiniment.
+
+---
+
+## 5. Queue Worker (Supervisor — recommandé en production)
+
+Le worker consomme tous les jobs de l'application. Il doit **toujours tourner**.
+Le script `deploy.sh --install` configure Supervisor automatiquement (`/etc/supervisor/conf.d/erp-worker.conf`).
 
 ### Queues utilisées
 
 | Queue | Contenu |
 |---|---|
+| `default` | **ProvisionTenantJob** (inscription tenants), notifications in-app, jobs divers |
 | `sms-urgent` | SMS urgents |
 | `sms-high` | SMS haute priorité (ex: rappels RDV du jour) |
 | `sms` | SMS normaux |
 | `sms-low` | SMS faible priorité |
-| `email-urgent` | Emails urgents |
-| `email-high` | Emails haute priorité |
-| `email` | Emails normaux |
-| `email-low` | Emails faible priorité |
-| `default` | Notifications in-app, jobs divers |
+| `scheduled` | Communications planifiées |
+| `campaigns` | Campagnes marketing |
 
 ### Lancer le worker
 
@@ -309,31 +427,52 @@ Vérifier que la notification apparaît dans la cloche du backoffice.
 
 ### Premier déploiement
 
-- [ ] Variables `.env` configurées (Brevo, Wirepick, FRONTEND_URL)
+**Prérequis serveur**
+- [ ] PHP 8.2+ avec extensions : `pdo_mysql`, `mbstring`, `xml`, `curl`, `zip`, `bcmath`, `intl`, `gd`, `pcntl`, `sockets`
 - [ ] Extension GMP activée dans `php.ini` (`php -r "echo extension_loaded('gmp');"`)
-- [ ] Clés VAPID générées via Node.js (voir `DEPLOIEMENT_WEBSOCKET.md` section 0) et ajoutées dans les `.env`
-- [ ] `php artisan migrate` (inclut la table `push_subscriptions`)
-- [ ] Seeder `EmailConfigurationSeeder` exécuté
-- [ ] Crontab configuré (`crontab -l` montre la ligne `schedule:run`)
-- [ ] Crontab Reverb : `@reboot` + watchdog ajoutés (voir `DEPLOIEMENT_WEBSOCKET.md` section 3)
-- [ ] Worker lancé dans screen (`screen -S erp-worker`)
-- [ ] Reverb lancé dans screen (`screen -S reverb`)
-- [ ] Port 8080 ouvert dans le firewall
-- [ ] `php artisan schedule:list` affiche les 3 tâches avec les bonnes heures
-- [ ] Dry-run CRM sans erreur : `php artisan crm:envoyer-rappels --dry-run`
-- [ ] Dry-run RDV sans erreur : `php artisan rdv:send-day-reminders --test`
-- [ ] Notification de test visible dans le backoffice
+- [ ] MySQL 8.0+ — créer la master DB : `CREATE DATABASE erp_api CHARACTER SET utf8mb4;`
+- [ ] Supervisor installé (`apt install supervisor`)
+- [ ] Wildcard DNS configuré : `*.erp.com → IP du serveur`
+
+**Configuration**
+- [ ] Copier `.env.production` → `.env` et remplir **toutes** les valeurs
+- [ ] `DB_CONNECTION=master`, `DB_DATABASE=erp_api`, `DB_QUEUE_CONNECTION=master`
+- [ ] `FRONTEND_URL=https://app.erp.com` (URL du backoffice — utilisée dans les emails d'inscription)
+- [ ] `APP_URL=https://api.erp.com`
+- [ ] Clés Reverb générées : `openssl rand -hex 8` (ID) et `openssl rand -hex 16` (key/secret)
+- [ ] Clés VAPID générées via Node.js (voir `DEPLOIEMENT_WEBSOCKET.md` section 0)
+- [ ] Brevo : `BREVO_API_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD`
+
+**Installation**
+- [ ] `bash deploy.sh --install` (fait tout : composer, key:generate, migrate master, passport, supervisor, cron)
+- [ ] Vérifier Supervisor : `supervisorctl status` → `erp-worker` et `erp-reverb` en `RUNNING`
+- [ ] Vérifier crontab : `cat /etc/cron.d/erp-scheduler`
+- [ ] Port 8080 ouvert dans le firewall (`ufw allow 8080`)
+
+**Vérifications fonctionnelles**
+- [ ] `php artisan schedule:list` — affiche les tâches planifiées
+- [ ] Test inscription : `POST /api/v1/public/tenants/register` → email reçu
+- [ ] `GET /api/v1/public/tenants/status/{slug}` → `provisioning_status: ready`
+- [ ] Connexion avec les identifiants reçus par email
+- [ ] Dry-run CRM : `php artisan crm:envoyer-rappels --dry-run`
 
 ### Déploiement de mise à jour
 
-> ⚠️ **Ne jamais regénérer les clés VAPID ni les clés Reverb lors d'une mise à jour.**
-> Ces valeurs doivent rester identiques à celles du premier déploiement.
-> Les retrouver dans le `.env` actuel du serveur avant toute manipulation.
+> ⚠️ **Ne jamais regénérer les clés VAPID ni Reverb lors d'une mise à jour.**
+> Les retrouver dans le `.env` actuel avant toute manipulation.
 
-- [ ] `php artisan migrate`
-- [ ] `php artisan config:clear` (obligatoire si `.env` modifié, évite les valeurs obsolètes en cache)
-- [ ] `php artisan route:cache && php artisan config:cache` (optimisation)
-- [ ] `php artisan queue:restart` puis relancer le worker dans screen (`screen -r erp-worker`)
+```bash
+bash deploy.sh --update
+```
+
+Ou manuellement :
+- [ ] `php artisan down --retry=60`
+- [ ] `composer install --no-dev --optimize-autoloader`
+- [ ] `php artisan migrate --database=master --force`
+- [ ] `php artisan tenant:migrate-all --force`
+- [ ] `php artisan optimize:clear && php artisan config:cache && php artisan route:cache`
+- [ ] `supervisorctl restart erp-worker:* && supervisorctl restart erp-reverb`
+- [ ] `php artisan up`
 - [ ] Redémarrer Reverb : `screen -r reverb` → Ctrl+C → `php artisan reverb:start --host=0.0.0.0 --port=8080`
 - [ ] `php artisan schedule:list` — vérifier qu'aucune tâche n'a disparu
 - [ ] Vérifier les clés VAPID en config : `php artisan tinker --execute="echo config('webpush.vapid.public_key');"`
@@ -344,6 +483,9 @@ Vérifier que la notification apparaît dans la cloche du backoffice.
 
 | Fichier | Contenu |
 |---|---|
+| `deploy.sh` | Script de déploiement automatisé (install / update / tenant) |
+| `.env.production` | Template `.env` pour la production — à copier et remplir |
+| `modules/tenants/AGENTS.md` | Architecture multi-tenant, TenantManager, TenantAwareJob, règles |
 | `deploiement/DEPLOIEMENT_WEBSOCKET.md` | Reverb en prod, VAPID, push notifications, reverse proxy Nginx |
 | `base_erp/SystemeNotifications.md` | Architecture notifications, API REST, SSE |
 | `base_erp/TachesPlannifieesCRM.md` | Scheduler CRM, flux complet, monitoring SQL |
