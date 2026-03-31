@@ -97,9 +97,10 @@ class CpanelDnsProvider implements DnsProviderInterface
             ]);
 
             // Réponse API2 : {"cpanelresult": {"data": [{"result": 1}]}}
+            // result peut être int 1 ou string "1" selon la version cPanel
             $result = $data['cpanelresult']['data'][0]['result'] ?? 0;
 
-            if ($response->successful() && $result === 1) {
+            if ($response->successful() && (int) $result === 1) {
                 Log::info('[DNS:cPanel] CNAME créé avec succès.', ['subdomain' => $subdomain]);
                 return true;
             }
@@ -109,9 +110,10 @@ class CpanelDnsProvider implements DnsProviderInterface
                 ?? 'Réponse inattendue';
 
             Log::warning('[DNS:cPanel] Échec création.', [
-                'subdomain'   => $subdomain,
-                'errors'      => $errors,
-                'http_status' => $response->status(),
+                'subdomain'    => $subdomain,
+                'errors'       => $errors,
+                'http_status'  => $response->status(),
+                'raw_response' => $data,   // log complet pour diagnostic
             ]);
             return false;
 

@@ -115,8 +115,15 @@ class ProvisionTenantJob implements ShouldQueue
                 'status'              => 'active',
             ]);
 
-            // 8. Notifier l'administrateur
-            Mail::to($this->adminEmail)->send(new TenantReadyMail($tenant, $this->adminEmail));
+            // 8. Notifier l'administrateur (non bloquant — un échec mail ne stoppe pas le provisioning)
+            try {
+                Mail::to($this->adminEmail)->send(new TenantReadyMail($tenant, $this->adminEmail));
+            } catch (\Throwable $mailException) {
+                Log::warning('[Provisioning] Échec envoi email — provisioning reste valide.', [
+                    'tenant' => $tenant->slug,
+                    'error'  => $mailException->getMessage(),
+                ]);
+            }
 
         } catch (\Throwable $e) {
             // Toujours revenir à la master DB avant de traiter l'erreur
