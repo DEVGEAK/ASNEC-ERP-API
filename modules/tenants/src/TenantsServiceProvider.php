@@ -4,6 +4,7 @@ namespace Asnec\Tenants;
 
 use Asnec\Tenants\App\Interfaces\TenantAdministrationInterface;
 use Asnec\Tenants\App\Interfaces\TenantManagerInterface;
+use Asnec\Tenants\App\Services\Dns\DnsManager;
 use Asnec\Tenants\App\Services\TenantAdministrationService;
 use Asnec\Tenants\App\Services\TenantManager;
 use Asnec\Tenants\Console\Commands\TenantCreateCommand;
@@ -16,6 +17,8 @@ class TenantsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__ . '/config/tenants.php', 'tenants');
+
         $this->loadRoutesFrom(__DIR__ . '/routes/api.php');
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
 
@@ -23,6 +26,7 @@ class TenantsServiceProvider extends ServiceProvider
         $this->app->singleton(TenantManager::class);
         $this->app->singleton(TenantManagerInterface::class, TenantManager::class);
         $this->app->bind(TenantAdministrationInterface::class, TenantAdministrationService::class);
+        $this->app->singleton(DnsManager::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([

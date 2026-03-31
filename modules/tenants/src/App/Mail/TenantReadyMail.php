@@ -27,16 +27,25 @@ class TenantReadyMail extends Mailable
 
     public function content(): Content
     {
-        $loginUrl = rtrim(config('app.frontend_url', config('app.url')), '/')
-            . '/auth?tenant=' . $this->tenant->slug;
+        // Si un sous-domaine a été créé via DNS, le lien de connexion pointe dessus.
+        // Sinon, on utilise le domaine principal avec le paramètre ?tenant=.
+        if ($this->tenant->subdomain && $this->tenant->dns_status === 'created') {
+            $scheme   = config('tenants.dns.zone') ? 'https' : 'http';
+            $loginUrl = $scheme . '://' . $this->tenant->subdomain . '/auth';
+        } else {
+            $loginUrl = rtrim(config('app.frontend_url', config('app.url')), '/')
+                . '/auth?tenant=' . $this->tenant->slug;
+        }
 
         return new Content(
             markdown: 'emails.tenant-ready',
             with: [
-                'tenant'    => $this->tenant,
-                'loginUrl'  => $loginUrl,
-                'email'     => $this->adminEmail,
-                'appName'   => config('app.name', 'ASNEC ERP'),
+                'tenant'     => $this->tenant,
+                'loginUrl'   => $loginUrl,
+                'email'      => $this->adminEmail,
+                'appName'    => config('app.name', 'ASNEC ERP'),
+                'subdomain'  => $this->tenant->subdomain,
+                'dnsCreated' => $this->tenant->dns_status === 'created',
             ],
         );
     }

@@ -5,6 +5,7 @@ namespace Asnec\Tenants\App\Jobs;
 use Asnec\Tenants\App\Mail\TenantProvisioningFailedMail;
 use Asnec\Tenants\App\Mail\TenantReadyMail;
 use Asnec\Tenants\App\Models\Tenant;
+use Asnec\Tenants\App\Services\Dns\DnsManager;
 use Asnec\Tenants\App\Services\TenantManager;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -12,6 +13,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -45,6 +47,39 @@ class ProvisionTenantJob implements ShouldQueue
             DB::connection('master')->statement(
                 "CREATE DATABASE IF NOT EXISTS `{$tenant->db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
             );
+
+            // 2b. Créer l'enregistrement DNS (CNAME {slug}.domain → domain)
+            // Non bloquant : un échec DNS ne stoppe pas le provisioning
+            $dns          = app(DnsManager::class);
+            $dnsProvider  = $dns->getProviderName();
+            $dnsZone      = config('tenants.dns.zone', '');
+
+            Log::info('[Provisioning] Étape DNS.', [
+                'tenant'       => $tenant->slug,
+                'dns_provider' => $dnsProvider,
+                'dns_zone'     => $dnsZone ?: '(vide — DNS_ZONE non défini)',
+                'configured'   => $dns->isConfigured() ? 'oui' : 'non',
+            ]);
+
+            if ($dnsProvider !== 'none') {
+                if (!$dns->isConfigured()) {
+                    Log::warning('[Provisioning] DNS provider non configuré — vérifiez les variables DNS_* dans .env.', [
+                        'tenant'       => $tenant->slug,
+                        'dns_provider' => $dnsProvider,
+                    ]);
+                } else {
+                    $dnsCreated = $dns->createSubdomain($tenant->slug);
+                    $tenant->update([
+                        'subdomain'  => $tenant->slug . '.' . $dnsZone,
+                        'dns_status' => $dnsCreated ? 'created' : 'failed',
+                    ]);
+                    Log::info('[Provisioning] DNS terminé.', [
+                        'tenant'     => $tenant->slug,
+                        'subdomain'  => $tenant->slug . '.' . $dnsZone,
+                        'dns_status' => $dnsCreated ? 'created' : 'failed',
+                    ]);
+                }
+            }
 
             // 3. Basculer sur la DB du tenant
             app(TenantManager::class)->setTenant($tenant);

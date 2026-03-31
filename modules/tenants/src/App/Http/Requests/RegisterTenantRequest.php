@@ -17,8 +17,10 @@ class RegisterTenantRequest extends FormRequest
         return [
             // Entreprise
             'company_name'  => ['required', 'string', 'max:255'],
-            'slug'          => [
-                'required',
+
+            // Slug optionnel — auto-généré depuis company_name dans le contrôleur si absent
+            'slug' => [
+                'nullable',
                 'string',
                 'max:150',
                 'regex:/^[a-z0-9-]+$/',
@@ -56,10 +58,9 @@ class RegisterTenantRequest extends FormRequest
             'company_name.required' => "Le nom de l'entreprise est obligatoire.",
             'company_name.max'      => "Le nom de l'entreprise ne peut pas dépasser 255 caractères.",
 
-            'slug.required' => "L'identifiant unique est obligatoire.",
-            'slug.regex'    => "Le slug ne peut contenir que des lettres minuscules, des chiffres et des tirets.",
-            'slug.unique'   => "Cet identifiant est déjà utilisé. Veuillez en choisir un autre.",
-            'slug.max'      => "Le slug ne peut pas dépasser 150 caractères.",
+            'slug.regex'  => "Le slug ne peut contenir que des lettres minuscules, des chiffres et des tirets.",
+            'slug.unique' => "Cet identifiant est déjà utilisé.",
+            'slug.max'    => "Le slug ne peut pas dépasser 150 caractères.",
 
             'email.required' => "L'adresse e-mail est obligatoire.",
             'email.email'    => "L'adresse e-mail n'est pas valide (ex: contact@entreprise.com).",

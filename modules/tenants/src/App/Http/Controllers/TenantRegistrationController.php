@@ -8,18 +8,43 @@ use Asnec\Tenants\App\Jobs\ProvisionTenantJob;
 use Asnec\Tenants\App\Models\Tenant;
 use Asnec\Tenants\App\Services\TenantManager;
 use App\Http\Controllers\ApiResponse;
+use Illuminate\Support\Str;
 
 class TenantRegistrationController extends ApiResponse
 {
+    /**
+     * Génère un slug unique depuis le nom de l'entreprise.
+     * Si "mon-entreprise" existe déjà, essaie "mon-entreprise-2", "mon-entreprise-3"...
+     */
+    private function generateUniqueSlug(string $companyName): string
+    {
+        $base = Str::slug($companyName);
+
+        if (!Tenant::where('slug', $base)->exists()) {
+            return $base;
+        }
+
+        $counter = 2;
+        do {
+            $candidate = $base . '-' . $counter++;
+        } while (Tenant::where('slug', $candidate)->exists());
+
+        return $candidate;
+    }
+
     /**
      * Enregistre un nouveau tenant et déclenche le provisionnement asynchrone.
      */
     public function register(RegisterTenantRequest $request)
     {
         try {
+            $slug = $request->filled('slug')
+                ? $request->slug
+                : $this->generateUniqueSlug($request->company_name);
+
             $tenant = Tenant::create([
                 'name'                => $request->company_name,
-                'slug'                => $request->slug,
+                'slug'                => $slug,
                 'email'               => $request->email,
                 'phone'               => $request->phone,
                 'website'             => $request->website,
@@ -27,7 +52,7 @@ class TenantRegistrationController extends ApiResponse
                 'custom_domain'       => $request->custom_domain,
                 'db_host'             => config('database.connections.master.host'),
                 'db_port'             => config('database.connections.master.port'),
-                'db_name'             => 'erp_tenant_' . $request->slug,
+                'db_name'             => 'erp_tenant_' . $slug,
                 'db_username'         => config('database.connections.master.username'),
                 'db_password'         => config('database.connections.master.password'),
                 'status'              => 'suspended',
@@ -72,6 +97,8 @@ class TenantRegistrationController extends ApiResponse
 
         return $this->sendSuccessResponse('Statut récupéré', [
             'slug'                => $tenant->slug,
+            'subdomain'           => $tenant->subdomain,
+            'dns_status'          => $tenant->dns_status,
             'provisioning_status' => $tenant->provisioning_status,
             'ready'               => $tenant->provisioning_status === 'ready',
             'message'             => $message,

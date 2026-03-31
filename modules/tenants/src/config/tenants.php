@@ -1,0 +1,44 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | DNS — Automation sous-domaines tenant
+    |--------------------------------------------------------------------------
+    |
+    | DNS_PROVIDER détermine le provider utilisé pour créer automatiquement
+    | le sous-domaine de chaque tenant lors du provisioning.
+    |
+    | Valeurs possibles :
+    |   cpanel      → tout hébergeur utilisant cPanel (o2Switch, LWS, Infomaniak...)
+    |   cloudflare  → universel, recommandé si les DNS pointent vers Cloudflare
+    |   none        → pas d'automation, création manuelle dans le panneau DNS
+    |
+    | Pour changer de provider : modifier DNS_PROVIDER dans .env. C'est tout.
+    |
+    */
+    'dns' => [
+
+        'provider' => env('DNS_PROVIDER', 'none'),
+
+        // Domaine principal partagé entre tous les providers
+        // ex : erp.com  →  clienta.erp.com, clientb.erp.com
+        'zone' => env('DNS_ZONE', ''),
+
+        // ── cPanel (o2Switch, LWS, Infomaniak, PlanetHoster, etc.) ──────────
+        'cpanel' => [
+            'host'      => env('DNS_CPANEL_HOST', ''),       // ex : pro1.o2switch.net
+            'username'  => env('DNS_CPANEL_USERNAME', ''),   // identifiant cPanel
+            'api_token' => env('DNS_CPANEL_API_TOKEN', ''),  // Menu cPanel > Manage API Tokens
+        ],
+
+        // ── Cloudflare (universel) ───────────────────────────────────────────
+        'cloudflare' => [
+            'api_token' => env('DNS_CLOUDFLARE_API_TOKEN', ''), // API Token (Zone > DNS > Edit)
+            'zone_id'   => env('DNS_CLOUDFLARE_ZONE_ID', ''),   // Dashboard > domaine > colonne droite
+        ],
+
+    ],
+
+];
