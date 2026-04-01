@@ -86,6 +86,13 @@ class ProvisionTenantJob implements ShouldQueue
             // 4. Exécuter toutes les migrations tenant
             Artisan::call('migrate', ['--database' => 'tenant', '--force' => true]);
 
+            // 4b. Créer le client Passport (personal access) dans la DB tenant
+            Artisan::call('passport:client', [
+                '--personal'       => true,
+                '--name'           => 'Personal Access Client',
+                '--no-interaction' => true,
+            ]);
+
             // 5. Créer l'utilisateur administrateur (Personne → Agent → User)
             $personne = \App\Models\Personne::create([
                 'nom'    => $this->adminLastName,
