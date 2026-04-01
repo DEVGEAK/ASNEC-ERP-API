@@ -15,6 +15,12 @@ class ResolveTenant
     {
         $slug = $this->resolveSlug($request);
 
+        \Illuminate\Support\Facades\Log::debug('[ResolveTenant] Slug résolu.', [
+            'slug'      => $slug,
+            'host'      => $request->getHost(),
+            'x_tenant'  => $request->header('X-Tenant'),
+        ]);
+
         if (!$slug) {
             return response()->json([
                 'status' => false,
