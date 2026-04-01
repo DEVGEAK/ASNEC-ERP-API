@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 
 class ProvisionTenantJob implements ShouldQueue
 {
@@ -99,7 +98,7 @@ class ProvisionTenantJob implements ShouldQueue
             ]);
 
             \Asnec\Users\App\Models\User::create([
-                'username' => Str::slug($this->adminEmail),
+                'username' => $this->adminEmail,
                 'email'    => $this->adminEmail,
                 'password' => $this->adminPassword,
                 'agent_id' => $agent->id,
