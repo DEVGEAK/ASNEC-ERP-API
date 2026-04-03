@@ -1,6 +1,6 @@
 # Guide de Déploiement — ASNEC ERP
 
-**Dernière mise à jour :** 2026-03-31
+**Dernière mise à jour :** 2026-04-01
 
 ---
 
@@ -41,7 +41,23 @@ DB Tenant B (erp_tenant_clientb)
 - Développement local : header HTTP `X-Tenant: clienta`
 
 **Inscription publique :**
-`POST /api/v1/public/tenants/register` → `ProvisionTenantJob` (queue) → crée DB + DNS + migrations + admin + email.
+`POST /api/v1/public/tenants/register` → `ProvisionTenantJob` (queue) → flux complet :
+
+| Étape | Action |
+|-------|--------|
+| 1 | Création DB MySQL `erp_tenant_{slug}` |
+| 2 | Création CNAME DNS `{slug}.asnecit.com` |
+| 3 | Migrations (toutes les tables ERP) |
+| 4 | Passport personal access client (`oauth_clients`) |
+| 5 | Seeder modules (16 modules) + permissions (24 permissions de base) |
+| 6 | 4 rôles créés : System, Admin-Entreprise, Comptable, Commercial |
+| 7 | Toutes les permissions attachées au rôle **System** |
+| 8 | Utilisateur admin créé (`username` = email, `status` = active) |
+| 9 | Rôle **System** assigné à l'admin |
+| 10 | Tenant marqué `provisioning_status=ready`, `status=active` |
+| 11 | Email de bienvenue envoyé (non bloquant) |
+
+L'admin peut se connecter immédiatement depuis `erp.asnecit.com` avec son email et mot de passe.
 
 ---
 
@@ -380,6 +396,20 @@ VITE_REVERB_SCHEME=https
 À chaque inscription, `ProvisionTenantJob` crée automatiquement un CNAME :
 `{slug}.asnecit.com → asnecit.com`
 
+### Développement local — désactiver le DNS
+
+En local, il n'y a pas de DNS à créer. Le tenant est identifié via le header HTTP `X-Tenant`
+(pas par sous-domaine). Il faut impérativement désactiver l'automation DNS dans `.env` :
+
+```env
+DNS_PROVIDER=none
+```
+
+Sans ça, `ProvisionTenantJob` tente d'appeler l'API cPanel ou Cloudflare et échoue.
+
+> Le frontend envoie automatiquement `X-Tenant: {slug}` si un slug est saisi sur la page `/auth`
+> ou si le cookie `tenant` est présent.
+
 ### Changer de fournisseur
 
 Modifier uniquement `DNS_PROVIDER` dans `.env` — aucun code à toucher.
@@ -466,7 +496,8 @@ curl https://api.asnecit.com/api/v1/public/tenants/status/{slug}
 - [ ] `FRONTEND_URL` correct (URL du backoffice)
 - [ ] Clés Reverb générées : `openssl rand -hex 8` (ID), `openssl rand -hex 16` (key/secret)
 - [ ] Clés VAPID générées via Node.js (section 8.1) — backend + frontend
-- [ ] `DNS_PROVIDER`, `DNS_ZONE`, `DNS_CPANEL_*` remplis
+- [ ] `DNS_PROVIDER=none` en local / `DNS_PROVIDER=cpanel|cloudflare` en production
+- [ ] `DNS_ZONE`, `DNS_CPANEL_*` remplis (si production avec DNS_PROVIDER != none)
 
 **Installation**
 - [ ] `bash deploy.sh --install` (ou étapes manuelles section 4)

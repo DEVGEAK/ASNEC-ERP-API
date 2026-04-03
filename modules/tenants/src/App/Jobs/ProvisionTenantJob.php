@@ -93,7 +93,34 @@ class ProvisionTenantJob implements ShouldQueue
                 '--no-interaction' => true,
             ]);
 
-            // 5. Créer l'utilisateur administrateur (Personne → Agent → User)
+            // 4c. Seeder les modules et permissions de base
+            Artisan::call('db:seed', ['--class' => \Asnec\Referentiels\database\seeders\ModuleSeeder::class, '--force' => true]);
+            Artisan::call('db:seed', ['--class' => \Asnec\Referentiels\database\seeders\PermissionSeeder::class, '--force' => true]);
+
+            // 5. Créer les rôles de base du tenant
+            $rolesData = [
+                ['name' => 'System',           'description' => 'Administrateur Système',    'code_role_sys' => 'SYS-ADM'],
+                ['name' => 'Admin-Entreprise', 'description' => 'Administrateur Entreprise', 'code_role_sys' => 'ADM-ENT'],
+                ['name' => 'Comptable',        'description' => 'Comptable',                 'code_role_sys' => 'CPT-RES'],
+                ['name' => 'Commercial',       'description' => 'Responsable Commercial',    'code_role_sys' => 'COM-RES'],
+            ];
+
+            foreach ($rolesData as $roleData) {
+                \Asnec\Referentiels\App\Models\Role::firstOrCreate(
+                    ['code_role_sys' => $roleData['code_role_sys']],
+                    $roleData
+                );
+            }
+
+            $roleSystem = \Asnec\Referentiels\App\Models\Role::where('code_role_sys', 'SYS-ADM')->first();
+
+            // Attacher toutes les permissions au rôle System
+            if ($roleSystem) {
+                $allPermissions = \Asnec\Referentiels\App\Models\Permission::pluck('id');
+                $roleSystem->permissions()->sync($allPermissions);
+            }
+
+            // 6. Créer l'utilisateur administrateur (Personne → Agent → User)
             $personne = \App\Models\Personne::create([
                 'nom'    => $this->adminLastName,
                 'prenom' => $this->adminFirstName,
@@ -104,7 +131,7 @@ class ProvisionTenantJob implements ShouldQueue
                 'personne_id' => $personne->id,
             ]);
 
-            \Asnec\Users\App\Models\User::create([
+            $adminUser = \Asnec\Users\App\Models\User::create([
                 'username' => $this->adminEmail,
                 'email'    => $this->adminEmail,
                 'password' => $this->adminPassword,
@@ -112,16 +139,21 @@ class ProvisionTenantJob implements ShouldQueue
                 'status'   => 'active',
             ]);
 
-            // 6. Revenir à la master DB
+            // Assigner le rôle System à l'administrateur
+            if ($roleSystem) {
+                $adminUser->roles()->attach($roleSystem->id);
+            }
+
+            // 7. Revenir à la master DB
             app(TenantManager::class)->switchToMaster();
 
-            // 7. Marquer le tenant comme prêt et actif
+            // 8. Marquer le tenant comme prêt et actif
             $tenant->update([
                 'provisioning_status' => 'ready',
                 'status'              => 'active',
             ]);
 
-            // 8. Notifier l'administrateur (non bloquant — un échec mail ne stoppe pas le provisioning)
+            // 9. Notifier l'administrateur (non bloquant — un échec mail ne stoppe pas le provisioning)
             try {
                 Mail::to($this->adminEmail)->send(new TenantReadyMail($tenant, $this->adminEmail));
             } catch (\Throwable $mailException) {
