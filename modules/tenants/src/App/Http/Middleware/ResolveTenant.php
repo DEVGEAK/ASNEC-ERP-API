@@ -62,12 +62,12 @@ class ResolveTenant
         }
 
         // Priorité 2 : sous-domaine direct (clientA.domaine.tld)
-        // Utilisé quand l'utilisateur accède directement via son sous-domaine dédié
-        // sans avoir le cookie (premier accès, lien email, etc.)
+        // Uniquement si le host a exactement 3 segments (slug.domaine.tld)
+        // Évite d'extraire "api" depuis api.prod.domaine.tld (4 segments)
         $host  = $request->getHost();
         $parts = explode('.', $host);
 
-        if (count($parts) >= 3 && !is_numeric($parts[0])) {
+        if (count($parts) === 3 && !is_numeric($parts[0])) {
             return $parts[0];
         }
 
