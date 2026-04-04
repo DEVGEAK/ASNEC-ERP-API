@@ -143,12 +143,18 @@ FRONTEND_URL=https://app.asnecit.com   # URL du backoffice — utilisée dans Te
 DB_CONNECTION=master
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=erp_api
+DB_MASTER_DATABASE=erp_api       # OBLIGATOIRE — nom de la master DB (tenants, jobs, cache)
+DB_DATABASE=erp_api              # DB par défaut (peut différer si migration depuis une DB existante)
 DB_USERNAME=root
 DB_PASSWORD=
 
 DB_QUEUE_CONNECTION=master       # OBLIGATOIRE — ancre la queue sur master DB
 ```
+
+> **Important :** Si tu migres depuis une installation existante avec une DB différente (ex: `prod_asnec_bdd`),
+> garde `DB_DATABASE=prod_asnec_bdd` et ajoute `DB_MASTER_DATABASE=erp_api`.
+> La connexion `master` utilisera `DB_MASTER_DATABASE` en priorité.
+> Sans ça, le queue worker cherche la table `jobs` dans la mauvaise DB et crashe.
 
 ### Email (Brevo)
 
@@ -492,7 +498,7 @@ curl https://api.asnecit.com/api/v1/public/tenants/status/{slug}
 **Configuration**
 - [ ] `.env` rempli entièrement (copié depuis `.env.production`)
 - [ ] `APP_NAME="ASNEC ERP"` (pas "Laravel")
-- [ ] `DB_CONNECTION=master`, `DB_DATABASE=erp_api`, `DB_QUEUE_CONNECTION=master`
+- [ ] `DB_CONNECTION=master`, `DB_MASTER_DATABASE=erp_api`, `DB_QUEUE_CONNECTION=master`
 - [ ] `FRONTEND_URL` correct (URL du backoffice)
 - [ ] Clés Reverb générées : `openssl rand -hex 8` (ID), `openssl rand -hex 16` (key/secret)
 - [ ] Clés VAPID générées via Node.js (section 8.1) — backend + frontend
