@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class ProvisionTenantJob implements ShouldQueue
 {
@@ -46,6 +47,25 @@ class ProvisionTenantJob implements ShouldQueue
             DB::connection('master')->statement(
                 "CREATE DATABASE IF NOT EXISTS `{$tenant->db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
             );
+
+            // 2c. Créer un utilisateur MySQL dédié pour ce tenant
+            $tenantDbUser     = config('tenants.db.user_prefix') . $tenant->slug;
+            $tenantDbPassword = Str::random(32);
+            $tenantDbHost     = $tenant->db_host;
+
+            DB::connection('master')->statement(
+                "CREATE USER IF NOT EXISTS '{$tenantDbUser}'@'{$tenantDbHost}' IDENTIFIED BY '{$tenantDbPassword}'"
+            );
+            DB::connection('master')->statement(
+                "GRANT ALL PRIVILEGES ON `{$tenant->db_name}`.* TO '{$tenantDbUser}'@'{$tenantDbHost}'"
+            );
+            DB::connection('master')->statement('FLUSH PRIVILEGES');
+
+            // Stocker les credentials dédiés dans le tenant (db_password chiffré via cast)
+            $tenant->update([
+                'db_username' => $tenantDbUser,
+                'db_password' => $tenantDbPassword,
+            ]);
 
             // 2b. Créer l'enregistrement DNS (CNAME {slug}.domain → domain)
             // Non bloquant : un échec DNS ne stoppe pas le provisioning

@@ -8,6 +8,7 @@ use Asnec\Tenants\App\Services\Dns\DnsManager;
 use Asnec\Tenants\App\Services\TenantAdministrationService;
 use Asnec\Tenants\App\Services\TenantManager;
 use Asnec\Tenants\Console\Commands\TenantCreateCommand;
+use Asnec\Tenants\Console\Commands\TenantCredentialsCommand;
 use Asnec\Tenants\Console\Commands\TenantMigrateAllCommand;
 use Asnec\Tenants\Console\Commands\TenantMigrateCommand;
 use Asnec\Tenants\Console\Commands\TenantSetupCommand;
@@ -31,6 +32,7 @@ class TenantsServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 TenantCreateCommand::class,
+                TenantCredentialsCommand::class,
                 TenantMigrateCommand::class,
                 TenantMigrateAllCommand::class,
                 TenantSetupCommand::class,

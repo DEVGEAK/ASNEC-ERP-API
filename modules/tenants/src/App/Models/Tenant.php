@@ -24,6 +24,7 @@ class Tenant extends Model
 
     protected $casts = [
         'db_port'             => 'integer',
+        'db_password'         => 'encrypted',
         'trial_ends_at'       => 'datetime',
         'is_active'           => 'boolean',
         'max_visible_modules' => 'integer',

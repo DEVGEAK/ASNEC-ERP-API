@@ -4,6 +4,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Base de données — Conventions de nommage
+    |--------------------------------------------------------------------------
+    |
+    | Ces préfixes sont utilisés lors du provisioning pour nommer
+    | automatiquement la DB et l'utilisateur MySQL de chaque tenant.
+    |
+    | DB tenant  : {DB_TENANT_DB_PREFIX}{slug}    ex: erp_tenant_clienta
+    | User MySQL : {DB_TENANT_USER_PREFIX}{slug}  ex: user_tenant_clienta
+    |
+    */
+    'db' => [
+        'db_prefix'   => env('DB_TENANT_DB_PREFIX', 'erp_tenant_'),
+        'user_prefix' => env('DB_TENANT_USER_PREFIX', 'user_tenant_'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | DNS — Automation sous-domaines tenant
     |--------------------------------------------------------------------------
     |

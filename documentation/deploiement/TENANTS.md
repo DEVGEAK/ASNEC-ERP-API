@@ -393,6 +393,10 @@ DB_USERNAME=usermysql
 DB_PASSWORD=motdepasse
 DB_QUEUE_CONNECTION=master          # Ancre la queue sur master (CRITIQUE)
 
+# ── Conventions de nommage tenant ────────────────────────────────────
+DB_TENANT_DB_PREFIX=erp_tenant_     # Préfixe des DB tenant   → erp_tenant_{slug}
+DB_TENANT_USER_PREFIX=user_tenant_  # Préfixe des users MySQL → user_tenant_{slug}
+
 # ── DNS Automation ───────────────────────────────────────────────────
 DNS_PROVIDER=none                   # LOCAL : toujours none
 DNS_ZONE=asnecit.com               # Domaine principal
@@ -420,16 +424,20 @@ La connexion `master` utilise `DB_MASTER_DATABASE` en priorité sur `DB_DATABASE
 
 ### Droits MySQL obligatoires
 
-L'utilisateur MySQL déclaré dans `.env` doit pouvoir créer des DB :
+L'utilisateur MySQL déclaré dans `.env` doit pouvoir créer des DB et des utilisateurs :
 
 ```sql
 GRANT CREATE ON *.* TO 'usermysql'@'localhost';
+GRANT CREATE USER ON *.* TO 'usermysql'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_api`.* TO 'usermysql'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'usermysql'@'localhost';
+GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'usermysql'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-Sans le `GRANT CREATE`, `ProvisionTenantJob` échoue dès l'étape 2 avec `Access denied for CREATE DATABASE`.
+- `GRANT CREATE` → permet `CREATE DATABASE` (étape 2 du provisioning)
+- `GRANT CREATE USER` → permet `CREATE USER` (étape 2c — utilisateur dédié par tenant)
+- `GRANT GRANT OPTION` → permet d'attribuer des droits sur `erp_tenant_%` au nouvel utilisateur
 
 ---
 
@@ -437,10 +445,29 @@ Sans le `GRANT CREATE`, `ProvisionTenantJob` échoue dès l'étape 2 avec `Acces
 
 | Commande | Rôle |
 |---|---|
-| `php artisan tenant:create` | Création manuelle d'un tenant (interactif) |
+| `php artisan tenant:create {name} {slug}` | Création manuelle d'un tenant — génère automatiquement un utilisateur MySQL dédié |
+| `php artisan tenant:credentials {slug}` | Affiche les credentials MySQL déchiffrés (nécessite `APP_KEY`) |
 | `php artisan tenant:migrate {slug}` | Lance les migrations sur la DB d'un tenant spécifique |
 | `php artisan tenant:migrate-all --force` | Lance les migrations sur **toutes** les DB tenant (déploiement) |
 | `php artisan tenant:setup` | Setup complet d'un tenant existant (Passport, seeders, rôles) |
+
+### Récupérer les credentials d'un tenant
+
+```bash
+php artisan tenant:credentials asnecit
+
+# Sortie :
+#   Tenant : ASNEC IT (ID: 1)
+#   Statut : active / provisioning: ready
+#
+#   DB Host : 127.0.0.1:3306
+#   DB Name : erp_tenant_asnecit
+#   DB User : user_tenant_asnecit
+#   DB Pass : xK9mP2...  (déchiffré via APP_KEY)
+#
+#   Connexion rapide :
+#   mysql -h 127.0.0.1 -P 3306 -u user_tenant_asnecit -p'xK9mP2...' erp_tenant_asnecit
+```
 
 ### Après chaque déploiement
 
@@ -545,9 +572,9 @@ La page `/provisioning?slug=xxx` fait un polling sur `GET /api/v1/public/tenants
 
 ### Sécurité
 
-- **Credentials DB par tenant** : Actuellement tous les tenants partagent le même utilisateur MySQL. Idéalement, chaque tenant devrait avoir son propre utilisateur MySQL avec des droits limités à sa DB uniquement. Cela renforcerait l'isolation et limiterait l'impact d'une compromission.
+- **Credentials DB par tenant** : ✓ Implémenté — chaque tenant a son propre utilisateur MySQL (`user_tenant_{slug}`) avec droits limités à sa DB. Commande `tenant:credentials {slug}` pour accès direct.
 
-- **Chiffrement `db_password`** : Le mot de passe DB du tenant est stocké en clair dans la table `tenants`. Envisager un chiffrement applicatif (clé dans `.env`).
+- **Chiffrement `db_password`** : ✓ Implémenté — cast `encrypted` sur le modèle `Tenant`, chiffrement via `APP_KEY` transparent pour l'application.
 
 - **Rate limiting sur `/register`** : L'endpoint d'inscription est public et non limité. Un acteur malveillant pourrait créer des milliers de tenants et saturer les ressources serveur.
 
