@@ -558,9 +558,20 @@ La page `/provisioning?slug=xxx` fait un polling sur `GET /api/v1/public/tenants
 - **Cause :** `DB_MASTER_DATABASE` non défini → la connexion `master` pointe vers `DB_DATABASE`
 - **Fix :** Ajouter `DB_MASTER_DATABASE=erp_api` dans `.env` + `php artisan config:clear`
 
-### "Access denied for CREATE DATABASE"
-- **Cause :** Droits MySQL insuffisants
-- **Fix :** `GRANT CREATE ON *.* TO 'user'@'localhost'; FLUSH PRIVILEGES;`
+### "Access denied for CREATE DATABASE" ou "Access denied — you need GRANT OPTION"
+- **Cause :** Droits MySQL insuffisants sur le compte maître (`DB_USERNAME`)
+- **Fix complet (root MySQL) :**
+```sql
+GRANT CREATE ON *.* TO 'user'@'localhost';
+GRANT CREATE USER ON *.* TO 'user'@'localhost';
+GRANT ALL PRIVILEGES ON `erp_api`.* TO 'user'@'localhost';
+GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'user'@'localhost';
+GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'user'@'localhost';
+FLUSH PRIVILEGES;
+```
+- `GRANT CREATE` → `CREATE DATABASE` (étape 2)
+- `GRANT CREATE USER` → `CREATE USER user_tenant_xxx` (étape 2c)
+- `GRANT GRANT OPTION` → permet au compte maître de déléguer des droits aux utilisateurs tenant
 
 ### Permission denied sur `storage/logs/`
 - **Cause :** Le processus PHP-FPM n'a pas les droits d'écriture
