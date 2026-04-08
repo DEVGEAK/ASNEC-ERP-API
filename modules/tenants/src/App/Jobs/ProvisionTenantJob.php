@@ -32,6 +32,7 @@ class ProvisionTenantJob implements ShouldQueue
         public string $adminLastName,
         public string $adminEmail,
         public string $adminPassword,
+        public bool   $createSubdomain = false,
     ) {}
 
     public function handle(): void
@@ -69,35 +70,40 @@ class ProvisionTenantJob implements ShouldQueue
 
             // 2b. Créer l'enregistrement DNS (CNAME {slug}.domain → domain)
             // Non bloquant : un échec DNS ne stoppe pas le provisioning
-            $dns          = app(DnsManager::class);
-            $dnsProvider  = $dns->getProviderName();
-            $dnsZone      = config('tenants.dns.zone', '');
+            // Uniquement si le tenant a demandé un sous-domaine dédié (create_subdomain = true)
+            if ($this->createSubdomain) {
+                $dns          = app(DnsManager::class);
+                $dnsProvider  = $dns->getProviderName();
+                $dnsZone      = config('tenants.dns.zone', '');
 
-            Log::info('[Provisioning] Étape DNS.', [
-                'tenant'       => $tenant->slug,
-                'dns_provider' => $dnsProvider,
-                'dns_zone'     => $dnsZone ?: '(vide — DNS_ZONE non défini)',
-                'configured'   => $dns->isConfigured() ? 'oui' : 'non',
-            ]);
+                Log::info('[Provisioning] Étape DNS.', [
+                    'tenant'       => $tenant->slug,
+                    'dns_provider' => $dnsProvider,
+                    'dns_zone'     => $dnsZone ?: '(vide — DNS_ZONE non défini)',
+                    'configured'   => $dns->isConfigured() ? 'oui' : 'non',
+                ]);
 
-            if ($dnsProvider !== 'none') {
-                if (!$dns->isConfigured()) {
-                    Log::warning('[Provisioning] DNS provider non configuré — vérifiez les variables DNS_* dans .env.', [
-                        'tenant'       => $tenant->slug,
-                        'dns_provider' => $dnsProvider,
-                    ]);
-                } else {
-                    $dnsCreated = $dns->createSubdomain($tenant->slug);
-                    $tenant->update([
-                        'subdomain'  => $tenant->slug . '.' . $dnsZone,
-                        'dns_status' => $dnsCreated ? 'created' : 'failed',
-                    ]);
-                    Log::info('[Provisioning] DNS terminé.', [
-                        'tenant'     => $tenant->slug,
-                        'subdomain'  => $tenant->slug . '.' . $dnsZone,
-                        'dns_status' => $dnsCreated ? 'created' : 'failed',
-                    ]);
+                if ($dnsProvider !== 'none') {
+                    if (!$dns->isConfigured()) {
+                        Log::warning('[Provisioning] DNS provider non configuré — vérifiez les variables DNS_* dans .env.', [
+                            'tenant'       => $tenant->slug,
+                            'dns_provider' => $dnsProvider,
+                        ]);
+                    } else {
+                        $dnsCreated = $dns->createSubdomain($tenant->slug);
+                        $tenant->update([
+                            'subdomain'  => $tenant->slug . '.' . $dnsZone,
+                            'dns_status' => $dnsCreated ? 'created' : 'failed',
+                        ]);
+                        Log::info('[Provisioning] DNS terminé.', [
+                            'tenant'     => $tenant->slug,
+                            'subdomain'  => $tenant->slug . '.' . $dnsZone,
+                            'dns_status' => $dnsCreated ? 'created' : 'failed',
+                        ]);
+                    }
                 }
+            } else {
+                Log::info('[Provisioning] Étape DNS ignorée — domaine par défaut utilisé.', ['tenant' => $tenant->slug]);
             }
 
             // 3. Basculer sur la DB du tenant

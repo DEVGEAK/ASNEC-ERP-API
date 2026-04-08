@@ -1,6 +1,6 @@
 # Système Multi-Tenant — Documentation Technique Complète
 
-**Dernière mise à jour :** 2026-04-04
+**Dernière mise à jour :** 2026-04-08
 
 ---
 
@@ -113,7 +113,7 @@ CREATE TABLE tenants (
     status              ENUM('active','suspended','expired') DEFAULT 'active',
     provisioning_status VARCHAR(50),                -- pending|provisioning|ready|failed
     provisioning_error  TEXT NULLABLE,              -- Message d'erreur si provisioning échoué
-    subdomain           VARCHAR(255) NULLABLE,      -- ex: asnecit.asnecit.com
+    subdomain           VARCHAR(255) NULLABLE,      -- ex: {slug}.{DNS_ZONE} — construit par ProvisionTenantJob
     dns_status          VARCHAR(50) NULLABLE,       -- created|failed|null
     trial_ends_at       TIMESTAMP NULLABLE,
     is_active           BOOLEAN DEFAULT TRUE,
@@ -163,9 +163,9 @@ Requête entrante
    └── NON → continuer
        │
        ▼
-2. Host a exactement 3 segments ? (ex: clienta.asnecit.com)
+2. Host a exactement 3 segments ? (ex: clienta.votre-domaine.com)
    ├── OUI → utiliser le 1er segment comme slug
-   └── NON → slug = null (requête depuis api.prod.asnecit.com = 4 segments → ignoré)
+   └── NON → slug = null (requête depuis api.prod.votre-domaine.com = 4 segments → ignoré)
        │
        ▼
 3. slug = null → 400 "Tenant non identifié"
@@ -176,7 +176,7 @@ Requête entrante
 ```
 
 **Pourquoi `count === 3` et pas `>= 3` :**
-L'API est hébergée sur `api.prod.asnecit.com` (4 segments). Sans ce guard, le middleware extrairait `api` comme slug tenant et chercherait un tenant inexistant. Avec `=== 3`, seuls les vrais sous-domaines tenant (`slug.asnecit.com`) sont reconnus.
+L'API peut être hébergée sur un sous-sous-domaine de 4 segments (ex: `api.prod.votre-domaine.com`). Sans ce guard, le middleware extrairait `api` comme slug tenant et chercherait un tenant inexistant. Avec `=== 3`, seuls les vrais sous-domaines tenant (`slug.{DNS_ZONE}`) sont reconnus.
 
 ### Routes sans `resolve.tenant`
 
@@ -249,7 +249,7 @@ Déclenché par `POST /api/v1/public/tenants/register` → dispatche `ProvisionT
   ⚠ Requiert : GRANT CREATE ON *.* TO 'usermysql'@'localhost'
 
 Étape 2b — Créer le CNAME DNS (non bloquant)
-  {slug}.asnecit.com → asnecit.com
+  {slug}.{DNS_ZONE} → {DNS_ZONE}   (DNS_ZONE défini dans .env)
   ⚠ DNS_PROVIDER=none → étape ignorée silencieusement
 
 Étape 3 — Basculer connexion sur DB tenant
@@ -349,7 +349,9 @@ Dépilage par le worker (aucun contexte HTTP)
 
 ## 9. DNS Automation
 
-Lors du provisioning, un CNAME est créé automatiquement : `{slug}.asnecit.com → asnecit.com`
+Lors du provisioning, un CNAME est créé automatiquement : `{slug}.{DNS_ZONE} → {DNS_ZONE}`
+
+> Le domaine est lu depuis `DNS_ZONE` dans `.env` — aucune valeur en dur dans le code.
 
 ### Providers disponibles
 
@@ -398,12 +400,12 @@ DB_TENANT_DB_PREFIX=erp_tenant_     # Préfixe des DB tenant   → erp_tenant_{s
 DB_TENANT_USER_PREFIX=user_tenant_  # Préfixe des users MySQL → user_tenant_{slug}
 
 # ── DNS Automation ───────────────────────────────────────────────────
-DNS_PROVIDER=none                   # LOCAL : toujours none
-DNS_ZONE=asnecit.com               # Domaine principal
+DNS_PROVIDER=none                      # LOCAL : toujours none
+DNS_ZONE=votre-domaine.com            # Domaine principal — sous-domaines : {slug}.{DNS_ZONE}
 
 # Si DNS_PROVIDER=cpanel
-DNS_CPANEL_HOST=ngpr0839.odns.fr
-DNS_CPANEL_USERNAME=ngpr0839
+DNS_CPANEL_HOST=votre-host.cpanel.net  # ex: pro1.o2switch.net
+DNS_CPANEL_USERNAME=votre-username     # Identifiant cPanel
 DNS_CPANEL_API_TOKEN=xxx
 
 # Si DNS_PROVIDER=cloudflare
@@ -505,7 +507,7 @@ Sous le middleware stack `['cors', 'resolve.tenant']` — le tenant doit être i
 
 ### Identification du tenant (Nuxt 3)
 
-Le frontend (`gestion.asnecit.com`) ne dispose pas d'un sous-domaine tenant. Il envoie le slug via le header `X-Tenant`.
+Le frontend (ex: `app.votre-domaine.com`, valeur de `FRONTEND_URL`) ne dispose pas d'un sous-domaine tenant. Il envoie le slug via le header `X-Tenant`.
 
 **Flux de connexion :**
 
@@ -534,7 +536,7 @@ La page `/provisioning?slug=xxx` fait un polling sur `GET /api/v1/public/tenants
 
 ### "Tenant non identifié"
 - **Cause :** Ni `X-Tenant` header, ni sous-domaine valide
-- **Fix :** S'assurer que le frontend envoie `X-Tenant` au login, ou accéder via `slug.asnecit.com`
+- **Fix :** S'assurer que le frontend envoie `X-Tenant` au login, ou accéder via `slug.{DNS_ZONE}`
 
 ### "Tenant introuvable"
 - **Cause :** Le slug résolu ne correspond à aucun enregistrement dans `tenants`

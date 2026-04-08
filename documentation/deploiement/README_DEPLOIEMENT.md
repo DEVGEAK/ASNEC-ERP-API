@@ -1,6 +1,31 @@
 # Guide de Déploiement — ASNEC ERP
 
-**Dernière mise à jour :** 2026-04-01
+**Dernière mise à jour :** 2026-04-08
+
+---
+
+## Séquence premier déploiement (vue d'ensemble)
+
+> Suivre dans cet ordre exact. Chaque étape dépend de la précédente.
+
+```
+ 1. Prérequis serveur       → PHP 8.2+, MySQL 8.0+, Node.js, screen
+ 2. MySQL                   → CREATE DATABASE erp_api + GRANT (5 droits)
+ 3. DNS wildcard            → *.{DNS_ZONE} → A → IP serveur
+ 4. .env                    → copier .env.production, remplir toutes les valeurs
+ 5. Clés VAPID              → node -e "..." (section 8.1) — une seule fois
+ 6. Clés Reverb             → openssl rand -hex 8 / 16
+ 7. composer install        → dépendances PHP
+ 8. php artisan key:generate
+ 9. php artisan migrate --database=master --force
+10. php artisan db:seed --class=EmailConfigurationSeeder
+11. php artisan passport:install
+12. screen erp-worker       → queue:work (section 6)
+13. screen reverb           → reverb:start (section 8.2)
+14. crontab                 → scheduler + watchdog Reverb (sections 7 & 8.3)
+15. ufw allow 8080/tcp
+16. Test inscription        → /register → email reçu → connexion OK
+```
 
 ---
 
@@ -37,7 +62,7 @@ DB Tenant B (erp_tenant_clientb)
 ```
 
 **Identification du tenant :**
-- Production : sous-domaine `clienta.erp.com`
+- Production : sous-domaine `clienta.{DNS_ZONE}`
 - Développement local : header HTTP `X-Tenant: clienta`
 
 **Inscription publique :**
@@ -46,7 +71,7 @@ DB Tenant B (erp_tenant_clientb)
 | Étape | Action |
 |-------|--------|
 | 1 | Création DB MySQL `erp_tenant_{slug}` |
-| 2 | Création CNAME DNS `{slug}.asnecit.com` |
+| 2 | Création CNAME DNS `{slug}.{DNS_ZONE}` |
 | 3 | Migrations (toutes les tables ERP) |
 | 4 | Passport personal access client (`oauth_clients`) |
 | 5 | Seeder modules (16 modules) + permissions (24 permissions de base) |
@@ -57,7 +82,7 @@ DB Tenant B (erp_tenant_clientb)
 | 10 | Tenant marqué `provisioning_status=ready`, `status=active` |
 | 11 | Email de bienvenue envoyé (non bloquant) |
 
-L'admin peut se connecter immédiatement depuis `erp.asnecit.com` avec son email et mot de passe.
+L'admin peut se connecter immédiatement depuis le backoffice (`FRONTEND_URL`) avec son email et mot de passe.
 
 ---
 
@@ -129,8 +154,10 @@ SHOW GRANTS FOR 'usererp'@'localhost';
 Dans ton panneau DNS, créer un enregistrement wildcard :
 
 ```
-*.asnecit.com  →  A  →  IP du serveur
+*.{DNS_ZONE}  →  A  →  IP du serveur
 ```
+
+> Remplacer `{DNS_ZONE}` par la valeur de `DNS_ZONE` dans ton `.env` (ex: `votre-domaine.com`).
 
 ---
 
@@ -145,8 +172,8 @@ APP_NAME="ASNEC ERP"             # NE PAS laisser "Laravel" — apparaît dans l
 APP_ENV=production
 APP_KEY=                         # généré par deploy.sh --install
 APP_DEBUG=false
-APP_URL=https://api.asnecit.com
-FRONTEND_URL=https://app.asnecit.com   # URL du backoffice — utilisée dans TenantReadyMail
+APP_URL=https://api.votre-domaine.com
+FRONTEND_URL=https://app.votre-domaine.com   # URL du backoffice — utilisée dans TenantReadyMail
 ```
 
 ### Base de données — Master DB
@@ -174,9 +201,9 @@ DB_QUEUE_CONNECTION=master       # OBLIGATOIRE — ancre la queue sur master DB
 MAIL_MAILER=smtp
 BREVO_ENABLED=true
 BREVO_API_KEY=ta_cle_api_brevo
-BREVO_FROM_ADDRESS=no-reply@asnecit.com
+BREVO_FROM_ADDRESS=no-reply@votre-domaine.com
 BREVO_FROM_NAME="ASNEC ERP"
-BREVO_REPLY_TO=contact@asnecit.com
+BREVO_REPLY_TO=contact@votre-domaine.com
 ```
 
 ### SMS (Wirepick)
@@ -214,11 +241,11 @@ VITE_VAPID_PUBLIC_KEY=           # même valeur que VAPID_PUBLIC_KEY
 
 ```env
 DNS_PROVIDER=cpanel              # cpanel | cloudflare | none
-DNS_ZONE=asnecit.com
+DNS_ZONE=votre-domaine.com       # Domaine principal — sous-domaines : {slug}.{DNS_ZONE}
 
 # Si DNS_PROVIDER=cpanel (o2Switch, LWS, Infomaniak...)
-DNS_CPANEL_HOST=ngpr0839.odns.fr
-DNS_CPANEL_USERNAME=ngpr0839
+DNS_CPANEL_HOST=votre-host.cpanel.net   # ex: pro1.o2switch.net
+DNS_CPANEL_USERNAME=votre-username      # Identifiant cPanel
 DNS_CPANEL_API_TOKEN=xxx
 
 # Si DNS_PROVIDER=cloudflare
@@ -412,7 +439,9 @@ VITE_REVERB_SCHEME=https
 ## 9. DNS Automation — sous-domaines tenant
 
 À chaque inscription, `ProvisionTenantJob` crée automatiquement un CNAME :
-`{slug}.asnecit.com → asnecit.com`
+`{slug}.{DNS_ZONE} → {DNS_ZONE}`
+
+> Le domaine est configuré via `DNS_ZONE` dans `.env` — aucune valeur en dur dans le code.
 
 ### Développement local — désactiver le DNS
 
@@ -441,7 +470,7 @@ Modifier uniquement `DNS_PROVIDER` dans `.env` — aucun code à toucher.
 ### Passer de cPanel à Cloudflare
 
 1. Déléguer les DNS vers Cloudflare (panneau o2Switch)
-2. Créer un A record racine dans Cloudflare : `asnecit.com → IP serveur`
+2. Créer un A record racine dans Cloudflare : `{DNS_ZONE} → IP serveur`
 3. `.env` : `DNS_PROVIDER=cloudflare` + `DNS_CLOUDFLARE_API_TOKEN` + `DNS_CLOUDFLARE_ZONE_ID`
 4. `php artisan config:clear && php artisan queue:restart`
 
@@ -486,8 +515,8 @@ php artisan crm:envoyer-rappels --dry-run
 # 3. Vérifier les logs DNS
 grep -E "\[DNS\]|\[Provisioning\]" storage/logs/laravel-$(date +%Y-%m-%d).log
 
-# 4. Vérifier le statut
-curl https://api.asnecit.com/api/v1/public/tenants/status/{slug}
+# 4. Vérifier le statut (remplacer APP_URL et slug)
+curl https://api.votre-domaine.com/api/v1/public/tenants/status/mon-entreprise
 # → provisioning_status: ready
 
 # 5. Vérifier que le CNAME est visible dans o2Switch / Zone Editor
@@ -505,7 +534,7 @@ curl https://api.asnecit.com/api/v1/public/tenants/status/{slug}
 - [ ] MySQL 8.0+ — master DB créée : `CREATE DATABASE erp_api`
 - [ ] Droits MySQL accordés à `DB_USERNAME` : `GRANT CREATE` + `GRANT CREATE USER` + `GRANT ALL ON erp_api.*` + `GRANT ALL ON erp_tenant_%.*` + `GRANT GRANT OPTION ON erp_tenant_%.*` (voir section 2)
 - [ ] Node.js disponible (`node --version`)
-- [ ] Wildcard DNS `*.asnecit.com → IP serveur` configuré
+- [ ] Wildcard DNS `*.{DNS_ZONE} → IP serveur` configuré (remplacer `{DNS_ZONE}` par la valeur du `.env`)
 
 **Configuration**
 - [ ] `.env` rempli entièrement (copié depuis `.env.production`)

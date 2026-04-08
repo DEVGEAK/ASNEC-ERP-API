@@ -65,6 +65,7 @@ class TenantRegistrationController extends ApiResponse
                 $request->last_name,
                 $request->email,
                 $request->password,
+                $request->boolean('create_subdomain', false),
             );
 
             return $this->sendSuccessResponse(

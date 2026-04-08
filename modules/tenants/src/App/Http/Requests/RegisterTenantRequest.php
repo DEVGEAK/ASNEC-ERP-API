@@ -43,6 +43,8 @@ class RegisterTenantRequest extends FormRequest
             'last_name'  => ['required', 'string', 'max:100'],
             'password'   => ['required', 'string', 'min:8', 'confirmed'],
 
+            'create_subdomain' => ['nullable', 'boolean'],
+
             'custom_domain' => [
                 'nullable',
                 'string',
