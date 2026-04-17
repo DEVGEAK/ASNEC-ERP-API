@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('entreprises', function (Blueprint $table) {
             $table->id();
             $table->string('identifiant', 50)->unique()->comment('Identifiant unique de la societe');

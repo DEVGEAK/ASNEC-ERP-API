@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Pour la table articles
         if (Schema::hasTable('articles')) {
             // Si la colonne n'existe pas, l'ajouter

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('entreprises', function (Blueprint $table) {
             // Vérifier si capital_social existe, sinon l'ajouter
             if (!Schema::hasColumn('entreprises', 'capital_social')) {

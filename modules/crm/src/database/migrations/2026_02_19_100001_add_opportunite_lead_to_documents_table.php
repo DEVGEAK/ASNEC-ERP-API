@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('documents', function (Blueprint $table) {
             $table->foreignId('opportunite_id')->nullable()->after('date_document')->constrained('opportunites')->onDelete('cascade');
             $table->foreignId('lead_id')->nullable()->after('opportunite_id')->constrained('leads')->onDelete('cascade');

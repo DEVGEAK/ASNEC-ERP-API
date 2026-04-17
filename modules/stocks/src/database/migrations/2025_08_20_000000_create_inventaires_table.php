@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('inventaires', function (Blueprint $table) {
             $table->id();
             $table->string('code_inventaire', 50)->unique(); // INV-2025-001

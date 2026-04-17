@@ -25,7 +25,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('db_port')->default(3306);
             $table->string('db_name');
             $table->string('db_username');
-            $table->string('db_password')->nullable();
+            $table->text('db_password')->nullable();
             $table->enum('status', ['active', 'suspended', 'expired'])->default('active');
             $table->timestamp('trial_ends_at')->nullable();
             $table->timestamps();

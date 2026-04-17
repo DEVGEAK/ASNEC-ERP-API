@@ -80,6 +80,21 @@ class TenantRegistrationController extends ApiResponse
     /**
      * Retourne le statut de provisionnement d'un tenant par son slug.
      */
+    public function info(string $slug)
+    {
+        $tenant = Tenant::where('slug', $slug)->where('status', 'active')->first();
+
+        if (!$tenant) {
+            return $this->sendErrorResponse('Tenant introuvable.', [], 404);
+        }
+
+        return $this->sendSuccessResponse('Informations tenant', [
+            'name'      => $tenant->name,
+            'slug'      => $tenant->slug,
+            'subdomain' => $tenant->subdomain,
+        ]);
+    }
+
     public function status(string $slug)
     {
         $tenant = Tenant::where('slug', $slug)->first();

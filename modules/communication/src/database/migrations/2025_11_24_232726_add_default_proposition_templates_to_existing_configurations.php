@@ -10,6 +10,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Définir les templates par défaut
         $defaultSubject = 'Proposition Commerciale - {code_opportunite}{code_tiers}';
         $defaultBody = "Bonjour {nom_complet}{raison_sociale},\n\nVeuillez trouver ci-joint notre proposition commerciale.\n\nCordialement";

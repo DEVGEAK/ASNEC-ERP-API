@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Renommer dans la table articles
         if (Schema::hasTable('articles') && Schema::hasColumn('articles', 'categories_bien_service_id')) {
             // Ajouter la colonne categorie_prestation_id si elle n'existe pas

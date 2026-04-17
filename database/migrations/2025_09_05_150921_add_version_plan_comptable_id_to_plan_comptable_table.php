@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Vérifier si la table existe et si la colonne n'existe pas déjà
         if (!Schema::hasTable('plan_comptable')) {
             return; // La table sera créée par la migration de création avec cette colonne

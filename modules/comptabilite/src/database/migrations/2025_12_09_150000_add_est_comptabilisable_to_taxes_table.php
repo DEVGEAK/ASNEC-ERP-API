@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('taxes', function (Blueprint $table) {
             $table->boolean('est_comptabilisable')->default(true)->after('statut')->comment('Indique si la taxe doit être comptabilisée dans les écritures comptables');
         });

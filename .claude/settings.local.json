@@ -19,7 +19,15 @@
       "Read(C:\\xampp\\PROJETS-STOCK\\ASNEC-STOCK-BACKOFFICE\\types/**)",
       "Read(//c/laragon/www/ASNEC-STOCK-BACKOFFICE/**)",
       "Bash(grep:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(find C:laragonwwwERP -maxdepth 3 -name nuxt.config.* -o -name nuxt.config.*)",
+      "Bash(find C:laragonwww -maxdepth 3 -name nuxt.config.*)",
+      "Bash(find C:laragonwwwERPASNEC-ERP-BACKOFFICE -name *auth* -type f)",
+      "Bash(find C:laragonwwwERPASNEC-ERP-API -path */database/migrations -type d)",
+      "Bash(xargs file:*)",
+      "Read(//c/Users/prosp/.claude/projects/C--laragon-www-ERP-ASNEC-ERP-API/memory//**)",
+      "Read(//c/Users/prosp/.claude/projects/C--laragon-www-ERP-ASNEC-ERP-API/memory/**)",
+      "Bash(find /c/laragon/www/ERP/ASNEC-ERP-API -maxdepth 2 -name *.md)"
     ],
     "deny": [],
     "ask": [],

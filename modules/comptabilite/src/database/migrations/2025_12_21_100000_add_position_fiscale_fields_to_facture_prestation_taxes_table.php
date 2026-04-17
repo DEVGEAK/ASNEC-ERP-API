@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('facture_prestation_taxes', function (Blueprint $table) {
             $table->unsignedBigInteger('taxe_pos_fiscale_id')->nullable()->after('taxe_id')->comment('ID de position_fiscale_taxe si la taxe provient d\'une position fiscale');
             $table->decimal('tau_spf_position', 5, 2)->nullable()->after('taux')->comment('Taux spécifique de la position fiscale si applicable');

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('paiements', function (Blueprint $table) {
             // Champs de remboursement
             $table->decimal('montant_rembourse', 20, 2)

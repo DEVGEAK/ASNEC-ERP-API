@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         if (!Schema::hasTable('moyen_paiement')) {
             Schema::create('moyen_paiement', function (Blueprint $table) {
                 $table->id();

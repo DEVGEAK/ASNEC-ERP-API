@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('lot_articles', function (Blueprint $table) {
             $table->decimal('quantite_temp', 10, 3)->default(0)->after('quantite_reservee')
                 ->comment('Quantité temporaire en attente de validation de l\'entrée');

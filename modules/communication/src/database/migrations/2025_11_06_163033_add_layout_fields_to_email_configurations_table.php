@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('email_configurations', function (Blueprint $table) {
             // Largeur de la page
             $table->enum('page_width_type', ['centered', 'full_width', 'custom'])->default('centered')->after('is_active')->comment('Type de largeur: centré, pleine largeur, ou personnalisé');

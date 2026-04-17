@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('communication_logs', function (Blueprint $table) {
             // Colonnes pour CRM
             $table->string('type', 20)->nullable()->after('channel'); // email, sms, appel, etc.

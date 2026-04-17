@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('projet_fichiers', function (Blueprint $table) {
             $table->id();
             $table->foreignId('projet_id')->constrained('projets')->cascadeOnDelete();

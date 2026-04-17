@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('lot_articles', function (Blueprint $table) {
             $table->unsignedBigInteger('entree_id')->nullable()->after('entree_article_id');
             $table->foreign('entree_id')->references('id')->on('entrees')->onDelete('cascade');

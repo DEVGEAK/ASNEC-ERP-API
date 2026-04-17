@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('categorie_plan_comptable', function (Blueprint $table) {
             $table->id();
             $table->string('name', 255);

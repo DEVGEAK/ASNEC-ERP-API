@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('lot_articles', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('article_id');

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('email_configurations', function (Blueprint $table) {
             // Ajouter le lien YouTube
             $table->string('social_youtube')->nullable()->after('social_instagram')->comment('Lien YouTube');

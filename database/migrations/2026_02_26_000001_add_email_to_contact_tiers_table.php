@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('contact_tiers', function (Blueprint $table) {
             $table->string('email')->nullable()->after('telephone');
         });

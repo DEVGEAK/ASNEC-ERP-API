@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('historique_leads', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('lead_id');

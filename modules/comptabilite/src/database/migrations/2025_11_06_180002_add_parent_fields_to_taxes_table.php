@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Vérifier si la table existe
         if (!Schema::hasTable('taxes')) {
             return; // La table sera créée par la migration de création avec le champ parent_id déjà inclus

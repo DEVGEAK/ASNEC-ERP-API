@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('activite_crm', function (Blueprint $table) {
             // Flags anti-doublon : empêchent l'envoi du même rappel deux fois
             $table->boolean('rappel_j_moins_1_envoye')

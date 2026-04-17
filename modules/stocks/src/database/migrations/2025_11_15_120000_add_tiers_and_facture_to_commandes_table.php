@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('commandes', function (Blueprint $table) {
             // Ajouter tiers_id si elle n'existe pas
             if (!Schema::hasColumn('commandes', 'tiers_id')) {

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('modele_plan_comptable', function (Blueprint $table) {
             $table->unsignedBigInteger('version_plan_comptable_id')->nullable()->after('parent_id');
             $table->foreign('version_plan_comptable_id')->references('id')->on('version_plan_comptable')->onDelete('set null');

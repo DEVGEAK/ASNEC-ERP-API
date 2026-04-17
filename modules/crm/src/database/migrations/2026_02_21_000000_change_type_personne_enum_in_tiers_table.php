@@ -7,6 +7,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // 1. Élargir l'enum pour accepter les anciennes ET les nouvelles valeurs
         DB::statement("ALTER TABLE tiers MODIFY COLUMN type_personne ENUM('PHYSIQUE', 'MORALE', 'Entreprise', 'Organisation', 'Particulier') DEFAULT 'MORALE'");
 

@@ -8,9 +8,13 @@ class DatabaseReferentielSeeder extends Seeder
 {
     public function run(): void
     {
+        // Ces seeders ciblent les tables applicatives (bases tenant uniquement).
+        // Sur la base master, on skip silencieusement.
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) {
+            return;
+        }
+
         $this->call([
-            CategoryDepartmentSeeder::class,
-            TypeDepartmentSeeder::class,
             ModuleSeeder::class,
             FonctionSeeder::class,
             ProfessionSeeder::class,

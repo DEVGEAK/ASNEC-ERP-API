@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('modele_plan_comptable', function (Blueprint $table) {
             $table->string('type', 100)->nullable()->after('niveau');
             $table->string('nature', 100)->nullable()->after('type');

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         if (Schema::hasTable('plan_comptable')) {
             // Si la table existe déjà, ajouter les colonnes manquantes
             Schema::table('plan_comptable', function (Blueprint $table) {

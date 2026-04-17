@@ -52,14 +52,17 @@ class ProvisionTenantJob implements ShouldQueue
             // 2c. Créer un utilisateur MySQL dédié pour ce tenant
             $tenantDbUser     = config('tenants.db.user_prefix') . $tenant->slug;
             $tenantDbPassword = Str::random(32);
-            $tenantDbHost     = $tenant->db_host;
 
-            DB::connection('master')->statement(
-                "CREATE USER IF NOT EXISTS '{$tenantDbUser}'@'{$tenantDbHost}' IDENTIFIED BY '{$tenantDbPassword}'"
-            );
-            DB::connection('master')->statement(
-                "GRANT ALL PRIVILEGES ON `{$tenant->db_name}`.* TO '{$tenantDbUser}'@'{$tenantDbHost}'"
-            );
+            $grantHosts = array_map('trim', explode(',', config('tenants.db.grant_hosts', 'localhost')));
+
+            foreach ($grantHosts as $grantHost) {
+                DB::connection('master')->statement(
+                    "CREATE USER IF NOT EXISTS '{$tenantDbUser}'@'{$grantHost}' IDENTIFIED BY '{$tenantDbPassword}'"
+                );
+                DB::connection('master')->statement(
+                    "GRANT ALL PRIVILEGES ON `{$tenant->db_name}`.* TO '{$tenantDbUser}'@'{$grantHost}'"
+                );
+            }
             DB::connection('master')->statement('FLUSH PRIVILEGES');
 
             // Stocker les credentials dédiés dans le tenant (db_password chiffré via cast)

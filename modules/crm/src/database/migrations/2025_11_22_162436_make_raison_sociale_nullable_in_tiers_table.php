@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('tiers', function (Blueprint $table) {
             $table->string('raison_sociale', 200)->nullable()->change();
         });

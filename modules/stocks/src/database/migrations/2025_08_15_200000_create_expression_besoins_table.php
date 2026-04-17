@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('expression_besoins', function (Blueprint $table) {
             $table->id();
             $table->string('code_eb', 50)->unique(); // Ex: EB-2023-001

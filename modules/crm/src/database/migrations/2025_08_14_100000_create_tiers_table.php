@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Vérifier si la table existe déjà avant de la créer
         if (Schema::hasTable('tiers')) {
             // Si la table existe, ajouter les colonnes si elles n'existent pas

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         if (!Schema::hasTable('taxe_categorie_prestation')) {
             Schema::create('taxe_categorie_prestation', function (Blueprint $table) {
                 $table->id();

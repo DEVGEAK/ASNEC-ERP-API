@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('type_note_tiers', function (Blueprint $table) {
             $table->id();
             $table->string("code_type_note_tiers_sys")->unique();

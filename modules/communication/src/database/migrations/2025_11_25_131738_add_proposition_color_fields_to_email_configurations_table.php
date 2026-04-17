@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('email_configurations', function (Blueprint $table) {
             $table->string('proposition_table_header_bg_color', 20)->nullable()->default('#b91c1c')->after('proposition_email_body');
             $table->string('proposition_table_footer_bg_color', 20)->nullable()->default('#b91c1c')->after('proposition_table_header_bg_color');

@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Vérifier si le champ existe déjà
         if (Schema::hasColumn('factures', 'montant_impute_avoir')) {
             // Le champ existe, on vérifie juste le commentaire

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('commandes', function (Blueprint $table) {
             $table->decimal('montant_total', 15, 2)->nullable()->change();
         });

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Supprimer d'abord la contrainte de clé étrangère avant de renommer la table
         Schema::table('expression_besoin_article', function (Blueprint $table) {
             $table->dropForeign(['article_id']);

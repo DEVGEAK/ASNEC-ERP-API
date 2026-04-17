@@ -17,6 +17,9 @@ return [
     'db' => [
         'db_prefix'   => env('DB_TENANT_DB_PREFIX', 'erp_tenant_'),
         'user_prefix' => env('DB_TENANT_USER_PREFIX', 'user_tenant_'),
+        // Hôtes autorisés pour les GRANT MySQL du tenant.
+        // En local : 'localhost,127.0.0.1' | En prod (serveur séparé) : l'IP du serveur app
+        'grant_hosts' => env('DB_TENANT_GRANT_HOSTS', 'localhost,127.0.0.1'),
     ],
 
     /*

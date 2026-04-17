@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('ecritures_comptables', function (Blueprint $table) {
             // Lien avec paiement (si l'écriture provient d'un paiement)
             if (!Schema::hasColumn('ecritures_comptables', 'paiement_id')) {

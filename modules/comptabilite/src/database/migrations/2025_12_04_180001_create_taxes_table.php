@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('taxes', function (Blueprint $table) {
             $table->id()->comment('Identifiant unique de la taxe');
             $table->foreignId('entreprise_id')->constrained('entreprises')->onDelete('cascade')->comment('Identifiant de l\'entreprise propriétaire de la taxe');

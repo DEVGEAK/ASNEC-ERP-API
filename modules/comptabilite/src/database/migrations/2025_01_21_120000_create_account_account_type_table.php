@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('account_account_type', function (Blueprint $table) {
             $table->id(); // Identifiant unique du type de compte
             $table->string('name'); // Nom du type (ex: "Actif", "Passif", "Charges")

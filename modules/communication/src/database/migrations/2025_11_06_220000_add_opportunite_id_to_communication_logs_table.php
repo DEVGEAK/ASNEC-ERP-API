@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('communication_logs', function (Blueprint $table) {
             if (!Schema::hasColumn('communication_logs', 'opportunite_id')) {
                 $table->unsignedBigInteger('opportunite_id')->nullable()->after('lead_id')->comment('Lien vers l\'opportunité');

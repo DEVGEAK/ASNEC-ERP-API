@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('config_comptabilite', function (Blueprint $table) {
             $table->id();
             $table->boolean('envoie_email_auto')->default(false)->comment('Envoi automatique d\'email pour les notifications comptables');

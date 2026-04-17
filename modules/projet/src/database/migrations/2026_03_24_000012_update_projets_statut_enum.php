@@ -7,6 +7,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Mise à jour de l'enum statut : brouillon→planifie, actif→en_cours
         DB::statement("ALTER TABLE projets MODIFY COLUMN statut ENUM('planifie','en_cours','en_pause','termine','annule') NOT NULL DEFAULT 'planifie'");
 

@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('source_leads', function (Blueprint $table) {
             $table->id();
             $table->string("code_source_lead_sys")->unique();

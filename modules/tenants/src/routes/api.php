@@ -9,6 +9,7 @@ Route::prefix('api/v1/public/tenants')
     ->group(function () {
         Route::post('/register',         [TenantRegistrationController::class, 'register']);
         Route::get('/status/{slug}',     [TenantRegistrationController::class, 'status']);
+        Route::get('/info/{slug}',       [TenantRegistrationController::class, 'info']);
     });
 
 // Routes privées — tenant résolu + authentifié

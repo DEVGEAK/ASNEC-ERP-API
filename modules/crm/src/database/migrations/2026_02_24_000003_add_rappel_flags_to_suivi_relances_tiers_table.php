@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('suivi_relances_tiers', function (Blueprint $table) {
             $table->boolean('rappel_j_moins_1_envoye')
                 ->default(false)

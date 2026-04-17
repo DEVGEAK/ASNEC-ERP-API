@@ -8,6 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('leads', function (Blueprint $table) {
             $table->unsignedBigInteger('tiers_id')->nullable()->after('ville_id');
             $table->foreign('tiers_id')->references('id')->on('tiers')->nullOnDelete();

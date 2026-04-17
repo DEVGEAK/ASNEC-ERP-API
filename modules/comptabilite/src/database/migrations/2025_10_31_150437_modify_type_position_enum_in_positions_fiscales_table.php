@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Modifier l'enum type_position dans MySQL
         DB::statement("ALTER TABLE positions_fiscales MODIFY COLUMN type_position ENUM('nationale', 'export', 'cemac', 'import', 'intracommunautaire') NOT NULL COMMENT 'Type de position fiscale'");
     }

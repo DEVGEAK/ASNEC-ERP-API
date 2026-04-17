@@ -12,6 +12,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('communication_logs', function (Blueprint $table) {
             // Index composite pour statistiques par période
             $table->index(['channel', 'status', 'created_at'], 'idx_stats_period');

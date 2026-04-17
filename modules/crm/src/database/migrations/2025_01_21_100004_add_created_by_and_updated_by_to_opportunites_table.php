@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         // Vérifier que la table existe avant d'essayer de la modifier
         if (!Schema::hasTable('opportunites')) {
             return;
