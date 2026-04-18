@@ -21,13 +21,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Enregistrer les commandes personnalisées
-        if ($this->app->runningInConsole()) {
-            $this->commands([
-                \App\Console\Commands\GenerateMedicalDataCommand::class,
-                \App\Console\Commands\GeneratePropositionHypotheseCommand::class,
-                \App\Console\Commands\GenerateArticleServiceCommand::class,
-            ]);
-        }
+        \Asnec\Tenants\App\Models\Tenant::observe(\App\Observers\TenantObserver::class);
     }
 }

@@ -114,11 +114,11 @@ Les bases tenant sont peuplées automatiquement lors du provisioning, ou manuell
 
 ---
 
-## Commandes de génération
+## Commandes
 
 ### Module utilisateur
 
-Créer une commande permettant de créer un module :
+Créer un nouveau module :
 
 ```bash
 php create-module-structure.php nomdumodule
@@ -129,63 +129,38 @@ php create-module-structure.php nomdumodule
 | Description           | Commande                                                                 |
 | --------------------- | ------------------------------------------------------------------------ |
 | Migrations + seed     | `php artisan migrate:fresh --seed`                                       |
-| Référentiel           | `php artisan referentiel:seed`                                           |
+| Référentiel médical   | `php artisan referentiels:seed`                                          |
 | Client Passport       | `php artisan passport:client --personal`                                 |
+
+> `migrate:fresh --seed` ne peuple que la base **master**. Les bases tenant sont gérées via `tenant:seed` ou le provisioning automatique.
+
+### Setup & démonstration tenant
+
+Les commandes `setup:entreprise` et `demo:entreprise` sont tenant-aware : elles acceptent `--tenant=`, `--all`, ou tournent sur la connexion courante sans option.
+
+| Description                              | Commande                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| Setup sur un tenant                      | `php artisan setup:entreprise --tenant=mon-slug`                 |
+| Setup sur plusieurs tenants              | `php artisan setup:entreprise --tenant=slug1,slug2`              |
+| Setup sur tous les tenants actifs        | `php artisan setup:entreprise --all --force`                     |
+| Données de démo sur un tenant            | `php artisan demo:entreprise --tenant=mon-slug`                  |
+| Données de démo sur tous les tenants     | `php artisan demo:entreprise --all --force`                      |
+
+### Seeders tenant
+
+| Description                              | Commande                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Seeder complet sur un tenant             | `php artisan tenant:seed --tenant=mon-slug`                                                   |
+| Seeder sur plusieurs tenants             | `php artisan tenant:seed --tenant=slug1,slug2`                                                |
+| Seeder sur tous les tenants actifs       | `php artisan tenant:seed --all`                                                               |
+| Seeder spécifique sur un tenant          | `php artisan tenant:seed --tenant=mon-slug --seeder="Asnec\Referentiels\database\seeders\DatabaseReferentielSeeder"` |
+| Seeder spécifique sur tous les tenants   | `php artisan tenant:seed --all --seeder="Asnec\Comptabilite\Database\Seeders\DatabaseComptabiliteSeeder"` |
 
 ### SMS (queue)
 
 ```bash
 php artisan queue:work --queue=sms-urgent,sms-high,sms,sms-low --verbose
 ```
-
-### Données de démonstration
-
-| Entité           | Commande                                                                 |
-| ---------------- | ------------------------------------------------------------------------ |
-| Entreprise       | `php artisan setup:entreprise`                                           |
-| Démo complète    | `php artisan demo-client:entreprise --leads=50 --opportunites=113 --factures=200` |
-| Leads uniquement | `php artisan demo-client:entreprise --leads=50`                           |
-| Autres volumes   | `php artisan demo-client:entreprise --opportunites=60 --factures=40`      |
-
-### Catégories et prestations
-
-```bash
-php artisan categories-prestations:generate --categories=10 --categories-biens=10 --prestations=10
-```
-
-### Articles et services
-
-| Description             | Commande                                                                 |
-| ----------------------- | ------------------------------------------------------------------------ |
-| Par défaut (50+30)      | `php artisan articles-services:generate`                                 |
-| Personnalisé            | `php artisan articles-services:generate --articles=100 --services=100`   |
-| Articles uniquement     | `php artisan articles-services:generate --articles=50 --services=0`      |
-| Services uniquement     | `php artisan articles-services:generate --articles=0 --services=30`      |
-| Sans tarifications      | `php artisan articles-services:generate --no-tarifications`              |
-| Forcer la génération    | `php artisan articles-services:generate --force`                         |
-
-### Données médicales
-
-```bash
-# Catégories (plainte, symptôme, pathologie) + plaintes et symptômes
-php artisan medical:generate --categories-symptomes=200 --categories-plaintes=200 --categories-pathologies=200 --batch=100
-```
-
-### Départements
-
-```bash
-php artisan departments:generate --departments=200
-```
-
-### Hypothèses médicales
-
-| Description                   | Commande                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| Par défaut (1 par pathologie) | `php artisan hypotheses:generate`                                        |
-| Plusieurs propositions        | `php artisan hypotheses:generate --propositions-per-pathology=3`          |
-| Nombre de symptômes           | `php artisan hypotheses:generate --symptomes-min=5 --symptomes-max=12`   |
-| Personnalisée                 | `php artisan hypotheses:generate --propositions-per-pathology=2 --symptomes-min=4 --symptomes-max=10 --batch=100` |
-| Forcer                        | `php artisan hypotheses:generate --force`                               |
 
 ---
 
@@ -216,7 +191,3 @@ php artisan queue:retry all
 ## Liens utiles
 
 - Documentation technique utilisateurs : `Doc_Technique_Modules_Users.md`
-php artisan reverb:start
-
-
-php artisan db:seed --class="Asnec\Projet\Database\Seeders\RoadmapDemoSeeder"

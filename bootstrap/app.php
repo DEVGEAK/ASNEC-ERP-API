@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureSuperAdmin;
 use Asnec\Tenants\App\Http\Middleware\ResolveTenant;
 use Asnec\Users\App\Http\Middleware\AuthenticateWithToken;
 use Illuminate\Auth\AuthenticationException;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
+            'admin.auth'             => EnsureSuperAdmin::class,
             'check.token.expiration' => AuthenticateWithToken::class,
             'cors'                   => \Illuminate\Http\Middleware\HandleCors::class,
             'resolve.tenant'         => ResolveTenant::class,

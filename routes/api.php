@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\AdminTenantController;
 use App\Http\Controllers\AgentController;
+use Illuminate\Http\Request;
 use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
 use App\Http\Controllers\Api\TypePrestationComptableController;
@@ -8,7 +11,40 @@ use App\Http\Controllers\Authentification\AuthController;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
-// Broadcasting auth — canaux privés et de présence (Reverb)
+// ─── Super Admin Panel ────────────────────────────────────────────────────────
+Route::prefix('admin')->middleware(['cors'])->group(function () {
+    // Auth publique
+    Route::post('auth/login', [AdminAuthController::class, 'login']);
+
+    // Auth protégée
+    Route::middleware('admin.auth')->group(function () {
+        Route::post('auth/logout', [AdminAuthController::class, 'logout']);
+        Route::get('auth/me',     [AdminAuthController::class, 'me']);
+
+        // Tenants
+        Route::get('tenants',                    [AdminTenantController::class, 'index']);
+        Route::get('tenants/{slug}',             [AdminTenantController::class, 'show']);
+        Route::patch('tenants/{slug}/status',    [AdminTenantController::class, 'updateStatus']);
+
+        // Authentification broadcasting Reverb — canal privé admin
+        Route::post('broadcasting/auth', function (Request $request) {
+            $socketId    = $request->socket_id;
+            $channelName = $request->channel_name;
+
+            if ($channelName !== 'private-admin') {
+                return response()->json(['error' => 'Canal non autorisé'], 403);
+            }
+
+            $secret    = config('broadcasting.connections.reverb.secret');
+            $key       = config('broadcasting.connections.reverb.key');
+            $signature = hash_hmac('sha256', "{$socketId}:{$channelName}", $secret);
+
+            return response()->json(['auth' => "{$key}:{$signature}"]);
+        });
+    });
+});
+
+// ─── Broadcasting auth — canaux privés et de présence (Reverb) ───────────────
 Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
     return Broadcast::auth($request);
 })->middleware(['cors', 'resolve.tenant', 'auth:api', 'check.token.expiration']);

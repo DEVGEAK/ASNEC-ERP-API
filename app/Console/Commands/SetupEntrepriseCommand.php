@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use Asnec\Tenants\App\Models\Tenant;
+use Asnec\Tenants\App\Services\TenantManager;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -37,7 +39,10 @@ class SetupEntrepriseCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'setup:entreprise {--force : Force l\'exécution sans confirmation}';
+    protected $signature = 'setup:entreprise
+                            {--tenant= : Slug(s) du/des tenant(s), séparés par des virgules}
+                            {--all    : Exécuter sur tous les tenants actifs}
+                            {--force  : Force l\'exécution sans confirmation}';
 
     /**
      * The console command description.
@@ -49,7 +54,7 @@ class SetupEntrepriseCommand extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(TenantManager $tenantManager)
     {
         $this->info('');
         $this->info('╔══════════════════════════════════════════════════════════════╗');
@@ -91,6 +96,43 @@ class SetupEntrepriseCommand extends Command
             }
         }
 
+        $tenants = $this->resolveTenants();
+
+        // Mode direct (sans option tenant) : connexion courante
+        if ($tenants === null) {
+            return $this->executeSetup();
+        }
+
+        if ($tenants->isEmpty()) {
+            $this->error('Aucun tenant trouvé.');
+            return 1;
+        }
+
+        $success = 0;
+        $failed  = 0;
+
+        foreach ($tenants as $tenant) {
+            $this->info('');
+            $this->line("  <info>▶</info>  [{$tenant->slug}] {$tenant->name}");
+            try {
+                $tenantManager->setTenant($tenant);
+                $result = $this->executeSetup();
+                $result === 0 ? $success++ : $failed++;
+            } catch (\Throwable $e) {
+                $this->error("  [{$tenant->slug}] ERREUR : " . $e->getMessage());
+                $failed++;
+            } finally {
+                $tenantManager->switchToMaster();
+            }
+        }
+
+        $this->newLine();
+        $this->info("Résultat : {$success} succès, {$failed} erreur(s).");
+        return $failed > 0 ? 1 : 0;
+    }
+
+    private function executeSetup(): int
+    {
         $this->info('');
         $this->info('🚀 Démarrage de la configuration...');
         $this->info('');
@@ -216,6 +258,29 @@ class SetupEntrepriseCommand extends Command
 
             return 1;
         }
+    }
+
+    private function resolveTenants(): ?\Illuminate\Support\Collection
+    {
+        if ($this->option('all')) {
+            return Tenant::where('status', 'active')->get();
+        }
+
+        $slugs = $this->option('tenant');
+        if (!$slugs) {
+            return null; // pas d'option tenant → connexion courante
+        }
+
+        $slugList = array_map('trim', explode(',', $slugs));
+        $tenants  = Tenant::whereIn('slug', $slugList)->get();
+
+        foreach ($slugList as $slug) {
+            if (!$tenants->firstWhere('slug', $slug)) {
+                $this->warn("Tenant introuvable : {$slug}");
+            }
+        }
+
+        return $tenants;
     }
 
     /**
