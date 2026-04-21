@@ -41,7 +41,9 @@
       "Bash(curl -s -X POST http://localhost:8000/api/admin/auth/login -H \"Content-Type: application/json\" -H \"Accept: application/json\" -d '{\"\"\"\"email\"\"\"\":\"\"\"\"admin@erp.local\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"Admin@2026!\"\"\"\"}')",
       "Bash(find C:laragonwwwERPASNEC-ERP-BACKOFFICEappbasecomponents -type f -name *.vue)",
       "Bash(find C:/laragon/www/ERP/ASNEC-ERP-API -iname *tenantobserver* -o -iname *tenant*observer*)",
-      "Bash(find /c/laragon/www/ERP/admin-tenant/app -name *.vue)"
+      "Bash(find /c/laragon/www/ERP/admin-tenant/app -name *.vue)",
+      "Bash(find /c/laragon/www/ERP/admin-tenant -maxdepth 2 -name *.md)",
+      "Bash(find /c/laragon/www/ERP/ASNEC-ERP-BACKOFFICE -maxdepth 2 -name *.md)"
     ],
     "deny": [],
     "ask": [],
