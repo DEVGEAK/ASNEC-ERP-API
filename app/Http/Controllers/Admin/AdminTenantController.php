@@ -33,21 +33,35 @@ class AdminTenantController extends ApiResponse
     public function show(string $slug): JsonResponse
     {
         $tenant = Tenant::on('master')
+            ->with([
+                'country:id,name_fr,iso2,phone_prefix,flag',
+                'subscriptions.plan:id,code,name',
+                'licenses',
+            ])
             ->where('slug', $slug)
             ->firstOrFail();
 
         return $this->sendSuccessResponse('Détail du tenant.', [
-            'id'            => $tenant->id,
-            'name'          => $tenant->name,
-            'slug'          => $tenant->slug,
-            'email'         => $tenant->email,
-            'status'        => $tenant->status,
-            'db_host'       => $tenant->db_host,
-            'db_port'       => $tenant->db_port,
-            'db_name'       => $tenant->db_name,
-            'trial_ends_at' => $tenant->trial_ends_at,
-            'created_at'    => $tenant->created_at,
-            'updated_at'    => $tenant->updated_at,
+            'id'                  => $tenant->id,
+            'name'                => $tenant->name,
+            'slug'                => $tenant->slug,
+            'email'               => $tenant->email,
+            'phone'               => $tenant->phone,
+            'website'             => $tenant->website,
+            'status'              => $tenant->status,
+            'is_active'           => $tenant->is_active,
+            'provisioning_status' => $tenant->provisioning_status,
+            'country'             => $tenant->country,
+            'db_host'             => $tenant->db_host,
+            'db_port'             => $tenant->db_port,
+            'db_name'             => $tenant->db_name,
+            'max_visible_modules' => $tenant->max_visible_modules,
+            'trial_ends_at'       => $tenant->trial_ends_at,
+            'suspended_at'        => $tenant->suspended_at,
+            'subscriptions'       => $tenant->subscriptions,
+            'licenses'            => $tenant->licenses,
+            'created_at'          => $tenant->created_at,
+            'updated_at'          => $tenant->updated_at,
         ]);
     }
 

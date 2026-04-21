@@ -3,6 +3,7 @@
 namespace Asnec\Tenants\App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -31,6 +32,14 @@ class Tenant extends Model
         'suspended_at'        => 'datetime',
         'deactivated_at'      => 'datetime',
     ];
+
+    /**
+     * Pays du tenant.
+     */
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(Country::class, 'country_id');
+    }
 
     /**
      * Domaines declares pour le tenant.

@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\AdminPlanController;
 use App\Http\Controllers\Admin\AdminTenantController;
+use App\Http\Controllers\Admin\AdminTenantLicenceController;
+use App\Http\Controllers\Admin\AdminTenantModuleController;
+use App\Http\Controllers\Admin\AdminTenantSubscriptionController;
 use App\Http\Controllers\AgentController;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Api\ParametreStructureController;
@@ -22,9 +26,28 @@ Route::prefix('admin')->middleware(['cors'])->group(function () {
         Route::get('auth/me',     [AdminAuthController::class, 'me']);
 
         // Tenants
-        Route::get('tenants',                    [AdminTenantController::class, 'index']);
-        Route::get('tenants/{slug}',             [AdminTenantController::class, 'show']);
-        Route::patch('tenants/{slug}/status',    [AdminTenantController::class, 'updateStatus']);
+        Route::get('tenants',                          [AdminTenantController::class, 'index']);
+        Route::get('tenants/{slug}',                   [AdminTenantController::class, 'show']);
+        Route::patch('tenants/{slug}/status',          [AdminTenantController::class, 'updateStatus']);
+
+        // Plans (catalogue)
+        Route::get('plans',                            [AdminPlanController::class, 'index']);
+        Route::post('plans',                           [AdminPlanController::class, 'store']);
+        Route::patch('plans/{id}',                     [AdminPlanController::class, 'update']);
+        Route::delete('plans/{id}',                    [AdminPlanController::class, 'destroy']);
+
+        // Abonnements tenant ← plan
+        Route::get('tenants/{slug}/subscriptions',     [AdminTenantSubscriptionController::class, 'index']);
+        Route::post('tenants/{slug}/subscriptions',    [AdminTenantSubscriptionController::class, 'store']);
+
+        // Licences tenant
+        Route::get('tenants/{slug}/licences',          [AdminTenantLicenceController::class, 'index']);
+        Route::post('tenants/{slug}/licences',         [AdminTenantLicenceController::class, 'store']);
+        Route::patch('tenants/{slug}/licences/{id}/status', [AdminTenantLicenceController::class, 'updateStatus']);
+
+        // Modules tenant
+        Route::get('tenants/{slug}/modules',           [AdminTenantModuleController::class, 'index']);
+        Route::put('tenants/{slug}/modules',           [AdminTenantModuleController::class, 'bulkUpdate']);
 
         // Authentification broadcasting Reverb — canal privé admin
         Route::post('broadcasting/auth', function (Request $request) {

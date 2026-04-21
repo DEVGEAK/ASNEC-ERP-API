@@ -35,8 +35,8 @@ class RegisterTenantRequest extends FormRequest
                 'max:20',
                 'regex:/^\+[1-9]\d{6,13}$/',
             ],
-            'website' => ['nullable', 'url', 'max:255'],
-            'country' => ['required', 'string', 'max:100'],
+            'website'    => ['nullable', 'url', 'max:255'],
+            'country_id' => ['required', 'integer', 'exists:master.countries,id'],
 
             // Administrateur du compte
             'first_name' => ['required', 'string', 'max:100'],
@@ -75,8 +75,9 @@ class RegisterTenantRequest extends FormRequest
             'website.url' => "L'URL du site web n'est pas valide (ex: https://www.entreprise.com).",
             'website.max' => "L'URL ne peut pas dépasser 255 caractères.",
 
-            'country.required' => "Le pays est obligatoire.",
-            'country.max'      => "Le nom du pays ne peut pas dépasser 100 caractères.",
+            'country_id.required' => "Le pays est obligatoire.",
+            'country_id.integer'  => "Le pays sélectionné est invalide.",
+            'country_id.exists'   => "Le pays sélectionné n'existe pas.",
 
             'first_name.required' => "Le prénom est obligatoire.",
             'first_name.max'      => "Le prénom ne peut pas dépasser 100 caractères.",

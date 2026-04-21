@@ -5,6 +5,7 @@ namespace Asnec\Tenants\App\Http\Controllers;
 use Asnec\Tenants\App\Http\Requests\RegisterTenantRequest;
 use Asnec\Tenants\App\Http\Requests\SetCustomDomainRequest;
 use Asnec\Tenants\App\Jobs\ProvisionTenantJob;
+use Asnec\Tenants\App\Models\Country;
 use Asnec\Tenants\App\Models\Tenant;
 use Asnec\Tenants\App\Services\TenantManager;
 use App\Http\Controllers\ApiResponse;
@@ -42,13 +43,16 @@ class TenantRegistrationController extends ApiResponse
                 ? $request->slug
                 : $this->generateUniqueSlug($request->company_name);
 
+            $country = Country::find($request->country_id);
+
             $tenant = Tenant::create([
                 'name'                => $request->company_name,
                 'slug'                => $slug,
                 'email'               => $request->email,
                 'phone'               => $request->phone,
                 'website'             => $request->website,
-                'country'             => $request->country,
+                'country'             => $country?->name_fr,
+                'country_id'          => $request->country_id,
                 'custom_domain'       => $request->custom_domain,
                 'db_host'             => config('database.connections.master.host'),
                 'db_port'             => config('database.connections.master.port'),
