@@ -122,66 +122,47 @@ php artisan reverb:start    # Serveur WebSocket temps réel
 
 ## Déploiement production
 
-### Variables d'environnement supplémentaires
-
-```env
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://api.prod.asnecit.com
-
-DB_TENANT_GRANT_HOSTS=127.0.0.1   # adapter selon config MySQL prod
-
-MAIL_MAILER=smtp
-MAIL_HOST=smtp-relay.brevo.com
-MAIL_PORT=587
-MAIL_USERNAME=your@brevo.com
-MAIL_PASSWORD=your_brevo_key
-MAIL_FROM_ADDRESS=noreply@asnecit.com
-
-REVERB_SCHEME=https
-REVERB_HOST=ws.prod.asnecit.com
-REVERB_PORT=443
-
-QUEUE_CONNECTION=database   # ou redis en prod
-```
-
-### Privilèges MySQL requis
-
-L'utilisateur MySQL master doit pouvoir **créer des bases de données et des utilisateurs** pour le provisioning des tenants.
-
-```sql
--- À exécuter en tant que root sur le serveur MySQL de prod
-GRANT ALL PRIVILEGES ON `erp_api`.* TO 'userprod_asnec'@'localhost';
-GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'userprod_asnec'@'localhost';
-GRANT CREATE ON *.* TO 'userprod_asnec'@'localhost';
-GRANT CREATE USER ON *.* TO 'userprod_asnec'@'localhost';
-GRANT GRANT OPTION ON *.* TO 'userprod_asnec'@'localhost';
-FLUSH PRIVILEGES;
-```
-
-> Sans ces grants, `ProvisionTenantJob` échoue avec `Access denied … CREATE DATABASE`.
+> Détail complet : `ASNEC_ERP_SaaS_MultiTenant_Structure.md`
 
 ### Séquence de déploiement
 
 ```bash
+# 1. Dépendances
 composer install --no-dev --optimize-autoloader
+
+# 2. Cache
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
-php artisan migrate --force
+
+# 3. Migrations master
+php artisan migrate --database=master --force
+
+# 4. Seeders master (idempotent)
 php artisan db:seed --class="Database\Seeders\MasterSeeder" --database=master --force
+
+# 5. Migrations tenants existants
+php artisan tenant:migrate-all
+
+# 6. Setup entreprise sur tous les tenants
+php artisan setup:entreprise --all --force
+
+# 7. Redémarrer le worker
+pkill -f "queue:work"
+php artisan queue:work --queue=default,email-urgent,email-high,email,email-low --tries=3
 ```
 
-> **Important :** `migrate --force` en production. Le `MasterSeeder` est idempotent (guard `exists()` sur `countries`).
+### Privilèges MySQL requis (à faire une seule fois en root)
 
-### Supervisor (queues)
-
-```ini
-[program:erp-worker]
-command=php /var/www/erp-api/artisan queue:work --queue=default,email-urgent,email-high,email --sleep=3 --tries=3
-autostart=true
-autorestart=true
+```sql
+GRANT ALL PRIVILEGES ON `prod_asnec_bdd`.* TO 'userprod_asnec'@'localhost';
+GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'userprod_asnec'@'localhost';
+GRANT CREATE ON *.* TO 'userprod_asnec'@'localhost';
+GRANT CREATE USER ON *.* TO 'userprod_asnec'@'localhost';
+GRANT GRANT OPTION ON *.* TO 'userprod_asnec'@'localhost';
 ```
+
+> `DB_TENANT_GRANT_HOSTS=localhost` uniquement — ne pas mettre `127.0.0.1`.
 
 ---
 
