@@ -145,6 +145,22 @@ REVERB_PORT=443
 QUEUE_CONNECTION=database   # ou redis en prod
 ```
 
+### Privilèges MySQL requis
+
+L'utilisateur MySQL master doit pouvoir **créer des bases de données et des utilisateurs** pour le provisioning des tenants.
+
+```sql
+-- À exécuter en tant que root sur le serveur MySQL de prod
+GRANT ALL PRIVILEGES ON `erp_api`.* TO 'userprod_asnec'@'localhost';
+GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'userprod_asnec'@'localhost';
+GRANT CREATE ON *.* TO 'userprod_asnec'@'localhost';
+GRANT CREATE USER ON *.* TO 'userprod_asnec'@'localhost';
+GRANT GRANT OPTION ON *.* TO 'userprod_asnec'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+> Sans ces grants, `ProvisionTenantJob` échoue avec `Access denied … CREATE DATABASE`.
+
 ### Séquence de déploiement
 
 ```bash

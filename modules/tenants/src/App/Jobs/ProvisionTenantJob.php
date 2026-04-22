@@ -63,7 +63,6 @@ class ProvisionTenantJob implements ShouldQueue
                     "GRANT ALL PRIVILEGES ON `{$tenant->db_name}`.* TO '{$tenantDbUser}'@'{$grantHost}'"
                 );
             }
-            DB::connection('master')->statement('FLUSH PRIVILEGES');
 
             // Stocker les credentials dédiés dans le tenant (db_password chiffré via cast)
             $tenant->update([
