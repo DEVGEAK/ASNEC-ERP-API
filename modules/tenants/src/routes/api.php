@@ -5,7 +5,7 @@ use Asnec\Tenants\App\Http\Controllers\TenantRegistrationController;
 use Illuminate\Support\Facades\Route;
 
 // Routes publiques — pas de resolve.tenant ni d'authentification
-Route::prefix('api/v1/public')
+Route::prefix('api/v1')
     ->middleware(['cors'])
     ->group(function () {
         // Référentiel pays (pour le formulaire d'inscription)
