@@ -66,7 +66,7 @@ DB Tenant B (erp_tenant_clientb)
 - Développement local : header HTTP `X-Tenant: clienta`
 
 **Inscription publique :**
-`POST /api/v1/public/tenants/register` → `ProvisionTenantJob` (queue) → flux complet :
+`POST /api/v1/tenants/register` → `ProvisionTenantJob` (queue) → flux complet :
 
 | Étape | Action |
 |-------|--------|
@@ -128,8 +128,7 @@ GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'usererp'@'localhost';
 
 -- Déléguer des droits aux utilisateurs tenant nouvellement créés
 GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'usererp'@'localhost';
-
-FLUSH PRIVILEGES;
+-- Pas de FLUSH PRIVILEGES — inutile avec GRANT (requiert RELOAD, dangereux)
 ```
 
 Vérifier que les droits sont en place :
@@ -301,6 +300,7 @@ php artisan db:seed --class="Asnec\SettingsErp\Database\Seeders\EmailConfigurati
 ```bash
 php artisan migrate --database=master --force   # master DB
 php artisan tenant:migrate-all --force          # toutes les DB tenant
+php artisan setup:entreprise --all --force      # données de base sur tous les tenants
 ```
 
 ---
@@ -516,7 +516,7 @@ php artisan crm:envoyer-rappels --dry-run
 grep -E "\[DNS\]|\[Provisioning\]" storage/logs/laravel-$(date +%Y-%m-%d).log
 
 # 4. Vérifier le statut (remplacer APP_URL et slug)
-curl https://api.votre-domaine.com/api/v1/public/tenants/status/mon-entreprise
+curl https://api.votre-domaine.com/api/v1/tenants/status/mon-entreprise
 # → provisioning_status: ready
 
 # 5. Vérifier que le CNAME est visible dans o2Switch / Zone Editor
@@ -549,6 +549,7 @@ curl https://api.votre-domaine.com/api/v1/public/tenants/status/mon-entreprise
 **Installation**
 - [ ] `bash deploy.sh --install` (ou étapes manuelles section 4)
 - [ ] `php artisan migrate --database=master --force`
+- [ ] `php artisan db:seed --class="Database\Seeders\MasterSeeder" --database=master --force`
 - [ ] `php artisan db:seed --class=EmailConfigurationSeeder`
 
 **Processus**
@@ -581,9 +582,10 @@ composer install --no-dev --optimize-autoloader
 php artisan config:clear
 php artisan config:cache && php artisan route:cache
 
-# 4. Migrations
+# 4. Migrations et setup
 php artisan migrate --database=master --force
 php artisan tenant:migrate-all --force
+php artisan setup:entreprise --all --force
 
 # 5. Redémarrer les processus
 php artisan queue:restart           # worker s'arrête proprement, relancer dans screen

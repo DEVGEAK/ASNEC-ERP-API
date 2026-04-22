@@ -36,7 +36,7 @@ GRANT CREATE USER ON *.* TO 'usererp'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_api`.* TO 'usererp'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'usererp'@'localhost';
 GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'usererp'@'localhost';
-FLUSH PRIVILEGES;
+-- Pas de FLUSH PRIVILEGES — inutile avec GRANT (requiert RELOAD, dangereux)
 ```
 
 ---
@@ -103,6 +103,7 @@ php artisan storage:link
 
 ```bash
 php artisan migrate --database=master --force
+php artisan db:seed --class="Database\Seeders\MasterSeeder" --database=master --force
 php artisan db:seed --class="Asnec\SettingsErp\Database\Seeders\EmailConfigurationSeeder"
 php artisan passport:install
 ```
@@ -206,11 +207,12 @@ php artisan config:cache
 php artisan route:cache
 ```
 
-### Étape 4 — Migrations
+### Étape 4 — Migrations et setup
 
 ```bash
 php artisan migrate --database=master --force
 php artisan tenant:migrate-all --force
+php artisan setup:entreprise --all --force
 ```
 
 ### Étape 5 — Redémarrer les processus

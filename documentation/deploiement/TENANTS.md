@@ -181,8 +181,8 @@ L'API peut être hébergée sur un sous-sous-domaine de 4 segments (ex: `api.pro
 ### Routes sans `resolve.tenant`
 
 Certaines routes sont **publiques** et ne nécessitent pas de tenant résolu :
-- `POST /api/v1/public/tenants/register` — inscription
-- `GET /api/v1/public/tenants/status/{slug}` — polling du statut
+- `POST /api/v1/tenants/register` — inscription
+- `GET /api/v1/tenants/status/{slug}` — polling du statut
 
 ---
 
@@ -236,7 +236,7 @@ C'est la **seule exception** à la règle. Tous les autres modèles utilisent la
 
 ## 7. Flux de provisioning complet
 
-Déclenché par `POST /api/v1/public/tenants/register` → dispatche `ProvisionTenantJob` en queue.
+Déclenché par `POST /api/v1/tenants/register` → dispatche `ProvisionTenantJob` en queue.
 
 **Fichier :** `modules/tenants/src/App/Jobs/ProvisionTenantJob.php`
 
@@ -434,7 +434,7 @@ GRANT CREATE USER ON *.* TO 'usermysql'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_api`.* TO 'usermysql'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'usermysql'@'localhost';
 GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'usermysql'@'localhost';
-FLUSH PRIVILEGES;
+-- Pas de FLUSH PRIVILEGES — inutile avec GRANT (requiert RELOAD, dangereux)
 ```
 
 - `GRANT CREATE` → permet `CREATE DATABASE` (étape 2 du provisioning)
@@ -476,6 +476,7 @@ php artisan tenant:credentials asnecit
 ```bash
 php artisan migrate --database=master --force   # Master DB
 php artisan tenant:migrate-all --force          # Toutes les DB tenant
+php artisan setup:entreprise --all --force      # Données de base sur tous les tenants
 php artisan queue:restart                        # Worker prend en compte le nouveau code
 php artisan config:clear                         # Vide le cache de config
 ```
@@ -487,8 +488,8 @@ php artisan config:clear                         # Vide le cache de config
 ### Routes publiques (sans `resolve.tenant`)
 
 ```
-POST /api/v1/public/tenants/register      → inscription, déclenche ProvisionTenantJob
-GET  /api/v1/public/tenants/status/{slug} → polling du statut de provisioning
+POST /api/v1/tenants/register      → inscription, déclenche ProvisionTenantJob
+GET  /api/v1/tenants/status/{slug} → polling du statut de provisioning
 ```
 
 ### Routes privées (avec `resolve.tenant` + `auth:api`)
@@ -528,7 +529,7 @@ Le frontend (ex: `app.votre-domaine.com`, valeur de `FRONTEND_URL`) ne dispose p
 
 ### Polling du provisioning
 
-La page `/provisioning?slug=xxx` fait un polling sur `GET /api/v1/public/tenants/status/{slug}` toutes les 2 secondes pendant 90 secondes max. Quand `provisioning_status = ready`, elle affiche le sous-domaine et le lien de connexion.
+La page `/provisioning?slug=xxx` fait un polling sur `GET /api/v1/tenants/status/{slug}` toutes les 2 secondes pendant 90 secondes max. Quand `provisioning_status = ready`, elle affiche le sous-domaine et le lien de connexion.
 
 ---
 
@@ -569,7 +570,7 @@ GRANT CREATE USER ON *.* TO 'user'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_api`.* TO 'user'@'localhost';
 GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'user'@'localhost';
 GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'user'@'localhost';
-FLUSH PRIVILEGES;
+-- Pas de FLUSH PRIVILEGES — inutile avec GRANT (requiert RELOAD, dangereux)
 ```
 - `GRANT CREATE` → `CREATE DATABASE` (étape 2)
 - `GRANT CREATE USER` → `CREATE USER user_tenant_xxx` (étape 2c)
