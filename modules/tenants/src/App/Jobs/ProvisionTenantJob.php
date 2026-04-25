@@ -177,10 +177,18 @@ class ProvisionTenantJob implements ShouldQueue
             app(TenantManager::class)->switchToMaster();
 
             // 7b. Initialiser le référentiel de base de l'entreprise (plan comptable, journaux, taxes, etc.)
-            Artisan::call('setup:entreprise', [
+            $setupExitCode = Artisan::call('setup:entreprise', [
                 '--tenant' => $tenant->slug,
                 '--force'  => true,
             ]);
+
+            if ($setupExitCode !== 0) {
+                Log::warning('[Provisioning] setup:entreprise a échoué — le référentiel de base est peut-être incomplet.', [
+                    'tenant'    => $tenant->slug,
+                    'exit_code' => $setupExitCode,
+                    'output'    => Artisan::output(),
+                ]);
+            }
 
             // 8. Marquer le tenant comme prêt et actif
             $tenant->update([

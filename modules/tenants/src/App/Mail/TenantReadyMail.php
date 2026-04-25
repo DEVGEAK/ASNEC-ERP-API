@@ -38,7 +38,7 @@ class TenantReadyMail extends Mailable
         }
 
         return new Content(
-            markdown: 'emails.tenant-ready',
+            view: 'emails.tenant-ready',
             with: [
                 'tenant'     => $this->tenant,
                 'loginUrl'   => $loginUrl,
