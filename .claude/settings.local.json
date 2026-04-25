@@ -44,7 +44,8 @@
       "Bash(find /c/laragon/www/ERP/admin-tenant/app -name *.vue)",
       "Bash(find /c/laragon/www/ERP/admin-tenant -maxdepth 2 -name *.md)",
       "Bash(find /c/laragon/www/ERP/ASNEC-ERP-BACKOFFICE -maxdepth 2 -name *.md)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(find C:/laragon/www/ERP/ASNEC-ERP-BACKOFFICE/app/crm -name *.vue)"
     ],
     "deny": [],
     "ask": [],

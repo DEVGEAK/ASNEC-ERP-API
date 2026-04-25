@@ -25,18 +25,19 @@ node --version
 ### Étape 2 — Créer la base de données master
 
 ```sql
-CREATE DATABASE erp_api CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE master_demo_bdd CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Puis accorder les droits à l'utilisateur MySQL (remplacer `usererp` par ton `DB_USERNAME`) :
+Puis créer l'utilisateur MySQL et lui accorder les droits :
 
 ```sql
-GRANT CREATE ON *.* TO 'usererp'@'localhost';
-GRANT CREATE USER ON *.* TO 'usererp'@'localhost';
-GRANT ALL PRIVILEGES ON `erp_api`.* TO 'usererp'@'localhost';
-GRANT ALL PRIVILEGES ON `erp_tenant_%`.* TO 'usererp'@'localhost';
-GRANT GRANT OPTION ON `erp_tenant_%`.* TO 'usererp'@'localhost';
--- Pas de FLUSH PRIVILEGES — inutile avec GRANT (requiert RELOAD, dangereux)
+CREATE USER 'user_demo_erp'@'localhost' IDENTIFIED BY 'pwd_demo_erp';
+GRANT CREATE ON *.* TO 'user_demo_erp'@'localhost';
+GRANT CREATE USER ON *.* TO 'user_demo_erp'@'localhost';
+GRANT ALL PRIVILEGES ON `master_demo_bdd`.* TO 'user_demo_erp'@'localhost';
+GRANT ALL PRIVILEGES ON `erp_tenant_demo%`.* TO 'user_demo_erp'@'localhost';
+GRANT GRANT OPTION ON `erp_tenant_demo%`.* TO 'user_demo_erp'@'localhost';
+FLUSH PRIVILEGES;
 ```
 
 ---
