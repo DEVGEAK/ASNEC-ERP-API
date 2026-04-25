@@ -2,6 +2,7 @@
 
 namespace Asnec\Tenants\App\Jobs;
 
+use Asnec\Communication\App\Services\CommunicationManager;
 use Asnec\Tenants\App\Mail\TenantProvisioningFailedMail;
 use Asnec\Tenants\App\Mail\TenantReadyMail;
 use Asnec\Tenants\App\Models\Tenant;
@@ -175,20 +176,39 @@ class ProvisionTenantJob implements ShouldQueue
             // 7. Revenir à la master DB
             app(TenantManager::class)->switchToMaster();
 
+            // 7b. Initialiser le référentiel de base de l'entreprise (plan comptable, journaux, taxes, etc.)
+            Artisan::call('setup:entreprise', [
+                '--tenant' => $tenant->slug,
+                '--force'  => true,
+            ]);
+
             // 8. Marquer le tenant comme prêt et actif
             $tenant->update([
                 'provisioning_status' => 'ready',
                 'status'              => 'active',
             ]);
 
-            // 9. Notifier l'administrateur (non bloquant — un échec mail ne stoppe pas le provisioning)
+            // 9. Notifier l'administrateur via CommunicationManager (même canal que le CRM — Brevo)
+            // Re-switch vers la DB tenant pour que le log soit enregistré dans le bon contexte
+            app(TenantManager::class)->setTenant($tenant);
             try {
-                Mail::to($this->adminEmail)->send(new TenantReadyMail($tenant, $this->adminEmail));
+                $mailable = new TenantReadyMail($tenant, $this->adminEmail);
+                app(CommunicationManager::class)->send(
+                    'email',
+                    $this->adminEmail,
+                    $mailable->render(),
+                    [
+                        'subject'      => 'Votre espace ' . config('app.name') . ' est prêt !',
+                        'content_type' => 'html',
+                    ]
+                );
             } catch (\Throwable $mailException) {
                 Log::warning('[Provisioning] Échec envoi email — provisioning reste valide.', [
                     'tenant' => $tenant->slug,
                     'error'  => $mailException->getMessage(),
                 ]);
+            } finally {
+                app(TenantManager::class)->switchToMaster();
             }
 
         } catch (\Throwable $e) {
