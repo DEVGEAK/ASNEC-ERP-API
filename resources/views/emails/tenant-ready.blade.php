@@ -16,13 +16,13 @@
           <tr>
             <td style="background-color:#7F1D1D;border-radius:12px 12px 0 0;padding:32px 40px;text-align:center;">
               <img
-                src="{{ config('app.url') }}/images/logo-asnec.png"
+                src="{{ config('app.url') }}/storage/logos/logo_white.png"
                 alt="{{ $appName }}"
-                width="140"
-                style="display:block;margin:0 auto 12px;max-height:50px;width:auto;"
+                width="160"
+                style="display:block;margin:0 auto 14px;max-height:60px;width:auto;"
               />
-              <p style="margin:0;color:#fca5a5;font-size:12px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">
-                Plateforme de gestion
+              <p style="margin:0;color:#ffffff;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:600;">
+                Système d'information de gestion d'entreprise
               </p>
             </td>
           </tr>
@@ -30,13 +30,6 @@
           <!-- ── Corps ── -->
           <tr>
             <td style="background-color:#ffffff;padding:40px 40px 32px;">
-
-              <!-- Badge succès -->
-              <div style="text-align:center;margin-bottom:28px;">
-                <span style="display:inline-block;background-color:#fef2f2;border:1px solid #fecaca;color:#7F1D1D;font-size:13px;font-weight:600;padding:6px 16px;border-radius:20px;">
-                  ✅ &nbsp;Espace créé avec succès
-                </span>
-              </div>
 
               <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#111827;text-align:center;">
                 Votre espace est prêt&nbsp;!
@@ -121,6 +114,11 @@
               <table cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="padding:3px 16px 3px 0;font-size:13px;color:#374151;">
+                    🌐 &nbsp;<a href="https://www.asnec-it.com" style="color:#7F1D1D;text-decoration:none;">www.asnec-it.com</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:3px 16px 3px 0;font-size:13px;color:#374151;">
                     ✉️ &nbsp;<a href="mailto:contact@asnec-it.com" style="color:#7F1D1D;text-decoration:none;">contact@asnec-it.com</a>
                   </td>
                 </tr>
@@ -141,7 +139,7 @@
           <!-- ── Pied de page ── -->
           <tr>
             <td style="background-color:#7F1D1D;border-radius:0 0 12px 12px;padding:16px 40px;text-align:center;">
-              <p style="margin:0;font-size:12px;color:#fca5a5;">
+              <p style="margin:0;font-size:12px;color:#ffffff;">
                 &copy; {{ date('Y') }} ASNEC-IT &mdash; Tous droits réservés
               </p>
             </td>
