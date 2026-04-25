@@ -177,17 +177,34 @@ class ProvisionTenantJob implements ShouldQueue
             app(TenantManager::class)->switchToMaster();
 
             // 7b. Initialiser le référentiel de base de l'entreprise (plan comptable, journaux, taxes, etc.)
-            $setupExitCode = Artisan::call('setup:entreprise', [
-                '--tenant' => $tenant->slug,
-                '--force'  => true,
-            ]);
-
-            if ($setupExitCode !== 0) {
-                Log::warning('[Provisioning] setup:entreprise a échoué — le référentiel de base est peut-être incomplet.', [
-                    'tenant'    => $tenant->slug,
-                    'exit_code' => $setupExitCode,
-                    'output'    => Artisan::output(),
+            try {
+                $setupExitCode = Artisan::call('setup:entreprise', [
+                    '--tenant' => $tenant->slug,
+                    '--force'  => true,
                 ]);
+                $setupOutput = Artisan::output();
+
+                if ($setupExitCode !== 0) {
+                    Log::warning('[Provisioning] setup:entreprise a échoué — le référentiel de base est peut-être incomplet.', [
+                        'tenant'    => $tenant->slug,
+                        'exit_code' => $setupExitCode,
+                        'output'    => $setupOutput,
+                    ]);
+                } else {
+                    Log::info('[Provisioning] setup:entreprise terminé avec succès.', [
+                        'tenant' => $tenant->slug,
+                    ]);
+                }
+            } catch (\Throwable $setupException) {
+                Log::error('[Provisioning] setup:entreprise a levé une exception — provisioning continue quand même.', [
+                    'tenant' => $tenant->slug,
+                    'error'  => $setupException->getMessage(),
+                    'file'   => $setupException->getFile(),
+                    'line'   => $setupException->getLine(),
+                ]);
+            } finally {
+                // S'assurer qu'on est bien sur master après setup:entreprise
+                app(TenantManager::class)->switchToMaster();
             }
 
             // 8. Marquer le tenant comme prêt et actif
@@ -197,9 +214,8 @@ class ProvisionTenantJob implements ShouldQueue
             ]);
 
             // 9. Notifier l'administrateur via CommunicationManager (même canal que le CRM — Brevo)
-            // Re-switch vers la DB tenant pour que le log soit enregistré dans le bon contexte
-            app(TenantManager::class)->setTenant($tenant);
             try {
+                app(TenantManager::class)->setTenant($tenant);
                 $mailable = new TenantReadyMail($tenant, $this->adminEmail);
                 app(CommunicationManager::class)->send(
                     'email',
@@ -214,6 +230,8 @@ class ProvisionTenantJob implements ShouldQueue
                 Log::warning('[Provisioning] Échec envoi email — provisioning reste valide.', [
                     'tenant' => $tenant->slug,
                     'error'  => $mailException->getMessage(),
+                    'file'   => $mailException->getFile(),
+                    'line'   => $mailException->getLine(),
                 ]);
             } finally {
                 app(TenantManager::class)->switchToMaster();
