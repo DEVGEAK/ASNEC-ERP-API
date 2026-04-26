@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Authentification;
 
 use App\Http\Controllers\ApiResponse;
 use Asnec\Comptabilite\App\Models\Entreprise;
-use Asnec\Users\App\Models\TokenConfigurationLastAction;
 use Asnec\Users\App\Models\User;
 use Asnec\Users\App\Models\UserToken;
 use Exception;
@@ -64,8 +63,7 @@ class AuthController extends ApiResponse
                 return $this->sendErrorResponse("Erreur lors de la génération du token", 500);
             }
 
-            $tokenConfig = TokenConfigurationLastAction::first();
-            $tokenDuration = $tokenConfig ? $tokenConfig->duration : 100; // Durée par défaut: 10 minutes
+            $tokenDuration = 5; // 5 minutes d'inactivité
 
             // Révoquer tous les tokens existants de l'utilisateur
             UserToken::where('user_id', $user->id)->delete();

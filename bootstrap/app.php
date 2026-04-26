@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
+            'auth'                   => \App\Http\Middleware\Authenticate::class,
             'admin.auth'             => EnsureSuperAdmin::class,
             'check.token.expiration' => AuthenticateWithToken::class,
             'cors'                   => \Illuminate\Http\Middleware\HandleCors::class,

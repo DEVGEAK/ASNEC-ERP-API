@@ -3,7 +3,6 @@
 namespace Asnec\Users\App\Http\Middleware;
 
 use Asnec\Tenants\App\Services\TenantManager;
-use Asnec\Users\App\Models\TokenConfigurationLastAction;
 use Asnec\Users\App\Models\UserToken;
 use Carbon\Carbon;
 use Closure;
@@ -52,12 +51,8 @@ class AuthenticateWithToken
             ], 401);
         }
 
-        // Récupérer la configuration de durée du token
-        $tokenConfig = TokenConfigurationLastAction::first();
-        $tokenLifetime = $tokenConfig ? $tokenConfig->duration : 100; // 100 minutes par défaut
-
-        // Prolonger la durée de vie du token
-        $token->expires_at = Carbon::now()->addMinutes($tokenLifetime);
+        // Prolonger la durée de vie du token (5 minutes d'inactivité)
+        $token->expires_at = Carbon::now()->addMinutes(5);
         $token->save();
 
         // Mise à jour du statut en ligne et de la dernière action de l'utilisateur
@@ -66,10 +61,11 @@ class AuthenticateWithToken
             'last_action_at' => now(),
         ]);
 
-        // Attacher l'utilisateur à la requête
+        // Attacher l'utilisateur à la requête (+ auth()->user() pour les guards Passport)
         $request->setUserResolver(function () use ($token) {
             return $token->user;
         });
+        auth()->setUser($token->user);
 
         return $next($request);
     }

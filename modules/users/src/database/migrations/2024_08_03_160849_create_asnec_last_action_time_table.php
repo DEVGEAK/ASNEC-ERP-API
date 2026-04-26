@@ -14,7 +14,7 @@ return new class extends Migration
         if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::create('asnec_last_action_time', function (Blueprint $table) {
             $table->id();
-            $table->integer('duration')->default(1); // Durée en minutes
+            $table->integer('duration')->default(480); // Durée en minutes (8h)
             $table->timestamps();
         });
     }

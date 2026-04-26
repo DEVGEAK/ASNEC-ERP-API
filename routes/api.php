@@ -70,12 +70,13 @@ Route::prefix('admin')->middleware(['cors'])->group(function () {
 // ─── Broadcasting auth — canaux privés et de présence (Reverb) ───────────────
 Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
     return Broadcast::auth($request);
-})->middleware(['cors', 'resolve.tenant', 'auth:api', 'check.token.expiration']);
+})->middleware(['cors', 'resolve.tenant', 'check.token.expiration']);
 
 Route::prefix('v1')->middleware(['cors', 'resolve.tenant'])->group(function () {
     Route::post('authentification/web', [AuthController::class, 'login']);
+    Route::get('auth/check-token', [AuthController::class, 'checkToken']);
 
-    Route::middleware('auth:api')->group(function () {
+    Route::middleware(['check.token.expiration'])->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
 
         Route::apiResource('type-compte-bancaires', TypeCompteBancaireController::class);
