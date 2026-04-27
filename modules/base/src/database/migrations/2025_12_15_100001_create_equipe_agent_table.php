@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
-        Schema::create('equipe_agent', function (Blueprint $table) {
+        Schema::create('crm_equipe_agent', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('equipe_id')->constrained('equipes')->onDelete('cascade');
+            $table->foreignId('equipe_id')->constrained('crm_equipes')->onDelete('cascade');
             $table->foreignId('agent_id')->constrained('agents')->onDelete('cascade');
             $table->string('role_equipe')->nullable()->comment('Chef d\'équipe, Membre, etc.');
             $table->timestamps();
@@ -29,6 +29,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('equipe_agent');
+        Schema::dropIfExists('crm_equipe_agent');
     }
 };

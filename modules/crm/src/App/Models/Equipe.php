@@ -12,7 +12,7 @@ class Equipe extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $table = 'equipes';
+    protected $table = 'crm_equipes';
     protected $guarded = [];
 
     protected $casts = [
@@ -24,7 +24,7 @@ class Equipe extends Model
      */
     public function agents()
     {
-        return $this->belongsToMany(Agent::class, 'equipe_agent', 'equipe_id', 'agent_id')
+        return $this->belongsToMany(Agent::class, 'crm_equipe_agent', 'equipe_id', 'agent_id')
                     ->withPivot('role_equipe')
                     ->withTimestamps();
     }

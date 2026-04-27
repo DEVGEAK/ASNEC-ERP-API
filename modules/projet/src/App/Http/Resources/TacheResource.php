@@ -25,6 +25,7 @@ class TacheResource extends JsonResource
             'completed_at'     => $this->completed_at?->toDateTimeString(),
             'est_en_retard'    => $this->estEnRetard(),
             'nb_sous_taches'   => $this->whenLoaded('sousTaches', fn() => $this->sousTaches->count()),
+            'sousTaches'       => $this->whenLoaded('sousTaches', fn() => TacheResource::collection($this->sousTaches)),
             'assignations'     => $this->whenLoaded('assignations', fn() => $this->assignations->map(fn($a) => [
                 'user_id'     => $a->user_id,
                 'assigned_at' => $a->assigned_at,

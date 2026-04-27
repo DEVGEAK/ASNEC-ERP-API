@@ -23,11 +23,14 @@ class ProjetService implements IProjetService
     {
         $query = Projet::parEntreprise($entrepriseId)
             ->projetsRacine()
-            ->nonArchives()
             ->with(['membres', 'phases']);
 
         if (!empty($filtres['statut'])) {
             $query->where('statut', $filtres['statut']);
+        }
+
+        if (!empty($filtres['exclude_statuts']) && is_array($filtres['exclude_statuts'])) {
+            $query->whereNotIn('statut', $filtres['exclude_statuts']);
         }
 
         if (!empty($filtres['priorite'])) {

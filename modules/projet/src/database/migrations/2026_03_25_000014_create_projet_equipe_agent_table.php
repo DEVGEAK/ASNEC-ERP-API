@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
-        Schema::create('projet_equipe_agent', function (Blueprint $table) {
+        Schema::create('prj_equipe_agent', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('projet_id');
             $table->unsignedBigInteger('equipe_id');
@@ -18,7 +18,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('projet_id')->references('id')->on('projets')->onDelete('cascade');
-            $table->foreign('equipe_id')->references('id')->on('equipes')->onDelete('cascade');
+            $table->foreign('equipe_id')->references('id')->on('crm_equipes')->onDelete('cascade');
             $table->foreign('agent_id')->references('id')->on('agents')->onDelete('cascade');
 
             // Un agent ne peut être assigné qu'une seule fois par projet+équipe
@@ -28,6 +28,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('projet_equipe_agent');
+        Schema::dropIfExists('prj_equipe_agent');
     }
 };

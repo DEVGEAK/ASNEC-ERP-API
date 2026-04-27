@@ -27,7 +27,7 @@ class ProjetController extends ApiResponse
                 return $this->sendErrorResponse('Le paramètre entreprise_id est obligatoire.', [], 422);
             }
 
-            $filtres = $request->only(['statut', 'priorite', 'type', 'chef_projet_id', 'visibilite']);
+            $filtres = $request->only(['statut', 'priorite', 'type', 'chef_projet_id', 'visibilite', 'exclude_statuts', 'search']);
             $projets = $this->projetService->lister((int) $entrepriseId, $filtres);
 
             return $this->sendSuccessResponse(

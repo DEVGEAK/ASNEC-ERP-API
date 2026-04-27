@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
-        Schema::create('equipes', function (Blueprint $table) {
+        Schema::create('crm_equipes', function (Blueprint $table) {
             $table->id();
             $table->string('nom');
             $table->enum('type', ['commerciale', 'assistant', 'developpeur'])->default('commerciale');
@@ -34,6 +34,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('equipes');
+        Schema::dropIfExists('crm_equipes');
     }
 };

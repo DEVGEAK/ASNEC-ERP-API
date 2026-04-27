@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/users")->middleware(['cors', 'resolve.tenant'])->group(function(){
 
-    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
+    Route::middleware(["check.token.expiration"])->group(function(){
         Route::get("/", [UserController::class, "getAllUsers"]);
         Route::get("/{id}", [UserController::class, "getUserById"]);
         Route::post("/", [IdentificationUserController::class, "createUser"]);

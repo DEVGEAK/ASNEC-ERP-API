@@ -13,7 +13,7 @@ return new class extends Migration
     {
         if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() === config('database.connections.master.database')) { return; }
         Schema::table('opportunites', function (Blueprint $table) {
-            $table->foreignId('equipe_id')->nullable()->after('tiers_id')->constrained('equipes')->onDelete('set null');
+            $table->foreignId('equipe_id')->nullable()->after('tiers_id')->constrained('crm_equipes')->onDelete('set null');
         });
     }
 

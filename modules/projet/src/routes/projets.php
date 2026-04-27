@@ -35,10 +35,12 @@ Route::prefix('projets')->group(function () {
     Route::get('/{projetId}/etiquettes',            [EtiquetteController::class, 'index']);
 
     // Équipes
-    Route::get('/{projetId}/equipes',               [ProjetEquipeController::class, 'index']);
-    Route::post('/{projetId}/equipes',              [ProjetEquipeController::class, 'store']);
-    Route::delete('/{projetId}/equipes/{equipeId}', [ProjetEquipeController::class, 'destroy']);
-    Route::post('/{projetId}/equipes/sync',         [ProjetEquipeController::class, 'sync']);
+    Route::get('/{projetId}/equipes',                                           [ProjetEquipeController::class, 'index']);
+    Route::post('/{projetId}/equipes',                                          [ProjetEquipeController::class, 'store']);
+    Route::post('/{projetId}/equipes/sync',                                     [ProjetEquipeController::class, 'sync']);
+    Route::delete('/{projetId}/equipes/{equipeId}',                             [ProjetEquipeController::class, 'destroy']);
+    Route::patch('/{projetId}/equipes/{equipeId}/agents/{agentId}',             [ProjetEquipeController::class, 'updateAgent']);
+    Route::delete('/{projetId}/equipes/{equipeId}/agents/{agentId}',            [ProjetEquipeController::class, 'destroyAgent']);
 
     // Fichiers projet
     Route::get('/{projetId}/fichiers',                          [ProjetFichierController::class, 'index']);

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 
 
 Route::prefix("api/v1/stocks")->middleware(['cors', 'resolve.tenant'])->group(function(){
-    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
+    Route::middleware(["check.token.expiration"])->group(function(){
         // Routes pour les expressions de besoin
         Route::prefix('expression-besoins')->group(function () {
             // CRUD de base

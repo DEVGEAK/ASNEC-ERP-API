@@ -7,7 +7,7 @@ Route::prefix('api/v1/base')
     ->middleware(['cors', 'resolve.tenant'])
     ->group(function () {
 
-        Route::middleware(['auth:api', 'check.token.expiration'])->group(function () {
+        Route::middleware(['check.token.expiration'])->group(function () {
 
             Route::prefix('equipes')->group(function () {
                 Route::get('/',                                     [EquipeController::class, 'index']);

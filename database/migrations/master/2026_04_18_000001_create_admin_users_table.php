@@ -6,13 +6,8 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // Cette migration s'exécute UNIQUEMENT sur la base master
     public function up(): void
     {
-        if (\Illuminate\Support\Facades\DB::connection()->getDatabaseName() !== config('database.connections.master.database')) {
-            return;
-        }
-
         Schema::connection('master')->create('admin_users', function (Blueprint $table) {
             $table->id();
             $table->string('name');

@@ -19,7 +19,7 @@ Route::prefix("api/v1/agenda")->middleware(['cors', 'resolve.tenant'])->group(fu
 
     // Route de test (sans auth pour le test)
 
-    Route::middleware(["auth:api", "check.token.expiration"])->group(function(){
+    Route::middleware(["check.token.expiration"])->group(function(){
 
         // Statistiques (doit être avant les routes avec {id})
         Route::get('/stats', [EvenementAgendaController::class, 'getStats']);

@@ -5,7 +5,7 @@ use Asnec\Messagerie\App\Http\Controllers\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/v1/messages')->middleware(['cors', 'resolve.tenant'])->group(function () {
-    Route::middleware(['auth:api', 'check.token.expiration'])->group(function () {
+    Route::middleware(['check.token.expiration'])->group(function () {
         // Routes statiques AVANT les routes dynamiques
         Route::get('/envoi',          [MessageController::class, 'envoi']);
         Route::get('/count',          [MessageController::class, 'count']);
@@ -24,7 +24,7 @@ Route::prefix('api/v1/messages')->middleware(['cors', 'resolve.tenant'])->group(
 });
 
 // Push notifications — abonnement navigateur
-Route::prefix('api/v1/push')->middleware(['cors', 'auth:api', 'check.token.expiration'])->group(function () {
+Route::prefix('api/v1/push')->middleware(['cors', 'check.token.expiration'])->group(function () {
     Route::post('/subscribe',    [PushSubscriptionController::class, 'store']);
     Route::delete('/subscribe',  [PushSubscriptionController::class, 'destroy']);
 });

@@ -1,6 +1,7 @@
 <?php
 
 use Asnec\Projet\App\Http\Controllers\TacheController;
+use Asnec\Projet\App\Http\Controllers\TacheEquipeController;
 use Asnec\Projet\App\Http\Controllers\TacheFichierController;
 use Asnec\Projet\App\Http\Controllers\EtiquetteController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,13 @@ Route::prefix('taches')->group(function () {
     Route::delete('/{tacheId}/fichiers/{fichierId}',            [TacheFichierController::class, 'destroy']);
 
     // Étiquettes tâche
-    Route::post('/{tacheId}/etiquettes/{etiquetteId}/attacher',     [EtiquetteController::class, 'attacherATache']);
-    Route::delete('/{tacheId}/etiquettes/{etiquetteId}/detacher',   [EtiquetteController::class, 'detacherDeTache']);
+    Route::post('/{tacheId}/etiquettes/{etiquetteId}/attacher',         [EtiquetteController::class, 'attacherATache']);
+    Route::delete('/{tacheId}/etiquettes/{etiquetteId}/detacher',       [EtiquetteController::class, 'detacherDeTache']);
+
+    // Équipes & membres d'une tâche
+    Route::get('/{tacheId}/equipes',                                    [TacheEquipeController::class, 'index']);
+    Route::post('/{tacheId}/equipes',                                   [TacheEquipeController::class, 'store']);
+    Route::delete('/{tacheId}/equipes/{equipeId}',                      [TacheEquipeController::class, 'destroy']);
+    Route::patch('/{tacheId}/equipes/{equipeId}/agents/{agentId}',      [TacheEquipeController::class, 'updateAgent']);
+    Route::delete('/{tacheId}/equipes/{equipeId}/agents/{agentId}',     [TacheEquipeController::class, 'destroyAgent']);
 });

@@ -36,7 +36,7 @@ class StoreProjetRequest extends FormRequest
 
             // Équipes (optionnelles à la création)
             'equipes'                            => 'nullable|array',
-            'equipes.*.equipe_id'                => 'required|integer|exists:equipes,id',
+            'equipes.*.equipe_id'                => 'required|integer|exists:crm_equipes,id',
             'equipes.*.agents'                   => 'nullable|array',
             'equipes.*.agents.*.agent_id'        => 'required|integer|exists:agents,id',
             'equipes.*.agents.*.role_projet'     => 'nullable|string|max:255',
