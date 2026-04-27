@@ -401,7 +401,7 @@ class EmailManager
             }
         }
 
-        Log::info("Email Provider par défaut défini", [
+        Log::debug("Email Provider par défaut défini", [
             'provider' => $this->defaultProvider?->getProviderInfo()['name'] ?? 'aucun',
             'manager' => 'EmailManager'
         ]);
@@ -420,7 +420,7 @@ class EmailManager
      */
     private function initializeProviders(): void
     {
-        Log::info("EmailManager - Début initialisation providers");
+        Log::debug("EmailManager - Début initialisation providers");
 
         $emailProviders = config('communication.email_providers', []);
 
@@ -446,7 +446,7 @@ class EmailManager
                 if ($providerKey === 'brevo') {
                     // Vérifier si les credentials sont présents dans la config
                     if (empty($config['api_key']) || empty($config['from_address'])) {
-                        Log::info("Configuration Brevo incomplète, vérification des variables d'environnement", [
+                        Log::debug("Configuration Brevo incomplète, vérification des variables d'environnement", [
                             'api_key' => !empty($config['api_key']) ? 'OK' : 'MANQUANT',
                             'from_address' => !empty($config['from_address']) ? 'OK' : 'MANQUANT'
                         ]);
@@ -462,7 +462,7 @@ class EmailManager
                                 'track_opens' => true,
                                 'track_clicks' => true,
                             ]);
-                            Log::info("Utilisation des variables d'environnement pour Brevo");
+                            Log::debug("Utilisation des variables d'environnement pour Brevo");
                         } else {
                             Log::warning("Variables d'environnement Brevo non définies", [
                                 'BREVO_API_KEY' => env('BREVO_API_KEY') ? 'Défini' : 'Non défini',
@@ -475,7 +475,7 @@ class EmailManager
                 // Initialiser le provider
                 $this->providers[$providerKey] = new $providerClass($config);
 
-                Log::info("Provider email initialisé", [
+                Log::debug("Provider email initialisé", [
                     'provider' => $providerKey,
                     'class' => $providerClass,
                     'manager' => 'EmailManager'
@@ -508,7 +508,7 @@ class EmailManager
                 $brevoClass = \Asnec\Communication\App\Services\Providers\Email\BrevoProvider::class;
                 if (class_exists($brevoClass)) {
                     $this->providers['brevo'] = new $brevoClass($brevoConfig);
-                    Log::info("Provider Brevo initialisé via variables d'environnement (fallback)");
+                    Log::debug("Provider Brevo initialisé via variables d'environnement (fallback)");
                 }
             } catch (Exception $e) {
                 Log::error("Erreur initialisation Brevo via variables d'environnement", [
@@ -518,7 +518,7 @@ class EmailManager
             }
         }
 
-        Log::info("EmailManager initialisé", [
+        Log::debug("EmailManager initialisé", [
             'providers_count' => count($this->providers),
             'providers' => array_keys($this->providers)
         ]);

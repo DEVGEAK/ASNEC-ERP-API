@@ -253,7 +253,7 @@ class SmsManager
             $this->setDefaultProviderFromConfig();
         }
 
-        Log::info("SMS Provider par défaut défini", [
+        Log::debug("SMS Provider par défaut défini", [
             'provider' => $this->defaultProvider?->getProviderInfo()['name'] ?? 'aucun',
             'manager' => 'SmsManager'
         ]);
@@ -306,7 +306,7 @@ class SmsManager
      */
     private function initializeProviders(): void
     {
-        Log::info("SmsManager - Début initialisation providers");
+        Log::debug("SmsManager - Début initialisation providers");
 
         try {
             // Essayer différentes configurations possibles
@@ -325,7 +325,7 @@ class SmsManager
                 if (!empty($config)) {
                     $wirepickConfig = $config;
                     $usedPath = $path;
-                    Log::info("Configuration trouvée", ['path' => $path]);
+                    Log::debug("Configuration trouvée", ['path' => $path]);
                     break;
                 }
             }
@@ -358,7 +358,7 @@ class SmsManager
                             'client' => env('WIREPICK_CLIENT'),
                             'password' => env('WIREPICK_PASSWORD')
                         ];
-                        Log::info("Utilisation des variables d'environnement pour Wirepick");
+                        Log::debug("Utilisation des variables d'environnement pour Wirepick");
                     } else {
                         Log::error("Impossible d'initialiser Wirepick - Credentials manquants");
                         return;
@@ -367,7 +367,7 @@ class SmsManager
 
                 $this->providers['wirepick'] = new WirepickProvider($providerConfig);
 
-                Log::info("Provider Wirepick initialisé avec succès", [
+                Log::debug("Provider Wirepick initialisé avec succès", [
                     'manager' => 'SmsManager',
                     'config_path' => $usedPath,
                     'api_url' => $providerConfig['outbound_sms_url'],
@@ -387,7 +387,7 @@ class SmsManager
                     ];
 
                     $this->providers['wirepick'] = new WirepickProvider($providerConfig);
-                    Log::info("Provider Wirepick initialisé via variables d'environnement");
+                    Log::debug("Provider Wirepick initialisé via variables d'environnement");
                 } else {
                     Log::warning("Aucune configuration Wirepick trouvée", [
                         'checked_paths' => $configPaths,
@@ -408,7 +408,7 @@ class SmsManager
             ]);
         }
 
-        Log::info("SmsManager initialisé", [
+        Log::debug("SmsManager initialisé", [
             'providers_count' => count($this->providers),
             'providers' => array_keys($this->providers),
             'manager' => 'SmsManager'
@@ -438,7 +438,7 @@ class SmsManager
                 $this->defaultProvider = $this->providers[$providerName];
                 $this->activeProvider = $this->defaultProvider;
 
-                Log::info("Provider SMS par défaut défini", [
+                Log::debug("Provider SMS par défaut défini", [
                     'provider' => $providerName,
                     'manager' => 'SmsManager'
                 ]);
@@ -451,7 +451,7 @@ class SmsManager
         $this->activeProvider = $this->defaultProvider;
 
         $providerName = array_keys($this->providers)[0];
-        Log::info("Provider SMS par défaut auto-sélectionné", [
+        Log::debug("Provider SMS par défaut auto-sélectionné", [
             'provider' => $providerName,
             'manager' => 'SmsManager'
         ]);

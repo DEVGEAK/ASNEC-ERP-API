@@ -70,46 +70,8 @@ class EmailService
                 'status' => 'pending',
             ]);
 
-            // Enregistrer dans l'historique du lead si applicable
-            if (!empty($data['lead_id'])) {
-                $lead = \Asnec\Crm\App\Models\Lead::find($data['lead_id']);
-                if ($lead) {
-                    $lead->date_derniere_interaction = now();
-                    $lead->saveQuietly();
-                }
-
-                \Asnec\Crm\App\Models\HistoriqueLead::log(
-                    $data['lead_id'],
-                    'email_sent',
-                    "Email envoyé : " . $data['subject'],
-                    [
-                        'entity_type' => 'email',
-                        'recipient' => $data['to'],
-                        'subject' => $data['subject'],
-                        'log_id' => $log->id,
-                    ]
-                );
-            }
-
-            // Enregistrer dans l'historique de l'opportunité si applicable
-            if (!empty($data['opportunite_id'])) {
-                $description = "Email envoyé : " . $data['subject'];
-                
-                \Asnec\Crm\App\Models\HistoriqueOpportunite::log(
-                    $data['opportunite_id'],
-                    'email_sent',
-                    null,
-                    null,
-                    null,
-                    [
-                        'entity_type' => 'email',
-                        'recipient' => $data['to'],
-                        'subject' => $data['subject'],
-                        'description' => $description,
-                        'log_id' => $log->id,
-                    ]
-                );
-            }
+            // HistoriqueLead et HistoriqueOpportunite sont créés par le Job
+            // après confirmation de l'envoi effectif (SendEmailJob::handleSuccess)
 
             // Dispatcher le job d'envoi asynchrone (comme pour SMS)
             // Utiliser afterResponse() pour exécuter après l'envoi de la réponse HTTP
@@ -596,8 +558,26 @@ class EmailService
      * @param string $body
      * @return string
      */
+    protected function sanitizeEmailBody(string $body): string
+    {
+        // Supprimer les paragraphes vides en tête (<p></p>, <p><br></p>, <p>&nbsp;</p>)
+        $body = preg_replace(
+            '/^(\s*<p[^>]*>(\s|&nbsp;|<br\s*\/?>)*<\/p>\s*)+/i',
+            '',
+            trim($body)
+        );
+        // Supprimer les paragraphes vides en queue
+        $body = preg_replace(
+            '/(\s*<p[^>]*>(\s|&nbsp;|<br\s*\/?>)*<\/p>\s*)+$/i',
+            '',
+            trim($body)
+        );
+        return trim($body);
+    }
+
     protected function wrapEmailBody(string $body): string
     {
+        $body   = $this->sanitizeEmailBody($body);
         $config = EmailConfiguration::getActive();
         
         if (!$config) {
