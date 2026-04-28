@@ -7,7 +7,7 @@ use Asnec\Comptabilite\App\Models\EcritureComptable;
 use Asnec\Comptabilite\App\Models\LigneEcritureComptable;
 use Asnec\Comptabilite\App\Models\JournalComptable;
 use Asnec\Comptabilite\App\Models\ExerciceComptable;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Asnec\Comptabilite\App\Services\CompteTiersService;
 use Asnec\Comptabilite\App\Services\CompteJournalService;
 use Illuminate\Support\Facades\DB;

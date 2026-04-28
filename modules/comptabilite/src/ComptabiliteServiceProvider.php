@@ -14,7 +14,6 @@ use Asnec\Comptabilite\App\Interfaces\ICategoriePlanComptableService;
 use Asnec\Comptabilite\App\Interfaces\ICategorieTiersService;
 use Asnec\Comptabilite\App\Interfaces\ICompteBancaireService;
 use Asnec\Comptabilite\App\Interfaces\IDeviseService;
-use Asnec\Comptabilite\App\Interfaces\IEntrepriseService;
 use Asnec\Comptabilite\App\Interfaces\IEtiquetteTiersService;
 use Asnec\Comptabilite\App\Interfaces\ILettrageService;
 use Asnec\Comptabilite\App\Interfaces\IPaysService;
@@ -56,7 +55,6 @@ use Asnec\Comptabilite\App\Services\CategorieTiersService;
 use Asnec\Comptabilite\App\Services\CompteBancaireService;
 use Asnec\Comptabilite\App\Services\ConditionsReglementService;
 use Asnec\Comptabilite\App\Services\DeviseService;
-use Asnec\Comptabilite\App\Services\EntrepriseService;
 use Asnec\Comptabilite\App\Services\EtiquetteTiersService;
 use Asnec\Comptabilite\App\Services\Facture\FactureValidationWorkflowService;
 use Asnec\Comptabilite\App\Services\Facture\FactureMarquageEnvoiService;
@@ -101,8 +99,6 @@ class ComptabiliteServiceProvider extends ServiceProvider
 
         $this->app->bind(IStatutJuridiqueService::class, StatutJuridiqueService::class);
         $this->app->bind(IDeviseService::class, DeviseService::class);
-        $this->app->bind(IEntrepriseService::class, EntrepriseService::class);
-
         $this->app->bind(ITauxTvaService::class, TauxTvaService::class);
         $this->app->bind(IRegimeTvaService::class, RegimeTvaService::class);
         $this->app->bind(IPositionFiscaleService::class, PositionFiscaleService::class);

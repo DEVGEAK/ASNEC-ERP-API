@@ -35,7 +35,7 @@ Broadcast::channel('thread.{messageId}', function ($user, $messageId) {
 
 // Canal privé par entreprise — synchronisation du cache multi-utilisateurs
 Broadcast::channel('entreprise.{entrepriseId}', function ($user, $entrepriseId) {
-    $activeId = \Asnec\Comptabilite\App\Models\Entreprise::where('actif', true)->value('id');
+    $activeId = \Asnec\Settings\App\Models\Entreprise::where('actif', true)->value('id');
     return $activeId && (int) $activeId === (int) $entrepriseId;
 });
 

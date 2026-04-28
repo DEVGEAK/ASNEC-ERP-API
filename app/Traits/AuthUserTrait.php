@@ -27,4 +27,10 @@ trait AuthUserTrait
     {
         return Auth::user()?->agent?->currentDepartment?->service_urgence;
     }
+
+    // Obtenir l'ID de l'entreprise de l'agent connecté via son département courant
+    public function getEntrepriseId(): int|null
+    {
+        return Auth::user()?->agent?->currentDepartment?->entreprise_id;
+    }
 }

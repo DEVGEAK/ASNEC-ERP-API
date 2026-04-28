@@ -4,7 +4,7 @@ namespace Asnec\Comptabilite\Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Asnec\Comptabilite\App\Models\TauxTva;
-use App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Illuminate\Support\Str;
 
 class TauxTvaSeeder extends Seeder
@@ -34,12 +34,10 @@ class TauxTvaSeeder extends Seeder
                 'date_fin_validite' => null,
                 'par_defaut' => true,
                 'actif' => true,
-                'compte_tva_collectee' => '4431',
-                'compte_tva_deductible' => '4452',
                 'ordre_affichage' => 1,
                 'description' => 'Taux de TVA standard applicable au Congo (18%)',
                 'date_creation' => now(),
-                'cree_par' => 1
+                'cree_par' => null
             ],
             [
                 'identifiant' => 'TVA-' . strtoupper(Str::random(8)),
@@ -52,12 +50,10 @@ class TauxTvaSeeder extends Seeder
                 'date_fin_validite' => null,
                 'par_defaut' => false,
                 'actif' => true,
-                'compte_tva_collectee' => '4431',
-                'compte_tva_deductible' => '4452',
                 'ordre_affichage' => 2,
                 'description' => 'Opérations exonérées de TVA (exports, médicaments essentiels, etc.)',
                 'date_creation' => now(),
-                'cree_par' => 1
+                'cree_par' => null
             ],
             [
                 'identifiant' => 'TVA-' . strtoupper(Str::random(8)),
@@ -70,12 +66,10 @@ class TauxTvaSeeder extends Seeder
                 'date_fin_validite' => null,
                 'par_defaut' => false,
                 'actif' => true,
-                'compte_tva_collectee' => null,
-                'compte_tva_deductible' => null,
                 'ordre_affichage' => 3,
                 'description' => 'Opérations hors champ d\'application de la TVA',
                 'date_creation' => now(),
-                'cree_par' => 1
+                'cree_par' => null
             ],
         ];
 

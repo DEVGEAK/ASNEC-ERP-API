@@ -10,7 +10,8 @@ class TenantMigrateAllCommand extends Command
 {
     protected $signature = 'tenant:migrate-all
                             {--fresh : Supprime toutes les tables avant de migrer}
-                            {--seed : Lance les seeders après la migration}';
+                            {--seed : Lance tous les seeders (DatabaseSeeder) après la migration}
+                            {--setup-seed : Lance uniquement les seeders de setup — sans users, départements, modules ni permissions}';
 
     protected $description = 'Exécute les migrations sur toutes les bases de données des tenants actifs';
 
@@ -32,8 +33,9 @@ class TenantMigrateAllCommand extends Command
             $this->line("  → {$tenant->name} (slug: {$tenant->slug}, DB: {$tenant->db_name})");
 
             $params = ['slug' => $tenant->slug];
-            if ($this->option('fresh')) $params['--fresh'] = true;
-            if ($this->option('seed'))  $params['--seed']  = true;
+            if ($this->option('fresh'))      $params['--fresh']      = true;
+            if ($this->option('seed'))       $params['--seed']       = true;
+            if ($this->option('setup-seed')) $params['--setup-seed'] = true;
 
             $exitCode = Artisan::call('tenant:migrate', $params);
 

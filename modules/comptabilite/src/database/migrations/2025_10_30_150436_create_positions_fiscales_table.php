@@ -26,7 +26,7 @@ return new class extends Migration
 
             // Type et application
             $table->enum('type_position', ['nationale', 'export', 'cemac', 'import', 'intracommunautaire'])->comment('Type de position fiscale');
-            
+            $table->unsignedBigInteger('taux_tva_defaut_id')->nullable()->comment('Taux TVA par défaut');
             $table->text('pays_concernes')->nullable()->comment('Liste des pays concernés (JSON)');
 
             // État

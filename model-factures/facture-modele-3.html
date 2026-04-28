@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facture FA2604-0143 — Congo Tech Solutions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Great+Vibes&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --blue-primary: #1d8ce0;
+            --blue-mid:     #2da9f7;
+            --blue-dark:    #16467c;
+            --blue-deep:    #0d3461;
+            --blue-light:   #e8f3fc;
+            --ink:          #1a2332;
+            --ink-soft:     #4a5568;
+            --ink-faint:    #8a96a8;
+            --paper:        #ffffff;
+            --paper-warm:   #f5f7fa;
+            --line:         #e2e8f0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+            background-color: #d8dde3;
+            color: var(--ink);
+            padding: 30px 15px;
+            font-size: 13px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .facture {
+            max-width: 880px;
+            margin: 0 auto;
+            background-color: var(--paper);
+            position: relative;
+            min-height: 1240px;
+            box-shadow: 0 12px 40px rgba(13, 52, 97, 0.18);
+            overflow: hidden;
+        }
+
+        /* ========== EN-TÊTE EN ANGLE ========== */
+        .header {
+            position: relative;
+            height: 200px;
+            padding: 35px 50px 0;
+        }
+
+        .header-bg-back {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 175px;
+            background: linear-gradient(135deg, var(--blue-deep), var(--blue-dark));
+            clip-path: polygon(0 0, 100% 0, 100% 65%, 0 100%);
+            z-index: 0;
+        }
+
+        .header-bg-front {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 165px;
+            background: linear-gradient(135deg, var(--blue-primary), var(--blue-mid));
+            clip-path: polygon(0 0, 100% 0, 100% 60%, 0 95%);
+            z-index: 1;
+        }
+
+        /* Logo bouclier */
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            position: relative;
+            z-index: 3;
+        }
+
+        .logo-shield {
+            width: 58px;
+            height: 70px;
+            background: linear-gradient(180deg, #ffffff 0%, #e8f3fc 100%);
+            clip-path: polygon(0 0, 100% 0, 100% 75%, 50% 100%, 0 75%);
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 12px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--blue-primary);
+            position: relative;
+        }
+
+        .logo-shield::after {
+            content: '';
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 22px;
+            height: 2px;
+            background: var(--blue-primary);
+        }
+
+        .logo-text {
+            color: white;
+        }
+
+        .logo-name {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            line-height: 1;
+        }
+
+        .logo-tag {
+            font-size: 9.5px;
+            font-weight: 500;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0.9;
+            margin-top: 6px;
+        }
+
+        /* Contacts en-tête */
+        .header-contacts {
+            position: absolute;
+            top: 35px;
+            right: 50px;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .contact-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+            font-size: 11.5px;
+            font-weight: 500;
+        }
+
+        .contact-icon {
+            width: 26px;
+            height: 26px;
+            background: white;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--blue-primary);
+            flex-shrink: 0;
+        }
+
+        .contact-icon svg {
+            width: 13px;
+            height: 13px;
+            fill: currentColor;
+        }
+
+        /* Panneau FACTURE incliné */
+        .invoice-panel {
+            position: absolute;
+            top: 110px;
+            right: 0;
+            background: linear-gradient(135deg, var(--blue-primary), var(--blue-mid));
+            color: white;
+            padding: 16px 50px 16px 60px;
+            font-size: 30px;
+            font-weight: 800;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%);
+            z-index: 4;
+            box-shadow: 0 6px 18px rgba(13, 52, 97, 0.25);
+        }
+
+        /* ========== CORPS ========== */
+        .body-section {
+            padding: 70px 50px 130px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Client + Meta */
+        .client-meta {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 35px;
+        }
+
+        .section-label {
+            font-size: 10px;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: var(--blue-primary);
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-label::before {
+            content: '';
+            width: 14px;
+            height: 2px;
+            background: var(--blue-primary);
+        }
+
+        .client-info .name {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--ink);
+        }
+
+        .client-info .info {
+            font-size: 12px;
+            line-height: 1.8;
+            color: var(--ink-soft);
+        }
+
+        .meta-info {
+            text-align: right;
+        }
+
+        .meta-info .section-label {
+            justify-content: flex-end;
+        }
+
+        .meta-info .section-label::before {
+            display: none;
+        }
+
+        .meta-info .section-label::after {
+            content: '';
+            width: 14px;
+            height: 2px;
+            background: var(--blue-primary);
+        }
+
+        .meta-info .row {
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+
+        .meta-info .label {
+            color: var(--ink-soft);
+            margin-right: 10px;
+        }
+
+        .meta-info .value {
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        /* ========== OBJET DE LA FACTURE ========== */
+        .invoice-object {
+            margin-bottom: 25px;
+            padding: 18px 22px;
+            background: linear-gradient(135deg, rgba(29, 140, 224, 0.08), rgba(45, 169, 247, 0.04));
+            border-left: 4px solid var(--blue-primary);
+            border-radius: 4px;
+        }
+
+        .invoice-object .object-label {
+            display: inline-block;
+            font-size: 10px;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: var(--blue-primary);
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .invoice-object .object-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--ink);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            line-height: 1.3;
+            margin: 0;
+        }
+
+        /* ========== TABLEAU ========== */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin-bottom: 25px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        thead tr {
+            background: linear-gradient(135deg, var(--blue-primary), var(--blue-mid));
+            color: white;
+        }
+
+        thead th {
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        thead th.right { text-align: right; }
+        thead th.center { text-align: center; }
+
+        tbody tr {
+            background: var(--paper);
+            border-bottom: 1px solid var(--line);
+        }
+
+        tbody tr:nth-child(even) {
+            background: var(--paper-warm);
+        }
+
+        tbody td {
+            padding: 16px;
+            font-size: 13px;
+            color: var(--ink);
+            vertical-align: middle;
+        }
+
+        tbody td.right { text-align: right; }
+        tbody td.center { text-align: center; }
+
+        tbody td.num {
+            color: var(--blue-primary);
+            font-weight: 700;
+        }
+
+        tbody td .desc-title {
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+
+        tbody td .desc-sub {
+            font-size: 11px;
+            color: var(--ink-faint);
+        }
+
+        /* ========== TOTAUX ========== */
+        .totals-section {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 20px;
+            margin-bottom: 30px;
+        }
+
+        .totals-box {
+            min-width: 340px;
+        }
+
+        .totals-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 9px 22px;
+            font-size: 13px;
+        }
+
+        .totals-row .label {
+            color: var(--ink-soft);
+            font-weight: 600;
+        }
+
+        .totals-row .value {
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .totals-row.divider {
+            border-bottom: 1px solid var(--line);
+        }
+
+        .totals-row.total {
+            background: linear-gradient(135deg, var(--blue-primary), var(--blue-mid));
+            color: white;
+            padding: 16px 22px;
+            margin-top: 10px;
+            border-radius: 6px;
+            font-size: 15px;
+            box-shadow: 0 4px 12px rgba(29, 140, 224, 0.3);
+        }
+
+        .totals-row.total .label,
+        .totals-row.total .value {
+            color: white;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+        }
+
+        /* ========== RÈGLEMENT + SIGNATURE ========== */
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 40px;
+            padding: 0;
+            position: relative;
+            z-index: 3;
+        }
+
+        .payment-info {
+            font-size: 11.5px;
+            line-height: 1.8;
+            color: var(--ink-soft);
+        }
+
+        .payment-info .label-pay {
+            font-size: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--blue-primary);
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .payment-info .row {
+            display: block;
+        }
+
+        .payment-info .row strong {
+            color: var(--ink);
+            font-weight: 700;
+        }
+
+        .signature {
+            text-align: center;
+        }
+
+        .sig-name {
+            font-family: 'Great Vibes', cursive;
+            font-size: 42px;
+            color: var(--blue-dark);
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+
+        .sig-line {
+            border-top: 1.5px solid var(--ink);
+            padding-top: 8px;
+            font-size: 11px;
+            color: var(--ink-soft);
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            display: inline-block;
+            min-width: 200px;
+        }
+
+        .sig-role {
+            font-size: 10px;
+            color: var(--ink-faint);
+            margin-top: 3px;
+            font-style: italic;
+        }
+
+        /* ========== BANDEAU LÉGAL (MENTIONS OBLIGATOIRES) ========== */
+        .legal-footer {
+            margin-top: 40px;
+            padding: 20px 0 8px;
+            border-top: 2px solid var(--blue-primary);
+            text-align: center;
+            font-size: 10.5px;
+            line-height: 1.9;
+            color: var(--ink-soft);
+            position: relative;
+            z-index: 3;
+            background: linear-gradient(180deg, rgba(232, 243, 252, 0.5), rgba(255, 255, 255, 0));
+        }
+
+        .legal-footer .legal-line {
+            margin-bottom: 3px;
+        }
+
+        .legal-footer .legal-name {
+            font-size: 11.5px;
+            color: var(--ink);
+            margin-bottom: 6px;
+        }
+
+        .legal-footer .legal-name strong {
+            color: var(--blue-dark);
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+
+        .legal-footer .legal-contacts {
+            color: var(--ink-soft);
+        }
+
+        .legal-footer .legal-contacts .sep,
+        .legal-footer .legal-ids .sep {
+            display: inline-block;
+            margin: 0 8px;
+            color: var(--blue-primary);
+            opacity: 0.6;
+        }
+
+        .legal-footer .legal-ids {
+            margin-top: 5px;
+            color: var(--ink);
+            font-weight: 500;
+            letter-spacing: 0.2px;
+        }
+
+        .legal-footer .legal-ids strong {
+            color: var(--blue-primary);
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-size: 10px;
+            margin-right: 4px;
+        }
+
+        /* ========== VAGUE PIED DE PAGE ========== */
+        .bottom-wave {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 110px;
+            z-index: 0;
+            line-height: 0;
+        }
+
+        .bottom-wave svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* ========== IMPRESSION ========== */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .facture {
+                box-shadow: none;
+            }
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 768px) {
+            .header {
+                height: auto;
+                padding: 25px 20px 100px;
+            }
+
+            .header-bg-back,
+            .header-bg-front {
+                height: 100%;
+            }
+
+            .header-contacts {
+                position: relative;
+                top: 0;
+                right: 0;
+                margin-top: 20px;
+            }
+
+            .invoice-panel {
+                top: auto;
+                bottom: 30px;
+                font-size: 22px;
+                padding: 12px 30px 12px 50px;
+            }
+
+            .body-section {
+                padding: 30px 20px 20px;
+            }
+
+            .client-meta {
+                grid-template-columns: 1fr;
+                gap: 25px;
+            }
+
+            .meta-info {
+                text-align: left;
+            }
+
+            .meta-info .section-label {
+                justify-content: flex-start;
+            }
+
+            .meta-info .section-label::after {
+                display: none;
+            }
+
+            .meta-info .section-label::before {
+                content: '';
+                display: inline-block;
+                width: 14px;
+                height: 2px;
+                background: var(--blue-primary);
+            }
+
+            table {
+                font-size: 11px;
+            }
+
+            thead th,
+            tbody td {
+                padding: 10px 8px;
+            }
+
+            .totals-box {
+                min-width: 100%;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr;
+                gap: 30px;
+                padding-bottom: 0;
+            }
+
+            .legal-footer {
+                font-size: 9.5px;
+                padding: 18px 10px 8px;
+            }
+
+            .legal-footer .legal-contacts .sep,
+            .legal-footer .legal-ids .sep {
+                display: block;
+                margin: 2px 0;
+                opacity: 0;
+            }
+
+            .signature {
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="facture">
+
+        <!-- ========== EN-TÊTE ========== -->
+        <header class="header">
+            <div class="header-bg-back"></div>
+            <div class="header-bg-front"></div>
+
+            <div class="logo">
+                <div class="logo-shield">C</div>
+                <div class="logo-text">
+                    <div class="logo-name">CongoTech</div>
+                    <div class="logo-tag">Solutions ERP</div>
+                </div>
+            </div>
+
+            <div class="invoice-panel">Facture</div>
+        </header>
+
+        <!-- ========== CORPS ========== -->
+        <div class="body-section">
+
+            <!-- Client + Meta -->
+            <div class="client-meta">
+                <div class="client-info">
+                    <div class="section-label">Facturé à</div>
+                    <div class="name">SARL ASNEC-IT</div>
+                    <div class="info">
+                        42, Bd Denis Sassou Nguesso<br>
+                        Brazzaville, République du Congo<br>
+                        contact@asnec-it.cg<br>
+                        +242 06 987 65 43
+                    </div>
+                </div>
+                <div class="meta-info">
+                    <div class="section-label">Détails</div>
+                    <div class="row"><span class="label">N° facture :</span><span class="value">FA2604-0143</span></div>
+                    <div class="row"><span class="label">Date :</span><span class="value">28 / 04 / 2026</span></div>
+                    <div class="row"><span class="label">Échéance :</span><span class="value">28 / 05 / 2026</span></div>
+                    <div class="row"><span class="label">Date d'expédition :</span><span class="value">29 / 04 / 2026</span></div>
+                    <div class="row"><span class="label">Date de livraison :</span><span class="value">02 / 05 / 2026</span></div>
+                    <div class="row"><span class="label">Code client :</span><span class="value">CL2604-00012</span></div>
+                </div>
+            </div>
+
+            <!-- Objet de la facture -->
+            <div class="invoice-object">
+                <span class="object-label">Objet</span>
+                <h2 class="object-title">Hébergement du site internet</h2>
+            </div>
+
+            <!-- Tableau -->
+            <table>
+                <thead>
+                    <tr>
+                        <th>N°</th>
+                        <th>Description</th>
+                        <th class="center">Qté</th>
+                        <th class="right">P.U</th>
+                        <th class="right">Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="num">01</td>
+                        <td>
+                            <div class="desc-title">Module Comptabilité SYSCOHADA</div>
+                            <div class="desc-sub">Conforme LOF 2025 — Plan comptable Congo</div>
+                        </td>
+                        <td class="center">1</td>
+                        <td class="right">2 500 000,00</td>
+                        <td class="right">2 500 000,00</td>
+                    </tr>
+                    <tr>
+                        <td class="num">02</td>
+                        <td>
+                            <div class="desc-title">Module Ventes &amp; CRM</div>
+                            <div class="desc-sub">Pipeline complet, automatisation des relances</div>
+                        </td>
+                        <td class="center">1</td>
+                        <td class="right">1 500 000,00</td>
+                        <td class="right">1 500 000,00</td>
+                    </tr>
+                    <tr>
+                        <td class="num">03</td>
+                        <td>
+                            <div class="desc-title">Module RH &amp; Paie</div>
+                            <div class="desc-sub">CNSS, IRPP, gestion des absences et congés</div>
+                        </td>
+                        <td class="center">1</td>
+                        <td class="right">1 200 000,00</td>
+                        <td class="right">1 200 000,00</td>
+                    </tr>
+                    <tr>
+                        <td class="num">04</td>
+                        <td>
+                            <div class="desc-title">Formation utilisateurs sur site</div>
+                            <div class="desc-sub">2 jours — jusqu'à 25 utilisateurs</div>
+                        </td>
+                        <td class="center">2</td>
+                        <td class="right">200 000,00</td>
+                        <td class="right">400 000,00</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Totaux -->
+            <div class="totals-section">
+                <div class="totals-box">
+                    <div class="totals-row">
+                        <span class="label">Sous-total HT</span>
+                        <span class="value">5 600 000,00 XAF</span>
+                    </div>
+                    <div class="totals-row divider">
+                        <span class="label">TVA (18 %)</span>
+                        <span class="value">1 008 000,00 XAF</span>
+                    </div>
+                    <div class="totals-row total">
+                        <span class="label">TOTAL TTC</span>
+                        <span class="value">6 608 000,00 XAF</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Règlement + Signature -->
+            <div class="footer-grid">
+                <div class="payment-info">
+                    <span class="label-pay">Conditions &amp; Règlement</span>
+                    <div class="row"><strong>Échéance :</strong> 30 jours nets</div>
+                    <div class="row"><strong>Banque :</strong> BGFI Bank Congo</div>
+                    <div class="row"><strong>IBAN :</strong> CG21 3000 1001 2345 67</div>
+                    <div class="row"><strong>BIC :</strong> BGFICGCG</div>
+                    <div class="row"><strong>Mobile Money :</strong> Airtel / MTN — +242 06 123 45 67</div>
+                </div>
+
+                <div class="signature">
+                    <div class="sig-name">Prosper M.</div>
+                    <div>
+                        <div class="sig-line">Directeur Général</div>
+                    </div>
+                    <div class="sig-role">Congo Tech Solutions SARL</div>
+                </div>
+            </div>
+
+            <!-- Bandeau légal : mentions obligatoires -->
+            <div class="legal-footer">
+                <div class="legal-line legal-name">
+                    <strong>Congo Tech Solutions SARL</strong> &mdash; 15, Avenue Charles de Gaulle, Pointe-Noire, République du Congo
+                </div>
+                <div class="legal-line legal-contacts">
+                    Tél. : +242 06 123 45 67 / +242 05 987 65 43
+                    <span class="sep">&bull;</span>
+                    Email : contact@congotech.cg
+                    <span class="sep">&bull;</span>
+                    Web : www.congotech.cg
+                </div>
+                <div class="legal-line legal-ids">
+                    <strong>RCCM</strong> CG/PNR/22 B 1234
+                    <span class="sep">&bull;</span>
+                    <strong>NIU</strong> M2022110001234
+                    <span class="sep">&bull;</span>
+                    <strong>Capital social</strong> 5 000 000 XAF
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ========== VAGUE PIED ========== -->
+        <div class="bottom-wave">
+            <svg viewBox="0 0 880 110" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0,40 C220,90 480,10 880,55 L880,110 L0,110 Z" fill="#16467c" opacity="0.55"/>
+                <path d="M0,55 C260,100 540,30 880,70 L880,110 L0,110 Z" fill="#1d8ce0" opacity="0.85"/>
+                <path d="M0,75 C300,110 580,55 880,85 L880,110 L0,110 Z" fill="#0d3461"/>
+            </svg>
+        </div>
+
+    </div>
+
+</body>
+</html>

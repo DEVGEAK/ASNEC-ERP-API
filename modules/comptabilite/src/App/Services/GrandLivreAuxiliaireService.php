@@ -3,7 +3,7 @@
 namespace Asnec\Comptabilite\App\Services;
 
 use Asnec\Comptabilite\App\Models\PlanComptableInstance;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Exception;

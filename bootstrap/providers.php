@@ -26,4 +26,5 @@ return [
     \Asnec\Reception\ReceptionServiceProvider::class,
     \Asnec\Prescription\PrescriptionServiceProvider::class,
     \Asnec\Tenants\TenantsServiceProvider::class,
+    \Asnec\Settings\SettingsServiceProvider::class,
 ];

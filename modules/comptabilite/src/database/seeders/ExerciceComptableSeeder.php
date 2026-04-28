@@ -4,7 +4,7 @@ namespace Asnec\Comptabilite\Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Asnec\Comptabilite\App\Models\ExerciceComptable;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Asnec\Comptabilite\App\Models\Devise;
 use Asnec\Users\App\Models\User;
 use Carbon\Carbon;

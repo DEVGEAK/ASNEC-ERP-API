@@ -12,7 +12,8 @@ class TenantMigrateCommand extends Command
     protected $signature = 'tenant:migrate
                             {slug : Slug du tenant à migrer}
                             {--fresh : Supprime toutes les tables avant de migrer}
-                            {--seed : Lance les seeders après la migration}';
+                            {--seed : Lance tous les seeders (DatabaseSeeder) après la migration}
+                            {--setup-seed : Lance les seeders de setup + crée modules, permissions, rôles et utilisateur admin depuis la master DB}';
 
     protected $description = 'Exécute toutes les migrations sur la base de données d\'un tenant';
 
@@ -42,9 +43,31 @@ class TenantMigrateCommand extends Command
             $this->info("Migrations appliquées avec succès.");
 
             if ($this->option('seed')) {
-                $this->info("Exécution des seeders...");
+                $this->info("Exécution des seeders complets (DatabaseSeeder)...");
                 try {
                     Artisan::call('db:seed', ['--database' => 'tenant', '--force' => true]);
+                    $this->info(Artisan::output());
+                } catch (\Exception $seedEx) {
+                    $this->warn("Avertissement seeder : " . $seedEx->getMessage());
+                }
+            }
+
+            if ($this->option('setup-seed')) {
+                // Créer le client Passport personal access (nécessaire pour la connexion)
+                $this->info("Création du client Passport personal access...");
+                Artisan::call('passport:client', [
+                    '--personal'       => true,
+                    '--name'           => 'Personal Access Client',
+                    '--no-interaction' => true,
+                ]);
+
+                $this->info("Exécution des seeders de setup...");
+                try {
+                    Artisan::call('db:seed', [
+                        '--class'    => \Database\Seeders\TenantFreshSeeder::class,
+                        '--database' => 'tenant',
+                        '--force'    => true,
+                    ]);
                     $this->info(Artisan::output());
                 } catch (\Exception $seedEx) {
                     $this->warn("Avertissement seeder : " . $seedEx->getMessage());

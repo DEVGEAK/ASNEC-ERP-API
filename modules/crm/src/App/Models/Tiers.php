@@ -256,7 +256,7 @@ class Tiers extends Model
      */
     public function entreprise(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
-        return $this->belongsTo(\Asnec\Comptabilite\App\Models\Entreprise::class, 'entreprise_id');
+        return $this->belongsTo(\Asnec\Settings\App\Models\Entreprise::class, 'entreprise_id');
     }
 }
 

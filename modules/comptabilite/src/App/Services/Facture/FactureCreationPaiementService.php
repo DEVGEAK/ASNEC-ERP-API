@@ -453,10 +453,10 @@ class FactureCreationPaiementService
     {
         // Logique pour récupérer l'entreprise active
         // À adapter selon votre contexte
-        $entreprise = \Asnec\Comptabilite\App\Models\Entreprise::where('actif', true)->first();
+        $entreprise = \Asnec\Settings\App\Models\Entreprise::where('actif', true)->first();
 
         if (!$entreprise) {
-            $entreprise = \Asnec\Comptabilite\App\Models\Entreprise::first();
+            $entreprise = \Asnec\Settings\App\Models\Entreprise::first();
         }
 
         if (!$entreprise) {

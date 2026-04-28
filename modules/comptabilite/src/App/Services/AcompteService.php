@@ -1086,7 +1086,7 @@ class AcompteService implements IAcompteService
         }
         
         $tiers = $acompte->tiers;
-        $entreprise = \Asnec\Comptabilite\App\Models\Entreprise::findOrFail($acompte->entreprise_id);
+        $entreprise = \Asnec\Settings\App\Models\Entreprise::findOrFail($acompte->entreprise_id);
         
         if ($acompte->type === 'entrant') {
             // CLIENT : D 419 / C 411

@@ -2,7 +2,7 @@
 
 namespace Asnec\Comptabilite\App\Services;
 
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Exception;
 
 /**

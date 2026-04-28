@@ -5,6 +5,8 @@ namespace Asnec\Communication\App\Jobs;
 use Asnec\Communication\App\Services\CommunicationManager;
 use Asnec\Communication\App\Models\CommunicationLog;
 use Asnec\Comptabilite\App\Models\Facture;
+use Asnec\Settings\App\Models\Entreprise;
+use Asnec\Settings\App\Services\FactureTemplateService;
 use Asnec\Tenants\App\Traits\TenantAwareJob;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Bus\Queueable;
@@ -214,14 +216,18 @@ class SendEmailJob implements ShouldQueue
             $fileName    = 'Devis_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
             $storagePath = 'temp/devis/' . $fileName;
         } else {
-            $facture = Facture::with($relations)->where('type', 'facture')->findOrFail($this->factureId);
+            $facture     = Facture::with($relations)->where('type', 'facture')->findOrFail($this->factureId);
             Log::info('[PDF] Facture chargée', ['code' => $facture->code, 'type' => $facture->type]);
-            $pdf = Pdf::loadView('documents.facture', ['facture' => $facture])->setPaper('a4', 'portrait');
+            $entreprise  = Entreprise::first();
+            $service     = app(FactureTemplateService::class);
+            $pdfContent  = $service->renderPdfFromRealFacture($entreprise, $facture);
             $fileName    = 'Facture_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
             $storagePath = 'temp/factures/' . $fileName;
         }
 
-        $pdfContent = $pdf->output();
+        if (!isset($pdfContent)) {
+            $pdfContent = $pdf->output();
+        }
         Log::info('[PDF] Contenu généré', ['taille_octets' => strlen($pdfContent)]);
 
         Storage::put($storagePath, $pdfContent);

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Authentification;
 
 use App\Http\Controllers\ApiResponse;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Asnec\Users\App\Models\User;
 use Asnec\Users\App\Models\UserToken;
 use Exception;

@@ -2,8 +2,6 @@
 
 use Asnec\Comptabilite\App\Http\Controllers\StatutJuridiqueController;
 use Asnec\Comptabilite\App\Http\Controllers\DeviseController;
-use Asnec\Comptabilite\App\Http\Controllers\EntrepriseController;
-use Asnec\Comptabilite\App\Http\Controllers\DocumentEntrepriseController;
 use Asnec\Comptabilite\App\Http\Controllers\ExerciceComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\JournalComptableController;
 use Asnec\Comptabilite\App\Http\Controllers\TauxTvaController;
@@ -88,32 +86,6 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors', 'resolve.tenant'])->gr
             
             // Route pour toggle actif
             Route::post('/{id}/toggle-actif', [DeviseController::class, 'toggleActif']);
-        });
-
-        // Routes pour les entreprises
-        Route::prefix('entreprises')->group(function () {
-            // Routes spécifiques AVANT les routes avec {id}
-            Route::get('/actives', [EntrepriseController::class, 'getActives']);
-
-            // Routes CRUD de base
-            Route::get('/', [EntrepriseController::class, 'index']);
-            Route::post('/', [EntrepriseController::class, 'store']);
-            Route::get('/{id}', [EntrepriseController::class, 'show']);
-            Route::put('/{id}', [EntrepriseController::class, 'update']);
-            Route::delete('/{id}', [EntrepriseController::class, 'destroy']);
-
-            // Route pour toggle actif
-            Route::post('/{id}/toggle-actif', [EntrepriseController::class, 'toggleActif']);
-        });
-
-        // Routes pour les documents d'entreprise
-        Route::prefix('documents-entreprise')->group(function () {
-            Route::get('/', [DocumentEntrepriseController::class, 'index']);
-            Route::post('/', [DocumentEntrepriseController::class, 'store']);
-            Route::get('/{id}', [DocumentEntrepriseController::class, 'show']);
-            Route::put('/{id}', [DocumentEntrepriseController::class, 'update']);
-            Route::delete('/{id}', [DocumentEntrepriseController::class, 'destroy']);
-            Route::get('/{id}/download', [DocumentEntrepriseController::class, 'download']);
         });
 
         // Routes pour les exercices comptables

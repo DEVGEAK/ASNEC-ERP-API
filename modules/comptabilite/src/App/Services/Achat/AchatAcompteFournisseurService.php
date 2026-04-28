@@ -32,7 +32,7 @@ class AchatAcompteFournisseurService implements IAchatAcompteFournisseurService
         $datePiece = $data['date_paiement'] ?? $acompte->date_paiement ?? now();
         $entrepriseId = $data['entreprise_id'] ?? $acompte->entreprise_id ?? null;
         if (!$entrepriseId) {
-            $entrepriseId = $acompte->tiers->entreprise_id ?? \Asnec\Comptabilite\App\Models\Entreprise::where('actif', true)->first()?->id ?? \Asnec\Comptabilite\App\Models\Entreprise::first()?->id;
+            $entrepriseId = $acompte->tiers->entreprise_id ?? \Asnec\Settings\App\Models\Entreprise::where('actif', true)->first()?->id ?? \Asnec\Settings\App\Models\Entreprise::first()?->id;
         }
 
         $ecriture = EcritureComptable::create([

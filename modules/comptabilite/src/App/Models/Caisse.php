@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Asnec\Comptabilite\App\Models\PlanComptable;
 use Asnec\Comptabilite\App\Models\Devise;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Asnec\Comptabilite\App\Models\JournalComptable;
 use Asnec\Users\App\Models\User;
 

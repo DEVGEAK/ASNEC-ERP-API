@@ -11,7 +11,7 @@ use Asnec\Comptabilite\App\Models\AvoirImputation;
 use Asnec\Comptabilite\App\Models\Paiement;
 use Asnec\Comptabilite\App\Models\PlanComptableInstance;
 use Asnec\Comptabilite\App\Models\JournalComptable;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Asnec\Comptabilite\App\Services\Facture\FactureEcritureComptableService;
 use Asnec\Comptabilite\App\Services\CompteTiersService;
 use Asnec\Comptabilite\App\Services\CompteJournalService;

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facture FA2604-0143 - Congo Tech Solutions</title>
+    <style>
+        /* ========== RESET ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #e9ecef;
+            color: #2c2c2c;
+            padding: 30px 15px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        /* ========== CONTENEUR ========== */
+        .facture {
+            max-width: 880px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 40px 45px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            position: relative;
+            min-height: 1180px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ========== EN-TÊTE ========== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 35px;
+        }
+
+        .logo {
+            font-size: 34px;
+            font-weight: 700;
+            color: #1a4ba8;
+            letter-spacing: -1.2px;
+            line-height: 1;
+        }
+
+        .logo span {
+            font-weight: 300;
+            color: #4a78c2;
+        }
+
+        .doc-title {
+            text-align: right;
+        }
+
+        .doc-title h1 {
+            font-size: 22px;
+            color: #1a1a1a;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .doc-title .meta {
+            font-size: 12px;
+            color: #4a4a4a;
+            line-height: 1.8;
+        }
+
+        /* ========== PARTIES (ÉMETTEUR + DESTINATAIRE) ========== */
+        .parties {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .party-label {
+            font-size: 12px;
+            color: #4a4a4a;
+            margin-bottom: 6px;
+        }
+
+        .party-box {
+            padding: 18px 20px;
+            border: 1px solid #c8c8c8;
+            min-height: 170px;
+        }
+
+        .party-box.emetteur {
+            background-color: #ececec;
+            border-color: #c0c0c0;
+        }
+
+        .party-box strong {
+            display: block;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #1a1a1a;
+            font-size: 13px;
+        }
+
+        .party-box .info {
+            color: #333;
+            line-height: 1.7;
+        }
+
+        /* ========== NOTE DEVISE ========== */
+        .currency-note {
+            text-align: right;
+            font-size: 11px;
+            color: #5a5a5a;
+            margin-bottom: 6px;
+        }
+
+        /* ========== TABLEAU PRINCIPAL ========== */
+        table.main-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #a8a8a8;
+            font-size: 12px;
+        }
+
+        table.main-table thead th {
+            background-color: #ffffff;
+            border: 1px solid #a8a8a8;
+            padding: 11px 12px;
+            text-align: left;
+            font-weight: 700;
+            color: #1a1a1a;
+            font-size: 12px;
+        }
+
+        table.main-table thead th.right {
+            text-align: right;
+        }
+
+        table.main-table thead th.center {
+            text-align: center;
+        }
+
+        table.main-table tbody td {
+            padding: 14px 12px;
+            vertical-align: top;
+            border: 1px solid #a8a8a8;
+            color: #333;
+        }
+
+        table.main-table tbody td.right {
+            text-align: right;
+        }
+
+        table.main-table tbody td.center {
+            text-align: center;
+        }
+
+        .designation-detail .product-title {
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #1a1a1a;
+        }
+
+        .designation-detail .product-desc {
+            margin-bottom: 12px;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .designation-detail ul {
+            list-style: none;
+            margin-bottom: 12px;
+        }
+
+        .designation-detail ul li {
+            margin-bottom: 3px;
+            line-height: 1.6;
+        }
+
+        .designation-detail .note {
+            color: #444;
+            font-size: 11px;
+            line-height: 1.6;
+            text-align: justify;
+        }
+
+        /* ========== BAS DE PAGE : PAIEMENT + TOTAUX ========== */
+        .bottom-section {
+            margin-top: 25px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .payment-info {
+            font-size: 11px;
+            line-height: 1.7;
+        }
+
+        .payment-info .section {
+            margin-bottom: 12px;
+        }
+
+        .payment-info .section .title {
+            font-weight: 700;
+            color: #1a1a1a;
+        }
+
+        .payment-info .section .inline-label {
+            font-weight: 700;
+        }
+
+        /* ========== TOTAUX + SIGNATURE ========== */
+        .totals-and-sig {
+            display: flex;
+            flex-direction: column;
+        }
+
+        table.totals-table {
+            border: 1px solid #a8a8a8;
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 13px;
+            margin-bottom: 18px;
+        }
+
+        table.totals-table td {
+            padding: 9px 12px;
+            border: 1px solid #a8a8a8;
+        }
+
+        table.totals-table td.label {
+            font-weight: 700;
+            color: #1a1a1a;
+        }
+
+        table.totals-table td.value {
+            text-align: right;
+            color: #333;
+        }
+
+        table.totals-table tr.ttc td {
+            background-color: #d6d6d6;
+            font-weight: 700;
+            color: #1a1a1a;
+        }
+
+        .signature-label {
+            font-size: 11px;
+            margin-bottom: 5px;
+            color: #2c2c2c;
+        }
+
+        .signature-box {
+            border: 1px solid #a8a8a8;
+            min-height: 95px;
+            padding: 8px;
+            background-color: #ffffff;
+        }
+
+        /* ========== PIED DE PAGE ========== */
+        footer {
+            margin-top: auto;
+            padding-top: 25px;
+            border-top: 1px solid #d0d0d0;
+            font-size: 11px;
+            color: #4a4a4a;
+            line-height: 1.7;
+            position: relative;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.3fr;
+            gap: 25px;
+            text-align: left;
+        }
+
+        .footer-col strong {
+            display: block;
+            color: #1a1a1a;
+            font-weight: 700;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+
+        .footer-col.bank strong {
+            color: #1a4ba8;
+        }
+
+        .footer-col.bank .bank-line {
+            display: block;
+        }
+
+        .footer-col.bank .bank-label {
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        footer .page-num {
+            position: absolute;
+            right: 0;
+            bottom: -22px;
+            font-size: 11px;
+            color: #4a4a4a;
+        }
+
+        /* ========== IMPRESSION ========== */
+        @media print {
+            body {
+                background-color: #ffffff;
+                padding: 0;
+            }
+
+            .facture {
+                box-shadow: none;
+                padding: 25px;
+                max-width: 100%;
+            }
+        }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 768px) {
+            .facture {
+                padding: 25px 20px;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 18px;
+            }
+
+            .doc-title {
+                text-align: left;
+            }
+
+            .parties {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+
+            .bottom-section {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr;
+                gap: 18px;
+            }
+
+            table.main-table {
+                font-size: 11px;
+            }
+
+            table.main-table thead th,
+            table.main-table tbody td {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="facture">
+
+        <!-- ========== EN-TÊTE ========== -->
+        <header class="header">
+            <div class="logo">Congo<span>Tech</span></div>
+            <div class="doc-title">
+                <h1>Facture FA2604-0143</h1>
+                <div class="meta">
+                    Date : 28/04/2026<br>
+                    Date d'expédition : 29/04/2026<br>
+                    Date de livraison : 02/05/2026<br>
+                    Code client : CL2604-00012
+                </div>
+            </div>
+        </header>
+
+        <!-- ========== ÉMETTEUR + ADRESSÉ À ========== -->
+        <div class="parties">
+            <div>
+                <div class="party-label">Émetteur</div>
+                <div class="party-box emetteur">
+                    <strong>Congo Tech Solutions SARL</strong>
+                    <div class="info">
+                        15, Avenue Charles de Gaulle<br>
+                        Pointe-Noire, République du Congo<br>
+                        <br>
+                        Tél. : +242 06 123 45 67<br>
+                        Mobile : +242 05 987 65 43<br>
+                        Email : contact@congotech.cg<br>
+                        Web : https://congotech.cg/
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div class="party-label">Adressé à</div>
+                <div class="party-box">
+                    <strong>SARL ASNEC-IT</strong>
+                    <div class="info">
+                        42, Boulevard Denis Sassou Nguesso<br>
+                        Quartier Centre-Ville<br>
+                        Brazzaville, République du Congo<br>
+                        <br>
+                        RCCM : CG/BZV/22 B 4567<br>
+                        NIU : M2022110009876
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== NOTE DEVISE ========== -->
+        <div class="currency-note">Montants exprimés en Franc CFA (XAF)</div>
+
+        <!-- ========== TABLEAU PRINCIPAL ========== -->
+        <table class="main-table">
+            <thead>
+                <tr>
+                    <th>Désignation</th>
+                    <th class="center">Qté</th>
+                    <th class="right">P.U</th>
+                    <th class="right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="designation-detail">
+                        <div class="product-title">PACK-ERP-PRO — Solution ERP Intégrée Premium</div>
+                        <div class="product-desc">
+                            Idéal pour les PME et TPE en croissance en République du Congo, ce pack offre une solution complète couvrant la comptabilité SYSCOHADA, la gestion commerciale, les RH et la finance, parfaitement adaptée aux exigences fiscales locales (TVA, CAC, IRPP, CNSS).
+                        </div>
+                        <ul>
+                            <li>- Module Comptabilité SYSCOHADA <strong>complet</strong> (LOF 2025)</li>
+                            <li>- Module Ventes &amp; CRM avec automatisation des relances</li>
+                            <li>- <strong>10 GB</strong> d'espace de stockage <strong>SSD</strong></li>
+                            <li>- <strong>Utilisateurs simultanés</strong> : 1 à 25</li>
+                            <li>- Intégration Mobile Money (<strong>Airtel Money</strong>, <strong>MTN MoMo</strong>)</li>
+                            <li>- Connexion bancaire (<strong>BGFI</strong>, <strong>MUCODEC</strong>)</li>
+                            <li>- Support technique prioritaire 7j/7</li>
+                            <li>- Formation utilisateurs sur site incluse (2 jours)</li>
+                        </ul>
+                        <div class="note">
+                            * Pour la première année d'abonnement, nous offrons un tarif préférentiel en guise de bienvenue. Après cette période promotionnelle, l'abonnement passera automatiquement au tarif standard (3 200 000 XAF). Profitez de cette offre pour découvrir tous les avantages de la solution Congo Tech Solutions ERP &amp; CRM.<br>
+                            (Du 01/05/2026 au 30/04/2027)
+                        </div>
+                    </td>
+                    <td class="center">1</td>
+                    <td class="right">2 550 000,00</td>
+                    <td class="right">2 550 000,00</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- ========== BAS DE PAGE ========== -->
+        <div class="bottom-section">
+
+            <!-- Colonne gauche : conditions de paiement -->
+            <div class="payment-info">
+                <div class="section">
+                    <span class="title">Condition de règlement :</span><br>
+                    Payable à 30 jours à compter de la date de facturation.
+                </div>
+                <div class="section">
+                    <span class="title">Mode de paiement :</span><br>
+                    Virement bancaire, chèque ou Mobile Money.<br>
+                    <em>Coordonnées bancaires et de contact en bas de page.</em>
+                </div>
+            </div>
+
+            <!-- Colonne droite : totaux + signature -->
+            <div class="totals-and-sig">
+                <table class="totals-table">
+                    <tr>
+                        <td class="label">Total HT</td>
+                        <td class="value">2 550 000,00</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Total TVA (18 %)</td>
+                        <td class="value">459 000,00</td>
+                    </tr>
+                    <tr class="ttc">
+                        <td class="label">Total TTC</td>
+                        <td class="value">3 009 000,00</td>
+                    </tr>
+                </table>
+
+                <div class="signature-label">Cachet, Date, Signature et mention « Bon pour Accord »</div>
+                <div class="signature-box"></div>
+            </div>
+
+        </div>
+
+        <!-- ========== PIED DE PAGE ========== -->
+        <footer>
+            <div class="footer-grid">
+                <div class="footer-col">
+                    <strong>Congo Tech Solutions SARL</strong>
+                    15, Avenue Charles de Gaulle<br>
+                    Pointe-Noire, République du Congo<br>
+                    RCCM : CG/PNR/22 B 1234<br>
+                    NIU : M2022110001234
+                </div>
+                <div class="footer-col">
+                    <strong>Coordonnées</strong>
+                    Téléphone : +242 06 123 45 67<br>
+                    Mobile : +242 05 987 65 43<br>
+                    Email : contact@congotech.cg<br>
+                    Web : https://congotech.cg/
+                </div>
+                <div class="footer-col bank">
+                    <strong>Coordonnées bancaires</strong>
+                    <span class="bank-line"><span class="bank-label">Banque :</span> BGFI Bank Congo</span>
+                    <span class="bank-line"><span class="bank-label">N° compte :</span> 30001 00123 4567812345 67</span>
+                    <span class="bank-line"><span class="bank-label">IBAN :</span> CG21 3000 1001 2345 6781 2345 67</span>
+                    <span class="bank-line"><span class="bank-label">BIC/Swift :</span> BGFICGCG</span>
+                    <span class="bank-line"><span class="bank-label">Mobile Money :</span> Airtel +242 06 123 45 67 / MTN +242 05 987 65 43</span>
+                </div>
+            </div>
+            <div class="page-num">1 / 1</div>
+        </footer>
+
+    </div>
+
+</body>
+</html>

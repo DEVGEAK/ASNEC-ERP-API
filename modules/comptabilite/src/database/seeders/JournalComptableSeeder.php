@@ -4,7 +4,7 @@ namespace Asnec\Comptabilite\Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Asnec\Comptabilite\App\Models\JournalComptable;
-use Asnec\Comptabilite\App\Models\Entreprise;
+use Asnec\Settings\App\Models\Entreprise;
 use Asnec\Users\App\Models\User;
 
 class JournalComptableSeeder extends Seeder

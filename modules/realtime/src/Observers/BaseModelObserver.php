@@ -10,7 +10,7 @@ abstract class BaseModelObserver
     protected function broadcastMutation(string $model): void
     {
         DB::afterCommit(function () use ($model) {
-            $entrepriseId = \Asnec\Comptabilite\App\Models\Entreprise::where('actif', true)->value('id');
+            $entrepriseId = \Asnec\Settings\App\Models\Entreprise::where('actif', true)->value('id');
             if ($entrepriseId) {
                 broadcast(new ModelMutated($model, (int) $entrepriseId));
             }

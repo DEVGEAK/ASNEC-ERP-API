@@ -89,7 +89,10 @@
             "Asnec\\Prescription\\Database\\Factories\\": "modules/prescription/src/database/factories/",
             "Asnec\\Tenants\\": "modules/tenants/src/",
             "Asnec\\Tenants\\Database\\Seeders\\": "modules/tenants/src/database/seeders/",
-            "Asnec\\Tenants\\Database\\Factories\\": "modules/tenants/src/database/factories/"
+            "Asnec\\Tenants\\Database\\Factories\\": "modules/tenants/src/database/factories/",
+            "Asnec\\Settings\\": "modules/settings/src/",
+            "Asnec\\Settings\\Database\\Seeders\\": "modules/settings/src/database/seeders/",
+            "Asnec\\Settings\\Database\\Factories\\": "modules/settings/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -122,7 +125,8 @@
             "Asnec\\Base\\": "modules/base/src/",
             "Asnec\\Reception\\": "modules/reception/src/",
             "Asnec\\Prescription\\": "modules/prescription/src/",
-            "Asnec\\Tenants\\": "modules/tenants/src/"
+            "Asnec\\Tenants\\": "modules/tenants/src/",
+            "Asnec\\Settings\\": "modules/settings/src/"
         }
     },
     "scripts": {
