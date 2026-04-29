@@ -31,9 +31,13 @@ use Asnec\Comptabilite\Data\PlanComptableOhadaClasse7Data;
 use Asnec\Comptabilite\Data\PlanComptableOhadaClasse8Data;
 use Asnec\Referentiels\App\Models\CategoriePrestation;
 use Asnec\Referentiels\App\Models\Prestation;
+use Asnec\Crm\App\Models\CategorieOpportunite;
 
 class SetupEntrepriseCommand extends Command
 {
+    /** Tenant courant (défini dans la boucle multi-tenant) */
+    private ?Tenant $currentTenant = null;
+
     /**
      * The name and signature of the console command.
      *
@@ -70,6 +74,7 @@ class SetupEntrepriseCommand extends Command
         $this->info('   • 7 rôles : Commercial, System, Admin-Entreprise, Logisticien, Admin-Comptable, Vendeur, Comptable');
         $this->info('   • 10 secteurs d\'activité');
         $this->info('   • 10 sources de leads');
+        $this->info('   • 3 catégories d\'opportunité (Nouveau client, Upsell, Renouvellement)');
         $this->info('   • 10 pays avec 20 villes (2 villes par pays)');
         $this->info('   • 1 entreprise');
         $this->info('   • 1 département (lié à l\'entreprise)');
@@ -115,6 +120,7 @@ class SetupEntrepriseCommand extends Command
             $this->info('');
             $this->line("  <info>▶</info>  [{$tenant->slug}] {$tenant->name}");
             try {
+                $this->currentTenant = $tenant;
                 $tenantManager->setTenant($tenant);
                 $result = $this->executeSetup();
                 $result === 0 ? $success++ : $failed++;
@@ -172,6 +178,11 @@ class SetupEntrepriseCommand extends Command
             $this->info('📊 Création des sources de leads...');
             $sourcesCount = $this->createSourcesLeads();
             $this->info('✅ ' . $sourcesCount . ' sources de leads créées');
+
+            // 5.2. Créer les catégories d'opportunité
+            $this->info('🎯 Création des catégories d\'opportunité...');
+            $categoriesOppCount = $this->createCategoriesOpportunite();
+            $this->info('✅ ' . $categoriesOppCount . ' catégories d\'opportunité créées');
 
             // 6. Créer les pays et villes
             $this->info('🌍 Création des pays et villes...');
@@ -510,10 +521,12 @@ class SetupEntrepriseCommand extends Command
         $statutJuridique = DB::table('statuts_juridiques')->first();
         $secteurActivite = DB::table('secteur_activites_tiers')->first();
 
+        $nomEntreprise = $this->currentTenant?->name ?? 'Mon Entreprise';
+
         $entrepriseData = [
             'identifiant' => 'ENT-SETUP-001',
-            'nom_commercial' => 'ASNEC SARL',
-            'raison_sociale' => 'ASNEC SARL',
+            'nom_commercial' => $nomEntreprise,
+            'raison_sociale' => $nomEntreprise,
             'numero_registre_commerce' => 'RC-SETUP-001',
             'numero_identification_fiscale' => 'NIF-SETUP-001',
             'numero_tva' => 'TVA-SETUP-001',
@@ -529,6 +542,17 @@ class SetupEntrepriseCommand extends Command
             'created_at' => now(),
             'updated_at' => now(),
         ];
+
+        // Ajouter les infos de contact du tenant si disponibles
+        if ($this->currentTenant?->email && Schema::hasColumn('entreprises', 'email')) {
+            $entrepriseData['email'] = $this->currentTenant->email;
+        }
+        if ($this->currentTenant?->phone && Schema::hasColumn('entreprises', 'telephone1')) {
+            $entrepriseData['telephone1'] = $this->currentTenant->phone;
+        }
+        if ($this->currentTenant?->website && Schema::hasColumn('entreprises', 'site_web')) {
+            $entrepriseData['site_web'] = $this->currentTenant->website;
+        }
 
         // Ajouter la colonne devise si elle existe
         if (Schema::hasColumn('entreprises', 'devise')) {
@@ -736,6 +760,47 @@ class SetupEntrepriseCommand extends Command
 
             $createdCount++;
             $sourceIndex++;
+        }
+
+        return $createdCount;
+    }
+
+    /**
+     * Créer les catégories d'opportunité de base
+     */
+    private function createCategoriesOpportunite(): int
+    {
+        $categories = [
+            [
+                'name'        => 'Nouveau client',
+                'description' => 'Opportunité avec un prospect qui n\'a jamais été client',
+            ],
+            [
+                'name'        => 'Upsell',
+                'description' => 'Opportunité de montée en gamme avec un client existant',
+            ],
+            [
+                'name'        => 'Renouvellement',
+                'description' => 'Renouvellement d\'un contrat ou d\'un abonnement existant',
+            ],
+        ];
+
+        $createdCount = 0;
+
+        foreach ($categories as $data) {
+            $exists = DB::table('categorie_opportunite')
+                ->where('name', $data['name'])
+                ->whereNull('deleted_at')
+                ->exists();
+
+            if (!$exists) {
+                CategorieOpportunite::create([
+                    'name'        => $data['name'],
+                    'description' => $data['description'],
+                    'actif'       => true,
+                ]);
+                $createdCount++;
+            }
         }
 
         return $createdCount;

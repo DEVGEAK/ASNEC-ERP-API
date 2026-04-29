@@ -119,22 +119,38 @@ class FactureTemplateService
      */
     private function adaptRealFacture(mixed $f): object
     {
-        // Client
-        $tiers  = $f->tiers ?? null;
-        $client = $tiers ? (object) [
-            'nom'     => $tiers->raison_sociale ?? $tiers->nom ?? '',
-            'adresse' => $tiers->adresse ?? '',
-            'email'   => $tiers->email ?? null,
-        ] : null;
+        // Client : priorité au tiers, sinon lead
+        $tiers = $f->tiers ?? null;
+        $lead  = $f->lead  ?? null;
+
+        if ($tiers) {
+            $client = (object) [
+                'nom'       => $tiers->raison_sociale ?? $tiers->nom ?? '',
+                'adresse'   => $tiers->adresse ?? '',
+                'email'     => $tiers->email ?? null,
+                'telephone' => $tiers->telephone ?? null,
+                'rccm'      => $tiers->rccm ?? null,
+            ];
+        } elseif ($lead) {
+            $client = (object) [
+                'nom'       => $lead->entreprise ?? $lead->nom_complet ?? '',
+                'adresse'   => null,
+                'email'     => $lead->email ?? null,
+                'telephone' => $lead->telephone ?? null,
+                'rccm'      => null,
+            ];
+        } else {
+            $client = null;
+        }
 
         // Lignes depuis facture_prestations
         $lignes = collect($f->facture_prestations ?? [])->map(function ($p) {
             $qty   = $p->quantity ?? 1;
             $total = $p->montant_prestation ?? 0;
             return (object) [
-                'designation'      => $p->prestation?->nom
-                    ?? $p->prestation?->libelle
-                    ?? $p->prestation?->designation
+                'designation'      => $p->contenu
+                    ?? $p->prestation?->designation_commerciale
+                    ?? $p->prestation?->name
                     ?? 'Prestation',
                 'quantite'         => $qty,
                 'unite'            => 'u',
@@ -147,6 +163,52 @@ class FactureTemplateService
         $ht  = $f->montant_ht  ?? $lignes->sum('total_ht');
         $ttc = $f->montant_a_payer ?? $f->montant_ttc ?? 0;
         $tva = max(0, $ttc - $ht);
+
+        // Taxes agrégées depuis facture_prestation_taxes (même logique que useTaxesPrestation.ts)
+        $taxesMap = [];
+        foreach ($f->facture_prestations ?? [] as $prestation) {
+            $prestTaxes = $prestation->taxes ?? collect();
+            $hasTaxes   = is_countable($prestTaxes) && count($prestTaxes) > 0;
+
+            if ($hasTaxes) {
+                foreach ($prestTaxes as $taxeRecord) {
+                    $montant = (float) ($taxeRecord->montant_taxe ?? 0);
+                    $nom     = $taxeRecord->taxe?->nom_taxe
+                        ?? $taxeRecord->taxe?->libelle
+                        ?? ('Taxe ' . ((float) $taxeRecord->taux) . '%');
+                    $key = 'taxe_' . ($taxeRecord->taxe_id ?? $taxeRecord->id);
+                    $taxesMap[$key] = [
+                        'nom'    => $nom,
+                        'montant' => ($taxesMap[$key]['montant'] ?? 0) + $montant,
+                    ];
+
+                    foreach ($taxeRecord->enfantsTaxes ?? [] as $enfant) {
+                        $nomE = $enfant->taxe?->nom_taxe
+                            ?? $enfant->taxe?->libelle
+                            ?? ('Taxe ' . ((float) $enfant->taux) . '%');
+                        $keyE = 'taxe_' . ($enfant->taxe_id ?? $enfant->id);
+                        $taxesMap[$keyE] = [
+                            'nom'    => $nomE,
+                            'montant' => ($taxesMap[$keyE]['montant'] ?? 0) + (float) ($enfant->montant_taxe ?? 0),
+                        ];
+                    }
+                }
+            } elseif (!empty($prestation->taux_tva_vente)) {
+                $htLine = (float) ($prestation->montant_prestation ?? 0) * ($prestation->quantity ?? 1);
+                $taux   = (float) $prestation->taux_tva_vente;
+                $key    = 'tva_' . $taux;
+                $taxesMap[$key] = [
+                    'nom'    => 'T.V.A ' . $taux . '%',
+                    'montant' => ($taxesMap[$key]['montant'] ?? 0) + ($htLine * $taux / 100),
+                ];
+            }
+        }
+        $taxesDetails = array_values(array_filter($taxesMap, fn($t) => $t['montant'] > 0));
+
+        // Fallback si aucune taxe trouvée mais montant TVA non nul
+        if (empty($taxesDetails) && $tva > 0) {
+            $taxesDetails = [['nom' => 'T.V.A', 'montant' => $tva]];
+        }
 
         // Dates
         $fmt = fn($d) => $d ? Carbon::parse($d)->format('d/m/Y') : null;
@@ -165,6 +227,7 @@ class FactureTemplateService
             'total_ht'        => $ht,
             'total_tva'       => $tva,
             'total_ttc'       => $ttc,
+            'taxes_details'   => $taxesDetails,
             'devise'          => $f->devise ?? null,
         ];
     }
@@ -183,32 +246,46 @@ class FactureTemplateService
             'objet'            => 'Prestations de services informatiques',
             'mode_reglement'   => 'Virement bancaire — ' . ($entreprise->nom_banque ?? 'Banque'),
             'tiers'            => (object) [
-                'nom'     => 'Client Exemple SARL',
-                'adresse' => '12, Avenue de la République, Brazzaville',
-                'email'   => 'contact@client-exemple.cg',
+                'nom'       => 'Client Exemple SARL',
+                'adresse'   => '12, Avenue de la République, Brazzaville',
+                'email'     => 'contact@client-exemple.cg',
+                'telephone' => '+242 06 123 4567',
+                'rccm'      => null,
             ],
             'lignes' => collect([
                 (object) ['designation' => 'Développement logiciel ERP', 'quantite' => 10, 'unite' => 'j/h', 'prix_unitaire_ht' => 150000, 'total_ht' => 1500000, 'taux_tva' => 18],
                 (object) ['designation' => 'Licence module Comptabilité', 'quantite' => 1,  'unite' => 'u',   'prix_unitaire_ht' => 500000, 'total_ht' => 500000,  'taux_tva' => 18],
                 (object) ['designation' => 'Formation utilisateurs',      'quantite' => 2,  'unite' => 'j',   'prix_unitaire_ht' => 200000, 'total_ht' => 400000,  'taux_tva' => 18],
             ]),
-            'total_ht'   => 2400000,
-            'total_tva'  => 432000,
-            'total_ttc'  => 2832000,
-            'devise'     => $devise,
+            'total_ht'      => 2400000,
+            'total_tva'     => 432000,
+            'total_ttc'     => 2832000,
+            'taxes_details' => [
+                ['nom' => 'T.V.A 18%', 'montant' => 432000],
+            ],
+            'devise'        => $devise,
         ];
     }
 
     private function computeTotaux(mixed $facture, Entreprise $entreprise): array
     {
         if (!$facture) {
-            return ['ht' => 0, 'tva' => 0, 'ttc' => 0, 'devise' => $entreprise->devise ?? 'XAF'];
+            return ['ht' => 0, 'tva' => 0, 'ttc' => 0, 'taxes' => [], 'devise' => $entreprise->devise ?? 'XAF'];
+        }
+
+        $tva          = (float) ($facture->total_tva ?? 0);
+        $taxesDetails = $facture->taxes_details ?? null;
+
+        // Fallback : si pas de détail taxes mais TVA non nulle
+        if (empty($taxesDetails) && $tva > 0) {
+            $taxesDetails = [['nom' => 'T.V.A', 'montant' => $tva]];
         }
 
         return [
             'ht'     => $facture->total_ht  ?? 0,
-            'tva'    => $facture->total_tva ?? 0,
+            'tva'    => $tva,
             'ttc'    => $facture->total_ttc ?? 0,
+            'taxes'  => $taxesDetails ?? [],
             'devise' => $facture->devise    ?? $entreprise->devise ?? 'XAF',
         ];
     }

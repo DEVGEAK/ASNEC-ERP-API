@@ -210,15 +210,17 @@ class SendEmailJob implements ShouldQueue
 
         if ($this->documentType === 'devis') {
             $relations[] = 'lead';
-            $facture = Facture::with($relations)->where('type', 'proforma')->findOrFail($this->factureId);
+            $facture     = Facture::with($relations)->where('type', 'proforma')->findOrFail($this->factureId);
             Log::info('[PDF] Facture chargée', ['code' => $facture->code, 'type' => $facture->type]);
-            $pdf = Pdf::loadView('documents.devis', ['devis' => $facture])->setPaper('a4', 'portrait');
+            $entreprise  = Entreprise::where('actif', true)->first() ?? Entreprise::first();
+            $service     = app(FactureTemplateService::class);
+            $pdfContent  = $service->renderPdfFromRealFacture($entreprise, $facture);
             $fileName    = 'Devis_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';
             $storagePath = 'temp/devis/' . $fileName;
         } else {
             $facture     = Facture::with($relations)->where('type', 'facture')->findOrFail($this->factureId);
             Log::info('[PDF] Facture chargée', ['code' => $facture->code, 'type' => $facture->type]);
-            $entreprise  = Entreprise::first();
+            $entreprise  = Entreprise::where('actif', true)->first() ?? Entreprise::first();
             $service     = app(FactureTemplateService::class);
             $pdfContent  = $service->renderPdfFromRealFacture($entreprise, $facture);
             $fileName    = 'Facture_' . ($facture->code ?? $facture->id) . '_' . now()->format('Ymd_His') . '.pdf';

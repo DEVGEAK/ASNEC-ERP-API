@@ -123,6 +123,13 @@
         .legal-footer strong { color: {{ $palette['dark'] }}; font-weight: 800; text-transform: uppercase; }
         .legal-footer .sep { display: inline-block; margin: 0 8px; color: {{ $palette['primary'] }}; opacity: 0.6; }
 
+        @if($forPdf)
+        /* ─── DOMPDF COMPAT : Grid → Table ─── */
+        .facture { overflow: visible; }
+        .client-meta { display: table; width: 100%; }
+        .client-meta > div { display: table-cell; vertical-align: top; width: 50%; padding-right: 15px; }
+        .client-meta > div:last-child { padding-right: 0; }
+        @endif
         @@media print { body { background: white; padding: 0; } .facture { box-shadow: none; } }
     </style>
 </head>
@@ -160,7 +167,10 @@
             <div class="client-info">
                 <div class="section-label">Facturé à</div>
                 <div class="name">{{ $client->nom ?? '' }}</div>
-                <div class="info">{{ $client->adresse ?? '' }}</div>
+                @if(!empty($client->adresse))<div class="info">{{ $client->adresse }}</div>@endif
+                @if(!empty($client->telephone))<div class="info">Tél. : {{ $client->telephone }}</div>@endif
+                @if(!empty($client->email))<div class="info">{{ $client->email }}</div>@endif
+                @if(!empty($client->rccm))<div class="info">RCCM : {{ $client->rccm }}</div>@endif
             </div>
             <div class="meta-info">
                 <div class="section-label" style="justify-content:flex-end;">Détails</div>
@@ -204,7 +214,9 @@
         <div class="totals-section">
             <div class="totals-box">
                 <div class="totals-row"><span class="label">Sous-total HT</span><span class="value">{{ number_format($totaux['ht'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
-                <div class="totals-row divider"><span class="label">TVA</span><span class="value">{{ number_format($totaux['tva'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
+                @foreach($totaux['taxes'] as $taxe)
+                <div class="totals-row divider"><span class="label">{{ $taxe['nom'] }}</span><span class="value">{{ number_format($taxe['montant'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
+                @endforeach
                 <div class="totals-row total"><span class="label">TOTAL TTC</span><span class="value">{{ number_format($totaux['ttc'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
             </div>
         </div>

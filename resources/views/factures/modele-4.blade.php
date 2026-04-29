@@ -87,6 +87,21 @@
         .legal-footer .sep { display: inline-block; margin: 0 8px; color: {{ $palette['primary'] }}; opacity: 0.7; }
         .legal-footer strong { color: {{ $palette['primary'] }}; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; font-size: 10px; margin-right: 4px; }
 
+        @if($forPdf)
+        /* ─── DOMPDF COMPAT : Flex/Grid → Table ─── */
+        .header { display: table; width: 100%; margin-bottom: 35px; }
+        .header > div { display: table-cell; vertical-align: middle; }
+        .brand { display: table; }
+        .brand-circle { display: table-cell; vertical-align: middle; padding-right: 12px; }
+        .brand-name { display: table-cell; vertical-align: middle; }
+        .invoice-box { display: table-cell; vertical-align: middle; text-align: center; }
+        .client-meta { display: table; width: 100%; }
+        .client-meta > div { display: table-cell; vertical-align: top; width: 50%; padding-right: 15px; }
+        .client-meta > div:last-child { padding-right: 0; }
+        .bottom-grid { display: table; width: 100%; }
+        .bottom-grid > div { display: table-cell; vertical-align: top; width: 50%; padding-right: 20px; }
+        .bottom-grid > div:last-child { padding-right: 0; }
+        @endif
         @@media print { body { background: white; padding: 0; } .facture { box-shadow: none; } }
     </style>
 </head>
@@ -113,8 +128,11 @@
         <div class="invoice-to">
             <h3>Facturer à :</h3>
             <div class="info">
-                <span class="name">{{ $client->nom ?? '' }}</span><br>
-                {{ $client->adresse ?? '' }}
+                <span class="name">{{ $client->nom ?? '' }}</span>
+                @if(!empty($client->adresse))<br>{{ $client->adresse }}@endif
+                @if(!empty($client->telephone))<br>Tél. : {{ $client->telephone }}@endif
+                @if(!empty($client->email))<br>{{ $client->email }}@endif
+                @if(!empty($client->rccm))<br>RCCM : {{ $client->rccm }}@endif
             </div>
         </div>
         <div class="meta-info">
@@ -174,7 +192,9 @@
         </div>
         <div class="totals">
             <div class="totals-row"><span class="label">Sous-total HT</span><span class="value">{{ number_format($totaux['ht'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
-            <div class="totals-row"><span class="label">TVA</span><span class="value">{{ number_format($totaux['tva'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
+            @foreach($totaux['taxes'] as $taxe)
+            <div class="totals-row"><span class="label">{{ $taxe['nom'] }}</span><span class="value">{{ number_format($taxe['montant'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
+            @endforeach
             <div class="totals-row total"><span class="label">Total</span><span class="value">{{ number_format($totaux['ttc'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
         </div>
     </div>

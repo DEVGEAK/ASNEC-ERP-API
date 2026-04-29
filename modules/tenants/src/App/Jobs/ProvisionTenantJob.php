@@ -27,6 +27,8 @@ class ProvisionTenantJob implements ShouldQueue
      */
     public int $tries = 1;
 
+    public string $queue = 'default';
+
     public function __construct(
         public int    $tenantId,
         public string $adminFirstName,

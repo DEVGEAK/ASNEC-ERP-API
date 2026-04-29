@@ -2,6 +2,7 @@
 
 namespace Asnec\Comptabilite\App\Services\Facture;
 
+use Asnec\Communication\App\Jobs\SendEmailJob;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureEnvoiService;
 use Asnec\Comptabilite\App\Interfaces\Facture\IFactureHistoriqueService;
 use Asnec\Comptabilite\App\Models\Facture;
@@ -33,16 +34,28 @@ class FactureEnvoiService implements IFactureEnvoiService
                 'updated_by' => $userId
             ]);
 
-            // TODO: Générer le PDF et envoyer par email
-            // if (isset($options['email'])) {
-            //     $this->sendEmail($facture, $options['email']);
-            // }
+            // Envoyer l'email avec le PDF généré depuis le template de l'entreprise
+            if (!empty($options['to'])) {
+                SendEmailJob::dispatch([
+                    'email'         => $options['to'],
+                    'subject'       => $options['subject'] ?? ('Devis ' . ($facture->code ?? '#' . $id)),
+                    'message'       => $options['body'] ?? '',
+                    'facture_id'    => $facture->id,
+                    'document_type' => 'devis',
+                    'user_id'       => $userId,
+                    'options'       => [
+                        'cc'       => $options['cc'] ?? [],
+                        'bcc'      => $options['bcc'] ?? [],
+                        'priority' => 'high',
+                    ],
+                ]);
+            }
 
             // Logger dans l'historique
             $this->historiqueService->log($id, 'devis_envoye', [
                 'description' => 'Devis envoyé au client',
                 'envoye_par' => $userId,
-                'email' => $options['email'] ?? null
+                'email' => $options['to'] ?? null
             ], $userId);
 
             DB::commit();

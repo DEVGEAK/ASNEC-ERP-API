@@ -88,6 +88,14 @@
         .legal-info strong { color: {{ $palette['primary'] }}; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 10px; margin-right: 4px; }
         .contacts-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: center; border-top: 1.5px solid {{ $palette['light'] }}; padding-top: 16px; text-align: center; color: {{ $palette['primary'] }}; font-weight: 700; font-size: 13px; }
 
+        @if($forPdf)
+        /* ─── DOMPDF COMPAT : Grid → Table ─── */
+        .bottom-grid { display: table; width: 100%; }
+        .bottom-grid > div { display: table-cell; vertical-align: top; width: 50%; padding-right: 20px; }
+        .bottom-grid > div:last-child { padding-right: 0; }
+        .contacts-bar { display: table; width: 100%; }
+        .contacts-bar > div { display: table-cell; vertical-align: middle; width: 33%; text-align: center; padding: 0 10px; }
+        @endif
         @@media print { body { background: white; padding: 0; } .facture { box-shadow: none; } }
     </style>
 </head>
@@ -119,9 +127,11 @@
         <div class="client-section">
             <div class="client-label">Client</div>
             <div class="client-info">
-                {{ $client->nom ?? '' }}<br>
-                @if(!empty($client->email)){{ $client->email }}<br>@endif
-                {{ $client->adresse ?? '' }}
+                {{ $client->nom ?? '' }}
+                @if(!empty($client->adresse))<br>{{ $client->adresse }}@endif
+                @if(!empty($client->telephone))<br>Tél. : {{ $client->telephone }}@endif
+                @if(!empty($client->email))<br>{{ $client->email }}@endif
+                @if(!empty($client->rccm))<br>RCCM : {{ $client->rccm }}@endif
             </div>
         </div>
 
@@ -162,7 +172,9 @@
         <div class="totals-wrapper">
             <div class="totals">
                 <div class="totals-row"><span class="label">Sous total</span><span class="value">{{ number_format($totaux['ht'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
-                <div class="totals-row"><span class="label">TVA</span><span class="value">{{ number_format($totaux['tva'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
+                @foreach($totaux['taxes'] as $taxe)
+                <div class="totals-row"><span class="label">{{ $taxe['nom'] }}</span><span class="value">{{ number_format($taxe['montant'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
+                @endforeach
                 <div class="totals-row total"><span class="label">Total TTC</span><span class="value">{{ number_format($totaux['ttc'], 0, ',', ' ') }} {{ $totaux['devise'] }}</span></div>
             </div>
         </div>
