@@ -4,12 +4,17 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ $facture->code ?? 'Facture' }} — {{ $entreprise->nom_commercial ?? '' }}</title>
-    @if(!$forPdf)<meta name="viewport" content="width=device-width, initial-scale=1.0">@endif
+    @if(!$forPdf)
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @endif
     @if($forPdf && $embeddedFontsCss)<style>{!! $embeddedFontsCss !!}</style>@endif
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Helvetica Neue', Arial, DejaVu Sans, sans-serif;
+            font-family: {{ $forPdf ? 'Helvetica, Arial, sans-serif' : "'Plus Jakarta Sans', 'Helvetica Neue', Arial, sans-serif" }};
             background-color: {{ $forPdf ? '#ffffff' : '#e9ecef' }};
             color: #2c2c2c; font-size: 12px; line-height: 1.5;
             padding: {{ $forPdf ? '0' : '30px 15px' }};
@@ -123,11 +128,14 @@
         <div class="doc-title">
             <h1>{{ strtoupper($facture->type ?? 'facture') }} {{ $facture->code ?? '' }}</h1>
             <div class="meta">
-                Date : {{ $facture->date_facture ?? '' }}<br>
+                @if(!empty($facture->date_proposition))
+                    Date de proposition : {{ $facture->date_proposition }}<br>
+                @elseif(!empty($facture->date_facture))
+                    Date : {{ $facture->date_facture }}<br>
+                @endif
                 @if(!empty($facture->date_expedition))Date d'expédition : {{ $facture->date_expedition }}<br>@endif
                 @if(!empty($facture->date_livraison))Date de livraison : {{ $facture->date_livraison }}<br>@endif
-                Échéance : {{ $facture->date_echeance ?? '' }}
-                @if(!empty($client->code))<br>Code client : {{ $client->code }}@endif
+                @if(!empty($client->code))Code client : {{ $client->code }}@endif
             </div>
         </div>
     </header>
@@ -194,18 +202,24 @@
         <div>
             <div class="payment-block">
                 <div class="p-title">Conditions de règlement</div>
+                @if(!empty($facture->condition_reglement))
                 <div class="p-row">
                     <span class="p-label">Condition</span>
-                    <span class="p-val">Payable à 30 jours à compter de la date de facturation.</span>
+                    <span class="p-val">{{ $facture->condition_reglement }}</span>
                 </div>
+                @endif
+                @if(!empty($facture->moyen_paiement))
                 <div class="p-row">
-                    <span class="p-label">Mode de paiement</span>
-                    <span class="p-val">{{ $facture->mode_reglement ?? 'Virement bancaire' }}</span>
+                    <span class="p-label">Moyen de paiement</span>
+                    <span class="p-val">{{ $facture->moyen_paiement }}</span>
                 </div>
+                @endif
+                @if(!empty($facture->mode_reglement))
                 <div class="p-row">
-                    <span class="p-label">Échéance</span>
-                    <span class="p-val">{{ $facture->date_echeance ?? '' }}</span>
+                    <span class="p-label">Mode de règlement</span>
+                    <span class="p-val">{{ $facture->mode_reglement }}</span>
                 </div>
+                @endif
             </div>
         </div>
 

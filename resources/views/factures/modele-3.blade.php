@@ -14,7 +14,7 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Plus Jakarta Sans', 'Segoe UI', DejaVu Sans, sans-serif;
+            font-family: {{ $forPdf ? 'Helvetica, Arial, sans-serif' : "'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" }};
             background-color: {{ $forPdf ? '#ffffff' : '#d8dde3' }};
             color: #1a2332; font-size: 13px; line-height: 1.5;
             padding: {{ $forPdf ? '0' : '30px 15px' }};

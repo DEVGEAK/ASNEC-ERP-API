@@ -200,6 +200,8 @@ class SendEmailJob implements ShouldQueue
         $relations = [
             'tiers',
             'modeReglement',
+            'conditionReglement',
+            'moyenPaiement',
             'facture_prestations',
             'facture_prestations.prestation',
             'facture_prestations.taxes',

@@ -63,7 +63,7 @@ class FactureTemplateService
         $options = new Options();
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', true);
-        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('defaultFont', 'Helvetica');
 
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml($html, 'UTF-8');
@@ -171,6 +171,9 @@ class FactureTemplateService
             $hasTaxes   = is_countable($prestTaxes) && count($prestTaxes) > 0;
 
             if ($hasTaxes) {
+                // $prestation->taxes retourne TOUS les enregistrements à plat (parents ET enfants).
+                // Ne pas itérer enfantsTaxes séparément — les enfants sont déjà dans la liste plate
+                // avec leur propre montant_taxe, sinon ils seraient comptés deux fois.
                 foreach ($prestTaxes as $taxeRecord) {
                     $montant = (float) ($taxeRecord->montant_taxe ?? 0);
                     $nom     = $taxeRecord->taxe?->nom_taxe
@@ -178,20 +181,9 @@ class FactureTemplateService
                         ?? ('Taxe ' . ((float) $taxeRecord->taux) . '%');
                     $key = 'taxe_' . ($taxeRecord->taxe_id ?? $taxeRecord->id);
                     $taxesMap[$key] = [
-                        'nom'    => $nom,
+                        'nom'     => $nom,
                         'montant' => ($taxesMap[$key]['montant'] ?? 0) + $montant,
                     ];
-
-                    foreach ($taxeRecord->enfantsTaxes ?? [] as $enfant) {
-                        $nomE = $enfant->taxe?->nom_taxe
-                            ?? $enfant->taxe?->libelle
-                            ?? ('Taxe ' . ((float) $enfant->taux) . '%');
-                        $keyE = 'taxe_' . ($enfant->taxe_id ?? $enfant->id);
-                        $taxesMap[$keyE] = [
-                            'nom'    => $nomE,
-                            'montant' => ($taxesMap[$keyE]['montant'] ?? 0) + (float) ($enfant->montant_taxe ?? 0),
-                        ];
-                    }
                 }
             } elseif (!empty($prestation->taux_tva_vente)) {
                 $htLine = (float) ($prestation->montant_prestation ?? 0) * ($prestation->quantity ?? 1);
@@ -214,21 +206,24 @@ class FactureTemplateService
         $fmt = fn($d) => $d ? Carbon::parse($d)->format('d/m/Y') : null;
 
         return (object) [
-            'code'            => $f->code ?? null,
-            'type'            => $f->type ?? 'facture',
-            'date_facture'    => $fmt($f->date_facture),
-            'date_echeance'   => $fmt($f->date_echeance),
-            'date_expedition' => $fmt($f->date_expedition ?? null),
-            'date_livraison'  => $fmt($f->date_livraison ?? null),
-            'objet'           => $f->titre ?? $f->objet ?? null,
-            'mode_reglement'  => $f->modeReglement?->libelle ?? $f->modeReglement?->nom ?? null,
-            'tiers'           => $client,
-            'lignes'          => $lignes,
-            'total_ht'        => $ht,
-            'total_tva'       => $tva,
-            'total_ttc'       => $ttc,
-            'taxes_details'   => $taxesDetails,
-            'devise'          => $f->devise ?? null,
+            'code'                => $f->code ?? null,
+            'type'                => $f->type ?? 'facture',
+            'date_facture'        => $fmt($f->date_facture ?? null),
+            'date_proposition'    => $fmt($f->date_proposition ?? null),
+            'date_echeance'       => $fmt($f->date_echeance ?? null),
+            'date_expedition'     => $fmt($f->date_expedition ?? null),
+            'date_livraison'      => $fmt($f->date_livraison ?? null),
+            'objet'               => $f->titre ?? $f->objet ?? null,
+            'mode_reglement'      => $f->modeReglement?->libelle ?? $f->modeReglement?->nom ?? null,
+            'condition_reglement' => $f->conditionReglement?->name ?? $f->conditionReglement?->libelle ?? null,
+            'moyen_paiement'      => $f->moyenPaiement?->name ?? $f->moyenPaiement?->libelle ?? null,
+            'tiers'               => $client,
+            'lignes'              => $lignes,
+            'total_ht'            => $ht,
+            'total_tva'           => $tva,
+            'total_ttc'           => $ttc,
+            'taxes_details'       => $taxesDetails,
+            'devise'              => $f->devise ?? null,
         ];
     }
 

@@ -14,7 +14,7 @@
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Manrope', DejaVu Sans, sans-serif;
+            font-family: {{ $forPdf ? 'Helvetica, Arial, sans-serif' : "'Manrope', 'Segoe UI', Arial, sans-serif" }};
             background-color: {{ $forPdf ? '#ffffff' : '#d8d4d0' }};
             color: #2a2622; font-size: 13px; line-height: 1.5;
             padding: {{ $forPdf ? '0' : '30px 15px' }};

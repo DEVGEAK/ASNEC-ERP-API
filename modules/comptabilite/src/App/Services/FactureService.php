@@ -66,7 +66,10 @@ class FactureService implements IFactureService
         "paiments.paiementPrestations.prestation",
         "tiers.ville.pays",
         "lead",
-        "opportunite"
+        "opportunite",
+        "modeReglement",
+        "conditionReglement",
+        "moyenPaiement",
     ];
 
     /**

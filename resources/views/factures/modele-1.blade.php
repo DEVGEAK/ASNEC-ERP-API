@@ -14,7 +14,7 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Helvetica Neue', Arial, DejaVu Sans, sans-serif;
+            font-family: {{ $forPdf ? 'Helvetica, Arial, sans-serif' : "'Helvetica Neue', Arial, sans-serif" }};
             background-color: {{ $forPdf ? '#ffffff' : '#e9ecef' }};
             color: #333;
             padding: {{ $forPdf ? '0' : '30px 15px' }};

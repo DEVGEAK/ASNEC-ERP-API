@@ -4,37 +4,12 @@ namespace Asnec\Settings\App\Services;
 
 class FontEmbedService
 {
-    /** Polices requises par modèle de facture (vide = polices système) */
+    /**
+     * Plus utilisé — les polices sont chargées via fontDir/installed-fonts.json dans FactureTemplateService.
+     * Conservé pour ne pas casser les templates existants ($embeddedFontsCss retourne toujours '').
+     */
     private array $modelFonts = [
-        1 => [], // Helvetica/Arial → DejaVu Sans (dompdf built-in)
-        2 => [], // idem
-        3 => [
-            ['file' => 'PlusJakartaSans-Regular.ttf',   'family' => 'Plus Jakarta Sans', 'weight' => '400', 'style' => 'normal'],
-            ['file' => 'PlusJakartaSans-SemiBold.ttf',  'family' => 'Plus Jakarta Sans', 'weight' => '600', 'style' => 'normal'],
-            ['file' => 'PlusJakartaSans-Bold.ttf',      'family' => 'Plus Jakarta Sans', 'weight' => '700', 'style' => 'normal'],
-            ['file' => 'PlusJakartaSans-ExtraBold.ttf', 'family' => 'Plus Jakarta Sans', 'weight' => '800', 'style' => 'normal'],
-            ['file' => 'GreatVibes-Regular.ttf',         'family' => 'Great Vibes',       'weight' => '400', 'style' => 'normal'],
-        ],
-        4 => [
-            ['file' => 'DMSerifDisplay-Regular.ttf',    'family' => 'DM Serif Display',  'weight' => '400', 'style' => 'normal'],
-            ['file' => 'Manrope-Regular.ttf',           'family' => 'Manrope',           'weight' => '400', 'style' => 'normal'],
-            ['file' => 'Manrope-SemiBold.ttf',          'family' => 'Manrope',           'weight' => '600', 'style' => 'normal'],
-            ['file' => 'Manrope-Bold.ttf',              'family' => 'Manrope',           'weight' => '700', 'style' => 'normal'],
-        ],
-        5 => [
-            ['file' => 'Outfit-Regular.ttf',            'family' => 'Outfit',            'weight' => '400', 'style' => 'normal'],
-            ['file' => 'Outfit-SemiBold.ttf',           'family' => 'Outfit',            'weight' => '600', 'style' => 'normal'],
-            ['file' => 'Outfit-Bold.ttf',               'family' => 'Outfit',            'weight' => '700', 'style' => 'normal'],
-            ['file' => 'Outfit-ExtraBold.ttf',          'family' => 'Outfit',            'weight' => '800', 'style' => 'normal'],
-        ],
-        6 => [
-            ['file' => 'Outfit-Regular.ttf',            'family' => 'Outfit',            'weight' => '400', 'style' => 'normal'],
-            ['file' => 'Outfit-SemiBold.ttf',           'family' => 'Outfit',            'weight' => '600', 'style' => 'normal'],
-            ['file' => 'Outfit-Bold.ttf',               'family' => 'Outfit',            'weight' => '700', 'style' => 'normal'],
-            ['file' => 'Outfit-ExtraBold.ttf',          'family' => 'Outfit',            'weight' => '800', 'style' => 'normal'],
-            ['file' => 'Caveat-SemiBold.ttf',           'family' => 'Caveat',            'weight' => '600', 'style' => 'normal'],
-            ['file' => 'Caveat-Bold.ttf',               'family' => 'Caveat',            'weight' => '700', 'style' => 'normal'],
-        ],
+        1 => [], 2 => [], 3 => [], 4 => [], 5 => [], 6 => [],
     ];
 
     /**
