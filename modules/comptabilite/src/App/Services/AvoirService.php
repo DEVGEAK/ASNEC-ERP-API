@@ -856,7 +856,7 @@ class AvoirService
 
         if ($tag === 'client') {
             $compteVente = $this->getCompteOrFallback(['701000', '701'], $entreprise->id);
-            $compteTVA   = $this->getCompteOrFallback(['443000', '443', '445500', '4455'], $entreprise->id);
+            $compteTVA   = $this->getCompteOrFallback(['4431', '443100', '443000', '443'], $entreprise->id);
             if (!$compteVente || !$compteTVA) {
                 throw new Exception(
                     "Impossible de générer l'écriture d'avoir : comptes de vente (701) ou TVA (443/4455) introuvables dans le plan comptable. " .
@@ -881,7 +881,7 @@ class AvoirService
             $compteFournisseurId = $this->compteTiersService->resoudreCompteFournisseur($tiers, $entreprise);
             $compteFournisseur   = PlanComptableInstance::findOrFail($compteFournisseurId);
             $compteAchat         = $this->getCompteOrFallback(['601000', '601', '607000', '607'], $entreprise->id);
-            $compteTVA           = $this->getCompteOrFallback(['445000', '44566', '44500'], $entreprise->id);
+            $compteTVA           = $this->getCompteOrFallback(['4452', '445200', '445000', '44566'], $entreprise->id);
             if (!$compteAchat || !$compteTVA) {
                 throw new Exception(
                     "Impossible de générer l'écriture d'avoir fournisseur : comptes d'achat (601) ou TVA (445) introuvables dans le plan comptable."
