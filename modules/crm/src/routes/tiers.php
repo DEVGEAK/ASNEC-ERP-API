@@ -48,7 +48,4 @@ Route::prefix('villes')->group(function () {
     Route::get('/', [VilleController::class, 'getAllVilles']);
     Route::get('/pays/{paysId}', [VilleController::class, 'getVillesByPays']);
     Route::get('/{id}', [VilleController::class, 'getVille']);
-    Route::post('/', [VilleController::class, 'createVille']);
-    Route::put('/{id}', [VilleController::class, 'updateVille']);
-    Route::delete('/{id}', [VilleController::class, 'deleteVille']);
-});
+}); // Gestion complète dans le module dédié

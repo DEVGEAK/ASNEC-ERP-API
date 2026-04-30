@@ -87,7 +87,7 @@ class VenteAcompteClientService implements IVenteAcompteClientService
     public function genererEcritureFactureFinale(Facture $facture): EcritureComptable
     {
         $facture->loadMissing('tiers');
-        if (!$facture->tiers || $facture->tiers->type !== 'CLIENT') {
+        if (!$facture->tiers || !in_array($facture->tiers->type, ['CLIENT', 'PROSPECT'])) {
             throw new \InvalidArgumentException('La facture doit être associée à un client.');
         }
         return $this->factureEcritureService->genererEcritureComptable($facture);

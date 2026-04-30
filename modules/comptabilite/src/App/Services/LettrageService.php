@@ -97,49 +97,52 @@ class LettrageService implements ILettrageService
                 } else {
                     // 3b. Chercher plusieurs crédits pour atteindre le montant - Lettrage 1:N
                     $soldeRestant = $montantALettrer;
-                    
+
                     foreach ($credits as $creditIndex => $credit) {
                         if ($soldeRestant <= 0.01) break; // Tolérance
                         if ($credit->montant_non_lettre <= 0 || $credit->montant_non_lettre <= 0.01) continue;
-                        
+
                         $montantUtilise = min((float)$credit->montant_non_lettre, $soldeRestant);
-                        
+
                         $creditsALettrer[] = [
                             'id' => $credit->id,
                             'montant' => $montantUtilise,
                             'sens' => 'credit'
                         ];
-                        
+
                         $soldeRestant -= $montantUtilise;
-                        
+
                         // Mettre à jour le montant_non_lettre du crédit dans la collection
                         $credit->montant_non_lettre = (float)$credit->montant_non_lettre - $montantUtilise;
-                        
+
                         // Si crédit totalement utilisé, le retirer
                         if ($credit->montant_non_lettre <= 0.01) {
                             $credits = $credits->forget($creditIndex)->values();
                         }
                     }
+
+                    // Lettrage partiel (style Odoo) : le débit n'est lettré que pour le montant réellement couvert
+                    $montantALettrer = $montantALettrer - $soldeRestant;
                 }
-                
+
                 // 4. Si on a trouvé des crédits, créer le lettrage
-                if (!empty($creditsALettrer)) {
+                if (!empty($creditsALettrer) && $montantALettrer > 0.01) {
                     $ecrituresALettrer = [
                         [
                             'id' => $debit->id,
-                            'montant_a_lettrer' => $montantALettrer,
+                            'montant_a_lettrer' => $montantALettrer, // montant réellement couvert par les crédits
                             'sens' => 'debit'
                         ],
                         ...$creditsALettrer
                     ];
-                    
+
                     $resultat = $this->creerLettrage($tiersId, $compteComptableId, $ecrituresALettrer, Auth::id());
-                    
+
                     if ($resultat['success']) {
                         $lettragesCrees[] = $resultat['numero_lettre'];
-                        
+
                         // Mettre à jour le montant_non_lettre du débit dans la collection
-                        $debit->montant_non_lettre = 0;
+                        $debit->montant_non_lettre = max(0, (float)$debit->montant_non_lettre - $montantALettrer);
                     }
                 }
             }

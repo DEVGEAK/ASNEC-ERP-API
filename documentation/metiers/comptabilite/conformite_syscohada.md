@@ -27,8 +27,9 @@
 | Avoir fallback (note de crédit TVA) | `AvoirService` niveau 3 | ✅ Corrigé | Compte 4431 (était 443000 PCG) |
 | Effets de commerce | — | ❌ Non implémenté | 402/412/415 |
 | Monnaie électronique | — | ⚠️ Partiel | 55x si configuré dans journal |
-| Régularisations périodiques | — | ❌ Non implémenté | 476/477/408/4281 |
-| Amortissements | — | ❌ Non implémenté | 681/28x |
+| Régularisations périodiques | `RegularisationsPeriodiquesService` | ✅ Implémenté | D 476/C 6xx · D 7xx/C 477 · D 6xx/C 408 · D 4181/C 7xx |
+| Amortissements | `AmortissementService` | ✅ Implémenté | D 681x / C 28x (linéaire/dégressif) |
+| Clôture d'exercice | `CloturExerciceService` | ✅ Implémenté | D 7xx/C 6xx + C 131 (bénéfice) ou D 139 (perte) |
 | Dépréciations / provisions | — | ❌ Non implémenté | 691/659/29x/39x/19x |
 
 ---
@@ -189,27 +190,40 @@ Identique à la facture achat standard (D 60x / D 4452 / C 4011).
 
 Service à créer : `EffetsCommerceService`.
 
-### 4.2 Régularisations périodiques (476 / 477 / 408 / 4281)
+### 4.2 Régularisations périodiques (476 / 477 / 408 / 4181) — ✅ Implémenté
 
-| Opération | Compte | Écriture |
-|-----------|--------|---------|
-| Charges constatées d'avance | 476 | D 476 / C 60x-65x |
-| Produits constatés d'avance | 477 | D 70x-75x / C 477 |
-| Charges à payer | 408 / 4281 / 4382 | D 60x-65x / C 408 |
-| Produits à recevoir | 4181 / 4098 | D 4181 / C 70x-75x |
+**Service** : `RegularisationsPeriodiquesService` (singleton, `modules/comptabilite/src/App/Services/`)
+**Controller** : `RegularisationsPeriodiqueController` — routes `POST /regularisations/{cca|pca|charges-a-payer|produits-a-recevoir}`
 
-Service à créer : `RegularisationsPeriodiquesService`.
+| Opération | Écriture |
+|-----------|---------|
+| Charges constatées d'avance (CCA) | D 476 / C 60x-65x |
+| Produits constatés d'avance (PCA) | D 70x-75x / C 477 |
+| Charges à payer | D 60x-65x / C 408 |
+| Produits à recevoir | D 4181 / C 70x-75x |
 
-### 4.3 Amortissements (681 / 28x)
+### 4.3 Amortissements (681 / 28x) — ✅ Implémenté
 
-| Méthode | Compte | Écriture |
-|---------|--------|---------|
-| Linéaire / SOFTY / Unités d'œuvre | 681x / 28x | D 681x / C 28x |
-| Dérogatoire | 851 / 151 | D 851 / C 151 |
+**Service** : `AmortissementService` (singleton) + `ImmobilisationController`
+**Routes** : `GET/POST /immobilisations` + `GET /{id}/plan-amortissement` + `POST /{id}/generer-dotation`
 
-Service à créer : `AmortissementService`.
+| Méthode | Écriture |
+|---------|---------|
+| Linéaire / Dégressif | D 681x / C 28x (résolution automatique 28x par catégorie) |
 
-### 4.4 Dépréciations et provisions (691 / 659 / 29x-59x / 19x)
+Résolution compte 28x par catégorie : matériel informatique/bureau/mobilier → 286, véhicule → 287, bâtiment → 284, incorporelle → 281, défaut → 288.
+
+### 4.4 Clôture d'exercice — ✅ Implémenté
+
+**Service** : `CloturExerciceService` (singleton)
+**Routes** : `GET /exercices-comptables/{id}/apercu-cloture` + `POST /exercices-comptables/{id}/generer-ecritures-cloture`
+
+| Résultat | Écriture OD |
+|----------|------------|
+| Bénéfice | D 7xx / C 6xx / C 131 |
+| Perte | D 7xx / D 139 / C 6xx |
+
+### 4.5 Dépréciations et provisions (691 / 659 / 29x-59x / 19x)
 
 Service à créer : `DepreciationProvisionService`.
 

@@ -27,4 +27,5 @@ return [
     \Asnec\Prescription\PrescriptionServiceProvider::class,
     \Asnec\Tenants\TenantsServiceProvider::class,
     \Asnec\Settings\SettingsServiceProvider::class,
+    \Asnec\Courrier\CourrierServiceProvider::class,
 ];

@@ -87,6 +87,9 @@ use Asnec\Comptabilite\App\Services\Achat\AchatEscompteService;
 use Asnec\Comptabilite\App\Services\Achat\AchatIntracommunautaireService;
 use Asnec\Comptabilite\App\Services\VersionPlanComptableService;
 use Asnec\Comptabilite\App\Services\VilleService;
+use Asnec\Comptabilite\App\Services\AmortissementService;
+use Asnec\Comptabilite\App\Services\RegularisationsPeriodiquesService;
+use Asnec\Comptabilite\App\Services\CloturExerciceService;
 use Asnec\Facturation\App\Services\FacturationDocumentService;
 use Illuminate\Support\ServiceProvider;
 
@@ -147,6 +150,10 @@ class ComptabiliteServiceProvider extends ServiceProvider
         $this->app->bind(IAchatEscompteService::class, AchatEscompteService::class);
         $this->app->bind(IAchatDevisesService::class, AchatDevisesService::class);
         $this->app->bind(IAchatIntracommunautaireService::class, AchatIntracommunautaireService::class);
+
+        $this->app->singleton(AmortissementService::class);
+        $this->app->singleton(RegularisationsPeriodiquesService::class);
+        $this->app->singleton(CloturExerciceService::class);
 
         $this->app->singleton('NumeroFacture', function () {
             return new NumeroFacture();

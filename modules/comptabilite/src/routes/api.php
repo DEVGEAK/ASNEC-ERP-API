@@ -51,6 +51,15 @@ use Asnec\Comptabilite\App\Http\Controllers\GrandLivreController;
 use Asnec\Comptabilite\App\Http\Controllers\GrandLivreAuxiliaireController;
 use Asnec\Comptabilite\App\Http\Controllers\CompteResultatController;
 use Asnec\Comptabilite\App\Http\Controllers\BilanController;
+use Asnec\Comptabilite\App\Http\Controllers\ImmobilisationController;
+use Asnec\Comptabilite\App\Http\Controllers\RegularisationsPeriodiqueController;
+use Asnec\Comptabilite\App\Http\Controllers\CloturExerciceController;
+use Asnec\Comptabilite\App\Http\Controllers\RapprochementBancaireController;
+use Asnec\Comptabilite\App\Http\Controllers\BalanceAgeeController;
+use Asnec\Comptabilite\App\Http\Controllers\DeclarationTvaController;
+use Asnec\Comptabilite\App\Http\Controllers\ControleComptesController;
+use Asnec\Comptabilite\App\Http\Controllers\PisteAuditController;
+use Asnec\Comptabilite\App\Http\Controllers\TableauTresorerieController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix("api/v1/comptabilite")->middleware(['cors', 'resolve.tenant'])->group(function(){
@@ -93,6 +102,8 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors', 'resolve.tenant'])->gr
             // Routes spécifiques AVANT les routes avec {id}
             Route::post('/{id}/cloturer', [ExerciceComptableController::class, 'cloturer']);
             Route::post('/{id}/ouvrir', [ExerciceComptableController::class, 'ouvrir']);
+            Route::get('/{id}/apercu-cloture', [CloturExerciceController::class, 'apercu']);
+            Route::post('/{id}/generer-ecritures-cloture', [CloturExerciceController::class, 'genererEcritures']);
             
             // Routes CRUD de base
             Route::get('/', [ExerciceComptableController::class, 'index']);
@@ -664,6 +675,66 @@ Route::prefix("api/v1/comptabilite")->middleware(['cors', 'resolve.tenant'])->gr
         // Routes pour le Bilan
         Route::prefix('bilan')->group(function () {
             Route::get('/', [BilanController::class, 'generer']);
+        });
+
+        // Routes pour les immobilisations
+        Route::prefix('immobilisations')->group(function () {
+            Route::get('/',    [ImmobilisationController::class, 'index']);
+            Route::post('/',   [ImmobilisationController::class, 'store']);
+            Route::get('/{id}', [ImmobilisationController::class, 'show']);
+            Route::put('/{id}', [ImmobilisationController::class, 'update']);
+            Route::delete('/{id}', [ImmobilisationController::class, 'destroy']);
+            Route::get('/{id}/plan-amortissement', [ImmobilisationController::class, 'planAmortissement']);
+            Route::post('/{id}/generer-dotation',  [ImmobilisationController::class, 'genererDotation']);
+        });
+
+        // Routes pour les régularisations périodiques
+        Route::prefix('regularisations')->group(function () {
+            Route::get('/contexte',          [RegularisationsPeriodiqueController::class, 'contexte']);
+            Route::post('/cca',              [RegularisationsPeriodiqueController::class, 'cca']);
+            Route::post('/pca',              [RegularisationsPeriodiqueController::class, 'pca']);
+            Route::post('/charges-a-payer',  [RegularisationsPeriodiqueController::class, 'chargesAPayer']);
+            Route::post('/produits-a-recevoir', [RegularisationsPeriodiqueController::class, 'produitsARecevoir']);
+        });
+
+        // Routes pour la piste d'audit
+        Route::prefix('piste-audit')->group(function () {
+            Route::get('/', [PisteAuditController::class, 'generer']);
+        });
+
+        // Routes pour le contrôle des comptes
+        Route::prefix('controle-comptes')->group(function () {
+            Route::get('/', [ControleComptesController::class, 'verifier']);
+        });
+
+        // Routes pour la déclaration TVA
+        Route::prefix('declaration-tva')->group(function () {
+            Route::get('/', [DeclarationTvaController::class, 'generer']);
+        });
+
+        // Routes pour la balance âgée
+        Route::prefix('balance-agee')->group(function () {
+            Route::get('/', [BalanceAgeeController::class, 'generer']);
+            Route::get('/tiers/{tiersId}', [BalanceAgeeController::class, 'detailTiers']);
+        });
+
+        // Routes pour le tableau de trésorerie
+        Route::prefix('tableau-tresorerie')->group(function () {
+            Route::get('/', [TableauTresorerieController::class, 'generer']);
+        });
+
+        // Routes pour le rapprochement bancaire
+        Route::prefix('rapprochements-bancaires')->group(function () {
+            Route::get('/',    [RapprochementBancaireController::class, 'index']);
+            Route::post('/',   [RapprochementBancaireController::class, 'store']);
+            Route::get('/{id}',    [RapprochementBancaireController::class, 'show']);
+            Route::put('/{id}',    [RapprochementBancaireController::class, 'update']);
+            Route::delete('/{id}', [RapprochementBancaireController::class, 'destroy']);
+            Route::get('/{id}/ecritures',                         [RapprochementBancaireController::class, 'ecritures']);
+            Route::post('/{releveId}/pointer/{ecritureId}',       [RapprochementBancaireController::class, 'pointer']);
+            Route::delete('/{releveId}/pointer/{ecritureId}',     [RapprochementBancaireController::class, 'deposerPointage']);
+            Route::post('/{id}/valider',   [RapprochementBancaireController::class, 'valider']);
+            Route::post('/{id}/devalider', [RapprochementBancaireController::class, 'devalider']);
         });
     });
 });

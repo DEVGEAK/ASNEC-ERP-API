@@ -25,11 +25,11 @@ class VenteComptantService implements IVenteComptantService
     public function genererEcrituresFactureEtEncaissement(Facture $facture, Paiement $paiement): array
     {
         $facture->loadMissing('tiers');
-        if (!$facture->tiers || $facture->tiers->type !== 'CLIENT') {
+        if (!$facture->tiers || !in_array($facture->tiers->type, ['CLIENT', 'PROSPECT'])) {
             throw new \InvalidArgumentException('La facture doit être associée à un tiers de type CLIENT.');
         }
         $paiement->loadMissing('tiers');
-        if (!$paiement->tiers || $paiement->tiers->type !== 'CLIENT') {
+        if (!$paiement->tiers || !in_array($paiement->tiers->type, ['CLIENT', 'PROSPECT'])) {
             throw new \InvalidArgumentException('Le paiement doit concerner un client.');
         }
 

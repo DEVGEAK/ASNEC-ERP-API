@@ -107,10 +107,10 @@ class FactureEcritureComptableService
             
             // Déterminer le type de facture (achat ou vente)
             $isAchat = $tiers->type === 'FOURNISSEUR';
-            $isVente = $tiers->type === 'CLIENT';
-            
+            $isVente = in_array($tiers->type, ['CLIENT', 'PROSPECT']);
+
             if (!$isAchat && !$isVente) {
-                throw new \Exception('Le tiers doit être de type FOURNISSEUR ou CLIENT pour être comptabilisé');
+                throw new \Exception('Le tiers doit être de type FOURNISSEUR, CLIENT ou PROSPECT pour être comptabilisé');
             }
             
             $entreprise = $this->getEntreprise($tiers);
@@ -201,8 +201,8 @@ class FactureEcritureComptableService
             if (!$tiers) {
                 throw new \Exception("Le tiers associé à l'avoir est introuvable.");
             }
-            if (!in_array($tiers->type, ['CLIENT', 'FOURNISSEUR'])) {
-                throw new \Exception("Le tiers doit être de type CLIENT ou FOURNISSEUR.");
+            if (!in_array($tiers->type, ['CLIENT', 'PROSPECT', 'FOURNISSEUR'])) {
+                throw new \Exception("Le tiers doit être de type CLIENT, PROSPECT ou FOURNISSEUR.");
             }
             if ($avoir->facture_prestations->isEmpty()) {
                 throw new \Exception("L'avoir doit contenir au moins une prestation pour générer une écriture dynamique.");
@@ -460,8 +460,8 @@ class FactureEcritureComptableService
         }
         
         // Utiliser la colonne 'type' (utilisée dans les scopes du modèle Tiers)
-        if (!in_array($facture->tiers->type, ['FOURNISSEUR', 'CLIENT'])) {
-            throw new \Exception('Le tiers doit être de type FOURNISSEUR ou CLIENT pour être comptabilisé');
+        if (!in_array($facture->tiers->type, ['FOURNISSEUR', 'CLIENT', 'PROSPECT'])) {
+            throw new \Exception('Le tiers doit être de type FOURNISSEUR, CLIENT ou PROSPECT pour être comptabilisé');
         }
         
         if (!$facture->date_facture) {

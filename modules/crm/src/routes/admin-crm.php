@@ -4,7 +4,6 @@ use Asnec\Crm\App\Http\Controllers\CategorieOpportuniteController;
 use Asnec\Crm\App\Http\Controllers\CrmAssistantController;
 use Asnec\Crm\App\Http\Controllers\CrmGlobalAssistantController;
 use Asnec\Crm\App\Http\Controllers\CrmParametreController;
-use Asnec\Crm\App\Http\Controllers\ModeleFactureController;
 use Asnec\Crm\App\Http\Controllers\SourceLeadController;
 use Asnec\Crm\App\Http\Controllers\SecteurActiviteTiersController;
 use Asnec\Crm\App\Http\Controllers\TypeActiviteTiersController;
@@ -74,16 +73,3 @@ Route::prefix('parametres')->group(function () {
     Route::delete('/{id}', [CrmParametreController::class, 'destroy']);
 });
 
-Route::prefix('modele-factures')->group(function () {
-    Route::get('/', [ModeleFactureController::class, 'index']);
-    Route::get('/active', [ModeleFactureController::class, 'getActive']);
-    Route::get('/{id}', [ModeleFactureController::class, 'show']);
-    Route::post('/', [ModeleFactureController::class, 'store']);
-    Route::put('/{id}', [ModeleFactureController::class, 'update']);
-    Route::delete('/{id}', [ModeleFactureController::class, 'destroy']);
-    Route::post('/{id}/set-default', [ModeleFactureController::class, 'setDefault']);
-});
-
-Route::prefix('facture/configuration')->group(function () {
-    Route::get('/active', [ModeleFactureController::class, 'getActive']);
-});
