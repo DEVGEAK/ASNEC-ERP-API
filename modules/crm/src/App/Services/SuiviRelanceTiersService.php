@@ -4,6 +4,7 @@ namespace Asnec\Crm\App\Services;
 
 use App\Traits\AuthUserTrait;
 use Asnec\Crm\App\Interfaces\SuiviRelanceTiersInterface;
+use Asnec\Crm\App\Jobs\RappelRelancePonctuelJob;
 use Asnec\Crm\App\Models\SuiviRelanceTiers;
 use Asnec\Crm\App\Models\Lead;
 use Asnec\Crm\App\Models\Opportunite;
@@ -75,6 +76,12 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
 
             DB::commit();
 
+            // Dispatcher le rappel ponctuel si la relance est planifiée dans le futur
+            if (in_array($relance->statut, ['PLANIFIE', 'REPORTE']) && $relance->date_prevue?->isFuture()) {
+                RappelRelancePonctuelJob::dispatch($relance->id)
+                    ->delay($relance->date_prevue);
+            }
+
             return $relance->load([
                 'tiers',
                 'lead',
@@ -93,11 +100,22 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
         DB::beginTransaction();
         try {
             $relance = SuiviRelanceTiers::findOrFail($id);
-            $oldStatut = $relance->statut;
+            $oldStatut    = $relance->statut;
+            $oldDatePrevue = $relance->date_prevue?->toDateTimeString();
             $oldLeadId = $relance->lead_id;
             $newLeadId = $data['lead_id'] ?? $relance->lead_id;
             $oldOpportuniteId = $relance->opportunite_id;
             $newOpportuniteId = $data['opportunite_id'] ?? $relance->opportunite_id;
+
+            $newStatut    = $data['statut'] ?? $oldStatut;
+            $newDatePrevue = $data['date_prevue'] ?? $oldDatePrevue;
+
+            // Si la date_prevue ou le statut change, reset le flag ponctuel
+            $datePrevueChanged = $newDatePrevue !== $oldDatePrevue;
+            $statutChanged     = $newStatut !== $oldStatut;
+            if ($datePrevueChanged || $statutChanged) {
+                $data['rappel_ponctuel_envoye'] = false;
+            }
 
             $updateData = array_merge($data, [
                 'updated_by' => $this->getAuthenticatedUserId(),
@@ -163,6 +181,16 @@ class SuiviRelanceTiersService implements SuiviRelanceTiersInterface
             }
 
             DB::commit();
+
+            // Redispatcher le rappel ponctuel si la date ou le statut a changé vers PLANIFIE/REPORTE
+            $relance->refresh();
+            if (($datePrevueChanged || $statutChanged) &&
+                in_array($relance->statut, ['PLANIFIE', 'REPORTE']) &&
+                $relance->date_prevue?->isFuture()
+            ) {
+                RappelRelancePonctuelJob::dispatch($relance->id)
+                    ->delay($relance->date_prevue);
+            }
 
             return $relance->fresh([
                 'tiers',

@@ -17,6 +17,7 @@ class Projet extends Model
         'parent_id',
         'tiers_id',
         'facture_id',
+        'opportunite_id',
         'created_by',
         'chef_projet_id',
         'type',

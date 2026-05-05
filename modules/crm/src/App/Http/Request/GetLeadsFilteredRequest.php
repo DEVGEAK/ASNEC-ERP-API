@@ -100,6 +100,8 @@ class GetLeadsFilteredRequest extends FormRequest
             'budget_valide_max' => ['nullable', 'numeric', 'min:0'],
             'date_start' => ['nullable', 'date'],
             'date_end' => ['nullable', 'date'],
+            'date_creation_start' => ['nullable', 'date'],
+            'date_creation_end' => ['nullable', 'date'],
             'sort_by' => ['nullable', Rule::in([
                 'interet',
                 'created_at',

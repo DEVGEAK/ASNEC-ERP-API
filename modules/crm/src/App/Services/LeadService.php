@@ -177,6 +177,14 @@ class LeadService implements LeadInterface
             $query->whereDate('date_derniere_interaction', '<=', $filters['date_end']);
         }
 
+        // Filtre par date de création
+        if (!empty($filters['date_creation_start'])) {
+            $query->whereDate('created_at', '>=', $filters['date_creation_start']);
+        }
+        if (!empty($filters['date_creation_end'])) {
+            $query->whereDate('created_at', '<=', $filters['date_creation_end']);
+        }
+
         // Tri par défaut : intérêt (ELEVE > MOYEN > FAIBLE) puis date de création
         $sortBy = $filters['sort_by'] ?? 'interet';
         $sortOrder = $filters['sort_order'] ?? 'desc';

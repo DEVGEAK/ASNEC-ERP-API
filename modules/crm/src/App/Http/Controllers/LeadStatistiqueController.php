@@ -70,9 +70,8 @@ class LeadStatistiqueController extends ApiResponse
 
             return $this->sendSuccessResponse("Statistiques récupérées avec succès", $data);
         } catch (\Illuminate\Validation\ValidationException $e) {
-            Log::error("LeadStatistiqueController::getStatistiques - Erreur de validation", [
-                'error' => $e->getMessage(),
-                'errors' => $e->errors()
+            Log::warning("LeadStatistiqueController::getStatistiques - Erreur de validation", [
+                'fields' => array_keys($e->errors())
             ]);
             return $this->sendErrorResponse('Erreur de validation', $e->errors(), 422);
         } catch (Exception $e) {

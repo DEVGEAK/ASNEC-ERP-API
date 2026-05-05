@@ -94,7 +94,7 @@ class ContactTiersController extends ApiResponse
 
             return $this->sendSuccessResponse("Contact créé avec succès", $contact);
         } catch (ValidationException $e) {
-            \Log::error('ContactTiers::store - Erreur de validation', ['errors' => $e->errors()]);
+            \Log::warning('ContactTiers::store - Erreur de validation', ['fields' => array_keys($e->errors())]);
             return $this->sendErrorResponse("Erreur de validation", $e->errors(), 422);
         } catch (Exception $e) {
             \Log::error('ContactTiers::store - Exception', [

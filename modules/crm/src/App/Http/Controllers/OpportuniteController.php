@@ -64,6 +64,8 @@ class OpportuniteController extends ApiResponse
                 'probabilite_max' => $request->input('probabilite_max'),
                 'date_start' => $request->input('date_start'),
                 'date_end' => $request->input('date_end'),
+                'date_creation_start' => $request->input('date_creation_start'),
+                'date_creation_end' => $request->input('date_creation_end'),
                 'sort_by' => $request->input('sort_by'),
                 'sort_order' => $request->input('sort_order'),
                 // Filtres du lead (tableaux)

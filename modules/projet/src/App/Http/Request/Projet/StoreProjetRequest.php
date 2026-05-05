@@ -23,6 +23,7 @@ class StoreProjetRequest extends FormRequest
             // Champs optionnels
             'tiers_id'         => 'nullable|integer|exists:tiers,id',
             'facture_id'       => 'nullable|integer|exists:factures,id',
+            'opportunite_id'   => 'nullable|integer',
             'chef_projet_id'   => 'nullable|integer|exists:users,id',
             'description'      => 'nullable|string',
             'statut'           => 'nullable|string|in:planifie,en_cours,en_pause,termine,annule',

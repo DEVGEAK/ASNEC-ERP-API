@@ -191,6 +191,14 @@ class OpportuniteService implements IOpportuniteService
             $query->whereDate('date_cloture_prevue', '<=', $filters['date_end']);
         }
 
+        // Filtre par date de création
+        if (!empty($filters['date_creation_start'])) {
+            $query->whereDate('created_at', '>=', $filters['date_creation_start']);
+        }
+        if (!empty($filters['date_creation_end'])) {
+            $query->whereDate('created_at', '<=', $filters['date_creation_end']);
+        }
+
         // Filtres du lead - ces champs s'appliquent au lead, donc on filtre via la relation lead
         // On ne filtre que les opportunités qui ont un lead_id (pas celles créées directement avec tiers_id)
         
