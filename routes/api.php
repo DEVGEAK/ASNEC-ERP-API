@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\AdminTenantLicenceController;
 use App\Http\Controllers\Admin\AdminTenantModuleController;
 use App\Http\Controllers\Admin\AdminTenantSubscriptionController;
 use App\Http\Controllers\AgentController;
+use Asnec\Tenants\App\Http\Controllers\CountryController;
+use Asnec\Tenants\App\Http\Controllers\TenantRegistrationController;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Api\ParametreStructureController;
 use App\Http\Controllers\Api\TypeCompteBancaireController;
@@ -14,6 +16,17 @@ use App\Http\Controllers\Api\TypePrestationComptableController;
 use App\Http\Controllers\Authentification\AuthController;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
+
+// ─── Routes publiques (sans tenant, sans auth) ───────────────────────────────
+Route::middleware(['cors'])->group(function () {
+    // Référentiel pays — formulaire d'inscription
+    Route::get('v1/countries', [CountryController::class, 'index']);
+
+    // Inscription & suivi provisionnement tenant
+    Route::post('v1/tenants/register',         [TenantRegistrationController::class, 'register']);
+    Route::get('v1/tenants/status/{slug}',     [TenantRegistrationController::class, 'status']);
+    Route::get('v1/tenants/info/{slug}',       [TenantRegistrationController::class, 'info']);
+});
 
 // ─── Super Admin Panel ────────────────────────────────────────────────────────
 Route::prefix('admin')->middleware(['cors'])->group(function () {

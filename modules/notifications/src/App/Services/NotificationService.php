@@ -223,6 +223,15 @@ class NotificationService
             ->count();
     }
 
+    public function getLatestForUser(int $userId, int $limit = 5): array
+    {
+        return Notification::where('user_id', $userId)
+            ->orderBy('created_at', 'desc')
+            ->limit($limit)
+            ->get(['id', 'type', 'titre', 'message', 'lu', 'created_at'])
+            ->toArray();
+    }
+
     public function markAsRead(int $id, int $userId): void
     {
         Notification::where('id', $id)

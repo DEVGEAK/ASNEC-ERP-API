@@ -6,6 +6,8 @@ use Asnec\Tenants\App\Models\Tenant;
 use Asnec\Tenants\App\Services\TenantManager;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 
 class ResolveTenant
 {
@@ -13,6 +15,17 @@ class ResolveTenant
 
     public function handle(Request $request, Closure $next)
     {
+        // Mode mono-tenant : bypass la résolution, utilise la DB master directement
+        if (config('tenants.mode') === 'single') {
+            $masterConfig = config('database.connections.master');
+            Config::set('database.connections.tenant', $masterConfig);
+            DB::purge('tenant');
+            Config::set('database.default', 'tenant');
+            DB::setDefaultConnection('tenant');
+
+            return $next($request);
+        }
+
         $slug = $this->resolveSlug($request);
 
         \Illuminate\Support\Facades\Log::debug('[ResolveTenant] Slug résolu.', [

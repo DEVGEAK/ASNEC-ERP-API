@@ -25,7 +25,9 @@ class AdminTenantController extends ApiResponse
             $query->where('status', $status);
         }
 
-        $tenants = $query->get(['id', 'name', 'slug', 'email', 'status', 'created_at', 'trial_ends_at']);
+        $tenants = $query
+            ->with('country:id,name_fr,iso2,flag')
+            ->get(['id', 'name', 'slug', 'email', 'status', 'created_at', 'trial_ends_at', 'country_id']);
 
         return $this->sendSuccessResponse('Liste des tenants.', $tenants->toArray());
     }

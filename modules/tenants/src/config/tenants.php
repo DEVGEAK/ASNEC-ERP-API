@@ -4,6 +4,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Mode tenant : multi (défaut) ou single
+    |--------------------------------------------------------------------------
+    |
+    | En mode "single", le middleware ResolveTenant est bypassé et la
+    | connexion 'tenant' pointe directement vers la DB master.
+    | Utile pour expérimenter sans provisionner de tenant.
+    |
+    */
+    'mode' => env('TENANT_MODE', 'multi'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Base de données — Conventions de nommage
     |--------------------------------------------------------------------------
     |

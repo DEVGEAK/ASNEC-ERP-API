@@ -1,4 +1,4 @@
-# AGENTS — ASNEC-HEALTH-API
+# AGENTS — ASNEC-ERP-API
 
 Guide de travail pour tout agent ou développeur intervenant sur ce projet Laravel.
 Ce fichier décrit l'architecture, les conventions à respecter, les classes à utiliser et les optimisations prévues.
@@ -679,19 +679,214 @@ php artisan communication:process-scheduled --tenant=clienta  # un seul tenant
 
 ---
 
-## 13. Ce qu'il ne faut pas faire
+## 13. Patterns CRUD ERP — Règles obligatoires
 
-- ❌ Ne pas écrire de logique métier dans les controllers
-- ❌ Ne pas appeler `Auth::id()` directement dans un service — utiliser `AuthUserTrait`
-- ❌ Ne pas retourner de réponse JSON sans passer par `ApiResponse`
-- ❌ Ne pas retourner un modèle Eloquent brut — toujours passer par une `JsonResource`
-- ❌ Ne pas utiliser `Validator::make()` ou `$request->validate()` inline dans un controller — utiliser une `FormRequest`
-- ❌ Ne pas faire plusieurs écritures en base sans `DB::transaction`
-- ❌ Ne pas créer de nouveau service sans son interface correspondante
-- ❌ Ne pas générer de NIP manuellement — utiliser `Nip::generate()`
-- ❌ Ne pas stocker des données de personne (nom, prénom, sexe, date_naissance) directement sur Patient ou Agent
-- ❌ Ne pas utiliser `->get()` sans pagination sur des endpoints publics de liste
-- ❌ Ne pas accéder à une relation nullable dans une Resource sans vérifier avec `$this->relation ? [...] : null`
-- ❌ Ne pas ajouter `$connection` à un modèle métier — laisser les modèles utiliser la connexion par défaut (gérée par `TenantManager`)
-- ❌ Ne pas hardcoder `DB::connection('mysql')` ou `DB::connection('master')` dans le code métier — utiliser la connexion par défaut
-- ❌ Ne pas créer de route sans le middleware `resolve.tenant` — chaque requête doit avoir un contexte tenant
+### 13.1 Middleware — Règle absolue
+
+```php
+// ✅ SEUL pattern autorisé
+Route::prefix('api/v1/mon-module')->middleware(['cors', 'resolve.tenant'])->group(function () {
+    Route::middleware(['check.token.expiration'])->group(function () {
+        // routes protégées
+    });
+});
+
+// ❌ INTERDIT — auth:api (Passport) cause des 401 aléatoires
+Route::middleware(['auth:api'])
+```
+
+### 13.2 User model — Namespace obligatoire
+
+```php
+// ✅ CORRECT
+use Asnec\Users\App\Models\User;
+
+// ❌ INTERDIT — App\Models\User n'existe pas dans les modules
+use App\Models\User;
+```
+
+La table `users` utilise la colonne `username`, pas `name`. Dans les eager loads et Resources :
+```php
+// Eager load
+'createur:id,username'
+
+// Resource
+'name' => $this->createur->username,  // ← mapper username → name pour le frontend
+```
+
+### 13.3 Controller type
+
+```php
+class MonController extends ApiResponse
+{
+    use AuthUserTrait;
+
+    public function __construct(protected IMonService $service) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        try {
+            $paginator = $this->service->lister($request->only([...]));
+            return $this->sendSuccessResponse('Liste.', [
+                'data'          => MonResource::collection($paginator->items()),
+                'current_page'  => $paginator->currentPage(),
+                'last_page'     => $paginator->lastPage(),
+                'per_page'      => $paginator->perPage(),
+                'total'         => $paginator->total(),
+                'next_page_url' => $paginator->nextPageUrl(),
+            ]);
+        } catch (\Exception $e) {
+            return $this->sendExceptionResponse($e);
+        }
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        try {
+            $item = $this->service->getDetail($id);
+            if (!$item) return $this->sendErrorResponse('Introuvable.', [], 404);
+            return $this->sendSuccessResponse('Détail.', new MonDetailResource($item));
+        } catch (\Exception $e) { return $this->sendExceptionResponse($e); }
+    }
+
+    public function store(StoreMonRequest $request): JsonResponse
+    {
+        try {
+            $item = $this->service->creer($request->validated(), $this->getAuthenticatedUserId());
+            return $this->sendSuccessResponse('Créé.', new MonDetailResource($item), 201);
+        } catch (\Exception $e) { return $this->sendExceptionResponse($e); }
+    }
+
+    public function update(UpdateMonRequest $request, int $id): JsonResponse
+    {
+        try {
+            $item = $this->service->modifier($id, $request->validated(), $this->getAuthenticatedUserId());
+            // ← TOUJOURS retourner DetailResource après update, pas ListResource
+            return $this->sendSuccessResponse('Mis à jour.', new MonDetailResource($item));
+        } catch (\Exception $e) { return $this->sendExceptionResponse($e); }
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        try {
+            $this->service->supprimer($id);
+            return $this->sendSuccessResponse('Supprimé.');
+        } catch (\Exception $e) { return $this->sendExceptionResponse($e); }
+    }
+}
+```
+
+### 13.4 Service type
+
+```php
+class MonService implements IMonService
+{
+    public function lister(array $filtres): LengthAwarePaginator
+    {
+        $perPage = min((int) ($filtres['per_page'] ?? 50), 200);  // ← JAMAIS ->get() seul
+        return MonEntite::with([...])
+            ->when(!empty($filtres['search']), fn($q) => $q->where('nom', 'like', "%{$filtres['search']}%"))
+            ->paginate($perPage);
+    }
+
+    public function getDetail(int $id): ?MonEntite
+    {
+        return MonEntite::with([/* toutes les relations */])->find($id);
+    }
+
+    public function creer(array $data, int $userId): MonEntite
+    {
+        return DB::transaction(function () use ($data, $userId) {
+            $data['cree_par'] = $userId;
+            $data['ref']      = $this->genererRef();  // lockForUpdate obligatoire
+            return MonEntite::create($data);
+        });
+    }
+
+    public function modifier(int $id, array $data, int $userId): MonEntite
+    {
+        return DB::transaction(function () use ($id, $data, $userId) {
+            $item = MonEntite::findOrFail($id);
+            $item->update($data);
+            // ← eager load complet avant retour — cohérence avec DetailResource
+            return $item->fresh([/* toutes les relations */]);
+        });
+    }
+
+    private function genererRef(): string
+    {
+        // lockForUpdate dans une transaction DB::transaction — obligatoire
+        $count = MonEntite::withTrashed()
+            ->whereYear('created_at', now()->year)
+            ->lockForUpdate()
+            ->count();
+        return 'MON-' . now()->year . '-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+    }
+}
+```
+
+### 13.5 Resources — deux niveaux obligatoires
+
+```
+modules/{module}/src/App/Http/Resources/
+├── MonEntiteResource.php        → liste allégée (index)
+└── MonEntiteDetailResource.php  → détail complet (show, store, update)
+```
+
+- **`MonEntiteResource`** : id, ref, champs scalaires, relations minimal (id+nom)
+- **`MonEntiteDetailResource`** : tout + commentaires, historique, documents, relations complètes
+- `update` controller retourne **toujours** `DetailResource` (pas `ListResource`)
+- Toutes les relations passent par `whenLoaded()` — jamais accéder à une relation non chargée
+
+### 13.6 Realtime — Observer obligatoire
+
+Tout modèle muté via l'API doit avoir un Observer dans le module `realtime` :
+
+```php
+// modules/realtime/src/Observers/MonEntiteObserver.php
+class MonEntiteObserver extends BaseModelObserver {
+    public function created(MonEntite $m): void { $this->broadcastMutation('mon-entite'); }
+    public function updated(MonEntite $m): void { $this->broadcastMutation('mon-entite'); }
+    public function deleted(MonEntite $m): void { $this->broadcastMutation('mon-entite'); }
+}
+```
+
+Enregistrement dans `RealtimeServiceProvider::boot()` :
+```php
+MonEntite::observe(MonEntiteObserver::class);
+```
+
+La clé `'mon-entite'` doit correspondre exactement au `case` dans `echo.client.ts` (frontend).
+
+---
+
+## 14. Ce qu'il ne faut pas faire
+
+**Middleware & Auth**
+- ❌ Ne jamais utiliser `auth:api` (Passport) dans les routes — utiliser `check.token.expiration`
+- ❌ Ne jamais appeler `auth()->id()` ou `Auth::id()` dans un controller/service — utiliser `$this->getAuthenticatedUserId()` (AuthUserTrait)
+- ❌ Ne pas créer de route sans `resolve.tenant` dans son middleware
+
+**User model**
+- ❌ Ne jamais `use App\Models\User` dans un module — utiliser `use Asnec\Users\App\Models\User`
+- ❌ Ne jamais eager-loader `users:id,name` — la colonne est `username`, pas `name`
+
+**CRUD**
+- ❌ Ne jamais `->get()` sans pagination sur un endpoint liste — toujours `->paginate()`
+- ❌ Ne jamais retourner `ListResource` après un `update` — toujours `DetailResource`
+- ❌ Ne jamais `$ticket->fresh()` sans passer les relations en argument — le détail serait incomplet
+- ❌ Ne jamais générer une référence séquentielle sans `lockForUpdate()` dans une transaction — race condition garantie
+- ❌ Ne pas écrire de logique métier dans les controllers — tout dans les services
+- ❌ Ne pas utiliser `Validator::make()` ou `$request->validate()` inline — toujours une FormRequest
+- ❌ Ne pas faire plusieurs écritures sans `DB::transaction`
+- ❌ Ne pas retourner un modèle Eloquent brut — toujours une JsonResource
+
+**Realtime**
+- ❌ Ne pas créer un modèle muté sans son Observer dans `modules/realtime`
+- ❌ Ne pas oublier d'enregistrer l'Observer dans `RealtimeServiceProvider`
+- ❌ Ne pas utiliser une clé différente entre `broadcastMutation('clé')` et le `case 'clé'` frontend
+
+**Multi-tenant**
+- ❌ Ne pas ajouter `$connection` à un modèle métier — connexion gérée par `TenantManager`
+- ❌ Ne pas hardcoder `DB::connection('mysql')` dans le code métier
+- ❌ Tout job `ShouldQueue` touchant la DB tenant doit utiliser `TenantAwareJob`

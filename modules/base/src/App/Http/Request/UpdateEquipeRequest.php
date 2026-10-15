@@ -15,7 +15,7 @@ class UpdateEquipeRequest extends FormRequest
     {
         return [
             'nom'                        => 'sometimes|required|string|max:255',
-            'type'                       => 'sometimes|required|in:commerciale,assistant,developpeur,crm,projet',
+            'type'                       => 'sometimes|required|in:commerciale,assistant,developpeur,crm,projet,support',
             'description'                => 'nullable|string',
             'actif'                      => 'nullable|boolean',
             'agent_ids'                  => 'nullable|array',
@@ -30,7 +30,7 @@ class UpdateEquipeRequest extends FormRequest
             'nom.required'                   => "Le nom de l'équipe est obligatoire.",
             'nom.max'                        => 'Le nom ne doit pas dépasser 255 caractères.',
             'type.required'                  => "Le type d'équipe est obligatoire.",
-            'type.in'                        => 'Le type doit être: commerciale, assistant, developpeur, crm ou projet.',
+            'type.in'                        => 'Le type doit être: commerciale, assistant, developpeur, crm, projet ou support.',
             'agent_ids.*.agent_id.exists'    => "Un des agents sélectionnés n'existe pas.",
         ];
     }

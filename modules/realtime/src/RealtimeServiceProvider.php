@@ -16,6 +16,7 @@ use Asnec\Crm\App\Models\Tiers;
 use Asnec\Crm\App\Models\TypeActiviteTiers;
 use Asnec\Crm\App\Models\TypeNoteTiers;
 use Asnec\Crm\App\Models\TypeRelanceTiers;
+use Asnec\Tickets\App\Models\Ticket;
 use Asnec\Realtime\Observers\CategorieOpportuniteObserver;
 use Asnec\Realtime\Observers\EquipeObserver;
 use Asnec\Realtime\Observers\FactureObserver;
@@ -29,6 +30,7 @@ use Asnec\Realtime\Observers\SourceLeadObserver;
 use Asnec\Realtime\Observers\TiersObserver;
 use Asnec\Realtime\Observers\TypeActiviteTiersObserver;
 use Asnec\Realtime\Observers\TypeNoteTiersObserver;
+use Asnec\Realtime\Observers\TicketObserver;
 use Asnec\Realtime\Observers\TypeRelanceTiersObserver;
 use Illuminate\Support\ServiceProvider;
 
@@ -41,6 +43,7 @@ class RealtimeServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Ticket::observe(TicketObserver::class);
         Lead::observe(LeadObserver::class);
         Opportunite::observe(OpportuniteObserver::class);
         Tiers::observe(TiersObserver::class);

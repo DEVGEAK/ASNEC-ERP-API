@@ -22,7 +22,7 @@ class Equipe extends Model
     /**
      * Types disponibles (partagés entre modules)
      */
-    const TYPES = ['commerciale', 'assistant', 'developpeur', 'crm', 'projet'];
+    const TYPES = ['commerciale', 'assistant', 'developpeur', 'crm', 'projet', 'support'];
 
     /**
      * Relation avec les agents (via table pivot)

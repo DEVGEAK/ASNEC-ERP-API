@@ -95,7 +95,13 @@
             "Asnec\\Settings\\Database\\Factories\\": "modules/settings/src/database/factories/",
             "Asnec\\Courrier\\": "modules/courrier/src/",
             "Asnec\\Courrier\\Database\\Seeders\\": "modules/courrier/src/database/seeders/",
-            "Asnec\\Courrier\\Database\\Factories\\": "modules/courrier/src/database/factories/"
+            "Asnec\\Courrier\\Database\\Factories\\": "modules/courrier/src/database/factories/",
+            "Asnec\\Supports\\": "modules/supports/src/",
+            "Asnec\\Supports\\Database\\Seeders\\": "modules/supports/src/database/seeders/",
+            "Asnec\\Supports\\Database\\Factories\\": "modules/supports/src/database/factories/",
+            "Asnec\\Tickets\\": "modules/tickets/src/",
+            "Asnec\\Tickets\\Database\\Seeders\\": "modules/tickets/src/database/seeders/",
+            "Asnec\\Tickets\\Database\\Factories\\": "modules/tickets/src/database/factories/"
         },
         "files": [
             "app/Helpers/SmsHelpers.php"
@@ -130,7 +136,9 @@
             "Asnec\\Prescription\\": "modules/prescription/src/",
             "Asnec\\Tenants\\": "modules/tenants/src/",
             "Asnec\\Settings\\": "modules/settings/src/",
-            "Asnec\\Courrier\\": "modules/courrier/src/"
+            "Asnec\\Courrier\\": "modules/courrier/src/",
+            "Asnec\\Supports\\": "modules/supports/src/",
+            "Asnec\\Tickets\\": "modules/tickets/src/"
         }
     },
     "scripts": {

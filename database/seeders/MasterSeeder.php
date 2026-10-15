@@ -15,6 +15,7 @@ class MasterSeeder extends Seeder
     {
         $this->call([
             TenantsSeeder::class,
+            PaysSeeder::class,
         ]);
     }
 }

@@ -21,7 +21,7 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->unique(['releve_bancaire_id', 'ecriture_comptable_id']);
+            $table->unique(['releve_bancaire_id', 'ecriture_comptable_id'], 'rbe_releve_ecriture_unique');
             $table->index('releve_bancaire_id');
             $table->index('ecriture_comptable_id');
         });
